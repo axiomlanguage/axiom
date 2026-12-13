@@ -1,0 +1,6 @@
+import { Api } from "./api.axiom"
+
+component Web {
+    uses Api
+    doc "The notes are stored by $Api; its contract is $Api.save."
+}
