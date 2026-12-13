@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Axiom</title>
+<style>
+/* The view of axiom_show (web/src/mcp-view.ts). It stands inside another
+   program's page: it takes that program's colours for ground, text and lines
+   where it is told them, and brings only the colours of the language. */
+:root {
+  color-scheme: light dark;
+  --fg: var(--color-text-primary, light-dark(#16181d, #f2f2f2));
+  --muted: var(--color-text-secondary, light-dark(#5b6475, #a8a8a8));
+  --line: var(--color-border-primary, light-dark(#d9dce3, #272727));
+  --ground: var(--color-background-primary, transparent);
+  --raised: var(--color-background-secondary, light-dark(#f5f6f8, #131313));
+  --mono: var(--font-mono, ui-monospace, "SF Mono", Menlo, Consolas, monospace);
+  --c-comment: light-dark(#6b7280, #8f95a4); --c-string: light-dark(#1a7f4b, #8fdcae);
+  --c-number: light-dark(#b45309, #f3a877); --c-constant: light-dark(#b45309, #f3a877);
+  --c-keyword: light-dark(#6d4bd8, #b9a4ff); --c-set: light-dark(#0e7490, #86d9ea);
+  --c-function: light-dark(#8a6100, #ecd08a); --c-operator: light-dark(#5b6475, #9aa3b5);
+  --c-variable: light-dark(#1d5fa8, #86b9f2);
+  --error: light-dark(#c2264b, #ff7a98); --warning: light-dark(#8a6100, #ecd08a);
+  --info: light-dark(#1d5fa8, #86b9f2); --ok: light-dark(#1a7f4b, #8fdcae);
+  --most: 520px;
+}
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--ground); color: var(--fg); }
+body { font: 12.5px/1.5 var(--mono); }
+header { display: flex; align-items: baseline; gap: 12px; padding: 8px 12px; border-bottom: 1px solid var(--line); }
+.title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.state { white-space: nowrap; }
+.state.ok { color: var(--ok); } .state.error { color: var(--error); } .state.warning { color: var(--warning); } .state.info { color: var(--info); }
+.open { margin-left: auto; color: var(--muted); white-space: nowrap; text-decoration: underline; text-underline-offset: 3px; }
+.open:hover, .open:focus-visible { color: var(--fg); }
+nav { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 6px 12px; border-bottom: 1px solid var(--line); max-height: 62px; overflow: auto; }
+nav a { color: var(--fg); text-decoration: none; white-space: nowrap; }
+nav a:hover, nav a:focus-visible { text-decoration: underline; text-underline-offset: 3px; }
+.kind { color: var(--muted); }
+.text { max-height: var(--most); overflow: auto; padding: 8px 0; scrollbar-width: thin; }
+.row { display: flex; min-width: max-content; }
+.row.has.error { background: color-mix(in srgb, var(--error) 10%, transparent); }
+.row.has.warning { background: color-mix(in srgb, var(--warning) 10%, transparent); }
+
+.row:target { outline: 1px solid var(--line); }
+.no { flex: none; width: 4ch; margin: 0 12px 0 8px; text-align: right; color: var(--muted); user-select: none; }
+.code { white-space: pre; padding-right: 12px; tab-size: 4; }
+.c-comment { color: var(--c-comment); } .c-string { color: var(--c-string); } .c-number { color: var(--c-number); }
+.c-keyword, .c-decorator { color: var(--c-keyword); } .c-set, .c-namespace { color: var(--c-set); }
+.c-function { color: var(--c-function); } .c-constant { color: var(--c-constant); } .c-operator { color: var(--c-operator); }
+.c-variable { color: var(--c-variable); }
+.found { text-decoration: underline wavy; text-decoration-thickness: 1px; text-underline-offset: 3px; text-decoration-skip-ink: none; }
+.found.error { text-decoration-color: var(--error); } .found.warning { text-decoration-color: var(--warning); }
+/* What is only noted (a name that is missing, a check that was not decided) is said quietly. */
+.found.info { text-decoration-style: dotted; text-decoration-color: color-mix(in srgb, var(--info) 70%, transparent); }
+.findings { margin: 0; padding: 6px 12px; list-style: none; border-top: 1px solid var(--line); max-height: 180px; overflow: auto; }
+.findings a { display: block; padding: 1px 0; color: var(--fg); text-decoration: none; }
+.findings a:hover .where, .findings a:focus-visible .where { text-decoration: underline; text-underline-offset: 3px; }
+.where { color: var(--muted); }
+.findings .error .what { color: var(--error); } .findings .warning .what { color: var(--warning); } .findings .info .what { color: var(--info); }
+.code-name { color: var(--muted); white-space: nowrap; }
+.wait { margin: 0; padding: 10px 12px; color: var(--muted); }
+a:focus-visible { outline: 1px solid var(--fg); outline-offset: 2px; }
+</style>
+<body>
+<main id="stage"></main>
+<script type="module">
+/*SCRIPT*/
+</script>
+</body>
+</html>

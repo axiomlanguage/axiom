@@ -1,0 +1,8 @@
+Draft
+effect Storage
+SaveResult = {saved, invalid, unavailable}
+
+component Api {
+    save: Draft -> SaveResult ! {Storage}
+    save(draft) = todo "Validate and persist the note."
+}
