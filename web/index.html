@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Axiom editor</title>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body data-mode="braces" data-beside="lines">
+<header>
+  <span class="mark" aria-hidden="true"><svg viewBox="0 0 64 64"><path d="M22.67 55.80L6.68 55.80L6.68 52.90L34.11 8.20L50.10 8.20L50.10 11.10L32.52 39.75L42.67 39.75L42.67 47.25L27.92 47.25Z"/><path d="M13.90 11.10L13.90 8.20L29.89 8.20L57.32 52.90L57.32 55.80L41.33 55.80Z"/></svg></span>
+  <button type="button" id="files-toggle" class="round" aria-label="Files">Files</button>
+  <span id="file-name"></span>
+  <span id="vim-mode" hidden></span>
+  <button type="button" id="copy-link" class="round" hidden aria-label="Copy link">Copy link</button>
+  <button type="button" id="reload" hidden>Reload</button>
+  <button type="button" id="focus-toggle" hidden>Focus</button>
+  <button type="button" id="flow-toggle">Flow</button>
+  <button type="button" id="picture-toggle" class="round" aria-pressed="false" aria-label="Picture">Picture</button>
+  <div class="sides" role="group" aria-label="Text or picture">
+    <button type="button" class="round" data-side="text" aria-pressed="true">Text</button>
+    <button type="button" class="round" data-side="picture" aria-pressed="false">Picture</button>
+  </div>
+  <button type="button" id="settings-toggle" class="round" aria-pressed="false" aria-label="Settings">Settings</button>
+</header>
+<main>
+  <nav aria-label="Files">
+    <div class="files-head"><div id="root-name"></div><button type="button" id="new-file" aria-label="New file" title="New file"></button></div>
+    <form class="new-file" hidden>
+      <input class="new-file-name" type="text" spellcheck="false" autocomplete="off" aria-label="Name of the new file" placeholder="name.axiom">
+      <select class="new-file-kind" aria-label="What the new file starts with"><option value="empty">Empty</option><option value="ui">UI</option></select>
+    </form>
+    <div class="filter-field"><label class="filter" for="filter"></label><input id="filter" type="search" spellcheck="false" autocomplete="off" aria-label="Search file names and text"></div>
+    <div id="files"></div>
+    <div id="activity-part" hidden>
+      <div class="sash" data-sash="activity" role="separator" aria-orientation="horizontal" aria-label="Height of the activity" tabindex="0"></div>
+      <button type="button" class="part-head" id="activity-head" aria-expanded="true" aria-controls="activity"><span class="label">Activity</span></button>
+      <section id="activity" aria-label="What agents do and what changed" hidden></section>
+    </div>
+  </nav>
+  <div class="sash" data-sash="sidebar" role="separator" aria-orientation="vertical" aria-label="Width of the files" tabindex="0"></div>
+  <div class="workbench">
+    <div class="tabs" hidden></div>
+    <div class="crumbs" role="navigation" aria-label="Where the file is" hidden></div>
+    <div class="find-bar" role="search" data-mode="find" hidden>
+      <input class="find-query" type="text" spellcheck="false" autocomplete="off" aria-label="Find" placeholder="Find">
+      <span class="find-count" aria-live="polite"></span>
+      <button type="button" class="find-prev" aria-label="Previous match" title="Previous match (Shift+Enter)">↑</button>
+      <button type="button" class="find-next" aria-label="Next match" title="Next match (Enter)">↓</button>
+      <input class="find-replace" type="text" spellcheck="false" autocomplete="off" aria-label="Replace with" placeholder="Replace">
+      <button type="button" class="replace-one" title="Replace this match and go to the next">Replace</button>
+      <button type="button" class="replace-all" title="Replace every match">All</button>
+      <button type="button" class="find-close" aria-label="Close" title="Close (Escape)">×</button>
+    </div>
+    <div class="palette" role="dialog" aria-label="Commands" hidden>
+      <input class="palette-query" type="text" spellcheck="false" autocomplete="off" aria-label="Command" placeholder="Type a command" role="combobox" aria-expanded="true" aria-controls="palette-list">
+      <ul class="palette-list" id="palette-list" role="listbox" aria-label="Commands"></ul>
+    </div>
+    <div class="panes">
+      <section class="pane" data-surface="braces">
+        <div class="title"><span class="name">Nested</span> <span class="badge"></span></div>
+        <div class="editor"><div class="view" aria-hidden="true"><div class="rows"></div><div class="frames"></div></div><textarea spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Nested text"></textarea></div>
+        <div class="sash" data-sash="findings" role="separator" aria-orientation="horizontal" aria-label="Height of the findings" tabindex="0"></div>
+        <button type="button" class="part-head findings-head" aria-expanded="true"><span class="label">Findings</span><span class="count"></span></button>
+        <ul class="findings"></ul>
+      </section>
+      <section class="pane" data-surface="indent">
+        <div class="title"><span class="name">Indented</span> <span class="badge"></span></div>
+        <div class="editor"><div class="view" aria-hidden="true"><div class="rows"></div><div class="frames"></div></div><textarea spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Indented text"></textarea></div>
+        <div class="sash" data-sash="findings" role="separator" aria-orientation="horizontal" aria-label="Height of the findings" tabindex="0"></div>
+        <button type="button" class="part-head findings-head" aria-expanded="true"><span class="label">Findings</span><span class="count"></span></button>
+        <ul class="findings"></ul>
+      </section>
+      <section class="pane" data-surface="lines">
+        <div class="title"><span class="name">Stream</span> <span class="badge"></span></div>
+        <div class="editor"><div class="view" aria-hidden="true"><div class="rows"></div><div class="frames"></div></div><textarea spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Stream text"></textarea></div>
+        <div class="sash" data-sash="findings" role="separator" aria-orientation="horizontal" aria-label="Height of the findings" tabindex="0"></div>
+        <button type="button" class="part-head findings-head" aria-expanded="true"><span class="label">Findings</span><span class="count"></span></button>
+        <ul class="findings"></ul>
+      </section>
+      <section class="settings" aria-label="Settings"></section>
+      <section class="features-page" aria-label="What the editor can do"></section>
+    </div>
+  </div>
+  <div class="divider" role="separator" aria-orientation="vertical" aria-label="Width of the picture" tabindex="0"></div>
+  <section class="picture" aria-label="Picture">
+    <div class="kinds" role="group" aria-label="What draws the part">
+      
+    </div>
+    <div class="boxes"></div>
+    <div class="canvas"></div>
+    <div class="model"></div>
+    <div class="hierarchy"></div>
+    <div class="ui"></div>
+    <div class="docs"></div>
+    <div class="file"></div>
+  </section>
+</main>
+<footer class="statusbar" aria-label="State of the file">
+  <button type="button" id="problems">Problems</button>
+  <span id="caret"></span>
+  <span id="language"></span>
+  <span id="branch"></span>
+  <span id="status" role="status"></span>
+  <span id="axiom-version" hidden></span>
+</footer>
+</body>
+</html>
