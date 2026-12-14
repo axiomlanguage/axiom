@@ -34,7 +34,7 @@ cat > "$app/Contents/Info.plist" <<'PLIST'
 <dict>
     <key>CFBundleName</key><string>Install Axiom</string>
     <key>CFBundleDisplayName</key><string>Install Axiom</string>
-    <key>CFBundleIdentifier</key><string>net.os-home.axiom.installer.dev</string>
+    <key>CFBundleIdentifier</key><string>dev.axlang.axiom.installer.dev</string>
     <key>CFBundleExecutable</key><string>Installer</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleShortVersionString</key><string>0.1</string>

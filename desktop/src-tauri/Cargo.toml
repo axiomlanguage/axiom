@@ -3,7 +3,7 @@ name = "axiom"
 version = "0.0.0"
 edition = "2021"
 license = "MIT"
-description = "The Axiom editor as a desktop app: the dev build Axiom Dev (net.os-home.axiom.dev)"
+description = "The Axiom editor as a desktop app: the dev build Axiom Dev (dev.axlang.axiom.dev)"
 publish = false
 
 # Its own workspace root: the desktop app is not part of the language crates.
