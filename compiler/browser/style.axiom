@@ -1,0 +1,358 @@
+import { Sheet, Face, Rule, Vars, Media } from "axiom:css"
+
+Sheet compiler {
+    Face "JetBrains Mono" {
+        "font-family" = "JetBrains Mono"
+        "font-weight" = "100 800"
+        "font-display" = "block"
+        src = "url(@@FONT@@) format(\"woff2\")"
+    }
+    Rule "*" {
+        "box-sizing" = "border-box"
+    }
+    Vars ":root" {
+        "color-scheme" = "dark"
+        "--bg" = "#101113"
+        "--edge" = "#2d3034"
+        "--ink" = "#f1f1ef"
+        "--quiet" = "#a7acb7"
+        "--accent" = "#a4f5c7"
+        "--pad" = "clamp(16px, 2vw, 32px)"
+        "--code" = "14px"
+    }
+    Rule "body" {
+        margin = "0"
+        height = "100dvh"
+        display = "grid"
+        "grid-template-rows" = "auto minmax(0, 1fr) auto"
+        background = "var(--bg)"
+        color = "var(--ink)"
+        font = "14px/1.5 \"JetBrains Mono\", monospace"
+    }
+    Rule "header, .row, .status, button, .pick" {
+        display = "flex"
+        "align-items" = "center"
+    }
+    Rule "header" {
+        gap = "14px"
+        padding = "17px var(--pad)"
+        "border-bottom" = "1px solid var(--edge)"
+    }
+    Rule "h1" {
+        "font-size" = "20px"
+        "font-weight" = "650"
+        "letter-spacing" = "-1px"
+        margin = "0"
+    }
+    Rule "h1 span" {
+        color = "var(--quiet)"
+        "font-weight" = "400"
+    }
+    Rule "button, select" {
+        background = "transparent"
+        border = "0"
+        font = "inherit"
+        color = "inherit"
+        cursor = "pointer"
+        "border-radius" = "5px"
+    }
+    Rule "button" {
+        padding = "7px"
+        "justify-content" = "center"
+        gap = "7px"
+    }
+    Rule "button:hover, .pick:hover" {
+        background = "#292c31"
+    }
+    Rule "button:disabled" {
+        color = "#676d76"
+        cursor = "default"
+        background = "transparent"
+    }
+    Rule "button:focus-visible, select:focus-visible, #output:focus-visible" {
+        outline = "2px solid var(--accent)"
+        "outline-offset" = "-2px"
+    }
+    Rule "button svg" {
+        display = "block"
+        width = "19px"
+        height = "19px"
+        stroke = "currentColor"
+        "stroke-width" = "1.55"
+        "stroke-linecap" = "round"
+        "stroke-linejoin" = "round"
+        fill = "none"
+    }
+    Rule "#run" {
+        background = "var(--accent)"
+        color = "#0e2519"
+        padding = "9px 17px"
+        "font-weight" = "700"
+        "margin-left" = "auto"
+    }
+    Rule "#run:hover" {
+        background = "#ceffdf"
+    }
+    Rule "#run.active" {
+        background = "#ffb6a3"
+        color = "#321401"
+    }
+    Rule "#run.active path" {
+        display = "none"
+    }
+    Rule "#run.active svg" {
+        background = "currentColor"
+        border = "4px solid #ffb6a3"
+    }
+    Rule "main" {
+        display = "grid"
+        "grid-template-columns" = "minmax(0, 46fr) minmax(0, 54fr)"
+        "min-height" = "0"
+    }
+    Rule "section" {
+        display = "grid"
+        "grid-template-rows" = "auto minmax(0, 1fr) auto"
+        "min-width" = "0"
+        "min-height" = "0"
+    }
+    Rule "section + section" {
+        "border-left" = "1px solid var(--edge)"
+        background = "#15171a"
+    }
+    Rule ".row" {
+        gap = "9px"
+        "min-height" = "56px"
+        padding = "8px var(--pad)"
+        "border-bottom" = "1px solid var(--edge)"
+    }
+    Rule "strong" {
+        "font-weight" = "550"
+    }
+    Rule "#examples, #copy" {
+        "margin-left" = "auto"
+    }
+    Rule "#files[hidden]" {
+        display = "none"
+    }
+    Rule "#files" {
+        "min-width" = "0"
+        flex = "0 2 auto"
+    }
+    Rule "#unit" {
+        width = "100%"
+    }
+    Rule ".pick" {
+        background = "#22252a"
+        border = "1px solid #34383e"
+        "border-radius" = "5px"
+        "max-width" = "100%"
+    }
+    Rule "select" {
+        color = "var(--ink)"
+        padding = "5px 8px"
+        "font-weight" = "550"
+        "font-size" = "13px"
+        "min-width" = "0"
+    }
+    Rule "option, optgroup" {
+        color = "var(--ink)"
+        background = "#1d2024"
+    }
+    Rule "#file, #exit, .status" {
+        "font-size" = "12px"
+        color = "var(--quiet)"
+    }
+    Rule "#file" {
+        "margin-left" = "6px"
+        "white-space" = "nowrap"
+        "text-overflow" = "ellipsis"
+        overflow = "hidden"
+    }
+    Rule "pre, textarea" {
+        font = "var(--code)/1.72 \"JetBrains Mono\", monospace"
+        margin = "0"
+        border = "0"
+        "tab-size" = "4"
+        "white-space" = "pre"
+        overflow = "auto"
+        "scrollbar-width" = "thin"
+        "scrollbar-color" = "#444950 transparent"
+    }
+    Rule ".editor" {
+        position = "relative"
+        "min-height" = "0"
+    }
+    Rule "#lines, #paint, textarea" {
+        position = "absolute"
+        inset = "0"
+        padding = "19px var(--pad) 19px 4.7em"
+        "white-space" = "pre"
+    }
+    Rule "#lines" {
+        width = "4.25em"
+        "padding-inline-start" = "0"
+        "padding-right" = "1.05em"
+        color = "#777e88"
+        "text-align" = "right"
+        "border-right" = "1px solid #23262a"
+        "user-select" = "none"
+    }
+    Rule "#paint, #lines" {
+        overflow = "hidden"
+        "pointer-events" = "none"
+    }
+    Vars "textarea" {
+        color = "transparent"
+        "caret-color" = "var(--ink)"
+        background = "transparent"
+        outline = "none"
+        width = "100%"
+        height = "100%"
+        resize = "none"
+        "overflow-wrap" = "normal"
+    }
+    Rule "textarea::selection" {
+        background = "#6986a85e"
+        color = "transparent"
+    }
+    Rule ".editor:focus-within" {
+        "box-shadow" = "inset 2px 0 #a4f5c7"
+    }
+    Rule "#output" {
+        padding = "19px var(--pad)"
+        color = "#d6dbe1"
+        "white-space" = "pre"
+    }
+    Rule ".keyword" {
+        color = "#ffa993"
+    }
+    Rule ".type" {
+        color = "#91cafc"
+    }
+    Rule ".number" {
+        color = "#efce82"
+    }
+    Rule ".function" {
+        color = "var(--accent)"
+    }
+    Rule ".literal" {
+        color = "#daeaa2"
+    }
+    Rule ".comment" {
+        color = "#9198a3"
+    }
+    Rule ".status" {
+        "border-top" = "1px solid var(--edge)"
+        "justify-content" = "space-between"
+        gap = "8px"
+        "min-height" = "35px"
+        padding = "6px var(--pad)"
+    }
+    Rule "#state.good" {
+        color = "var(--accent)"
+    }
+    Rule "footer" {
+        "border-top" = "1px solid var(--edge)"
+        background = "#0e0f11"
+    }
+    Rule "footer .row" {
+        border = "0"
+        "min-height" = "40px"
+        gap = "20px"
+        "padding-bottom" = "0"
+    }
+    Rule "#console" {
+        height = "clamp(64px, 11vh, 144px)"
+        color = "var(--quiet)"
+        padding = "8px var(--pad) 16px"
+        "white-space" = "pre-wrap"
+        "overflow-wrap" = "anywhere"
+    }
+    Rule "#console.result" {
+        color = "var(--ink)"
+    }
+    Rule "#output.error, #console.error, #state.error" {
+        color = "#ffb7a4"
+        "white-space" = "pre-wrap"
+        "overflow-wrap" = "anywhere"
+    }
+    Media "(max-width: 860px)" {
+        Vars ":root" {
+            "--pad" = "15px"
+            "--code" = "13px"
+        }
+        Rule "#file" {
+            display = "none"
+        }
+    }
+    Media "(max-width: 720px)" {
+        Rule "header" {
+            padding = "12px var(--pad)"
+            gap = "9px"
+        }
+        Rule "header img" {
+            width = "26px"
+            height = "26px"
+        }
+        Rule "h1" {
+            "font-size" = "17px"
+        }
+        Rule "#run" {
+            "font-size" = "13px"
+            padding = "7px 10px"
+        }
+        Rule "main" {
+            "grid-template-columns" = "minmax(0, 1fr)"
+            "grid-template-rows" = "minmax(0, 1fr) minmax(0, 1fr)"
+        }
+        Rule "section + section" {
+            "border-left" = "0"
+            "border-top" = "1px solid var(--edge)"
+        }
+        Rule ".row" {
+            gap = "6px"
+            "min-height" = "44px"
+            padding = "5px var(--pad)"
+        }
+        Rule "#paint, #lines, textarea, #output" {
+            "padding-top" = "10px"
+            "padding-bottom" = "10px"
+        }
+        Rule ".status" {
+            "font-size" = "11px"
+            "min-height" = "26px"
+            padding = "4px var(--pad)"
+        }
+        Rule "section:first-child .status" {
+            display = "none"
+        }
+        Rule "footer .row" {
+            "min-height" = "30px"
+            gap = "12px"
+        }
+        Rule "#console" {
+            height = "65px"
+            "padding-top" = "6px"
+            "font-size" = "12px"
+        }
+    }
+    Media "(max-width: 365px)" {
+        Rule "h1 span" {
+            display = "none"
+        }
+    }
+    Media "(max-height: 540px)" {
+        Rule "body" {
+            "min-height" = "570px"
+        }
+    }
+    Media "(forced-colors: active)" {
+        Rule "#paint" {
+            display = "none"
+        }
+        Vars "textarea" {
+            color = "CanvasText"
+            "caret-color" = "CanvasText"
+        }
+    }
+}

@@ -1,0 +1,6 @@
+import { Terminal } from "axiom:effects"
+
+main(input: Integer) -> Integer ! {Terminal} = {
+    line("Hallo aus Axiom!")
+    return 0
+}

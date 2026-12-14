@@ -1,0 +1,17 @@
+import { Terminal } from "axiom:effects"
+
+main(input: Integer) -> Integer ! {Terminal} = {
+    let live = join("st", "ill")
+    var sum = 0
+
+    for i in 1..100000 {
+        let row: List(Text) = [join("a", "b"), live]
+        let pixels = grid(33, 1, i)
+        if row(1) != "still" { return 1 }
+        sum = sum + pixels[32, 0] + count(row(0))
+    }
+
+    decimal(sum)
+    put(10)
+    return 0
+}

@@ -1,0 +1,16 @@
+// Wie viele UTF-8-Bytes belegt der erste Unicode-Codepunkt?
+firstSize(text: Text) -> Integer ! {} = {
+    if count(text) == 0 { return 0 }
+
+    let first = byteAt(text, 0)
+    if first < 128 {
+        return 1
+    } else if first < 224 {
+        return 2
+    } else if first < 240 {
+        return 3
+    }
+    return 4
+}
+
+main(input: Integer) -> Integer ! {} = firstSize("🐝")

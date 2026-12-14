@@ -1,0 +1,156 @@
+import { Terminal } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { armCode, discard, popWord, pushWord } from "./emit.ax"
+import { target } from "./scan.ax"
+
+// Lists are immutable while published. A scalar return reclaims only
+// the suffix constructed after entry. A handle is the ordinal of
+// a completed list, never its address. Each 256-byte record contains one
+// length word followed by up to 31 data words. The user cell store is a
+// separate allocation. A failed allocation or lookup stops at AxTrap.
+arenaHeader: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        if target(0) >= 3 {
+            line(".zerofill __DATA,__bss,AxListCount,8,3")
+            return line(".zerofill __DATA,__bss,AxLists,8388608,3")
+        }
+        line(".bss")
+        line(".p2align 3")
+        line("AxListCount:")
+        line("    .zero 8")
+        line("AxLists:")
+        return line("    .zero 8388608")
+    }
+}
+
+// x1 holds the address of the count, x2 the count and x4 the list base.
+// Restore source order by popping the last element into the last slot.
+// Only publish the new count once every element has been initialized.
+armArena: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (op, size) in (Integer, Integer) => {
+        if target(0) == 4 {
+            line("    adrp x1, AxListCount@PAGE")
+            line("    add x1, x1, AxListCount@PAGEOFF")
+            line("    adrp x4, AxLists@PAGE")
+            line("    add x4, x4, AxLists@PAGEOFF")
+        } else {
+            line("    adrp x1, AxListCount")
+            line("    add x1, x1, :lo12:AxListCount")
+            line("    adrp x4, AxLists")
+            line("    add x4, x4, :lo12:AxLists")
+        }
+        line("    ldr x2, [x1]")
+        line("    cmp x2, #8, lsl #12")
+        if op == 20 {
+            line("    b.lo 1f")
+            line("    b AxTrap")
+            line("1:")
+            line("    add x4, x4, x2, lsl #8")
+            out("    mov x3, #")
+            decimal(size)
+            put(10)
+            line("    str x3, [x4]")
+            if size > 0 {
+                line("1:")
+                popWord(0)
+                line("    str x0, [x4, x3, lsl #3]")
+                line("    subs x3, x3, #1")
+                line("    b.ne 1b")
+            }
+            line("    add x3, x2, #1")
+            line("    str x3, [x1]")
+            return line("    mov x0, x2")
+        }
+        // At capacity, reads of existing handles remain valid.
+        line("    b.ls 1f")
+        line("    b AxTrap")
+        line("1:")
+        if op == 22 {
+            line("    ldr x3, [sp], #16")
+        }
+        popWord(0)
+        line("    cmp x0, x2")
+        line("    b.lo 1f")
+        line("    b AxTrap")
+        line("1:")
+        line("    add x4, x4, x0, lsl #8")
+        line("    ldr x0, [x4], #8")
+        line("    cmp x0, #32")
+        line("    b.lo 1f")
+        line("    b AxTrap")
+        line("1:")
+        if op == 22 {
+            line("    cmp x3, x0")
+            line("    b.lo 1f")
+            line("    b AxTrap")
+            line("1:")
+            line("    ldr x0, [x4, x3, lsl #3]")
+        }
+        return 0
+    }
+}
+
+x86Arena: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (op, size) in (Integer, Integer) => {
+        line("    leaq AxLists(%rip), %rdx")
+        line("    movq AxListCount(%rip), %r8")
+        line("    cmpq $32768, %r8")
+        if op == 20 {
+            line("    jae AxTrap")
+            line("    movq %r8, %r9")
+            line("    shlq $8, %r9")
+            line("    addq %r9, %rdx")
+            out("    movq $")
+            decimal(size)
+            line(", %rcx")
+            line("    movq %rcx, (%rdx)")
+            if size > 0 {
+                line("1:")
+                popWord(0)
+                line("    movq %rax, (%rdx,%rcx,8)")
+                line("    decq %rcx")
+                line("    jne 1b")
+            }
+            line("    incq AxListCount(%rip)")
+            return line("    movq %r8, %rax")
+        }
+        line("    ja AxTrap")
+        if op == 22 {
+            line("    movq (%rsp), %rcx")
+            discard(0)
+        }
+        popWord(0)
+        line("    cmpq %r8, %rax")
+        line("    jae AxTrap")
+        line("    shlq $8, %rax")
+        line("    addq %rax, %rdx")
+        line("    movq (%rdx), %rax")
+        line("    cmpq $32, %rax")
+        line("    jae AxTrap")
+        if op == 22 {
+            line("    cmpq %rax, %rcx")
+            line("    jae AxTrap")
+            line("    movq 8(%rdx,%rcx,8), %rax")
+        }
+        return 0
+    }
+}
+
+// 20: size operands to a list. 21: list to length. 22: list and index
+// to an element. All three leave exactly one operand.
+arenaOp: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (op, size) in (Integer, Integer) => {
+        if op < 20 or op > 22 {
+            return stop(70)
+        }
+        if op == 20 and (size < 0 or size > 31) {
+            return stop(70)
+        }
+        if armCode(0) == 1 {
+            armArena(op, size)
+        } else {
+            x86Arena(op, size)
+        }
+        return pushWord(0)
+    }
+}

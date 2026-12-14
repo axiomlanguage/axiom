@@ -1,0 +1,16 @@
+// Gültige Kennungen ergeben 0.
+// Ein Leerzeichen ergibt 1.
+demo: Integer -> Text ! {} = {
+    n in Integer => {
+        return "team.42"
+    }
+}
+
+import { idCharacter, agentId } from "../../crates/axiom-cli/src/commands.axiom"
+
+main: Integer -> Integer ! {} = {
+    input in Integer => {
+        if agentId(demo(input)) { return 0 }
+        return 1
+    }
+}

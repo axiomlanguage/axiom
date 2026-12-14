@@ -1,0 +1,6 @@
+wrap(index, size: Integer) -> Integer ! {} = {
+    if size <= 0 { return 0 }
+    return index % size
+}
+
+main(input: Integer) -> Integer ! {} = wrap(-1, 7)

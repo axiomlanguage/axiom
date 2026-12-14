@@ -1,0 +1,19 @@
+import { Terminal } from "axiom:effects"
+
+main(input: Integer) -> Integer ! {Terminal} = {
+    let north: List(Number) = [18.5, 21.0]
+    let south: List(Number) = [22.0, 23.5]
+    let readings = north + south
+    var map = grid(2, 2, 0.0)
+
+    for i in 0..3 {
+        map[i % 2, quotient(i, 2)] = readings(i)
+    }
+
+    let west = map[0, 0] + map[0, 1]
+    let east = map[1, 0] + map[1, 1]
+    out(join("Mittlere Temperatur", " im Raum: "))
+    decimal((west + east) / count(readings))
+    line(" °C")
+    return 0
+}

@@ -1,0 +1,31 @@
+// Half-open windows. The enclosing limit denotes a missing delimiter.
+CaseWindow {
+    label: Integer
+    arrow: Integer
+    action: Integer
+    until: Integer
+    next: Integer
+    block: Bool
+}
+
+MatchWindow {
+    colon: Integer
+    opening: Integer
+    close: Integer
+}
+
+TypeWindow {
+    form: Integer
+    first: Integer
+    last: Integer
+    left: Integer
+    right: Integer
+    mark: Integer
+}
+
+TypeChild {
+    name: Integer
+    first: Integer
+    until: Integer
+    next: Integer
+}
