@@ -1,0 +1,13 @@
+import { Manuscript, Heading, Blank, Paragraph, Section, Markdown } from "./markdown.axiom"
+
+Manuscript page {
+    Heading "Project configuration"
+    Blank
+    Paragraph "A project can describe a repository and its deployments with ordinary\n`config` declarations. The names `repo`, `deployments`, `host` and `runtime`\nbelong to the project profile. Both sections are optional."
+    Blank
+    Section "How the reader handles declarations"
+    Blank
+    Paragraph "The reader preserves unknown values and records references to their source.\nReading a declaration never contacts a host or executes a deployment.\nA concrete value with an unexpected shape produces a warning."
+    Blank
+    Paragraph "See the [project configuration specification](project-configuration.spec.axiom)\nfor the reader and inspection contracts."
+}

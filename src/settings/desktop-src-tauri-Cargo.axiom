@@ -1,0 +1,45 @@
+import { BuildFile, Table, Property, Flag, Space, Note, NoFeatures, Library, Dependency, Features, EmptyTable, TomlOutput } from "./toml.axiom"
+
+BuildFile settings {
+    Table "package" {
+        Property "name" { text = "axiom" }
+        Property "version" { text = "0.0.0" }
+        Property "edition" { text = "2021" }
+        Property "license" { text = "MIT" }
+        Property "description" { text = "The Axiom editor as a desktop app: the dev build Axiom Dev (dev.axlang.axiom.dev)" }
+        Flag "publish" { active = no }
+        Space
+        Note "Its own workspace root: the desktop app is not part of the language crates."
+    }
+    EmptyTable "workspace"
+    Space
+    Table "build-dependencies" {
+        Library "tauri-build" { version = "2", NoFeatures }
+    }
+    Space
+    Table "dependencies" {
+        Library "tauri" { version = "2", NoFeatures }
+        Note "The page (out/web, embedded at build time) and its file side, the same code as `axiom serve`."
+        Dependency "axiom-cli" { path = "../../crates/axiom-cli" }
+        Note "The app's own answers to the page (the folders, src/main.rs); Tauri already builds it."
+        Property "serde_json" { text = "1" }
+        Space
+        Note "The folder dialog, a panel of the app itself (src/main.rs, `dialog`). Tauri"
+        Note "already builds these crates; this names the classes the dialog uses."
+    }
+    Table "target.'cfg(target_os = \"macos\")'.dependencies" {
+        Property "objc2" { text = "0.6" }
+        Library "objc2-app-kit" { version = "0.3", defaults = disable, Features { value1 = "std", value2 = "NSApplication", value3 = "NSOpenPanel", value4 = "NSPanel", value5 = "NSResponder", value6 = "NSSavePanel", value7 = "NSWindow" } }
+        Library "objc2-foundation" { version = "0.3", defaults = disable, Features { value1 = "std", value2 = "NSString", value3 = "NSURL" } }
+        Space
+        Note "Rust strips debug info from release builds by default; on macOS 27 that leaves the proc-macro dylibs"
+        Note "unloadable (\"mis-aligned LINKEDIT string pool\"). Keep proc-macro libraries unstripped."
+    }
+    Table "profile.release" {
+        Property "strip" { text = "none" }
+    }
+    Space
+    Table "profile.release.build-override" {
+        Property "strip" { text = "none" }
+    }
+}

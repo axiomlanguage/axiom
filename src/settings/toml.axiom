@@ -1,0 +1,41 @@
+// A table keeps its keys in declaration order. The feature names
+// are values. Their local field labels do not appear in the TOML.
+BuildFile
+Table
+EmptyTable
+TableList
+Note
+Space
+Property { text: Text }
+Enabled = {yes, no}
+Flag { active: Enabled }
+Dependency { path: Text }
+Options { key: Text }
+Items
+Defaults = {inherit, disable}
+Library { version: Text, defaults: Defaults = inherit }
+Features
+NoFeatures
+Destination
+Words
+Destination TomlOutput {
+    BetweenChildren = "\n"
+    BuildFile = "$children"
+    Table = "[$name]\n$children"
+    EmptyTable = "[$name]"
+    TableList = "[[$name]]\n$children"
+    Note = "# $name"
+    Space = ""
+    Property = '$name = "$text"'
+    Flag = "$name = $active"
+    Dependency = '$name = { path = "$path" }'
+    Options = "$name = { $key = true }"
+    Items = "$name = [$fields]"
+    Library = '$name = { version = "$version", $defaults$children }'
+    Features = "features = [$fields]"
+    NoFeatures = "features = []"
+    Between = ", "
+    Field = '"$value"'
+    Words Defaults { inherit = "", disable = "default-features = false, " }
+    Words Enabled { yes = "true", no = "false" }
+}
