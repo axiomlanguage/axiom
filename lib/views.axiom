@@ -1,0 +1,25 @@
+// Signatures for the views an editor can display for a declaration.
+// The editor supplies the implementations.
+
+// What the editor draws.
+Picture
+// Any declaration of a text.
+Part
+// An instance of a type: `Column Settings { … }`.
+Instance
+// A function: `total: Order -> Number`.
+Routine
+// A solid such as `Box Plate { … }`.
+Solid
+
+// The text as boxes inside boxes, a function with its cases.
+boxes: Part -> Picture ! {}
+// A function as nodes and wires on a canvas.
+workflow: Routine -> Picture ! {}
+// Every instance a box inside the box it is written in, every field that
+// names another an arrow.
+architecture: Instance -> Picture ! {}
+// The solids in space.
+model: Solid -> Picture ! {}
+// The `doc` texts and the Markdown, as they read.
+docs: Part -> Picture ! {}
