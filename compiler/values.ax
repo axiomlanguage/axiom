@@ -1,0 +1,219 @@
+import { domainRank, domainTruth } from "./domain-reader.ax"
+import { Terminal } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { checkDistribution, distBlock } from "./distribution.ax"
+import { instanceField, instanceModel, valueInstance } from "./instances.ax"
+import { valueCandidate } from "./pattern-values.ax"
+import { treeDraft, treeEncoding, treeInput, treeKind, treeScan, treeTo } from "./structure-lex.ax"
+import { treeName, treeNext } from "./structure.ax"
+import { gridMeet } from "./number-grid.ax"
+import { gridFromRow, gridWriteRow, valueLiftedRange } from "./value-lifts.ax"
+import { valueDistributes, valueHasStep, valuePrimary, valueSplitOp } from "./value-actions.ax"
+import { valueIndex, valuePath } from "./values-index.ax"
+
+// Each side of a set operation receives the same pending numeric actions.
+// Split at the rightmost union first. Intersection and difference bind
+// tighter and associate left. Unknown operands keep the finding open.
+valueDomain: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (scope, start, end, ops) in (Integer, Integer, Integer, Integer) => {
+        let result = valueDomainAt(scope, start, end, ops, 0)
+        if result == -2 { return 0 }
+        return result
+    }
+}
+
+// A nonzero capture cursor requests the interval before the outer
+// suffix. Only 2 (exact interval) and 3 (empty) are shape answers.
+// Ordinary membership results cannot be mistaken for either of them.
+valueDomainAt: (Integer, Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (scope, start, end, ops, capture) in (Integer, Integer, Integer, Integer, Integer) => {
+        if start >= end or load(2048506) == 0 {
+            return 0
+        }
+        store(2048506, load(2048506) - 1)
+        var p = start
+        var split = 0
+        var op = 0
+        while p < end {
+            let sign = valueSplitOp(p)
+            let rank = domainRank(sign)
+            if rank != 0 and (op == 0 or rank <= domainRank(op)) {
+                split = p
+                op = sign
+            }
+            p = treeNext(treeTo(p), end)
+        }
+        if split == 0 {
+            return valuePrimary(scope, start, end, ops, capture)
+        }
+        if load(2048504) == 9 { return 0 }
+        if capture > 0 or valueDistributes(op, ops) == 0 {
+            if op != 38 or valueHasStep(ops) != 0 { return 0 }
+            let a = valueDomainAt(scope, start, split, ops, ops)
+            if a < 2 { return 0 }
+            let saved = gridFromRow(1995602)
+            let b = valueDomainAt(scope, treeNext(treeTo(split), end), end, ops, ops)
+            if b < 2 { return 0 }
+            let g = gridMeet(saved, gridFromRow(1995602))
+            if a == 3 or b == 3 or g.edges >= 4 {
+                if capture > 0 { return 3 }
+                return -1
+            }
+            if g.unit == 0 { return 0 }
+            gridWriteRow(g, 1995602)
+            return valueLiftedRange(0, ops, capture)
+        }
+        let left = valueDomainAt(scope, start, split, ops, 0)
+        if left == 0 { return 0 }
+        let right = valueDomainAt(scope, treeNext(treeTo(split), end), end, ops, 0)
+        return domainTruth(op, left, right)
+    }
+}
+
+// A bare name is a value if the finite set lists it. Otherwise it could
+// refer to another value, including one outside this file. Stay open when
+// it cannot be resolved here. Pointers and function calls are distinct.
+valueTest: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (record, field) in (Integer, Integer) => {
+        let identity = valueInstance(record, field)
+        if identity != 0 {
+            return identity
+        }
+        store(2048506, 64)
+        var current = record
+        var hops = 0
+        while hops <= 16 {
+            let end = load(current + 4)
+            let equals = load(current + 3)
+            if equals == 0 {
+                return 0
+            }
+            var start = treeNext(equals + 1, end)
+            let kind = valueCandidate(start, end)
+            if kind < 0 { return -1 }
+            if kind != 0 {
+                store(2048503, start)
+                store(2048508, end)
+                store(2048504, kind)
+                store(2048505, load(2048502))
+                var until = load(field + 3)
+                if until == 0 {
+                    until = load(field + 4)
+                }
+                let result = valueDomain(load(field + 1), load(field + 2), until, 1995620)
+                if kind != 5 or result == 1 {
+                    return result
+                }
+            }
+            if treeKind(start) == 258 {
+                start = treeNext(treeTo(start), end)
+            } else {
+                // In the editor a bare name is a member or a reference.
+                // Only an explicit pointer asks for its assigned value.
+                if load(2048507) == -1 and load(2048522) == 41 { return 0 }
+            }
+            current = valuePath(load(current + 1), start, end)
+            if current == 0 {
+                return 0
+            }
+            hops = hops + 1
+        }
+        return 0
+    }
+}
+
+// A literal can be constrained directly or by a local type's field.
+// Return -1 for an unconstrained definition, zero for an unresolved field
+// and -2 when a model with fields has no field of this name.
+valueField: Integer -> Integer ! {Terminal, Storage} = {
+    record in Integer => {
+        if load(record + 3) == 0 or distBlock(load(record + 1)) != 0 {
+            return -1
+        }
+        if load(record + 2) != 0 {
+            return record
+        }
+        let parent = load(record + 1)
+        let instance = load(parent + 7)
+        if instance == 0 {
+            return -1
+        }
+        let model = instanceModel(parent)
+        if model == 0 {
+            return 0
+        }
+        return instanceField(parent, model, load(record))
+    }
+}
+
+checkValues: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        let end = treeInput(0)
+        let start = treeEncoding(end)
+        if treeDraft(start, end) == 1 {
+            return line("draft (opaque, not checked)")
+        }
+        treeScan(start, end)
+        store(2048500, 2000010)
+        store(2048507, 0)
+        return valueReport(valueIndex(start, end))
+    }
+}
+
+valueReport: Integer -> Integer ! {Terminal, Storage} = {
+    limit in Integer => {
+        var record = 2000018
+        var checked = 0
+        var unknown = 0
+        var errors = 0
+        while record < limit {
+            let weights = checkDistribution(record, 0)
+            if weights < 0 {
+                errors = errors - weights
+            } else {
+                checked = checked + weights
+            }
+            let field = valueField(record)
+            if field == -2 {
+                errors = errors + 1
+                out("unknown-field at byte ")
+                decimal(load(record) - 1)
+                out(" for ")
+                treeName(load(record))
+                put(10)
+            }
+            if field >= 0 {
+                var result = 0
+                if field != 0 {
+                    result = valueTest(record, field)
+                }
+                if result == 0 {
+                    unknown = unknown + 1
+                }
+                if result == 1 {
+                    checked = checked + 1
+                }
+                if result == -1 {
+                    errors = errors + 1
+                    out("invalid-value at byte ")
+                    decimal(treeNext(load(record + 3) + 1, load(record + 4)) - 1)
+                    out(" for ")
+                    treeName(load(record))
+                    put(10)
+                }
+            }
+            record = record + 8
+        }
+        out("scalar assignments only: checked ")
+        decimal(checked)
+        out(", open ")
+        decimal(unknown)
+        out(", invalid ")
+        decimal(errors)
+        put(10)
+        if errors > 0 {
+            return 1
+        }
+        return 0
+    }
+}

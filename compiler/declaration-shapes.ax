@@ -1,0 +1,400 @@
+// A shared structural grammar. A successful parse consumes exactly
+// its interval. Never evaluate a literal, call or effect here.
+import { Terminal } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { BindingSlice, ContractSlice, HeadSlice } from "./declaration-types.ax"
+import { declKind, declStep, declSkip, declIs, declTouch, declMember, declFace, declSelect, declNext, declAfter } from "./declaration-input.ax"
+
+builtinWords: Integer -> Text ! {} = {
+    unused in Integer => { return "Text String Bool Number Integer Natural ℕ ℤ ℚ ℝ Dist List Set Unit Snippet Json" }
+}
+
+// Decode a complete non-ASCII sign, never the prefix of a token.
+setSymbol: Integer -> Integer ! {} = {
+    scalar in Integer => {
+        if scalar == 8746 { return 124 }
+        if scalar == 8745 { return 38 }
+        if scalar == 8726 { return 92 }
+        if scalar == 8709 { return 8709 }
+        return 0
+    }
+}
+
+// The host supplies ordered token cursors and paired-group skips.
+// End is the only sentinel. It is never dereferenced as a token.
+bindingSlice: (Integer, Integer, Bool) -> BindingSlice ! {Terminal, Storage} = {
+    (first, end, annotated) in (Integer, Integer, Bool) => {
+        var equalAt = end
+        var effectAt = end
+        var p = first
+        while p < end {
+            let k = declKind(p, end)
+            if k == 61 { equalAt = p }
+            if k == 33 { effectAt = p }
+            p = declSkip(p, end)
+        }
+        var body = first
+        var arrow = false
+        if annotated {
+            body = declStep(equalAt, end)
+            p = first
+            while p < equalAt and not arrow {
+                if declKind(p, equalAt) == 258 { arrow = true }
+                p = declStep(p, equalAt)
+            }
+        }
+        return BindingSlice(typeEnd: equalAt, effect: effectAt, valueStart: body, function: arrow, assigned: not annotated or equalAt < end)
+    }
+}
+
+// This split is also used by evaluation, lowering and contextual
+// argument checks. Separators inside groups belong to the operand.
+contractSlice: (Integer, Integer) -> ContractSlice ! {Terminal, Storage} = {
+    (first, end) in (Integer, Integer) => {
+        var arrow = end
+        var bang = end
+        var level = 0
+        var p = first
+        while p < end {
+            let k = declKind(p, end)
+            if k == 40 or k == 91 or k == 123 { level = level + 1 }
+            if (k == 41 or k == 93 or k == 125) and level > 0 { level = level - 1 }
+            if level == 0 and k == 258 {
+                if arrow < end or bang < end { return ContractSlice(arrow: end, bang: end) }
+                arrow = p
+            }
+            if level == 0 and k == 33 {
+                if arrow == end or bang < end { return ContractSlice(arrow: end, bang: end) }
+                bang = p
+            }
+            p = declStep(p, end)
+        }
+        return ContractSlice(arrow: arrow, bang: bang)
+    }
+}
+
+shapeNumber: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (first, end) in (Integer, Integer) => {
+        var p = first
+        let k = declKind(p, end)
+        if k == 43 or k == 45 { p = declStep(p, end) }
+        if declKind(p, end) != 259 { return first }
+        return declStep(p, end)
+    }
+}
+
+shapeRange: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (first, end) in (Integer, Integer) => {
+        let low = shapeNumber(first, end)
+        if declKind(low, end) != 46 { return first }
+        let dot = declStep(low, end)
+        if declKind(dot, end) != 46 or not declTouch(low, dot) { return first }
+        let high = declStep(dot, end)
+        let last = shapeNumber(high, end)
+        if first == low and high == last { return first }
+        return last
+    }
+}
+
+shapePath: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (first, end) in (Integer, Integer) => {
+        if declKind(first, end) != 256 { return first }
+        var p = declStep(first, end)
+        while declKind(p, end) == 46 {
+            let next = declStep(p, end)
+            if declKind(next, end) != 256 { return p }
+            p = declStep(next, end)
+        }
+        return p
+    }
+}
+
+shapeAtom: Integer -> Bool ! {} = {
+    kind in Integer => { return kind == 256 or kind == 257 or kind == 259 }
+}
+
+shapeFinite: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (first, end) in (Integer, Integer) => {
+        var p = declStep(first, end)
+        while p < end {
+            let k = declKind(p, end)
+            if k == 125 { return declStep(p, end) }
+            if shapeAtom(k) {
+                p = declStep(p, end)
+            } else {
+                let next = shapeNumber(p, end)
+                if next == p { return first }
+                p = next
+            }
+            let separator = declKind(p, end)
+            if separator == 125 { return declStep(p, end) }
+            if separator != 44 { return first }
+            p = declStep(p, end)
+        }
+        return first
+    }
+}
+
+shapeLifts: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (first, end) in (Integer, Integer) => {
+        var p = first
+        while p < end and declMember(p) {
+            let operand = declStep(p, end)
+            let last = shapeNumber(operand, end)
+            if last == operand { return p }
+            p = last
+        }
+        return p
+    }
+}
+
+shapeSuffix: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (first, end) in (Integer, Integer) => {
+        let p = shapeLifts(first, end)
+        if declKind(p, end) != 256 or not declIs(p, "by") { return p }
+        let operand = declStep(p, end)
+        let last = shapeNumber(operand, end)
+        if operand == last { return p }
+        return shapeLifts(last, end)
+    }
+}
+
+// There is no recursive descent for a prefix, binary operator or
+// parenthesis. A close finishes one operand at the enclosing level.
+// Every iteration consumes a token or returns a verdict.
+shapeSet: (Integer, Integer) -> Bool ! {Terminal, Storage} = {
+    (first, end) in (Integer, Integer) => {
+        var p = first
+        var level = 0
+        var need = true
+        while p < end {
+            if need {
+                let last = shapeRange(p, end)
+                if last > p {
+                    p = last
+                    need = false
+                } else {
+                    while declKind(p, end) == 259 {
+                        let word = declStep(p, end)
+                        if declKind(word, end) != 256 or not declIs(word, "of") { return false }
+                        p = declStep(word, end)
+                    }
+                    let k = declKind(p, end)
+                    if k == 40 {
+                        if level >= 64 { return false }
+                        level = level + 1
+                        p = declStep(p, end)
+                    } else {
+                        var next = p
+                        if k == 256 { next = shapePath(p, end) }
+                        if k == 123 { next = shapeFinite(p, end) }
+                        if k == 8709 or (k == 260 and (declIs(p, "regex") or declIs(p, "language"))) {
+                            next = declStep(p, end)
+                        }
+                        if next == p { return false }
+                        p = next
+                        need = false
+                    }
+                }
+            } else {
+                p = shapeSuffix(p, end)
+                if p == end { return level == 0 }
+                var op = declKind(p, end)
+                if op >= 2048 { op = setSymbol(op) }
+                if op == 41 and level > 0 {
+                    level = level - 1
+                } else {
+                    if op != 124 and op != 38 and op != 92 { return false }
+                    need = true
+                }
+                p = declStep(p, end)
+            }
+        }
+        return not need and level == 0
+    }
+}
+
+shapeEffects: (Integer, Integer) -> Bool ! {Terminal, Storage} = {
+    (first, end) in (Integer, Integer) => {
+        if declKind(first, end) != 123 { return false }
+        var p = declStep(first, end)
+        if declKind(p, end) == 125 { return declStep(p, end) == end }
+        while p < end {
+            let last = shapePath(p, end)
+            if last == p { return false }
+            let k = declKind(last, end)
+            if k == 125 { return declStep(last, end) == end }
+            if k != 44 { return false }
+            p = declStep(last, end)
+        }
+        return false
+    }
+}
+
+shapeContract: (Integer, Integer) -> Bool ! {Terminal, Storage} = {
+    (first, end) in (Integer, Integer) => {
+        let split = contractSlice(first, end)
+        if split.arrow == end or not shapeSet(first, split.arrow) { return false }
+        if not shapeSet(declStep(split.arrow, end), split.bang) { return false }
+        return split.bang == end or shapeEffects(declStep(split.bang, end), end)
+    }
+}
+
+shapeQuery: (Integer, Integer) -> Bool ! {Terminal, Storage} = {
+    (first, end) in (Integer, Integer) => {
+        if declKind(first, end) != 256 or (not declIs(first, "matches") and not declIs(first, "find")) { return false }
+        let open = declStep(first, end)
+        if declKind(open, end) != 40 { return false }
+        let text = declStep(open, end)
+        if declKind(text, end) != 257 { return false }
+        let comma = declStep(text, end)
+        if declKind(comma, end) != 44 { return false }
+        let pattern = declStep(comma, end)
+        if declKind(pattern, end) != 260 or not declIs(pattern, "regex") { return false }
+        let close = declStep(pattern, end)
+        return declKind(close, end) == 41 and declStep(close, end) == end
+    }
+}
+
+shapeCombination: (Integer, Integer) -> Bool ! {Terminal, Storage} = {
+    (first, end) in (Integer, Integer) => {
+        if not shapeAtom(declKind(first, end)) { return false }
+        var p = declStep(first, end)
+        if p == end { return false }
+        while p < end {
+            if declKind(p, end) != 43 { return false }
+            let member = declStep(p, end)
+            if not shapeAtom(declKind(member, end)) { return false }
+            p = declStep(member, end)
+        }
+        return true
+    }
+}
+
+shapeValue: (Integer, Integer, Bool) -> Bool ! {Terminal, Storage} = {
+    (first, end, annotated) in (Integer, Integer, Bool) => {
+        if first >= end { return false }
+        let kind = declKind(first, end)
+        let next = declStep(first, end)
+        if kind == 258 { return next < end and shapePath(next, end) == end }
+        if next == end {
+            if shapeAtom(kind) { return true }
+            if annotated and (kind == 260 or kind == 261) { return true }
+            if kind == 260 and not declIs(first, "regex") and not declIs(first, "language") { return true }
+        }
+        if shapeNumber(first, end) == end or shapeQuery(first, end) { return true }
+        if annotated { return shapeCombination(first, end) }
+        return shapeSet(first, end)
+    }
+}
+
+shapeVerified: (Integer, Integer, Bool, BindingSlice) -> Bool ! {Terminal, Storage} = {
+    (first, end, annotated, part) in (Integer, Integer, Bool, BindingSlice) => {
+        if part.function { return not part.assigned and shapeContract(first, part.typeEnd) }
+        if part.assigned != (part.valueStart < end) { return false }
+        if annotated and not shapeSet(first, part.typeEnd) { return false }
+        return not part.assigned or shapeValue(part.valueStart, end, annotated)
+    }
+}
+
+// The first six words open scopes. The next four head declarations.
+// The remaining words keep their statement roles in the native reader.
+headWord: Integer -> Integer ! {Terminal, Storage} = {
+    p in Integer => {
+        return declSelect(p, "project component module namespace service config effect type const value import now target doc todo uses requires provides connect in at")
+    }
+}
+
+// A type may also be a built-in. Only a fresh name or a quoted name
+// may introduce a new binding. now and target are contextual words.
+headName: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (p, end) in (Integer, Integer) => {
+        let k = declFace(p, end)
+        if k == 257 { return 1 }
+        if k != 256 { return 0 }
+        let role = headWord(p)
+        if role > 0 and role != 12 and role != 13 { return 0 }
+        if declSelect(p, "from as return match if else for each while let var pass with of not true false null") != 0 { return 0 }
+        if declSelect(p, builtinWords(0)) != 0 { return 2 }
+        return 1
+    }
+}
+
+noHead: Integer -> HeadSlice ! {} = {
+    end in Integer => {
+        return HeadSlice(kind: 0, first: end, until: end, name: end, opening: end, after: end)
+    }
+}
+
+headEnd: (Integer, Integer) -> Bool ! {Terminal, Storage} = {
+    (p, end) in (Integer, Integer) => {
+        if p >= end { return true }
+        let k = declFace(p, end)
+        return k == 10 or k == 44 or k == 59
+    }
+}
+
+readHead: (Integer, Integer, Integer, Integer, Bool) -> HeadSlice ! {Terminal, Storage} = {
+    (start, first, end, role, part) in (Integer, Integer, Integer, Integer, Bool) => {
+        let allowed = headName(first, end)
+        if allowed == 0 { return noHead(end) }
+        let word = declFace(first, end) == 256
+        var p = declNext(first, end)
+        var qualified = false
+        while word and declFace(p, end) == 46 {
+            let next = declNext(p, end)
+            if declFace(next, end) != 256 { return noHead(end) }
+            p = declNext(next, end)
+            qualified = true
+        }
+        let until = p
+        var kind = 1
+        var name = first
+        if headName(p, end) == 1 {
+            name = p
+            p = declNext(name, end)
+            kind = 2
+            if role == 12 { kind = 3 }
+            if role == 13 { kind = 4 }
+        } else {
+            if role == 12 {
+                name = start
+                kind = 3
+            } else {
+                if role != 0 or qualified or allowed == 2 { return noHead(end) }
+                if word and part { kind = 5 }
+            }
+        }
+        var opening = p
+        if declFace(p, end) == 10 { opening = declNext(p, end) }
+        if declFace(opening, end) == 123 {
+            p = declAfter(opening, end)
+            if p <= opening { return noHead(end) }
+        } else {
+            opening = end
+        }
+        if not headEnd(p, end) { return noHead(end) }
+        return HeadSlice(kind: kind, first: first, until: until, name: name, opening: opening, after: p)
+    }
+}
+
+shapeHead: (Integer, Integer, Bool) -> HeadSlice ! {Terminal, Storage} = {
+    (start, end, part) in (Integer, Integer, Bool) => {
+        if start >= end { return noHead(end) }
+        let role = headWord(start)
+        if role == 12 or role == 13 {
+            let state = readHead(start, declNext(start, end), end, role, false)
+            if state.kind != 0 { return state }
+        }
+        return readHead(start, start, end, 0, part)
+    }
+}
+
+headLabel: Integer -> Text ! {} = {
+    kind in Integer => {
+        if kind == 1 { return "set" }
+        if kind == 3 { return "now" }
+        if kind == 4 { return "target" }
+        return "instance"
+    }
+}

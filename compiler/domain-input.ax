@@ -1,0 +1,114 @@
+import { Terminal } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { navFail, navSlot } from "./navigation-index.ax"
+import { optionAllocate, optionRow } from "./navigation-options.ax"
+import { optionClass, optionList, optionContains } from "./navigation-sets.ax"
+import { optionBuiltin, optionInterval, optionStep, optionCombine } from "./navigation-ranges.ax"
+import { optionAction } from "./navigation-arithmetic.ax"
+import { optionDomain } from "./navigation-values.ax"
+import { treeKind, treeTo } from "./structure-lex.ax"
+import { referenceBuiltin } from "./workspace-issues.ax"
+import { valueWord } from "./values-domains.ax"
+import { NameKind } from "./resolution-types.ax"
+import { resolveName } from "./resolution.ax"
+
+// Token positions are private stream addresses. No spelling ID can
+// specify an address. The sentinel is the only token without a kind.
+domainKind: Integer -> Integer ! {Terminal, Storage} = {
+    p in Integer => {
+        let id = load(p) % 65521
+        if id == 0 { return 0 }
+        return treeKind(load(805000 + id))
+    }
+}
+
+domainBy: Integer -> Bool ! {Terminal, Storage} = {
+    p in Integer => { return valueWord(load(805000 + load(p) % 65521)) == 10 }
+}
+
+domainTight: Integer -> Integer ! {Terminal, Storage} = {
+    p in Integer => {
+        if load(106) != 3 { return -1 }
+        if load(p) > 65520 { return 0 }
+        return 1
+    }
+}
+
+domainCredit: Integer -> Bool ! {Terminal, Storage} = {
+    unused in Integer => {
+        if load(112) >= 4096 { return false }
+        store(112, load(112) + 1)
+        return true
+    }
+}
+
+domainSave: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (parent, op, left) in (Integer, Integer, Integer) => {
+        let frame = optionAllocate(3)
+        store(frame, parent)
+        store(frame + 1, op)
+        store(frame + 2, left)
+        return frame
+    }
+}
+
+domainSlot: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (frame, field) in (Integer, Integer) => { return load(frame + field) }
+}
+
+domainList: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => { return optionList(0) }
+}
+
+domainItem: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (list, first, end) in (Integer, Integer, Integer) => {
+        var sign = 0
+        if domainKind(first) == 43 { sign = 1 }
+        if domainKind(first) == 45 { sign = 2 }
+        if sign == 0 and end != first + 1 { return -1 }
+        if sign != 0 and (end != first + 2 or domainKind(first + 1) != 259) { return -1 }
+        let key = optionClass(load(end - 1) % 65521, sign)
+        if key == 0 { return -1 }
+        optionContains(list, key, true)
+        return list
+    }
+}
+
+domainForeign: Integer -> Integer ! {Terminal, Storage} = {
+    first in Integer => { return -2 }
+}
+
+domainAlias: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (scope, depth, first, end) in (Integer, Integer, Integer, Integer) => {
+        let name = load(805000 + load(first) % 65521)
+        if end == first + 1 and referenceBuiltin(name, treeTo(name)) { return optionBuiltin(name) }
+        var p = first
+        var dest = 800000
+        while p < end {
+            store(dest, load(p) % 65521)
+            dest = dest + 1
+            p = p + 2
+        }
+        let hit = resolveName(scope, 800000, dest, false)
+        if hit.kind != declarationNames or hit.hits != 1 { return 0 }
+        let slot = navSlot(hit.owner, load(hit.name), false)
+        if slot == 0 or load(slot + 2) == 0 { return navFail(0) }
+        return optionDomain(optionRow(load(load(slot + 2))), 0, depth + 1)
+    }
+}
+
+domainRange: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (first, dots, end) in (Integer, Integer, Integer) => { return optionInterval(first, dots, end) }
+}
+
+domainApply: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (domain, op, first, end) in (Integer, Integer, Integer, Integer) => {
+        if op == 256 { return optionStep(domain, first) }
+        if load(106) != 3 { return -1 }
+        return optionAction(domain, op, first)
+    }
+}
+
+domainPair: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (left, right, op) in (Integer, Integer, Integer) => { return optionCombine(left, right, op) }
+}

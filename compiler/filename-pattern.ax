@@ -1,0 +1,285 @@
+import { Terminal } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { patternGet, patternPut, patternProblem } from "./filename-input.ax"
+
+// In structural mode the old bracket stack is free. Executable
+// compilation keeps imports there. The label table ends at 189024.
+// The packed source is above the instruction table, far from this area.
+// Never borrow the instruction or binding regions to parse a contract.
+patternCell: Integer -> Integer ! {Terminal, Storage} = {
+    index in Integer => {
+        if patternGet(0) == 0 { return 1985140 + index }
+        return 189024 + index
+    }
+}
+
+patternDigit: Integer -> Bool ! {} = {
+    c in Integer => c >= 48 and c <= 57
+}
+
+patternLetter: Integer -> Bool ! {} = {
+    c in Integer => c >= 65 and c <= 90 or c >= 97 and c <= 122
+}
+
+// Parse once after reading the settings file. A pattern has no
+// filesystem effects. Reuse the bracket stack only outside bracket
+// matching. The editor may discard a rule after validation.
+// Each six-cell node holds kind, operand, sibling, minimum, maximum and
+// a second operand. Ranges, sequences and choices use linked siblings.
+patternNode: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (kind, operand) in (Integer, Integer) => {
+        let node = patternGet(patternCell(2))
+        if node + 6 > 1979210 or (patternGet(0) != 0 and node + 6 > 191500) {
+            return patternProblem("pattern node limit exceeded", -1, -1)
+        }
+        patternPut(node, kind)
+        patternPut(node + 1, operand)
+        patternPut(node + 2, 0)
+        patternPut(node + 3, 0 - 1)
+        patternPut(node + 4, 0)
+        patternPut(node + 5, 0)
+        patternPut(patternCell(2), node + 6)
+        return node
+    }
+}
+
+patternPeek: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        if patternGet(patternCell(0)) >= patternGet(patternCell(1)) {
+            return 0 - 1
+        }
+        return patternGet(patternGet(patternCell(0)))
+    }
+}
+
+patternTake: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        let c = patternPeek(0)
+        if c >= 0 {
+            patternPut(patternCell(0), patternGet(patternCell(0)) + 1)
+        }
+        return c
+    }
+}
+
+patternEat: Integer -> Integer ! {Terminal, Storage} = {
+    c in Integer => {
+        if patternPeek(0) == c {
+            patternTake(0)
+            return 1
+        }
+        return 0
+    }
+}
+
+// The dialect supplies the sets. Capitals select their complements.
+patternSpecial: Integer -> Integer ! {} = {
+    c in Integer => {
+        if c == 100 or c == 68 or c == 119 or c == 87 or c == 115 or c == 83 {
+            return 1
+        }
+        return 0
+    }
+}
+
+patternRange: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        var low = patternTake(0)
+        if low == 92 {
+            low = patternTake(0)
+            if patternSpecial(low) == 1 {
+                if patternGet(patternCell(9)) == 1 {
+                    if patternPeek(0) == 45 and patternGet(patternCell(0)) + 1 < patternGet(patternCell(1)) and patternGet(patternGet(patternCell(0)) + 1) != 93 {
+                        return 0
+                    }
+                } else {
+                    if low < 97 { return patternProblem("`\\{}` is not read inside `[ ]`", low, -1) }
+                }
+                return patternNode(5, low)
+            }
+        }
+        if low < 0 {
+            return patternProblem("a `[` is not closed", -1, -1)
+        }
+        var high = low
+        if patternPeek(0) == 45 and patternGet(patternCell(0)) + 1 < patternGet(patternCell(1)) and patternGet(patternGet(patternCell(0)) + 1) != 93 {
+            patternTake(0)
+            let escaped = patternEat(92)
+            high = patternTake(0)
+            if patternGet(patternCell(9)) == 1 and escaped == 1 and patternSpecial(high) == 1 {
+                return 0
+            }
+            if high < 0 { return patternProblem("a `[` is not closed", -1, -1) }
+            if high < low {
+                return patternProblem("`{}-{}` runs backwards", low, high)
+            }
+        }
+        let node = patternNode(9, low)
+        if node != 0 {
+            patternPut(node + 5, high)
+        }
+        return node
+    }
+}
+
+patternClass: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        let excluded = patternEat(94)
+        var first = 0
+        while first == 0 or patternPeek(0) != 93 {
+            let range = patternRange(0)
+            if range == 0 {
+                return 0
+            }
+            patternPut(range + 2, first)
+            first = range
+        }
+        patternTake(0)
+        let node = patternNode(6, first)
+        if node != 0 {
+            patternPut(node + 5, excluded)
+        }
+        return node
+    }
+}
+
+patternAtom: Integer -> Integer ! {Terminal, Storage} = {
+    depth in Integer => {
+        let c = patternTake(0)
+        if c == 46 {
+            return patternNode(2, 0)
+        }
+        if c == 94 {
+            return patternNode(3, 0)
+        }
+        if c == 36 {
+            return patternNode(4, 0)
+        }
+        if c == 40 {
+            if depth >= 32 { return patternProblem("at most 32 nested groups", -1, -1) }
+            if patternEat(63) == 1 and patternEat(58) == 0 {
+                return patternProblem("`(?` is read only as `(?:`", -1, -1)
+            }
+            let options = patternChoice(depth + 1)
+            if options == 0 { return 0 }
+            if patternEat(41) == 0 { return patternProblem("a `(` is not closed", -1, -1) }
+            return patternNode(7, options)
+        }
+        if c == 91 {
+            return patternClass(0)
+        }
+        if c == 92 {
+            let escaped = patternTake(0)
+            if escaped < 0 { return patternProblem("a `\\` stands at the end", -1, -1) }
+            if patternDigit(escaped) {
+                return patternProblem("`\\{}` (a part named again) is not read", escaped, -1)
+            }
+            if patternSpecial(escaped) == 1 {
+                return patternNode(5, escaped)
+            }
+            if patternLetter(escaped) {
+                return patternProblem("`\\{}` is not read", escaped, -1)
+            }
+            return patternNode(1, escaped)
+        }
+        if c == 123 and patternGet(patternCell(9)) == 1 { return 0 }
+        if c < 0 or c == 42 or c == 43 or c == 63 {
+            return patternProblem("a `{}` repeats nothing", c, -1)
+        }
+        return patternNode(1, c)
+    }
+}
+
+patternNumber: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        var value = 0
+        while patternDigit(patternPeek(0)) {
+            value = value * 10 + patternTake(0) - 48
+            if value > 1000 {
+                return 1001
+            }
+        }
+        return value
+    }
+}
+
+patternRepeat: Integer -> Integer ! {Terminal, Storage} = {
+    node in Integer => {
+        let mark = patternPeek(0)
+        if mark != 42 and mark != 43 and mark != 63 and mark != 123 {
+            return 1
+        }
+        var least = 0
+        var most = 1001
+        patternTake(0)
+        if mark == 123 {
+            if not patternDigit(patternPeek(0)) {
+                patternPut(patternCell(0), patternGet(patternCell(0)) - 1)
+                return 1
+            }
+            least = patternNumber(0)
+            if least > 1000 {
+                return patternProblem("a count is at most 1000 and does not run backwards", -1, -1)
+            }
+            if patternEat(44) == 1 {
+                if patternDigit(patternPeek(0)) {
+                    most = patternNumber(0)
+                    if most < least or most > 1000 {
+                        return patternProblem("a count is at most 1000 and does not run backwards", -1, -1)
+                    }
+                }
+            } else {
+                most = least
+            }
+            if patternEat(125) == 0 {
+                return patternProblem("a `{` is not closed", -1, -1)
+            }
+        }
+        if mark == 43 {
+            least = 1
+        }
+        if mark == 63 {
+            most = 1
+        }
+        let next = patternPeek(0)
+        if patternGet(node) == 3 or patternGet(node) == 4 {
+            return patternProblem("`^` and `$` are not repeated", -1, -1)
+        }
+        if next == 43 or next == 63 {
+            return patternProblem("a lazy or possessive repeat (`*?`, `*+`) is not read", -1, -1)
+        }
+        if next == 42 or next == 123 {
+            return patternProblem("a repeat of a repeat needs `( )` around the first", -1, -1)
+        }
+        patternPut(node + 3, least)
+        patternPut(node + 4, most)
+        return 1
+    }
+}
+
+// A branch may be empty. The branch node distinguishes an empty
+// sequence from a syntax error. Alternatives retain source order.
+patternChoice: Integer -> Integer ! {Terminal, Storage} = {
+    depth in Integer => {
+        let first = patternNode(8, 0)
+        var branch = first
+        while branch != 0 {
+            var link = branch + 1
+            while patternPeek(0) >= 0 and patternPeek(0) != 124 and patternPeek(0) != 41 {
+                let node = patternAtom(depth)
+                if node == 0 or patternRepeat(node) == 0 {
+                    return 0
+                }
+                patternPut(link, node)
+                link = node + 2
+            }
+            if patternEat(124) == 0 {
+                return first
+            }
+            let another = patternNode(8, 0)
+            patternPut(branch + 2, another)
+            branch = another
+        }
+        return 0
+    }
+}

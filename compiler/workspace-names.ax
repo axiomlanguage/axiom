@@ -1,0 +1,275 @@
+import { Terminal } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { instanceModel } from "./instances.ax"
+import { digit } from "./scan.ax"
+import { treeByte, treeKind, treeTo } from "./structure-lex.ax"
+import { treeNext, treeWord } from "./structure.ax"
+import { valueWord } from "./values-domains.ax"
+import { valueLookup, valuePath, recordNext } from "./values-index.ax"
+import { findingEnd, findingStart, findingText, findingToken } from "./workspace-report.ax"
+import { settingChoice, settingPrevious, settingWord } from "./workspace-settings.ax"
+import { wordShape } from "./word-reader.ax"
+
+settingRole: Integer -> Text ! {} = {
+    role in Integer => {
+        if role == 1 {
+            return "set"
+        }
+        if role == 2 {
+            return "function"
+        }
+        if role == 3 {
+            return "member"
+        }
+        if role == 4 {
+            return "value"
+        }
+        if role == 5 {
+            return "field"
+        }
+        return "structure"
+    }
+}
+
+settingCaseName: Integer -> Text ! {} = {
+    rule in Integer => {
+        if rule == 1 {
+            return "PascalCase"
+        }
+        if rule == 2 {
+            return "camelCase"
+        }
+        if rule == 3 {
+            return "snake_case"
+        }
+        return "UPPER_CASE"
+    }
+}
+
+settingName: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (row, name, role) in (Integer, Integer, Integer) => {
+        let rule = load(1985123 + role)
+        if rule == 0 or treeKind(name) != 256 {
+            return 0
+        }
+        if wordShape(name, treeTo(name), rule) { return 0 }
+        findingStart(row, name, treeTo(name), "name-case", 1)
+        findingText(settingRole(role))
+        findingText(" ")
+        findingToken(name)
+        findingText(" expected ")
+        findingText(settingCaseName(rule))
+        findingEnd(0)
+        return store(1985115, load(1985115) + 1)
+    }
+}
+
+// A literal enumeration may contain quoted members and signed numbers.
+// Nested declarations and executable blocks are not enumerations.
+settingPlainSet: Integer -> Integer ! {Terminal, Storage} = {
+    start in Integer => {
+        let end = treeTo(start) - 1
+        var p = treeNext(start + 1, end)
+        while p < end {
+            let kind = treeKind(p)
+            if kind != 256 and kind != 257 and kind != 44 and kind != 10 and kind != 43 and kind != 45 {
+                if kind == 46 {
+                    if digit(treeByte(p - 1)) == 0 or digit(treeByte(p + 1)) == 0 {
+                        return 0
+                    }
+                } else {
+                    if kind < 48 or kind > 57 {
+                        return 0
+                    }
+                }
+            }
+            p = treeNext(treeTo(p), end)
+        }
+        return 1
+    }
+}
+
+settingMembers: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (row, start, end) in (Integer, Integer, Integer) => {
+        var p = start
+        while p < end {
+            let kind = treeKind(p)
+            if kind == 123 and settingPlainSet(p) == 1 {
+                let close = treeTo(p) - 1
+                var item = treeNext(p + 1, close)
+                while item < close {
+                    if treeKind(item) == 256 {
+                        let word = valueWord(item)
+                        if word < 7 or word > 9 {
+                            settingName(row, item, 3)
+                        }
+                    }
+                    item = treeNext(treeTo(item), close)
+                }
+            }
+            if kind == 40 or kind == 91 {
+                p = treeNext(p + 1, end)
+            } else {
+                p = treeNext(treeTo(p), end)
+            }
+        }
+        return 0
+    }
+}
+
+// A combination of shapes may use the same operators as a union of
+// enumerations. Require both operands to resolve to actual sets. A budget
+// shared by both sides bounds the search even with circular aliases.
+settingDomainPart: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (scope, start, end) in (Integer, Integer, Integer) => {
+        if start >= end or load(1985132) == 0 {
+            return 0
+        }
+        store(1985132, load(1985132) - 1)
+        var p = start
+        var dots = 0
+        while p < end {
+            let kind = treeKind(p)
+            if kind == 124 or kind == 38 or kind == 92 {
+                if settingDomainPart(scope, start, p) == 0 {
+                    return 0
+                }
+                return settingDomainPart(scope, treeNext(p + 1, end), end)
+            }
+            if kind == 46 and treeByte(p + 1) == 46 {
+                dots = 1
+            }
+            p = treeNext(treeTo(p), end)
+        }
+        if dots == 1 {
+            return 1
+        }
+        let next = treeNext(treeTo(start), end)
+        if treeKind(start) == 123 and next == end {
+            return settingPlainSet(start)
+        }
+        if treeKind(start) == 40 and next == end {
+            let close = treeTo(start) - 1
+            return settingDomainPart(scope, treeNext(start + 1, close), close)
+        }
+        if treeKind(start) != 256 {
+            return 0
+        }
+        let builtin = valueWord(start)
+        if builtin > 0 and builtin <= 6 and (next == end or valueWord(next) == 10) {
+            return 1
+        }
+        if next < end and treeKind(next) == 257 and settingChoice(start, "regex language") > 0 {
+            return 1
+        }
+        let alias = valuePath(scope, start, end)
+        if alias == 0 or load(alias + 3) == 0 or load(alias + 2) != 0 {
+            return 0
+        }
+        let limit = load(alias + 4)
+        return settingDomainPart(load(alias + 1), treeNext(load(alias + 3) + 1, limit), limit)
+    }
+}
+
+settingDomain: Integer -> Integer ! {Terminal, Storage} = {
+    record in Integer => {
+        if load(record + 3) == 0 {
+            return 0
+        }
+        let end = load(record + 4)
+        let start = treeNext(load(record + 3) + 1, end)
+        if load(record + 2) != 0 and treeKind(start) != 123 {
+            return 0
+        }
+        store(1985132, 64)
+        return settingDomainPart(load(record + 1), start, end)
+    }
+}
+
+// A child block in an instance denotes a function when the type
+// declares that exact field with annotation Event.
+settingEvent: Integer -> Integer ! {Terminal, Storage} = {
+    record in Integer => {
+        let parent = load(record + 1)
+        let instance = load(parent + 7)
+        if instance <= 0 {
+            return 0
+        }
+        let model = instanceModel(parent)
+        if model == 0 {
+            return 0
+        }
+        let field = valueLookup(model, load(record))
+        if field == 0 {
+            return 0
+        }
+        let ty = load(field + 2)
+        if ty <= 0 or settingWord(ty, "Event") == 0 {
+            return 0
+        }
+        let next = treeNext(treeTo(ty), load(field + 4))
+        if next == load(field + 4) or next == load(field + 3) {
+            return 1
+        }
+        return 0
+    }
+}
+
+settingDeclaration: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (row, record) in (Integer, Integer) => {
+        let name = load(record)
+        if load(record + 7) > 0 {
+            return settingName(row, name, 4)
+        }
+        let end = load(record + 4)
+        let sign = treeNext(treeTo(name), end)
+        var role = 1
+        if sign < end and (treeKind(sign) == 58 or treeKind(sign) == 61) {
+            // The declaration index leaves the annotation slot empty
+            // specifically for a function with an arrow in its signature.
+            if treeKind(sign) == 58 and load(record + 2) == 0 {
+                role = 2
+            } else {
+                if settingDomain(record) == 0 {
+                    role = 4
+                    if load(record + 1) != load(row + 3) {
+                        role = 5
+                    }
+                }
+            }
+            settingName(row, name, role)
+            if load(1985126) != 0 {
+                settingMembers(row, sign, end)
+            }
+            return 0
+        }
+        let prefix = settingPrevious(name, load(row + 4))
+        if treeWord(name) == 6 and prefix == 0 {
+            return 0
+        }
+        if settingEvent(record) == 1 {
+            role = 2
+        }
+        if prefix >= 1 and prefix <= 6 {
+            role = 6
+        }
+        if prefix == 12 or prefix == 13 {
+            role = 4
+        }
+        return settingName(row, name, role)
+    }
+}
+
+checkNames: Integer -> Integer ! {Terminal, Storage} = {
+    row in Integer => {
+        let recordEnd = load(row + 7)
+        var record = recordNext(load(row + 3), recordEnd)
+        while record != recordEnd {
+            if load(record) > 0 and load(record + 7) >= 0 {
+                settingDeclaration(row, record)
+            }
+            record = recordNext(record, recordEnd)
+        }
+        return 0
+    }
+}

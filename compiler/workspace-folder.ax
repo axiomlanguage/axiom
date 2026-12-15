@@ -1,0 +1,137 @@
+import { Terminal, Process, Files } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { checkFileName } from "./filename.ax"
+import { workRootArg } from "./project-reader.ax"
+import { treeDraft, treeEncodingAt, treeReadLimit, treeScanStack } from "./structure-lex.ax"
+import { workspaceIndex } from "./values-index.ax"
+import { pathEquals, workLimit } from "./workspace-paths.ax"
+import { checkSettings, readSettings } from "./workspace-settings.ax"
+import { workspaceRead } from "./workspace.ax"
+
+// The two conventional settings filenames are read only below ROOT.
+// Two private rows retain the snapshots for any later explicit import.
+// Names start 20 cells after each row. Both end before pattern scratch.
+isSettingsFile: Integer -> Integer ! {Terminal, Storage} = {
+    row in Integer => {
+        if load(row + 2) == 1 {
+            return 0
+        }
+        let p = load(row)
+        let n = load(row + 1)
+        if pathEquals(p, n, "axiom.axiom") == 1 or pathEquals(p, n, "axiom.ax") == 1 {
+            return 1
+        }
+        return 0
+    }
+}
+
+settingsSource: (Integer, Text, Integer) -> Integer ! {Terminal, Storage, Files, Process} = {
+    (first, name, snapshot) in (Integer, Text, Integer) => {
+        var row = 1985200
+        while row < load(1985100) {
+            if load(row + 2) == 0 and pathEquals(load(row), load(row + 1), name) == 1 {
+                if load(row + 6) == 1 {
+                    store(1985112, workspaceRead(row, first))
+                }
+                if load(row + 6) == 2 {
+                    return readSettings(row)
+                }
+                return 0
+            }
+            row = row + 8
+        }
+        let size = count(name)
+        if size > 16 {
+            return workLimit(0)
+        }
+        let label = snapshot + 20
+        var i = 0
+        while i < size {
+            store(label + i, byteAt(name, i))
+            i = i + 1
+        }
+        store(snapshot + 6, 5)
+        if workspaceInput(workRootArg(0), label, size) == 0 {
+            return 0
+        }
+        if first > 1939997 {
+            return workLimit(0)
+        }
+        row = snapshot
+        store(row, label)
+        store(row + 1, size)
+        store(row + 4, first)
+        store(1985102, row)
+        let end = treeReadLimit(first, 1939996)
+        let start = treeEncodingAt(first, end)
+        store(1985112, end + 3)
+        store(row + 5, end)
+        store(row + 6, 2)
+        if treeDraft(start, end) == 1 {
+            return 0
+        }
+        // Settings are data. An implicit settings file cannot load more
+        // files. Do not change the scopes of the ordinary document graph.
+        treeScanStack(start, end, 1975010)
+        store(2048507, 0 - 3)
+        store(1985112, workspaceIndex(row, start, end, end + 3))
+        store(2048507, 0 - 1)
+        let selected = readSettings(row)
+        // Only the implicit project read owns these temporary rows.
+        // A later explicit import indexes the saved bytes afresh.
+        // Workspace reports keep the rows to restore fileRule.
+        if load(1985116) != 0 {
+            store(2048500, load(row + 3))
+            store(row + 3, 0)
+            store(row + 7, 0)
+            store(1985133, 0)
+        }
+        return selected
+    }
+}
+
+folderSettings: Integer -> Integer ! {Terminal, Storage, Files, Process} = {
+    first in Integer => {
+        store(1985112, first)
+        if settingsSource(first, "axiom.axiom", 1993400) == 1 {
+            return store(1985111, 1)
+        }
+        if settingsSource(load(1985112), "axiom.ax", 1993450) == 1 {
+            return store(1985111, 2)
+        }
+        return 0
+    }
+}
+
+settingsSnapshot: Integer -> Integer ! {Terminal, Storage} = {
+    row in Integer => {
+        if isSettingsFile(row) == 0 {
+            return 0
+        }
+        if pathEquals(load(row), load(row + 1), "axiom.axiom") == 1 {
+            return 1993400
+        }
+        return 1993450
+    }
+}
+
+configuredRow: Integer -> Integer ! {Terminal, Storage} = {
+    row in Integer => {
+        if load(1985111) != 0 and load(row + 2) == 0 and isSettingsFile(row) == 0 {
+            checkFileName(row)
+            checkSettings(row)
+        }
+        return 0
+    }
+}
+
+reportSettings: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        if load(1985111) != 0 {
+            out("settings errors ")
+            decimal(load(1985115))
+            put(10)
+        }
+        return 0
+    }
+}

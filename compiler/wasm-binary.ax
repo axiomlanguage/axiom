@@ -1,0 +1,170 @@
+import { Terminal } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { sourceByte } from "./scan.ax"
+
+// Two little-endian integers in caller-owned scratch space. Their first
+// cell counts base 10^9 limbs. Neither number ever needs 150 limbs:
+// at most 800 significant digits, 324 leading places and guard bits.
+wScale: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (base, factor, addend) => {
+        var carry = addend
+        var i = 1
+        while i <= load(base) {
+            let value = load(base + i) * factor + carry
+            store(base + i, value % 1000000000)
+            carry = quotient(value, 1000000000)
+            i = i + 1
+        }
+        if carry > 0 {
+            if i > 150 { return stop(70) }
+            store(base + i, carry)
+            store(base, i)
+        }
+        return 0
+    }
+}
+
+wOrder: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (a, b) => {
+        if load(a) != load(b) { return load(a) - load(b) }
+        var i = load(a)
+        while i > 0 and load(a + i) == load(b + i) { i = i - 1 }
+        return load(a + i) - load(b + i)
+    }
+}
+
+// Precondition a >= b. A zero numerator retains one zero limb.
+wMinus: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (a, b) => {
+        var borrow = 0
+        var i = 1
+        while i <= load(a) {
+            var digit = load(a + i) - borrow
+            if i <= load(b) { digit = digit - load(b + i) }
+            borrow = 0
+            if digit < 0 {
+                digit = digit + 1000000000
+                borrow = 1
+            }
+            store(a + i, digit)
+            i = i + 1
+        }
+        if borrow != 0 { return stop(70) }
+        i = i - 1
+        while i > 1 and load(a + i) == 0 { i = i - 1 }
+        return store(a, i)
+    }
+}
+
+// Normalize A/B into [1,2) unless the smallest normal exponent was
+// reached. A gap of two limbs allows a whole 29-bit shift at once.
+wRoundBits: (Integer, Integer, Bool) -> Integer ! {Terminal, Storage} = {
+    (a, b, sticky) => {
+        var power = 0
+        while wOrder(a, b) >= 0 {
+            if load(a) > load(b) + 1 {
+                wScale(b, 536870912, 0)
+                power = power + 29
+            } else {
+                wScale(b, 2, 0)
+                power = power + 1
+            }
+        }
+        if power > 1024 { return 9218868437227405312 }
+        while power > -1022 and wOrder(a, b) < 0 {
+            if load(b) > load(a) + 1 and power >= -993 {
+                wScale(a, 536870912, 0)
+                power = power - 29
+            } else {
+                wScale(a, 2, 0)
+                power = power - 1
+            }
+        }
+        var bits = 0
+        for i in 1..53 {
+            bits = bits * 2
+            if wOrder(a, b) >= 0 {
+                bits = bits + 1
+                wMinus(a, b)
+            }
+            wScale(a, 2, 0)
+        }
+        let twice = wOrder(a, b)
+        if twice > 0 or (twice == 0 and (sticky or bits % 2 == 1)) { bits = bits + 1 }
+        // The leading one carries into the biased exponent. At -1022
+        // the same formula also covers subnormals and a rounded zero.
+        return (power + 1022) * 4503599627370496 + bits
+    }
+}
+
+// Every midpoint between adjacent binary64 values has fewer than 800
+// significant decimal digits. A nonzero tail beyond that can only
+// decide which side of an exact halfway prefix the token lies on.
+wLiteralBits: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (start, end) => {
+        // Wasm has retired the spelling table. Source emitters have not.
+        return literalBitsAt(start, end, 228200)
+    }
+}
+
+// Reserve two banks of 151 words, separated by a stride of 200.
+literalBitsAt: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (start, end, a) => {
+        let b = a + 200
+        store(a, 1)
+        store(a + 1, 0)
+        store(b, 1)
+        store(b + 1, 1)
+        var length = 0
+        var power = 0
+        var sticky = false
+        var point = false
+        var p = start
+        while p < end and sourceByte(p) != 101 and sourceByte(p) != 69 {
+            let c = sourceByte(p)
+            if c == 46 {
+                point = true
+            } else {
+                if point { power = power - 1 }
+                if c != 48 or length != 0 {
+                    if length < 800 {
+                        wScale(a, 10, c - 48)
+                        length = length + 1
+                    } else {
+                        power = power + 1
+                        if c != 48 { sticky = true }
+                    }
+                }
+            }
+            p = p + 1
+        }
+        if length == 0 { return 0 }
+        if p < end {
+            p = p + 1
+            let negative = sourceByte(p) == 45
+            if negative or sourceByte(p) == 43 { p = p + 1 }
+            var exponent = 0
+            while p < end and exponent < 2000000 {
+                exponent = exponent * 10 + (sourceByte(p) - 48)
+                p = p + 1
+            }
+            if negative { power = power - exponent } else { power = power + exponent }
+        }
+        if length + power < -323 { return 0 }
+        if length + power > 309 { return 9218868437227405312 }
+        var side = a
+        if power < 0 {
+            side = b
+            power = 0 - power
+        }
+        while power >= 9 {
+            wScale(side, 1000000000, 0)
+            power = power - 9
+        }
+        while power > 0 {
+            wScale(side, 10, 0)
+            power = power - 1
+        }
+        return wRoundBits(a, b, sticky)
+    }
+}

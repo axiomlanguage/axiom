@@ -1,0 +1,225 @@
+import { Terminal } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { wByte, wCall, wCode, wConst, wGet, wGuard, wLimit, wPair, wRead, wSet, wUnsigned } from "./wasm-bytes.ax"
+
+import { payloadBase, payloadLimit } from "./arena.ax"
+import { wCollection, wListCursor, wListLength, wListPublish } from "./wasm-pools.ax"
+import { wNumber } from "./wasm-number.ax"
+
+// Verified source locals occupy 0..31. Operand h is Wasm local 32+h.
+// Move only the inputs of a single operation to the Wasm operand stack.
+// This leaves every block boundary empty, including short circuit joins.
+wBinary: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (op, dest) in (Integer, Integer) => {
+        wPair(dest, dest + 1)
+        if op == 43 { return wCall(8) }
+        if op == 45 { return wCall(9) }
+        if op == 42 { return wCall(10) }
+        if op == 47 { return wCall(11) }
+        if op == 37 { return wCall(12) }
+        if op == 350 or op == 351 {
+            wPair(dest, dest + 1)
+            if op == 350 {
+                wByte(83)
+            } else {
+                wByte(85)
+            }
+            return wByte(27)
+        }
+        var compare = 0
+        if op == 256 { compare = 81 }
+        if op == 257 { compare = 82 }
+        if op == 60 { compare = 83 }
+        if op == 62 { compare = 85 }
+        if op == 258 { compare = 87 }
+        if op == 259 { compare = 89 }
+        if compare == 0 { return stop(70) }
+        wByte(compare)
+        return wByte(173)
+    }
+}
+
+// The private formatter must never address an application's cells.
+wCellAddress: Integer -> Integer ! {Terminal, Storage} = {
+    slot => {
+        wGet(slot)
+        if load(190006) == 0 { return wCall(14) }
+        wLimit(8192)
+        wGet(slot)
+        wConst(3)
+        wByte(134)
+        wConst((load(190005) - 1) * 65536)
+        return wByte(124)
+    }
+}
+
+wPrimitive: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (id, top) in (Integer, Integer) => {
+        if id == 4 {
+            wCellAddress(top - 2)
+            wByte(167)
+            wGet(top - 1)
+            wCode(55, 3)
+            wUnsigned(0)
+            wConst(0)
+            return wSet(top - 2)
+        }
+        if id == 7 {
+            wPair(top - 2, top - 1)
+            wCall(4)
+            return wSet(top - 2)
+        }
+        if id == 3 {
+            wCellAddress(top - 1)
+            wRead(41, 3, 0)
+            return wSet(top - 1)
+        }
+        wGet(top - 1)
+        if id == 1 {
+            wCall(0)
+        }
+        if id == 2 {
+            wConst(256)
+            wByte(90)
+            wGuard(0)
+            wGet(top - 1)
+            wCall(1)
+        }
+        if id == 5 {
+            wCall(2)
+            wByte(26)
+            return wByte(0)
+        }
+        if id == 6 {
+            wCall(3)
+        }
+        if id == 8 {
+            wCall(5)
+        }
+        return wSet(top - 1)
+    }
+}
+
+// The dispatch local is dead inside a basic block. Every back edge
+// writes a fresh label before branching to the dispatcher.
+wBlock: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (size, start) in (Integer, Integer) => {
+        wCode(35, 1)
+        wLimit(32768)
+        wListCursor(0)
+        wCode(34, 101)
+        wConst(size)
+        wByte(124)
+        wLimit(payloadLimit(0))
+        var field = 0
+        while field < size {
+            wGet(101)
+            wConst(3)
+            wByte(134)
+            wByte(167)
+            wGet(start + field)
+            wCode(55, 3)
+            wUnsigned(load(190007) + payloadBase(0) + 8 * field)
+            field = field + 1
+        }
+        wListPublish(101, size)
+        wCode(35, 1)
+        wSet(start)
+        wGet(start)
+        wConst(1)
+        wByte(124)
+        return wCode(36, 1)
+    }
+}
+
+wExpression: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (op, a, b, top) in (Integer, Integer, Integer, Integer) => {
+        if op == 1 {
+            wConst(a)
+            return wSet(top)
+        }
+        if op == 6 {
+            wGet(a)
+            return wSet(top)
+        }
+        if op == 7 {
+            wGet(top - 1)
+            return wSet(a)
+        }
+        if op == 8 {
+            wGet(top - 1)
+            return wSet(top)
+        }
+        if op == 9 { return 0 }
+        if op == 10 { return wByte(0) }
+        if op == 14 {
+            var i = top - b
+            while i < top {
+                wGet(i)
+                i = i + 1
+            }
+            wCall(load(200000 + a))
+            return wSet(top - b)
+        }
+        if op == 15 { return wPrimitive(a, top) }
+        if op == 16 or op == 17 {
+            wGet(top - 1)
+            wCall(17)
+            if op == 17 {
+                wByte(26)
+                wConst(10)
+                wCall(1)
+            }
+            return wSet(top - 1)
+        }
+        if op == 18 or op == 22 {
+            wPair(top - 2, top - 1)
+            if op == 18 {
+                wCall(16)
+            } else {
+                wCall(19)
+            }
+            return wSet(top - 2)
+        }
+        if op == 19 or op == 21 {
+            wGet(top - 1)
+            if op == 19 {
+                wCall(15)
+                wRead(53, 0, 0)
+            } else {
+                wCall(18)
+                wListLength(0)
+            }
+            return wSet(top - 1)
+        }
+        if op == 20 { return wBlock(a, top - a) }
+        if op >= 24 and op <= 28 { return wNumber(op, a, b, top) }
+        if op == 23 or (op >= 29 and op <= 34) or op == 36 or (op == 37 and load(66) == 1) {
+            return wCollection(op, a, top)
+        }
+        if op == 35 and (a == 45 or a == 349) {
+            wGet(top - 1)
+            wCall(13)
+            if a == 349 {
+                wPair(top - 1, top - 1)
+                wConst(0)
+                wByte(83)
+                wByte(27)
+            }
+            return wSet(top - 1)
+        }
+        if op == 2 or op == 35 or op == 37 {
+            // With no dynamic strings literal identity is byte equality.
+            wBinary(a, top - 2)
+            return wSet(top - 2)
+        }
+        if op == 38 {
+            wPair(top - 3, top - 2)
+            wGet(top - 1)
+            wConst(a)
+            wCall(20)
+            return wSet(top - 3)
+        }
+        return stop(70)
+    }
+}

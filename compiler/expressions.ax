@@ -1,0 +1,469 @@
+import { Terminal } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { choiceValue, finiteType, manyChoices, resolveMember, truthSet } from "./cases.ax"
+import { choiceAccepts, choiceRoot, choiceSubset } from "./choice-subsets.ax"
+import { allow, builtinOperation, domain, fits, numeric, signature, slotOf } from "./contracts.ax"
+import { enterSyntax, exitSyntax } from "./diagnostics.ax"
+import { branchFalse, combine, constantWord, copyTop, dropTop, fetchLocal, fresh, goToLabel, instruction, labelHere } from "./instructions.ax"
+import { countCall, precedence, skipRight } from "./expression-order.ax"
+import { opaqueType } from "./language-sets.ax"
+import { countList, readList } from "./lists.ax"
+import { matrixCall, matrixCell } from "./matrices.ax"
+import { floatBinary, mathCall, negativeWord } from "./numbers.ax"
+import { patternTest } from "./pattern-sets.ax"
+import { patternQuery, queryResult } from "./pattern-code.ax"
+import { textType } from "./pattern-types.ax"
+import { projectValue } from "./project-symbols.ax"
+import { recordLiteral, recordMember } from "./record-values.ax"
+import { recordType, recordValue } from "./records.ax"
+import { accept, advance, expect, fail, skipSpace, sourceByte, target, token } from "./scan.ax"
+import { appendRight, argumentValue, sequenceElement } from "./sequences.ax"
+import { setBranch } from "./set-code.ax"
+import { setFromType, setNumericType } from "./set-parse.ax"
+import { readConstant } from "./sets.ax"
+import { taggedOperand } from "./tagged.ax"
+import { registerText } from "./text.ax"
+import { unionType } from "./unions.ax"
+
+boolean: Integer -> Integer ! {Terminal, Storage} = {
+    ty in Integer => {
+        if truthSet(ty) == 0 {
+            return fail(6)
+        }
+        return ty
+    }
+}
+
+textCall: Integer -> Integer ! {Terminal, Storage} = {
+    id in Integer => {
+        fits(expression(1), 336)
+        if id == 329 {
+            expect(44)
+            numeric(expression(1))
+            instruction(18, 0, 0, -1)
+        } else {
+            allow(1)
+            instruction(id - 311, 0, 0, 0)
+        }
+        expect(41)
+        return 301
+    }
+}
+
+intrinsic: Integer -> Integer ! {Terminal, Storage} = {
+    id in Integer => {
+        if id >= 327 {
+            if id <= 329 {
+                return textCall(id)
+            }
+        }
+        if id == 330 {
+            numeric(expression(1))
+            expect(44)
+            numeric(expression(1))
+            expect(41)
+            combine(47)
+            return 301
+        }
+        if id == 323 {
+            allow(2)
+        } else {
+            if id == 324 {
+                allow(2)
+            } else {
+                allow(1)
+            }
+        }
+        let first = expression(1)
+        if id == 326 and first == 344 {
+            expect(41)
+            instruction(28, 0, 0, 0)
+            return 301
+        }
+        numeric(first)
+        var consumed = 1
+        if id == 324 {
+            expect(44)
+            numeric(expression(1))
+            consumed = 2
+        }
+        expect(41)
+        instruction(15, id - 320, 0, 1 - consumed)
+        return 301
+    }
+}
+
+callFunction: Integer -> Integer ! {Terminal, Storage} = {
+    id in Integer => {
+        expect(40)
+        if builtinOperation(id) == 1 { return intrinsic(id) }
+        if id == 357 or id == 364 {
+            allow(15)
+            numeric(expression(1))
+            expect(44)
+            numeric(expression(1))
+            expect(44)
+            numeric(expression(1))
+            expect(41)
+            var mode = 0
+            if id == 364 { mode = 1 }
+            instruction(38, mode, 0, -2)
+            return 301
+        }
+        if id == 342 {
+            allow(13)
+            numeric(expression(1))
+            expect(41)
+            instruction(15, 8, 0, 0)
+            return 301
+        }
+        if id == 339 {
+            allow(4)
+            numeric(expression(1))
+            expect(44)
+            numeric(expression(1))
+            expect(41)
+            instruction(15, 7, 0, -1)
+            return 301
+        }
+        if id == 340 {
+            allow(4)
+            numeric(expression(1))
+            expect(41)
+            dropTop(0)
+            constantWord(target(0))
+            return 301
+        }
+        let base = signature(id)
+        let arity = load(base)
+        if arity == 0 {
+            // The language gives + to numbers and lists. Text joining
+            // is a named operation. A local function can own this name.
+            if id == 360 or id == 361 {
+                return patternQuery(id - 360)
+            }
+            if id == 358 {
+                fits(expression(1), 336)
+                expect(44)
+                fits(expression(1), 336)
+                expect(41)
+                instruction(36, 0, 0, -1)
+                return 336
+            }
+            if id >= 345 and id <= 351 {
+                return mathCall(id)
+            }
+            if id >= 352 and id <= 354 {
+                return matrixCall(id)
+            }
+        }
+        if arity <= 0 {
+            return fail(12)
+        }
+        if load(31) != 0 {
+            return fail(19)
+        }
+        allow(load(base + 2))
+        if load(97) != 1 and load(base + 9) == 0 { return fail(31) }
+        var i = 0
+        while i < arity {
+            if i > 0 {
+                expect(44)
+            }
+            argumentValue(load(base + 3 + i))
+            i = i + 1
+        }
+        expect(41)
+        instruction(14, id, arity, 1 - arity)
+        return load(base + 1)
+    }
+}
+
+primary: Integer -> Integer ! {Terminal, Storage} = {
+    required in Integer => {
+        enterSyntax(0)
+        return exitSyntax(postfix(operand(required)))
+    }
+}
+
+postfix: Integer -> Integer ! {Terminal, Storage} = {
+    initial in Integer => {
+        var ty = initial
+        while token(0) == 46 or token(0) == 40 or token(0) == 91 {
+            if token(0) == 91 {
+                ty = matrixCell(ty)
+            } else {
+                if token(0) == 46 {
+                    if recordType(ty) == 0 {
+                        return fail(6)
+                    }
+                    ty = recordMember(ty)
+                } else {
+                    if ty < 10000 or ty >= 20000 {
+                        return fail(6)
+                    }
+                    advance(0)
+                    ty = sequenceElement(ty)
+                }
+            }
+        }
+        if ty >= 20000 and load(load(8) - 3) != 29 and load(load(8) - 3) != 34 {
+            instruction(34, 0, 0, 0)
+        }
+        return ty
+    }
+}
+
+operand: Integer -> Integer ! {Terminal, Storage} = {
+    required in Integer => {
+        let id = projectValue(0)
+        if accept(40) == 1 {
+            let nested = expectedExpression(required, 1)
+            expect(41)
+            return nested
+        }
+        if accept(45) == 1 {
+            return negativeWord(0)
+        }
+        if accept(318) == 1 {
+            boolean(primary(0))
+            constantWord(0)
+            combine(256)
+            return 313
+        }
+        if id == 267 { return taggedOperand(0) }
+        if id == 264 {
+            constantWord(registerText(0))
+            return 336
+        }
+        if id == 266 {
+            instruction(26, load(2), load(3), 1)
+            advance(0)
+            return 344
+        }
+        if id == 265 {
+            return fail(4)
+        }
+        if id == 263 {
+            constantWord(load(4))
+            advance(0)
+            return 301
+        }
+        if accept(314) == 1 {
+            constantWord(1)
+            return 313
+        }
+        if accept(315) == 1 {
+            constantWord(0)
+            return 313
+        }
+        if id < 301 {
+            return fail(13)
+        }
+        if slotOf(id) < 0 and finiteType(required) == 1 and sourceByte(skipSpace(load(3))) != 40 {
+            let member = resolveMember(required, id, id)
+            if member != 0 {
+                advance(0)
+                constantWord(load(signature(member) + 2))
+                return required
+            }
+        }
+        if slotOf(id) < 0 and choiceSubset(required) == 1 {
+            let base = signature(id)
+            if load(base) == -4 { return fail(6) }
+            if load(base) == -3 and finiteType(load(base + 1)) == 1 {
+                if choiceAccepts(required, choiceRoot(load(base + 1)), load(base + 2)) == 0 { return fail(6) }
+                advance(0)
+                constantWord(load(base + 2))
+                return required
+            }
+        }
+        if slotOf(id) < 0 and manyChoices(id) == 1 {
+            advance(0)
+            // A bare label on the left of equality has no effects.
+            // Evaluate the other operand once to learn its exact set.
+            // Unary and arithmetic operands cannot consume a comparison.
+            let op = token(0)
+            if required == -1 and (op == 256 or op == 257) {
+                advance(0)
+                choiceValue(id, choiceRoot(expression(4)))
+                combine(op)
+                return 313
+            }
+            return choiceValue(id, required)
+        }
+        if recordType(id) == 1 and slotOf(id) < 0 {
+            return recordLiteral(id)
+        }
+        advance(0)
+        let slot = slotOf(id)
+        if id == 337 and token(0) == 40 {
+            if slot < 0 or countCall(id, load(164 + slot)) { return countList(0) }
+        }
+        if slot < 0 {
+            if token(0) == 40 {
+                return callFunction(id)
+            }
+            return readConstant(id)
+        }
+        if load(164 + slot) < -10000 {
+            return recordValue(slot)
+        }
+        if load(164 + slot) < 0 {
+            return readList(slot)
+        }
+        if load(164 + slot) >= 10000 and load(164 + slot) < 20000 and accept(40) == 1 {
+            fetchLocal(slot)
+            return sequenceElement(load(164 + slot))
+        }
+        if token(0) == 40 {
+            return fail(6)
+        }
+        fetchLocal(slot)
+        return load(164 + slot)
+    }
+}
+
+logical: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (op, level) in (Integer, Integer) => {
+        let done = fresh(0)
+        copyTop(0)
+        if skipRight(op, true) {
+            constantWord(0)
+            combine(256)
+        }
+        branchFalse(done)
+        dropTop(0)
+        boolean(expression(level + 1))
+        labelHere(done)
+        return 313
+    }
+}
+
+// The right operand is a domain, never a second runtime value.
+membership: Integer -> Integer ! {Terminal, Storage} = {
+    given in Integer => {
+        let ty = domain(0)
+        if ty == 336 and textType(given) == 1 or ty == 313 and truthSet(given) == 1 {
+            dropTop(0)
+            constantWord(1)
+            return 313
+        }
+        let yes = fresh(0)
+        let no = fresh(0)
+        if textType(given) == 1 and textType(ty) == 1 {
+            patternTest(ty, yes, no)
+            return queryResult(yes, no)
+        }
+        if setNumericType(given) == 1 and setNumericType(ty) == 1 {
+            setBranch(setFromType(ty), yes, no)
+            return queryResult(yes, no)
+        }
+        if truthSet(given) == 1 and truthSet(ty) == 1 {
+            constantWord(ty - 8192)
+            combine(256)
+            return 313
+        }
+        if finiteType(given) == 1 and finiteType(ty) == 1 {
+            let owner = choiceRoot(given)
+            if choiceRoot(ty) != owner { return fail(6) }
+            for i in 0..load(signature(owner) + 1) - 1 {
+                if choiceAccepts(ty, owner, i) == 1 {
+                    copyTop(0)
+                    constantWord(i)
+                    combine(257)
+                    branchFalse(yes)
+                }
+            }
+            goToLabel(no)
+            return queryResult(yes, no)
+        }
+        return fail(6)
+    }
+}
+
+operation: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (left, op, level) in (Integer, Integer, Integer) => {
+        if level <= 2 {
+            boolean(left)
+            return logical(op, level)
+        }
+        if op == 43 and left >= 10000 and left < 20000 {
+            appendRight(left)
+            return left
+        }
+        var expected = 0
+        if (op == 256 or op == 257) and finiteType(left) == 1 { expected = choiceRoot(left) }
+        let right = expectedExpression(expected, level + 1)
+        if expected != 0 and choiceRoot(right) == expected {
+            combine(op)
+            return 313
+        }
+        if opaqueType(left) == 1 and opaqueType(right) == 1 {
+            if op != 256 and op != 257 { return fail(6) }
+            combine(op)
+            return 313
+        }
+        if textType(left) == 1 and textType(right) == 1 {
+            if op == 256 or op == 257 {
+                instruction(37, op, 0, -1)
+                return 313
+            }
+            return fail(6)
+        }
+        if recordType(left) == 1 or recordType(right) == 1 or unionType(left) == 1 or unionType(right) == 1 {
+            return fail(6)
+        }
+        if left >= 10000 or right >= 10000 {
+            return fail(6)
+        }
+        if left == 344 or right == 344 or op == 47 {
+            return floatBinary(left, right, op)
+        }
+        if left != right and (truthSet(left) == 0 or truthSet(right) == 0) {
+            numeric(left)
+            numeric(right)
+        }
+        if op != 256 {
+            if op != 257 {
+                numeric(left)
+            }
+        }
+        combine(op)
+        if level == 3 {
+            return 313
+        }
+        return 301
+    }
+}
+
+expression: Integer -> Integer ! {Terminal, Storage} = {
+    minimum in Integer => {
+        return expectedExpression(0, minimum)
+    }
+}
+
+expectedExpression: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (required, minimum) in (Integer, Integer) => {
+        if minimum <= 3 and required == 0 {
+            return expressionTail(primary(0 - 1), minimum)
+        }
+        return expressionTail(primary(required), minimum)
+    }
+}
+
+expressionTail: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (initial, minimum) in (Integer, Integer) => {
+        var ty = initial
+        while precedence(token(0)) >= minimum or (minimum <= 3 and token(0) == 303) {
+            let op = token(0)
+            advance(0)
+            if op == 303 {
+                ty = membership(ty)
+            } else {
+                ty = operation(ty, op, precedence(op))
+            }
+        }
+        return ty
+    }
+}

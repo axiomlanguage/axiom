@@ -1,0 +1,232 @@
+// The checker consumes the same pure action grammar as the page writer.
+// Only the second pass owns data storage. Each RHS builds a tree, never
+// reads the result of an earlier write, and has no access to host calls.
+import { Terminal } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { dataAppend, dataByte, dataSpan, partLiteral } from "./component-data.ax"
+import { enterSyntax, exitSyntax } from "./diagnostics.ax"
+import { precedence } from "./expression-order.ax"
+import { eventType } from "./field-types.ax"
+import { stateKind, stateSlot } from "./file-state.ax"
+import { viewAtom, viewUnary, viewBinary } from "./native-actions.ax"
+import { recordSpace } from "./named-records.ax"
+import { pageNumber, pageRaw, pageString } from "./page-json.ax"
+import { partNode, partProperty, partSeparator } from "./parts.ax"
+import { recordFieldName, recordFieldSet } from "./records.ax"
+import { partField } from "./render-fields.ax"
+import { renderSpan } from "./render-text.ax"
+import { accept, advance, expect, fail, token } from "./scan.ax"
+
+pageAtom: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (expected, writing) in (Integer, Integer) => {
+        let raw = token(0)
+        let base = stateSlot(raw)
+        var span = renderSpan(0)
+        var ty = expected
+        if base != 0 {
+            ty = load(base + 1)
+            if stateKind(ty) == 0 { return fail(36) }
+            advance(0)
+        } else {
+            if raw == 314 or raw == 315 {
+                ty = 313
+                advance(0)
+            } else {
+                if raw == 266 or (raw == 263 and expected != 301) { ty = 344 }
+                if raw == 264 or raw == 270 { ty = 336 }
+                if ty != 301 and ty != 344 and ty != 336 and stateKind(ty) != 2 { return fail(36) }
+                span = partLiteral(ty, writing)
+            }
+        }
+        if writing != 0 {
+            if load(2048524) == 2 { return viewAtom(base, ty, span) }
+            let mark = load(208)
+            if base != 0 {
+                pageRaw("[\"v\",")
+                pageString(span)
+            } else {
+                if ty == 301 or ty == 344 {
+                    pageRaw("[\"n\",")
+                    pageNumber(span)
+                } else {
+                    if ty == 313 {
+                        pageRaw("[\"b\",")
+                        dataAppend(span)
+                    } else {
+                        if ty == 336 {
+                            pageRaw("[\"t\",")
+                        } else {
+                            pageRaw("[\"w\",")
+                        }
+                        pageString(span)
+                    }
+                }
+            }
+            dataByte(93)
+            store(2048529, dataSpan(mark))
+        }
+        return ty
+    }
+}
+
+pageOperand: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (expected, minimum, writing) in (Integer, Integer, Integer) => {
+        if accept(40) == 1 {
+            let nested = pageExpression(expected, 1, writing)
+            expect(41)
+            return nested
+        }
+        let op = token(0)
+        if op != 318 and op != 45 and op != 43 { return pageAtom(expected, writing) }
+        advance(0)
+        var operand = 344
+        if expected == 301 { operand = 301 }
+        var power = 6
+        if op == 318 {
+            if minimum > 3 { return fail(36) }
+            operand = 313
+            power = 3
+        }
+        if pageExpression(operand, power, writing) != operand { return fail(36) }
+        if writing != 0 and op != 43 {
+            if load(2048524) == 2 {
+                viewUnary(op)
+                return operand
+            }
+            let mark = load(208)
+            if op == 318 {
+                pageRaw("[\"not\",")
+            } else {
+                pageRaw("[\"neg\",")
+            }
+            dataAppend(load(2048529))
+            dataByte(93)
+            store(2048529, dataSpan(mark))
+        }
+        return operand
+    }
+}
+
+pageOperation: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (op, ty) in (Integer, Integer) => {
+        if op == 256 or op == 257 { return 313 }
+        if ty == 313 and (op == 316 or op == 317) { return 313 }
+        if ty == 336 and op == 43 { return 336 }
+        if ty == 301 {
+            if precedence(op) == 3 { return 313 }
+            if op == 43 or op == 45 or op == 42 { return 301 }
+        }
+        if ty == 344 {
+            if precedence(op) == 3 { return 313 }
+            if precedence(op) >= 4 and op != 37 { return 344 }
+        }
+        return fail(36)
+    }
+}
+
+pageExpression: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (expected, minimum, writing) in (Integer, Integer, Integer) => {
+        enterSyntax(0)
+        var left = pageOperand(expected, minimum, writing)
+        var compared = 0
+        while precedence(token(0)) >= minimum {
+            let op = token(0)
+            let power = precedence(op)
+            if power == 3 {
+                if compared == 1 { return fail(36) }
+                compared = 1
+            }
+            let operator = renderSpan(0)
+            let prior = load(2048529)
+            advance(0)
+            if pageExpression(left, power + 1, writing) != left { return fail(36) }
+            left = pageOperation(op, left)
+            if writing != 0 and load(2048524) == 2 {
+                viewBinary(prior, op, operator)
+            }
+            if writing != 0 and load(2048524) != 2 {
+                let mark = load(208)
+                dataByte(91)
+                pageString(operator)
+                dataByte(44)
+                dataAppend(prior)
+                dataByte(44)
+                dataAppend(load(2048529))
+                dataByte(93)
+                store(2048529, dataSpan(mark))
+            }
+        }
+        return exitSyntax(left)
+    }
+}
+
+pageLines: Integer -> Integer ! {Terminal, Storage} = {
+    head in Integer => {
+        let mark = load(208)
+        dataByte(91)
+        var lineRow = head
+        while lineRow != 0 {
+            if lineRow != head {
+                dataByte(44)
+            }
+            dataByte(91)
+            pageString(load(lineRow))
+            dataByte(44)
+            dataAppend(load(lineRow + 1))
+            dataByte(93)
+            lineRow = load(lineRow + 3)
+        }
+        dataByte(93)
+        return dataSpan(mark)
+    }
+}
+
+pageAction: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (ty, first, row) in (Integer, Integer, Integer) => {
+        let name = renderSpan(0)
+        let key = recordFieldName(0)
+        if eventType(partProperty(ty, key, first)) == 0 { return fail(36) }
+        expect(123)
+        let before = load(348304)
+        var head = 0
+        var tail = 0
+        while token(0) != 125 {
+            let base = stateSlot(token(0))
+            if base == 0 or stateKind(load(base + 1)) == 0 { return fail(36) }
+            var p = before
+            while p < load(348304) {
+                if load(p) == base { return fail(8) }
+                p = p + 1
+            }
+            store(recordSpace(1), base)
+            advance(0)
+            expect(61)
+            let expected = load(base + 1)
+            if pageExpression(expected, 1, row) != expected { return fail(36) }
+            if row != 0 {
+                tail = partNode(tail)
+                if head == 0 { head = tail }
+                store(tail, load(base + 8))
+                store(tail + 1, load(2048529))
+            }
+            partSeparator(0)
+        }
+        if before == load(348304) { return fail(36) }
+        store(348304, before)
+        if row != 0 {
+            store(row, key)
+            store(row + 1, name)
+            store(row + 2, head)
+            store(row + 4, 0 - 1)
+        }
+        return advance(0)
+    }
+}
+
+pageHandler: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (ty, raw) in (Integer, Integer) => {
+        let field = partField(ty, raw)
+        if field == 0 { return 0 }
+        return eventType(recordFieldSet(field))
+    }
+}

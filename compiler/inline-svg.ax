@@ -1,0 +1,189 @@
+import { Terminal } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { viewText } from "./native-view.ax"
+import { signature } from "./contracts.ax"
+import { pictureRow } from "./declaration-map.ax"
+import { renderAtom, renderByte } from "./render-text.ax"
+import { fail } from "./scan.ax"
+import { svgEmit } from "./svg-emit.ax"
+import { svgError } from "./svg-shapes.ax"
+
+// The standalone SVG command writes directly. Only explicit project
+// rendering collects a bounded image. It resides above all mapped rows,
+// seven bytes per word, before a directory of 62 checked intervals.
+// The byte 1 marks a use of the local ID namespace. Validated paths,
+// decimal coordinates and fill strings cannot contain that byte.
+pictureScale: Integer -> Integer ! {} = {
+    pos in Integer => {
+        var scale = 1
+        var n = pos % 7
+        while n > 0 {
+            scale = scale * 256
+            n = n - 1
+        }
+        return scale
+    }
+}
+
+svgByte: Integer -> Integer ! {Terminal, Storage} = {
+    c in Integer => {
+        if load(2048563) == 0 { return put(c) }
+        let pos = load(2048561)
+        let atCell = load(2048560) + quotient(pos, 7)
+        if pos < 0 or atCell < 2048576 or atCell >= 2097088 or c < 1 or c > 127 {
+            return svgError("Inline SVG buffer full or invalid byte")
+        }
+        var word = 0
+        if pos % 7 != 0 { word = load(atCell) }
+        store(atCell, word + pictureScale(pos) * c)
+        return store(2048561, pos + 1)
+    }
+}
+
+svgText: Text -> Integer ! {Terminal, Storage} = {
+    text in Text => {
+        if load(2048563) == 0 { return out(text) }
+        var p = 0
+        while p < count(text) {
+            svgByte(byteAt(text, p))
+            p = p + 1
+        }
+        return 0
+    }
+}
+
+svgLine: Text -> Integer ! {Terminal, Storage} = {
+    text in Text => {
+        svgText(text)
+        return svgByte(10)
+    }
+}
+
+svgDigitsOut: Integer -> Integer ! {Terminal, Storage} = {
+    n in Integer => {
+        if n >= 10 {
+            svgDigitsOut(quotient(n, 10))
+        }
+        return svgByte(48 + n % 10)
+    }
+}
+
+svgId: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (kind, id) in (Integer, Integer) => {
+        if load(2048563) == 1 {
+            svgByte(1)
+        }
+        svgByte(kind)
+        return svgDigitsOut(id)
+    }
+}
+
+savePicture: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (row, kind, writing) in (Integer, Integer, Integer) => {
+        let i = load(2048562)
+        if i < 0 or i >= 62 { return svgError("More than 62 icons in one project") }
+        let start = load(2048561)
+        if writing == 1 and kind == 1 {
+            store(2048563, 1)
+            svgEmit(load(2048559))
+            store(2048563, 0)
+        }
+        let span = (row - 2048576) * 1000000000000 + start * 1000000 + load(2048561)
+        store(2097088 + i, span)
+        return store(2048562, i + 1)
+    }
+}
+
+picturePrefix: Integer -> Integer ! {Terminal, Storage} = {
+    serial in Integer => {
+        if serial > 9 {
+            picturePrefix(quotient(serial, 10))
+        }
+        return renderByte(48 + serial % 10)
+    }
+}
+
+// A live template and the initial document are separate renderings.
+// No materialized image changes when the occurrence table is reset.
+resetPictures: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        var i = 0
+        while i < load(2048562) {
+            store(signature(load(pictureRow(i) + 6)) + 9, 0)
+            i = i + 1
+        }
+        return 0
+    }
+}
+
+// Use the declared spelling on its first appearance. Distinct symbols
+// with that spelling share a counter so imports and repeated instances
+// never leave duplicate XML IDs. The source scanner excludes dashes.
+pictureOccurrence: Integer -> Integer ! {Terminal, Storage} = {
+    row in Integer => {
+        let key = load(signature(load(row + 6)) + 3)
+        var i = 0
+        while i < load(2048562) {
+            let other = pictureRow(i)
+            let cell = signature(load(other + 6))
+            if load(cell + 3) == key {
+                store(cell + 9, load(cell + 9) + 1)
+                return load(cell + 9)
+            }
+            i = i + 1
+        }
+        return fail(36)
+    }
+}
+
+// Fields keep the name span of the actual declaration. The same spelling
+// in a different file has another span even when exported under an alias.
+renderPicture: Integer -> Integer ! {Terminal, Storage} = {
+    value in Integer => {
+        var i = 0
+        while i < load(2048562) {
+            let row = pictureRow(i)
+            if load(row + 3) * 2000000 + load(row + 4) == value {
+                if load(row + 6) <= 344 or load(row + 7) != load(200) { return fail(36) }
+                if load(row) == 2 { return 0 }
+                let span = load(2097088 + i)
+                var p = quotient(span, 1000000) % 1000000
+                let last = span % 1000000
+                if p >= last or last > load(2048561) { return fail(36) }
+                let serial = pictureOccurrence(row)
+                let swift = load(2048524) == 2
+                if swift { viewText("AxiomIcon(encoded: \"") }
+                while p < last {
+                    let cell = load(2048560) + quotient(p, 7)
+                    if cell < 2048576 or cell >= 2097088 { return fail(36) }
+                    let c = quotient(load(cell), pictureScale(p)) % 256
+                    if c == 1 {
+                        renderAtom(value, 1)
+                        renderByte(45)
+                        if serial > 1 {
+                            picturePrefix(serial)
+                            renderByte(45)
+                        }
+                    } else {
+                        if p + 1 != last or c != 10 {
+                            // Keep SVG data inside the Swift string literal.
+                            if swift and not ((c >= 48 and c <= 57) or (c >= 65 and c <= 90) or (c >= 97 and c <= 122)) {
+                                let digits = "0123456789ABCDEF"
+                                renderByte(37)
+                                renderByte(byteAt(digits, quotient(c, 16)))
+                                renderByte(byteAt(digits, c % 16))
+                            } else {
+                                renderByte(c)
+                            }
+                        }
+                    }
+                    p = p + 1
+                }
+                if swift { viewText("\").frame(width: 16, height: 16).accessibilityHidden(true)") }
+                return 0
+            }
+            i = i + 1
+        }
+        return fail(36)
+    }
+}

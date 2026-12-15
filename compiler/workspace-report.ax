@@ -1,0 +1,332 @@
+import { Terminal } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { deltaByte, deltaWrite } from "./delta-display.ax"
+import { deltaUnits, deltaWeight } from "./delta-index.ax"
+import { sourceCode, sourceMessage } from "./source-scanner.ax"
+import { treeByte, treeTo } from "./structure-lex.ax"
+import { treeName, treeNext } from "./structure.ax"
+import { workLocation } from "./workspace.ax"
+import { isSettingsFile } from "./workspace-folder.ax"
+import { workLimit } from "./workspace-paths.ax"
+
+// The workspace borrows cells 2048516..2048522 for the output mode,
+// finding count, cached row, last block, JSON escaping and position
+// before notation conversion and the selected report format.
+workJson: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        if load(2048516) == -708512 { return 1 }
+        return 0
+    }
+}
+
+reportBegin: Integer -> Integer ! {Terminal, Storage} = {
+    mode in Integer => {
+        store(2048516, 0 - 708512)
+        store(2048517, 0)
+        store(2048518, 0)
+        store(2048520, 1)
+        store(2048521, 0)
+        store(2048522, mode)
+        store(2048523, 0)
+        if mode == 35 or mode == 37 { return out("{\"version\":1,\"items\":[") }
+        return out("{\"version\":1,\"findings\":[")
+    }
+}
+
+reportPath: Integer -> Integer ! {Terminal, Storage} = {
+    row in Integer => {
+        if load(row + 2) == 1 {
+            out("axiom:")
+        }
+        let p = load(row)
+        return deltaWrite(p, p + load(row + 1))
+    }
+}
+
+// Only a closed report can be consumed. Interrupted scans retain
+// earlier findings and identify their input separately from the span.
+// The offending bytes need not be well-formed UTF-8.
+reportFailure: (Integer, Integer, Text, Text, Integer) -> Integer ! {Terminal, Storage} = {
+    (row, pos, code, message, status) in (Integer, Integer, Text, Text, Integer) => {
+        out("],\"complete\":false,\"errors\":[{\"code\":\"")
+        out(code)
+        out("\",\"message\":\"")
+        findingText(message)
+        put(34)
+        if row >= 1985200 and row <= 1993450 {
+            out(",\"path\":\"")
+            reportPath(row)
+            put(34)
+            if pos > 0 and load(row + 4) > 0 and pos >= load(row + 4) {
+                out(",\"byte\":")
+                decimal(reportByte(row, pos))
+                reportSource(row)
+            }
+        }
+        line("}]}")
+        return stop(status)
+    }
+}
+
+// A replacement sign carries its input width. Ordinary bytes keep
+// their usual UTF-8 weights. A row cannot reach two million units,
+// so adding packed widths never carries into the byte count.
+reportMapped: Integer -> Bool ! {Terminal, Storage} = {
+    row in Integer => {
+        if load(1985111) == 0 or load(1985121) > 1 or load(2048521) == row { return false }
+        if load(1985123) != 2 and load(1985160) == 0 { return false }
+        return load(row + 2) == 0 and isSettingsFile(row) == 0
+    }
+}
+
+reportWidths: (Integer, Integer, Bool) -> Integer ! {Terminal, Storage} = {
+    (first, end, mapped) in (Integer, Integer, Bool) => {
+        if not mapped { return (end - first) * 2000000 + deltaUnits(first, end) }
+        var n = 0
+        var p = first
+        while p < end {
+            let tag = quotient(load(p), 512000000000)
+            if tag == 0 {
+                n = n + 2000000 + deltaWeight(treeByte(p))
+            } else {
+                if tag <= 4194304 {
+                    n = n + quotient(tag - 1, 2048) * 2000000 + (tag - 1) % 2048
+                } else {
+                    n = n + load(tag - 4194305)
+                }
+            }
+            p = p + 1
+        }
+        return n
+    }
+}
+
+// A checkpoint sums the bytes preceding its block. The weight of each
+// byte is independent of its neighbours, even at an interior cut in a
+// four-byte sequence. Only validated source boundaries become spans.
+// The 474 checkpoints fit immediately after the workspace name table.
+reportMeasure: (Integer, Integer, Bool) -> Integer ! {Terminal, Storage} = {
+    (row, pos, mapped) in (Integer, Integer, Bool) => {
+        let first = load(row + 4)
+        if first < 1 or pos < first or pos > load(row + 5) or pos > 1939997 { return workLimit(0) }
+        let block = quotient(pos - first, 4096)
+        if load(2048518) != row {
+            store(2048518, row)
+            store(2048519, 0)
+            store(2096604, 0)
+        }
+        var cursor = load(2048519)
+        while cursor < block {
+            let start = first + cursor * 4096
+            let total = load(2096604 + cursor) + reportWidths(start, start + 4096, mapped)
+            cursor = cursor + 1
+            store(2096604 + cursor, total)
+        }
+        store(2048519, cursor)
+        return load(2096604 + block) + reportWidths(first + block * 4096, pos, mapped)
+    }
+}
+
+reportUnits: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (row, pos) in (Integer, Integer) => {
+        return reportMeasure(row, pos, reportMapped(row)) % 2000000
+    }
+}
+
+reportByte: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (row, pos) in (Integer, Integer) => {
+        if pos <= load(row + 5) and reportMapped(row) {
+            return quotient(reportMeasure(row, pos, true), 2000000)
+        }
+        return pos - load(row + 4)
+    }
+}
+
+reportConverted: Integer -> Integer ! {Terminal, Storage} = {
+    row in Integer => {
+        if load(1985111) == 0 or load(row + 2) != 0 or isSettingsFile(row) == 1 { return 0 }
+        if load(2048521) == row { return 0 }
+        if load(1985121) > 1 { return 1 }
+        return 0
+    }
+}
+
+// A syntax boundary can include a comment or horizontal whitespace.
+// A value or reference span ends immediately after its final token.
+findingLast: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (start, end) in (Integer, Integer) => {
+        var p = treeNext(start, end)
+        var result = start
+        while p < end {
+            result = treeTo(p)
+            if result <= p or result > end { return workLimit(0) }
+            p = treeNext(result, end)
+        }
+        return result
+    }
+}
+
+findingText: Text -> Integer ! {Terminal, Storage} = {
+    text in Text => {
+        if workJson(0) == 0 { return out(text) }
+        var i = 0
+        while i < count(text) {
+            deltaByte(byteAt(text, i))
+            i = i + 1
+        }
+        return 0
+    }
+}
+
+findingToken: Integer -> Integer ! {Terminal, Storage} = {
+    start in Integer => {
+        if workJson(0) == 0 { return treeName(start) }
+        return deltaWrite(start, treeTo(start))
+    }
+}
+
+reportSource: Integer -> Integer ! {Terminal, Storage} = {
+    row in Integer => {
+        if reportConverted(row) == 1 { return out(",\"source\":\"converted\"") }
+        return out(",\"source\":\"original\"")
+    }
+}
+
+reportItem: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        if load(2048517) != 0 {
+            put(44)
+        }
+        return store(2048517, load(2048517) + 1)
+    }
+}
+
+// Leave the object open for its diagnostic or navigation fields.
+reportSpan: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (row, first, after) in (Integer, Integer, Integer) => {
+        if first > after { return workLimit(0) }
+        let start = reportUnits(row, first)
+        let end = reportUnits(row, after)
+        out("{\"path\":\"")
+        reportPath(row)
+        out("\",\"start\":")
+        decimal(start)
+        out(",\"end\":")
+        decimal(end)
+        return reportSource(row)
+    }
+}
+
+findingStart: (Integer, Integer, Integer, Text, Integer) -> Integer ! {Terminal, Storage} = {
+    (row, first, after, code, bad) in (Integer, Integer, Integer, Text, Integer) => {
+        if workJson(0) == 0 {
+            workLocation(row, first)
+            out(code)
+            return put(32)
+        }
+        reportItem(0)
+        reportSpan(row, first, after)
+        out(",\"code\":\"")
+        findingText(code)
+        out("\",\"severity\":\"")
+        if bad == 1 {
+            out("error")
+        } else {
+            if bad == 2 {
+                out("warning")
+            } else {
+                out("information")
+            }
+        }
+        return out("\",\"message\":\"")
+    }
+}
+
+findingEnd: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        if workJson(0) == 1 { return out("\"}") }
+        return put(10)
+    }
+}
+
+findingLine: (Integer, Integer, Integer, Text, Text, Integer) -> Integer ! {Terminal, Storage} = {
+    (row, first, after, code, text, bad) in (Integer, Integer, Integer, Text, Text, Integer) => {
+        if workJson(0) == 0 and count(text) == 0 {
+            workLocation(row, first)
+            return line(code)
+        }
+        findingStart(row, first, after, code, bad)
+        findingText(text)
+        return findingEnd(0)
+    }
+}
+
+reportLexical: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (first, after, problem) in (Integer, Integer, Integer) => {
+        var error = 0
+        if problem == 6 { error = 1 }
+        findingStart(load(1985102), first, after, sourceCode(problem), error)
+        findingText(sourceMessage(problem))
+        if problem == 6 or problem == 7 {
+            deltaByte(treeByte(first))
+        }
+        findingEnd(0)
+        if error == 1 { return store(1985105, load(1985105) + 1) }
+        return store(1985103, load(1985103) + 1)
+    }
+}
+
+reportFinish: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (read, opaque, missing, noEntry) in (Integer, Integer, Integer, Integer) => {
+        out("],\"errors\":[")
+        var row = 1985200
+        var n = 0
+        while row < load(1985108) {
+            if load(row + 6) == 5 {
+                if n != 0 {
+                    put(44)
+                }
+                n = n + 1
+                out("{\"code\":\"cannot-read-entry\",\"path\":\"")
+                reportPath(row)
+                out("\",\"message\":\"Cannot read workspace entry\"}")
+            }
+            row = row + 8
+        }
+        if load(1985109) != 0 {
+            if n > 0 {
+                put(44)
+            }
+            out("{\"code\":\"outside-root\",\"message\":\"Import leaves the supplied root\"}")
+        }
+        if noEntry == 1 or load(1985109) != 0 {
+            out("],\"complete\":false")
+        } else {
+            out("],\"complete\":true")
+        }
+        if load(2048522) == 41 {
+            if load(2048523) != 0 or load(1985111) != 0 {
+                out(",\"requiresAnalysis\":true")
+            } else {
+                out(",\"requiresAnalysis\":false")
+            }
+        }
+        out(",\"summary\":{\"indexed\":")
+        decimal(read)
+        out(",\"opaque\":")
+        decimal(opaque)
+        out(",\"missing\":")
+        decimal(missing)
+        out(",\"bindings\":")
+        decimal(load(1985106))
+        out(",\"checked\":")
+        decimal(load(1985104))
+        out(",\"open\":")
+        decimal(load(1985103))
+        out(",\"invalid\":")
+        decimal(load(1985105))
+        out(",\"settingsErrors\":")
+        decimal(load(1985115))
+        return line("}}")
+    }
+}

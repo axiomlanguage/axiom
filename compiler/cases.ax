@@ -1,0 +1,465 @@
+import { Terminal } from "axiom:effects"
+import { unionFieldSpan } from "./field-types.ax"
+import { bitFor, includeRow } from "./body-reader.ax"
+import { Storage } from "./host.ax"
+import { choiceAccepts, choiceMask, choiceRestriction, choiceRoot, choiceSubset, importedChoice } from "./choice-subsets.ax"
+import { builtinOperation, domain, functionName, reserve, signature, slotOf } from "./contracts.ax"
+import { diagnosticLocation, enterSyntax, exitSyntax } from "./diagnostics.ax"
+import { expression } from "./expressions.ax"
+import { inlineFamily, labelIndex } from "./inline-unions.ax"
+import { branchFalse, combine, constantWord, fetchLocal, fresh, goToLabel, labelHere, rejectValue, setLocal } from "./instructions.ax"
+import { projectDeclare, projectFind, projectKey, projectProbe, projectReference, projectValue } from "./project-symbols.ax"
+import { accept, advance, expect, fail, skipSpace, sourceByte, token } from "./scan.ax"
+import { scopeFind, writeSpelling } from "./scopes.ax"
+import { finiteSet } from "./sets.ax"
+import { block, returnValue, statement } from "./lowering.ax"
+import { privateLabel, unionCases, unionType } from "./unions.ax"
+
+// The spelling table points to the first member with this name.
+// Member word 4 links labels of one set. Word 5 independently links
+// equal spellings across named finite sets in one declaration scope.
+// Neither link is part of a program value. It holds only the ordinal.
+finiteType: Integer -> Integer ! {Terminal, Storage} = {
+    ty in Integer => {
+        if ty > 344 and ty < 8192 and load(signature(ty)) == -1 { return 1 }
+        return 0
+    }
+}
+
+// Only the current block or file can extend its own binding. A name
+// in an outer block can be shadowed. An import cannot be redeclared.
+choiceBinding: Integer -> Integer ! {Terminal, Storage} = {
+    raw in Integer => {
+        if raw < 301 or raw >= 8192 { return 0 }
+        if load(98) != 0 { return scopeFind(load(98), raw) }
+        if load(90) == 0 { return raw }
+        let local = projectFind(projectKey(load(90), raw))
+        if local >= 8192 { return 0 }
+        return local
+    }
+}
+
+declareChoice: Integer -> Integer ! {Terminal, Storage} = {
+    ty in Integer => {
+        // A label with a built-in spelling gets a private member ID.
+        // Qualified members already receive distinct IDs in scopeDeclare.
+        let raw = token(0)
+        if builtinOperation(raw) == 1 and load(98) == 0 {
+            if contextualMember(ty, raw) != 0 { return fail(8) }
+            let member = load(5) + 1
+            if member >= 8192 { return fail(2) }
+            store(5, member)
+            store(1, member)
+            return member
+        }
+        var id = choiceBinding(token(0))
+        if id == 0 or load(signature(id)) != -4 { return projectDeclare(1) }
+        if finiteType(ty) == 0 or load(signature(ty) + 4) != 0 { return fail(8) }
+        while id != 0 {
+            let base = signature(id)
+            let owner = load(base + 1)
+            if load(base) != -4 or owner == ty or load(base + 11) != load(65) { return fail(8) }
+            if finiteType(owner) == 0 or load(signature(owner) + 4) != 0 { return fail(8) }
+            let next = load(base + 5)
+            if next == 0 {
+                let member = load(5) + 1
+                if member >= 8192 { return fail(2) }
+                store(5, member)
+                store(base + 5, member)
+                store(1, member)
+                return member
+            }
+            if next <= id or next > load(5) { return fail(8) }
+            id = next
+        }
+        return fail(8)
+    }
+}
+
+manyChoices: Integer -> Integer ! {Terminal, Storage} = {
+    id in Integer => {
+        if id < 301 or id >= 8192 { return 0 }
+        let base = signature(id)
+        if load(base) == -4 and load(base + 5) != 0 { return 1 }
+        return 0
+    }
+}
+
+// No first-match fallback. Each owner occurs at most once in a chain.
+choiceMember: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (head, ty) in (Integer, Integer) => {
+        var id = head
+        while id != 0 {
+            if id < 301 or id > load(5) { return fail(6) }
+            let base = signature(id)
+            if load(base) != -4 { return 0 }
+            if load(base + 1) == ty { return id }
+            if choiceSubset(ty) == 1 and choiceAccepts(ty, load(base + 1), load(base + 2)) == 1 { return id }
+            let next = load(base + 5)
+            if next != 0 and next <= id { return fail(6) }
+            id = next
+        }
+        return 0
+    }
+}
+
+// A type imported on its own carries its complete set of labels.
+// Resolve only otherwise unbound spellings, never a failed qualifier.
+contextualMember: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (ty, raw) in (Integer, Integer) => {
+        if builtinOperation(raw) == 1 and unionType(ty) == 1 {
+            let owner = inlineFamily(ty)
+            if owner != 0 { return privateLabel(owner, raw) }
+            return privateLabel(ty, raw)
+        }
+        // Icons from different files can share a spelling. Require an
+        // actual binding in this case, even with a known field type.
+        if raw < 301 or finiteType(ty) == 0 or choiceRoot(ty) == load(200) { return 0 }
+        var member = load(signature(ty) + 2)
+        while member != 0 {
+            let base = signature(member)
+            if load(base + 3) == raw {
+                if choiceSubset(ty) == 1 and choiceAccepts(ty, load(base + 1), load(base + 2)) == 0 { return 0 }
+                return member
+            }
+            member = load(base + 4)
+        }
+        return 0
+    }
+}
+
+// One declaration ID carries the ordinal and the source span. A visible
+// binding always wins. Only a bare, unresolved spelling may use the
+// expected set. A zero spelling disables this for a qualified reference.
+resolveMember: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (ty, raw, head) in (Integer, Integer, Integer) => {
+        if head < 301 or head > load(5) { return 0 }
+        if raw == head and load(signature(head)) == 0 { return contextualMember(ty, raw) }
+        return choiceMember(head, ty)
+    }
+}
+
+referenceMember: Integer -> Integer ! {Terminal, Storage} = {
+    ty in Integer => {
+        let position = load(2)
+        let raw = token(0)
+        let head = projectReference(0)
+        if load(2) != position { return resolveMember(ty, 0, head) }
+        return resolveMember(ty, raw, head)
+    }
+}
+
+choiceName: Integer -> Integer ! {Terminal, Storage} = {
+    ty in Integer => {
+        let member = referenceMember(ty)
+        if member != 0 {
+            store(1, member)
+        } else {
+            if manyChoices(token(0)) == 1 { return fail(6) }
+        }
+        return functionName(1)
+    }
+}
+
+choiceValue: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (head, ty) in (Integer, Integer) => {
+        if finiteType(ty) == 0 { return fail(6) }
+        let id = choiceMember(head, ty)
+        if id == 0 { return fail(6) }
+        constantWord(load(signature(id) + 2))
+        return ty
+    }
+}
+
+// Compile disjoint choices over finite sets. A bit per member records
+// coverage. Nested matches have their own mask and subject slot.
+routed: Integer -> Integer ! {Terminal, Storage} = {
+    base in Integer => {
+        if load(base) != 1 {
+            return 0
+        }
+        let start = load(2)
+        let id = projectProbe(0)
+        if id == 314 {
+            return 1
+        }
+        if id == 315 {
+            return 1
+        }
+        if load(2) == start and load(signature(id)) == 0 and contextualMember(choiceRoot(load(base + 3)), id) != 0 {
+            let arrow = skipSpace(load(3))
+            if sourceByte(arrow) == 61 and sourceByte(arrow + 1) == 62 { return 1 }
+        }
+        if load(signature(id)) == -4 {
+            // An ordinary parameter may shadow an unrelated choice.
+            // A consumed qualifier is never a parameter name.
+            let owner = load(signature(id) + 1)
+            let input = choiceRoot(load(base + 3))
+            if owner != inlineFamily(input) and choiceMember(id, input) == 0 {
+                if load(2) != start { return fail(8) }
+                return 0
+            }
+            if sourceByte(skipSpace(load(3))) != 61 {
+                return 0
+            }
+            return 1
+        }
+        return 0
+    }
+}
+
+memberIndex: Integer -> Integer ! {Terminal, Storage} = {
+    ty in Integer => {
+        if truthSet(ty) == 1 {
+            var n = 0
+            if accept(314) == 1 {
+                n = 1
+            } else {
+                expect(315)
+            }
+            truthValue(ty, n)
+            return n
+        }
+        let base = signature(choiceName(ty))
+        if load(base) != -4 {
+            return fail(6)
+        }
+        if choiceSubset(ty) == 1 {
+            if choiceAccepts(ty, load(base + 1), load(base + 2)) == 0 { return fail(6) }
+            return load(base + 2)
+        }
+        return labelIndex(ty, load(base + 1), load(base + 2))
+    }
+}
+
+caseBody: Integer -> Integer ! {Terminal, Storage} = {
+    outer in Integer => {
+        if token(0) == 123 {
+            return block(0)
+        }
+        if outer == 1 {
+            if accept(335) == 1 {
+                return matchValue(1)
+            }
+            accept(309)
+            return returnValue(0)
+        }
+        return statement(0)
+    }
+}
+
+// Every accepted row belongs to the domain. At a mismatch the first
+// unequal bit therefore identifies a required input with no row.
+missingIndex: (Integer, Integer) -> Integer ! {} = {
+    (expected, covered) in (Integer, Integer) => {
+        var want = expected
+        var have = covered
+        var i = 0
+        while want != have {
+            if want % 2 != have % 2 { return i }
+            want = quotient(want, 2)
+            have = quotient(have, 2)
+            i = i + 1
+        }
+        return -1
+    }
+}
+
+caseDiagnostic: (Integer, Bool) -> Integer ! {Terminal, Storage} = {
+    (position, repeated) in (Integer, Bool) => {
+        if load(19) == 0 { return fail(17) }
+        store(2, position)
+        diagnosticLocation(0)
+        if repeated { return out("Repeated case ") }
+        return out("Missing case ")
+    }
+}
+
+writeCase: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (ty, index) in (Integer, Integer) => {
+        if truthSet(ty) == 1 {
+            if index == 0 { return out("false") }
+            return out("true")
+        }
+        let owner = choiceRoot(ty)
+        let base = signature(owner)
+        if unionType(owner) == 1 and index < load(base + 2) {
+            let payload = load(base + 3 + index)
+            if payload == 301 { return out("Integer") }
+            if payload == 312 { return out("Natural") }
+            if payload == 313 { return out("Bool") }
+            if payload == 336 { return out("Text") }
+            if payload == 344 { return out("Number") }
+            out("payload #")
+            return decimal(index + 1)
+        }
+        return writeSpelling(quotient(unionFieldSpan(owner, index), 2000000))
+    }
+}
+
+caseFailure: (Integer, Integer, Integer, Bool) -> Integer ! {Terminal, Storage} = {
+    (ty, index, position, repeated) in (Integer, Integer, Integer, Bool) => {
+        caseDiagnostic(position, repeated)
+        writeCase(ty, index)
+        put(10)
+        return stop(1)
+    }
+}
+
+cases: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (ty, slot, outer) in (Integer, Integer, Integer) => {
+        if unionType(ty) == 1 {
+            return unionCases(ty, slot, outer, 0, 0)
+        }
+        var size = 2
+        if truthSet(ty) == 0 {
+            if ty >= 8192 {
+                return fail(6)
+            }
+            if load(signature(ty)) != -1 {
+                return fail(6)
+            }
+            size = load(signature(ty) + 1)
+        }
+        let done = fresh(0)
+        var covered = 0
+        var exits = 1
+        while token(0) != 125 {
+            let position = load(2)
+            let index = memberIndex(ty)
+            covered = includeRow(covered, index)
+            if covered < 0 { return caseFailure(ty, index, position, true) }
+            expect(261)
+            let next = fresh(0)
+            fetchLocal(slot)
+            constantWord(index)
+            combine(256)
+            branchFalse(next)
+            let enclosing = load(9)
+            if caseBody(outer) != 1 {
+                exits = 0
+            }
+            store(9, enclosing)
+            goToLabel(done)
+            labelHere(next)
+            accept(59)
+        }
+        var expected = bitFor(size) - 1
+        if choiceSubset(ty) == 1 { expected = choiceMask(ty) }
+        if ty == 8192 or ty == 8193 {
+            expected = bitFor(ty - 8192)
+        }
+        if covered != expected {
+            return caseFailure(ty, missingIndex(expected, covered), load(2), false)
+        }
+        if outer == 1 {
+            if exits == 0 {
+                return fail(16)
+            }
+        }
+        rejectValue(0)
+        labelHere(done)
+        return exits
+    }
+}
+
+matchValue: Integer -> Integer ! {Terminal, Storage} = {
+    outer in Integer => {
+        enterSyntax(0)
+        let head = projectValue(0)
+        var ty = 0
+        if slotOf(head) < 0 and manyChoices(head) == 1 and sourceByte(skipSpace(load(3))) == 58 {
+            advance(0)
+            expect(58)
+            ty = choiceValue(head, domain(0))
+        } else {
+            ty = expression(1)
+            expect(58)
+            if domain(0) != ty {
+                return fail(6)
+            }
+        }
+        expect(123)
+        let slot = reserve(-1, 0, ty)
+        setLocal(slot)
+        let exits = cases(ty, slot, outer)
+        expect(125)
+        store(9, slot)
+        return exitSyntax(exits)
+    }
+}
+
+// Only a named owner can supply a proper subset. Its first member
+// must identify one owner without an expected domain.
+// A fresh anonymous set consumes one otherwise unreachable symbol number.
+inlineSet: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        let raw = token(0)
+        var first = projectReference(0)
+        if raw == first and first >= 344 and load(signature(first)) == 0 {
+            let implicit = importedChoice(raw)
+            if implicit != 0 { first = implicit }
+        }
+        var ty = 313
+        var size = 2
+        if first != 314 and first != 315 {
+            if first < 344 and first != 319 {
+                return fail(6)
+            }
+            let member = signature(first)
+            if load(member) == 0 {
+                let anonymous = load(5) + 1
+                if anonymous >= 8192 {
+                    return fail(2)
+                }
+                store(5, anonymous)
+                store(signature(anonymous) + 4, 1)
+                return finiteSet(anonymous)
+            }
+            if load(member) != -4 or manyChoices(first) == 1 {
+                return fail(6)
+            }
+            ty = load(member + 1)
+            if unionType(ty) == 1 {
+                return fail(6)
+            }
+            size = load(signature(ty) + 1)
+        }
+        var covered = 0
+        var more = 1
+        while more == 1 {
+            let bit = bitFor(memberIndex(ty))
+            if quotient(covered, bit) % 2 == 1 {
+                return fail(17)
+            }
+            covered = covered + bit
+            more = accept(44)
+        }
+        expect(125)
+        if ty == 313 and covered < 3 {
+            return 8191 + covered
+        }
+        if covered != bitFor(size) - 1 { return choiceRestriction(ty, covered) }
+        return ty
+    }
+}
+// Singleton results are executable obligations. False is 8192, true 8193.
+// A call validates its result before returning it. This does not establish
+// the law for inputs on which the function has never been run.
+truthSet: Integer -> Integer ! {} = {
+    ty in Integer => {
+        if ty == 313 or ty == 8192 or ty == 8193 {
+            return 1
+        }
+        return 0
+    }
+}
+
+truthValue: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (ty, n) in (Integer, Integer) => {
+        if ty != 313 and ty != 8192 + n {
+            return fail(6)
+        }
+        return 0
+    }
+}

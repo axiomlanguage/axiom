@@ -1,0 +1,322 @@
+import { Terminal } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { bitFor, includeRow } from "./body-reader.ax"
+import { caseBody, caseFailure, missingIndex, contextualMember, declareChoice, memberIndex } from "./cases.ax"
+import { choiceSubset } from "./choice-subsets.ax"
+import { bareDomain, binding, builtinOperation, domain, functionName, reserve, signature } from "./contracts.ax"
+import { branchFalse, combine, constantWord, fetchLocal, fresh, goToLabel, instruction, labelHere, rejectValue, setLocal } from "./instructions.ax"
+import { languageType } from "./language-sets.ax"
+import { setAdopt, setNumericStart, setPrimary, setShared } from "./set-parse.ax"
+import { projectFind, projectKey, projectProbe, projectReference } from "./project-symbols.ax"
+import { renderSpan } from "./render-text.ax"
+import { accept, advance, expect, fail, sameBytes, skipSpace, sourceByte, token } from "./scan.ax"
+import { identifierWidth, nameEnd } from "./unicode.ax"
+
+// A union value is an immutable pair [payload, case number] in the
+// checked aggregate arena. No source operation exposes its representation.
+// Tag -8. Cell +1 contains the case count, +2 the typed alternative count,
+// +3..+10 the domain of each typed case. Named cases have no payload.
+unionType: Integer -> Integer ! {Terminal, Storage} = {
+    ty in Integer => {
+        if ty >= 344 and ty < 8192 {
+            if load(signature(ty)) == -8 {
+                return 1
+            }
+        }
+        return 0
+    }
+}
+
+unionIndex: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (ty, payload) in (Integer, Integer) => {
+        let base = signature(ty)
+        var pos = 0
+        while pos < load(base + 2) {
+            if load(base + 3 + pos) == payload {
+                return pos
+            }
+            pos = pos + 1
+        }
+        return 0 - 1
+    }
+}
+
+addVariant: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (ty, payload) in (Integer, Integer) => {
+        if choiceSubset(payload) == 1 { return fail(6) }
+        let base = signature(ty)
+        let size = load(base + 2)
+        if size == 8 or unionIndex(ty, payload) >= 0 {
+            return fail(6)
+        }
+        store(base + 3 + size, payload)
+        store(base + 1, size + 1)
+        return store(base + 2, size + 1)
+    }
+}
+
+unionLabels: Integer -> Integer ! {Terminal, Storage} = {
+    ty in Integer => {
+        let base = signature(ty)
+        var named = 1
+        while named == 1 {
+            let span = renderSpan(0)
+            let raw = token(0)
+            if privateLabel(ty, raw) != 0 { return fail(8) }
+            declareChoice(ty)
+            let id = functionName(1)
+            let member = signature(id)
+            if id == 302 or id == ty or load(member) != 0 {
+                return fail(8)
+            }
+            let index = load(base + 1)
+            if index >= 62 {
+                return fail(2)
+            }
+            store(member, -4)
+            store(member + 1, ty)
+            store(member + 2, index)
+            store(member + 3, raw)
+            if builtinOperation(raw) == 1 and load(98) == 0 {
+                store(member + 7, load(signature(raw) + 7))
+                store(signature(raw) + 7, id)
+            }
+            store(member + 6, span)
+            store(member + 11, load(65))
+            store(base + 1, index + 1)
+            named = accept(44)
+        }
+        expect(125)
+        return 0
+    }
+}
+
+// A typed choice can carry a bounded numeric alternative. Consume
+// intersection, difference and member arithmetic up to the next bar.
+// Purely numeric sets have already taken the ordinary set grammar.
+variantDomain: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        if setNumericStart(0) == 1 or token(0) == 40 {
+            let mark = load(70)
+            return setAdopt(setShared(setPrimary(0)), mark)
+        }
+        let file = load(90)
+        let word = token(0)
+        if file != 0 and load(98) == 0 and word >= 364 and sourceByte(skipSpace(load(3))) != 46 {
+            let key = projectKey(file, word)
+            if projectFind(key) == 0 {
+                let position = load(2)
+                advance(0)
+                return 0 - (key * 2000000 + position)
+            }
+        }
+        return bareDomain(0)
+    }
+}
+
+// A negative descriptor holds an unresolved file-local name, never
+// an executable type. Only an open nominal type has no width or
+// member layout to check during the declaration pass.
+bindVariants: Integer -> Integer ! {Terminal, Storage} = {
+    ty in Integer => {
+        let base = signature(ty)
+        var i = 0
+        while i < load(base + 2) {
+            let cell = base + 3 + i
+            let pending = 0 - load(cell)
+            if pending > 0 {
+                let resolved = projectFind(quotient(pending, 2000000))
+                if resolved < 364 or resolved >= 8192 or load(signature(resolved)) != -13 or unionIndex(ty, resolved) >= 0 {
+                    store(2, pending % 2000000)
+                    return fail(6)
+                }
+                store(cell, resolved)
+            }
+            i = i + 1
+        }
+        return 0
+    }
+}
+
+defineUnion: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (ty, first) in (Integer, Integer) => {
+        addVariant(ty, first)
+        var more = 1
+        while more == 1 {
+            if accept(123) == 1 {
+                unionLabels(ty)
+                more = 0
+            } else {
+                addVariant(ty, variantDomain(0))
+                more = accept(124)
+            }
+        }
+        store(signature(ty), -8)
+        return ty
+    }
+}
+
+// The value on top was checked against the exact payload type. A range
+// cannot be guessed from a word, nor can a number stand in for a handle.
+injectVariant: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (ty, payload) in (Integer, Integer) => {
+        var index = unionIndex(ty, payload)
+        if index < 0 and languageType(payload) == 1 { index = unionIndex(ty, 363) }
+        if index < 0 {
+            return fail(6)
+        }
+        constantWord(index)
+        return instruction(20, 2, 0, -1)
+    }
+}
+
+unionField: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (slot, index) in (Integer, Integer) => {
+        fetchLocal(slot)
+        constantWord(index)
+        return instruction(22, 0, 0, -1)
+    }
+}
+
+unionCaseIndex: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (ty, payload) in (Integer, Integer) => {
+        if payload == 0 {
+            return memberIndex(ty)
+        }
+        let index = unionIndex(ty, payload)
+        if index < 0 {
+            return fail(6)
+        }
+        return index
+    }
+}
+
+// An unqualified name before "in" introduces a local, even when
+// that spelling names a choice in another domain.
+payloadBinder: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        let at = skipSpace(load(3))
+        if sourceByte(at) == 105 and sourceByte(at + 1) == 110 and identifierWidth(at + 2, 1) < 0 {
+            return 1
+        }
+        return 0
+    }
+}
+
+unionCases: (Integer, Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (ty, subject, outer, firstName, firstType) in (Integer, Integer, Integer, Integer, Integer) => {
+        let base = signature(ty)
+        let done = fresh(0)
+        var covered = 0
+        var exits = 1
+        var first = firstType
+        while token(0) != 125 or first != 0 {
+            let position = load(2)
+            let prior = load(9)
+            var localName = 0
+            var payload = 0
+            if first != 0 {
+                localName = firstName
+                payload = first
+                first = 0
+            } else {
+                if payloadBinder(0) == 1 or (contextualMember(ty, token(0)) == 0 and load(signature(projectProbe(0))) != -4) {
+                    localName = binding(0)
+                    expect(303)
+                    payload = domain(0)
+                }
+            }
+            let index = unionCaseIndex(ty, payload)
+            covered = includeRow(covered, index)
+            if covered < 0 { return caseFailure(ty, index, position, true) }
+            expect(261)
+            let next = fresh(0)
+            unionField(subject, 1)
+            constantWord(index)
+            combine(256)
+            branchFalse(next)
+            if localName != 0 {
+                unionField(subject, 0)
+                setLocal(reserve(localName, 0, payload))
+            }
+            if caseBody(outer) != 1 {
+                exits = 0
+            }
+            store(9, prior)
+            goToLabel(done)
+            labelHere(next)
+            accept(59)
+        }
+        let expected = bitFor(load(base + 1)) - 1
+        if covered != expected {
+            return caseFailure(ty, missingIndex(expected, covered), load(2), false)
+        }
+        if outer == 1 and exits == 0 {
+            return fail(16)
+        }
+        rejectValue(0)
+        labelHere(done)
+        return exits
+    }
+}
+
+// An operation spelling can also be a label. A call always keeps
+// its original meaning. The private labels with that spelling link
+// through word 7, distinct from both finite-set links. Their declared
+// union, never the latest occurrence, selects one member.
+privateLabel: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (owner, raw) in (Integer, Integer) => {
+        if builtinOperation(raw) == 0 { return 0 }
+        var member = load(signature(raw) + 7)
+        while member != 0 {
+            let base = signature(member)
+            if load(base + 1) == owner { return member }
+            member = load(base + 7)
+        }
+        return 0
+    }
+}
+
+// A group beginning with an operation has no global binding. Compare
+// the full ordered list before reusing any prior family. The ordinary
+// reader still resolves every name and checks the closing brace.
+sameLabels: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (start, size) in (Integer, Integer) => {
+        var a = start
+        var b = load(2)
+        var i = 0
+        while i < size {
+            let sizeA = nameEnd(a, load(25)) - a
+            if sizeA == 0 or sizeA != nameEnd(b, load(25)) - b or sameBytes(a, b, sizeA) == 0 { return 0 }
+            a = skipSpace(a + sizeA)
+            b = skipSpace(b + sizeA)
+            i = i + 1
+            if i == size {
+                if sourceByte(a) == 125 and sourceByte(b) == 125 { return 1 }
+                return 0
+            }
+            if sourceByte(a) != 44 or sourceByte(b) != 44 { return 0 }
+            a = skipSpace(a + 1)
+            b = skipSpace(b + 1)
+        }
+        return 0
+    }
+}
+
+unionHead: Integer -> Integer ! {Terminal, Storage} = {
+    raw in Integer => {
+        if builtinOperation(raw) == 0 or load(98) != 0 { return projectReference(0) }
+        var member = load(signature(raw) + 7)
+        while member != 0 {
+            let base = signature(member)
+            let owner = signature(load(base + 1))
+            if load(base + 11) == load(65) and load(owner + 2) == load(base + 2) {
+                if sameLabels(quotient(load(base + 6), 2000000), load(owner + 1) - load(owner + 2)) == 1 {
+                    return member
+                }
+            }
+            member = load(base + 7)
+        }
+        return raw
+    }
+}

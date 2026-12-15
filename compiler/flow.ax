@@ -1,0 +1,44 @@
+import { Terminal } from "axiom:effects"
+import { Storage } from "./host.ax"
+
+// In flow mode the verifier retires each instruction after checking it.
+// Its opcode cell doubles as a certificate slot. A label and a function
+// start take their joined or initial state. Other operations use the
+// state before execution. The signed verifier height -1 becomes zero.
+// Masks, heights, owners and opcodes take 32, 7, 13 and 6 bits.
+flowWord: Integer -> Integer ! {Terminal, Storage} = {
+    op in Integer => {
+        let state = load(21) * 128 + load(20) + 1
+        return (state * 8192 + load(22)) * 64 + op
+    }
+}
+
+// Successful verification has consumed every instruction exactly once.
+// The two original arguments were never overwritten. The reader rebuilds
+// the label directory independently and uses physical instruction order.
+writeFlow: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        out("AxiomFlow 1 ")
+        decimal(quotient(load(8) - 400000, 3))
+        put(10)
+        var p = 400000
+        while p < load(8) {
+            let word = load(p)
+            let state = quotient(word, 524288)
+            decimal(word % 64)
+            put(32)
+            decimal(load(p + 1))
+            put(32)
+            decimal(load(p + 2))
+            put(32)
+            decimal(quotient(word, 64) % 8192)
+            put(32)
+            decimal(state % 128 - 1)
+            put(32)
+            decimal(quotient(state, 128))
+            put(10)
+            p = p + 3
+        }
+        return 0
+    }
+}

@@ -1,0 +1,93 @@
+import { Terminal } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { patternRead } from "./filename.ax"
+import { patternCopies } from "./pattern-machine.ax"
+import { snippetValue, snippetLanguage } from "./snippet.ax"
+import { treeByte, writeTreeToken } from "./structure-lex.ax"
+import { pathEquals } from "./workspace-paths.ax"
+
+// Charge the larger Unicode classes both in and outside brackets.
+// The editor may decline long expressions even if a program fits.
+documentClassCost: Integer -> Integer ! {} = {
+    code in Integer => {
+        if code == 119 or code == 87 { return 192 }
+        if code == 100 or code == 68 { return 128 }
+        return 24
+    }
+}
+
+// Walk the bounded pattern tree once. The filename reader limits
+// nested groups to 32. Charge a repeated subtree before accepting it.
+// This is a conservative editor budget, separate from matching a value.
+documentPatternCost: Integer -> Integer ! {Terminal, Storage} = {
+    first in Integer => {
+        var p = first
+        var cost = 0
+        while p != 0 {
+            if p < 1975010 or p + 6 > load(1985142) { return 513 }
+            let kind = load(p)
+            var unit = 1
+            if kind == 7 or kind == 8 {
+                unit = unit + documentPatternCost(load(p + 1))
+            }
+            if kind == 6 {
+                // Ranges within one ASCII class share a single input
+                // position. Charge the list once. Unicode escapes keep
+                // their own weight at each repetition.
+                var range = load(p + 1)
+                while range != 0 {
+                    if range < 1975010 or range + 6 > load(1985142) { return 513 }
+                    if load(range) == 5 {
+                        unit = unit + documentClassCost(load(range + 1))
+                    } else {
+                        if load(range + 5) > 127 { return 513 }
+                        cost = cost + 1
+                    }
+                    range = load(range + 2)
+                }
+            }
+            if kind == 5 { unit = documentClassCost(load(p + 1)) }
+            if kind == 2 { unit = 16 }
+            if kind == 1 and load(p + 1) > 127 { return 513 }
+            if unit > 512 { return 513 }
+            let copies = patternCopies(load(p + 3), load(p + 4))
+            cost = cost + 1 + unit * copies
+            if cost > 512 { return 513 }
+            p = load(p + 2)
+        }
+        return cost
+    }
+}
+
+// A token is opaque in the editor. Temporarily expose the quote to
+// the same readers used by the native compiler. This phase borrows
+// the pattern table after tokenisation and before bracket indexing.
+documentTagged: (Integer, Integer) -> Bool ! {Terminal, Storage} = {
+    (first, end) in (Integer, Integer) => {
+        var quote = first
+        while quote < end and treeByte(quote) != 34 and treeByte(quote) != 39 {
+            quote = quote + 1
+        }
+        if quote >= end { return false }
+        let n = quote - first
+        writeTreeToken(first, quote * 1000 + 256)
+        writeTreeToken(quote, end * 1000 + 257)
+        var valid = true
+        if pathEquals(first, n, "regex") == 1 {
+            store(1985149, 1)
+            valid = patternRead(quote, end, 1) == 1 and documentPatternCost(load(1985144)) <= 512
+            store(1985144, 0)
+            store(1985149, 0)
+        } else {
+            if pathEquals(first, n, "language") == 1 {
+                store(2048504, 4)
+                valid = snippetLanguage(quote, end) == 1
+                store(2048504, 0)
+            } else {
+                valid = snippetValue(first, quote) > 0
+            }
+        }
+        writeTreeToken(quote, 0)
+        return valid
+    }
+}

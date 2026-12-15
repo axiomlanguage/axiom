@@ -1,0 +1,112 @@
+import { Terminal } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { branchFalse, combine, constantWord, fetchLocal, fresh, goToLabel, instruction, labelHere, setLocal } from "./instructions.ax"
+import { patternKey } from "./pattern-fragments.ax"
+import { registerClass } from "./text.ax"
+import { classTable } from "./unicode.ax"
+
+// Read four printable base-42 digits from one immutable class table.
+// Even positions are the inclusive starts. Add one to odd positions
+// so that both boundaries can be tested with the same comparison.
+patternBound: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (table, mid) in (Integer, Integer) => {
+        for i in 0..3 {
+            if i != 0 {
+                constantWord(42)
+                combine(42)
+            }
+            constantWord(table)
+            fetchLocal(mid)
+            constantWord(4)
+            combine(42)
+            if i != 0 {
+                constantWord(i)
+                combine(43)
+            }
+            instruction(18, 0, 0, -1)
+            constantWord(48)
+            combine(45)
+            if i != 0 { combine(43) }
+        }
+        fetchLocal(mid)
+        constantWord(2)
+        combine(37)
+        return combine(43)
+    }
+}
+
+// Locate the first boundary strictly greater than the decoded scalar.
+// The number crossed is odd exactly inside a range. A miss leaves the
+// input unchanged for the next property test.
+patternLookup: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (slot, band, done) in (Integer, Integer, Integer) => {
+        let table = registerClass(band)
+        let lo = slot + 1
+        let hi = slot + 2
+        let mid = slot + 3
+        let scalar = slot + 4
+        let step = fresh(0)
+        let right = fresh(0)
+        let decide = fresh(0)
+        let miss = fresh(0)
+        constantWord(0)
+        setLocal(lo)
+        constantWord(quotient(count(classTable(band)), 4))
+        setLocal(hi)
+        labelHere(step)
+        fetchLocal(lo)
+        fetchLocal(hi)
+        combine(60)
+        branchFalse(decide)
+        fetchLocal(lo)
+        fetchLocal(hi)
+        combine(43)
+        constantWord(2)
+        combine(47)
+        setLocal(mid)
+        patternBound(table, mid)
+        fetchLocal(scalar)
+        combine(62)
+        branchFalse(right)
+        fetchLocal(mid)
+        setLocal(hi)
+        goToLabel(step)
+        labelHere(right)
+        fetchLocal(mid)
+        constantWord(1)
+        combine(43)
+        setLocal(lo)
+        goToLabel(step)
+        labelHere(decide)
+        fetchLocal(lo)
+        constantWord(2)
+        combine(37)
+        branchFalse(miss)
+        fetchLocal(scalar)
+        constantWord(patternKey(band, 0))
+        combine(43)
+        setLocal(scalar)
+        goToLabel(done)
+        return labelHere(miss)
+    }
+}
+
+// Only a multibyte scalar reaches this code. Borrow the
+// three integer locals, restoring them on both hits and misses. No
+// user storage or additional local slot is needed.
+patternClassify: Integer -> Integer ! {Terminal, Storage} = {
+    slot in Integer => {
+        let mask = load(189030)
+        if mask == 0 { return 0 }
+        let done = fresh(0)
+        fetchLocal(slot + 1)
+        fetchLocal(slot + 2)
+        fetchLocal(slot + 3)
+        if mask % 2 == 1 { patternLookup(slot, 1, done) }
+        if mask >= 2 { patternLookup(slot, 2, done) }
+        labelHere(done)
+        setLocal(slot + 3)
+        setLocal(slot + 2)
+        return setLocal(slot + 1)
+    }
+}

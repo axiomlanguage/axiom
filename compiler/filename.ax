@@ -1,0 +1,158 @@
+import { Terminal } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { compileFilename, matchesFile } from "./filename-match.ax"
+import { textDialect } from "./pattern-values.ax"
+import { sourceByte } from "./scan.ax"
+import { treeByte, treeKind, treeTo } from "./structure-lex.ax"
+import { treeNext } from "./structure.ax"
+import { valueSibling } from "./values-index.ax"
+import { findingLine } from "./workspace-report.ax"
+import { settingWord } from "./workspace-settings.ax"
+import { workOpen } from "./workspace.ax"
+
+// Decode Unicode scalars for the pattern and the basename. Source input
+// has already passed the UTF-8 scanner. A raw filename from the caller
+// can still have unsupported bytes. Such a name remains open.
+patternDecode: (Integer, Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (start, end, dest, capacity, quoted) in (Integer, Integer, Integer, Integer, Integer) => {
+        var p = start
+        var n = 0
+        while p < end {
+            if n >= capacity {
+                return 0 - 1
+            }
+            let first = sourceByte(p)
+            p = p + 1
+            var value = first
+            if first == 92 and quoted == 1 and p < end and (sourceByte(p) == 92 or sourceByte(p) == 34) {
+                value = sourceByte(p)
+                p = p + 1
+            }
+            if first >= 128 {
+                if first < 194 or first > 244 or p >= end {
+                    return 0 - 1
+                }
+                let second = sourceByte(p)
+                if (first == 224 and second < 160) or (first == 237 and second > 159) or (first == 240 and second < 144) or (first == 244 and second > 143) {
+                    return 0 - 1
+                }
+                var tail = 1
+                value = first % 32
+                if first >= 224 {
+                    tail = 2
+                    value = first % 16
+                }
+                if first >= 240 {
+                    tail = 3
+                    value = first % 8
+                }
+                while tail > 0 {
+                    if p >= end or sourceByte(p) < 128 or sourceByte(p) >= 192 {
+                        return 0 - 1
+                    }
+                    value = value * 64 + sourceByte(p) - 128
+                    p = p + 1
+                    tail = tail - 1
+                }
+            }
+            store(dest + n, value)
+            n = n + 1
+        }
+        return n
+    }
+}
+
+patternRead: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (start, end, whole) in (Integer, Integer, Integer) => {
+        if start >= end or treeKind(start) != 257 or treeNext(treeTo(start), end) != end {
+            return 0
+        }
+        var width = 1
+        if treeTo(start) - start >= 6 and treeByte(start) == treeByte(start + 1) and treeByte(start) == treeByte(start + 2) {
+            width = 3
+        }
+        let size = patternDecode(start + width, treeTo(start) - width, 1993500, 2048, 1 - whole)
+        if size < 0 {
+            return 0
+        }
+        store(1985140, 1993500)
+        if load(1985149) == 1 and textDialect(size) == 0 {
+            return 0
+        }
+        return compileFilename(size, whole)
+    }
+}
+
+// A regex set constrains the entire basename. The older quoted form
+// matches any substring unless its own anchors say otherwise.
+fileRule: Integer -> Integer ! {Terminal, Storage} = {
+    record in Integer => {
+        if load(record + 3) == 0 {
+            return 0
+        }
+        var end = load(record + 4)
+        var p = treeNext(load(record + 3) + 1, end)
+        if p >= end {
+            return 0
+        }
+        if treeKind(p) == 257 {
+            return patternRead(p, end, 0)
+        }
+        if treeKind(p) == 256 and treeNext(treeTo(p), end) == end {
+            let parent = load(record + 1)
+            // The settings snapshot is separate from the source index.
+            let original = valueSibling(load(parent + 1), p)
+            if original == 0 or load(original + 3) == 0 {
+                return 0
+            }
+            end = load(original + 4)
+            p = treeNext(load(original + 3) + 1, end)
+        }
+        if settingWord(p, "regex") == 0 {
+            return 0
+        }
+        return patternRead(treeTo(p), end, 1)
+    }
+}
+
+fileSetting: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (row, record) in (Integer, Integer) => {
+        store(1985144, 0)
+        store(1985133, record)
+        if fileRule(record) == 0 {
+            let key = load(record)
+            findingLine(row, key, treeTo(key), "settings-value", "invalid or unsupported file pattern", 1)
+            return store(1985115, load(1985115) + 1)
+        }
+        return 0
+    }
+}
+
+checkFileName: Integer -> Integer ! {Terminal, Storage} = {
+    row in Integer => {
+        if load(1985144) == 0 {
+            return 0
+        }
+        let first = load(row)
+        let end = first + load(row + 1)
+        var name = end
+        while name > first and load(name - 1) != 47 {
+            name = name - 1
+        }
+        let size = patternDecode(name, end, 1995600, 512, 0)
+        var result = 0 - 1
+        if size >= 0 {
+            result = matchesFile(size)
+        }
+        let start = load(row + 4)
+        if result < 0 {
+            findingLine(row, start, start, "file-name-open", "unsupported encoding or pattern limit", 0)
+            return workOpen(0)
+        }
+        if result == 0 {
+            findingLine(row, start, start, "file-name", "does not match the folder rule", 1)
+            return store(1985115, load(1985115) + 1)
+        }
+        return 0
+    }
+}

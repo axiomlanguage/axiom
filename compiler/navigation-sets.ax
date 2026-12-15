@@ -1,0 +1,177 @@
+import { Terminal } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { optionAllocate } from "./navigation-options.ax"
+import { treeByte, treeKind, treeTo } from "./structure-lex.ax"
+import { deltaCharacter, deltaNumber, deltaSameNumber, deltaSymbol } from "./delta-keys.ax"
+import { valueWord } from "./values-domains.ax"
+
+// An epoch makes an old bucket unreachable before its rows are reused.
+// 8191 buckets for equivalence classes, 6271 for list membership.
+// End of the last bucket is below the lower arena at 900000.
+optionBucket: Integer -> Integer ! {Terminal, Storage} = {
+    index in Integer => {
+        let p = 871000 + 2 * index
+        if load(p) != load(108) {
+            store(p, load(108))
+            store(p + 1, 0)
+        }
+        return p + 1
+    }
+}
+
+// Quoted names and identifiers use the same decoded hash. A source
+// ordinal or a computed display token can name the same class.
+optionClass: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (id, sign) in (Integer, Integer) => {
+        return optionIntern(load(805000 + id), sign, 3 * id + sign)
+    }
+}
+
+optionIntern: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (first, sign, display) in (Integer, Integer, Integer) => {
+        let kind = treeKind(first)
+        var family = 0
+        var hash = 0
+        if kind == 259 {
+            family = 2
+            if deltaNumber(first, treeTo(first), 2048400) == 0 { return 0 }
+            let digits = load(2048402)
+            if sign == 2 and digits > 0 {
+                store(2048400, 1)
+            }
+            hash = digits * 3 + load(2048400)
+            var p = load(2048401)
+            var i = 0
+            while i < digits {
+                if treeByte(p) != 46 {
+                    hash = (hash * 131 + treeByte(p)) % 8191
+                    i = i + 1
+                }
+                p = p + 1
+            }
+        } else {
+            if sign != 0 { return 0 }
+            var start = first
+            var end = treeTo(first)
+            var q = 0
+            if kind == 257 {
+                q = treeByte(first)
+                if end - start < 2 or (q != 34 and q != 39) or treeByte(end - 1) != q { return 0 }
+                start = start + 1
+                end = end - 1
+            } else {
+                if kind != 256 { return 0 }
+                let word = valueWord(first)
+                if word >= 7 and word <= 9 { family = 1 }
+            }
+            while start < end {
+                let c = treeByte(start)
+                if q != 0 and (c == q or (q == 34 and c < 32)) { return 0 }
+                let step = deltaCharacter(start, end, q)
+                let next = step % 2000000
+                if next <= start or next > end { return 0 }
+                if q == 34 and c == 92 and next == start + 1 { return 0 }
+                hash = (hash * 131 + quotient(step, 2000000)) % 8191
+                start = next
+            }
+        }
+        let bucket = optionBucket(hash % 8191)
+        var key = load(bucket)
+        while key > 0 {
+            if load(key + 1) == family {
+                if family == 2 {
+                    if deltaSameNumber(key + 4, 2048400) == 1 {
+                        store(key + 3, display)
+                        return key
+                    }
+                } else {
+                    if deltaSymbol(first, load(key + 2)) == 1 {
+                        store(key + 3, display)
+                        return key
+                    }
+                }
+            }
+            key = load(key)
+        }
+        var width = 4
+        if family == 2 { width = 8 }
+        let entry = optionAllocate(width)
+        store(entry, load(bucket))
+        store(entry + 1, family)
+        store(entry + 2, first)
+        store(entry + 3, display)
+        if family == 2 {
+            var i = 0
+            while i < 4 {
+                store(entry + 4 + i, load(2048400 + i))
+                i = i + 1
+            }
+        }
+        store(bucket, entry)
+        return entry
+    }
+}
+
+// A list keeps its own first occurrence order. A separate link in
+// each node indexes (list, class) for duplicate and membership tests.
+optionList: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        let list = optionAllocate(2)
+        store(list, 0)
+        store(list + 1, 0)
+        return list
+    }
+}
+
+optionContains: (Integer, Integer, Bool) -> Bool ! {Terminal, Storage} = {
+    (list, key, append) in (Integer, Integer, Bool) => {
+        let bucket = optionBucket(8191 + (list * 131 + key) % 6271)
+        var p = load(bucket)
+        while p > 0 {
+            if load(p + 1) == list and load(p + 2) == key { return true }
+            p = load(p)
+        }
+        if append {
+            let node = optionAllocate(4)
+            store(node, load(bucket))
+            store(node + 1, list)
+            store(node + 2, key)
+            store(node + 3, 0)
+            store(bucket, node)
+            let tail = load(list + 1)
+            if tail == 0 {
+                store(list, node)
+            } else {
+                store(tail + 3, node)
+            }
+            store(list + 1, node)
+        }
+        return false
+    }
+}
+
+optionMerge: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (left, right) in (Integer, Integer) => {
+        var p = load(right)
+        while p > 0 {
+            optionContains(left, load(p + 2), true)
+            p = load(p + 3)
+        }
+        return left
+    }
+}
+
+optionFilter: (Integer, Integer, Bool) -> Integer ! {Terminal, Storage} = {
+    (left, right, keep) in (Integer, Integer, Bool) => {
+        let result = optionList(0)
+        var p = load(left)
+        while p > 0 {
+            let key = load(p + 2)
+            if optionContains(right, key, false) == keep {
+                optionContains(result, key, true)
+            }
+            p = load(p + 3)
+        }
+        return result
+    }
+}

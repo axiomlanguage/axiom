@@ -1,0 +1,84 @@
+import { Terminal } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { wByte, wConst, wGet, wPrivate, wSet } from "./wasm-bytes.ax"
+
+// The stack verifier counts words. Binary64 crosses local, call and
+// memory boundaries as its i64 bit pattern, including the sign of zero.
+wDouble: (Integer, Bool) -> Integer ! {Terminal, Storage} = {
+    (slot, promote) => {
+        wGet(slot)
+        if promote { return wByte(185) }
+        return wByte(191)
+    }
+}
+
+wMath: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (op, a) => {
+        if op == 25 {
+            if a == 43 { return wByte(160) }
+            if a == 45 { return wByte(161) }
+            if a == 42 { return wByte(162) }
+            if a == 47 { return wByte(163) }
+            if a == 350 { return wByte(164) }
+            if a == 351 { return wByte(165) }
+            return stop(70)
+        }
+        if a == 45 { return wByte(154) }
+        if a == 345 { return wByte(159) }
+        if a == 346 { return wByte(156) }
+        if a == 347 { return wByte(155) }
+        if a == 348 {
+            // Axiom round(x) = floor(x + 0.5), including negative ties.
+            wConst(4602678819172646912)
+            wByte(191)
+            wByte(160)
+            return wByte(156)
+        }
+        if a == 349 { return wByte(153) }
+        return stop(70)
+    }
+}
+
+wCompareDouble: Integer -> Integer ! {Terminal, Storage} = {
+    a => {
+        if a == 256 { return wByte(97) }
+        if a == 257 { return wByte(98) }
+        if a == 60 { return wByte(99) }
+        if a == 62 { return wByte(100) }
+        if a == 258 { return wByte(101) }
+        if a == 259 { return wByte(102) }
+        return stop(70)
+    }
+}
+
+wNumber: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (op, a, b, top) => {
+        if op == 28 {
+            wGet(top - 1)
+            wPrivate(28)
+            return wSet(top - 1)
+        }
+        if op == 26 {
+            wConst(a)
+            wPrivate(27)
+            return wSet(top)
+        }
+        var dest = top - 1
+        if op == 25 {
+            dest = top - 2
+            wDouble(dest, b % 2 == 1)
+            wDouble(dest + 1, b >= 2)
+            if a == 60 or a == 62 or (a >= 256 and a <= 259) {
+                wCompareDouble(a)
+                wByte(173)
+                return wSet(dest)
+            }
+        } else {
+            wDouble(dest, op == 24)
+        }
+        if op != 24 { wMath(op, a) }
+        wByte(189)
+        wPrivate(27)
+        return wSet(dest)
+    }
+}

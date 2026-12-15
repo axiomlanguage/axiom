@@ -1,0 +1,224 @@
+import { builtinWords, setSymbol } from "./declaration-shapes.ax"
+import { domainBuiltin, domainGrid, domainHolds } from "./domain-reader.ax"
+import { scalarAt } from "./unicode.ax"
+import { Terminal } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { memberSign } from "./declaration-input.ax"
+import { textPattern } from "./pattern-values.ax"
+import { digit } from "./scan.ax"
+import { snippetLanguage } from "./snippet.ax"
+import { treeByte, treeKind, treeTo } from "./structure-lex.ax"
+import { treeNext } from "./structure.ax"
+import { valueDecimal } from "./value-decimals.ax"
+import { valueRange } from "./value-lifts.ax"
+import { valueFinite, valueWord } from "./values-domains.ax"
+import { valuePath } from "./values-index.ax"
+import { valueDomainAt } from "./values.ax"
+import { pathEquals } from "./workspace-paths.ax"
+import { settingChoice, settingWord } from "./workspace-settings.ax"
+
+// A signed decimal after an operator belongs to that operator. Two
+// adjacent dots open a range and are never part of a decimal literal.
+valueNumberEnd: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (start, end) in (Integer, Integer) => {
+        var p = start
+        if p < end and (treeByte(p) == 43 or treeByte(p) == 45) {
+            p = treeNext(p + 1, end)
+        }
+        if p == end or digit(treeByte(p)) != 1 {
+            return 0
+        }
+        while p < end and digit(treeByte(p)) == 1 {
+            p = p + 1
+        }
+        if p + 1 < end and treeByte(p) == 46 and digit(treeByte(p + 1)) == 1 {
+            p = p + 1
+            while p < end and digit(treeByte(p)) == 1 {
+                p = p + 1
+            }
+        }
+        return treeNext(p, end)
+    }
+}
+
+// The interval [1995620, 1996112) holds at most 164 pending triples.
+// Each triple is an action, its decimal coefficient and its scale.
+// Collect each suffix in source order and reverse just that suffix.
+// Reading down from the top now performs inner transformations first,
+// then outer ones. Both sides of a union reuse the unchanged outer tail.
+valueActions: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (start, end, outer) in (Integer, Integer, Integer) => {
+        var p = start
+        var top = outer
+        var stepped = 0
+        while p < end {
+            if top + 3 > 1996112 {
+                return 0
+            }
+            let op = treeKind(p)
+            if op == 256 {
+                if valueWord(p) != 10 or stepped == 1 {
+                    return 0
+                }
+                stepped = 1
+            } else {
+                if not memberSign(op) {
+                    return 0
+                }
+            }
+            let arg = treeNext(treeTo(p), end)
+            p = valueNumberEnd(arg, end)
+            if p == 0 or valueDecimal(arg, p, top + 1) == 0 {
+                return 0
+            }
+            store(top, op)
+            top = top + 3
+        }
+        var left = outer
+        var right = top - 3
+        while left < right {
+            var i = 0
+            while i < 3 {
+                let n = load(left + i)
+                store(left + i, load(right + i))
+                store(right + i, n)
+                i = i + 1
+            }
+            left = left + 3
+            right = right - 3
+        }
+        return top
+    }
+}
+
+valueHasStep: Integer -> Integer ! {Terminal, Storage} = {
+    top in Integer => {
+        var p = 1995620
+        while p < top {
+            if load(p) == 256 {
+                return 1
+            }
+            p = p + 3
+        }
+        return 0
+    }
+}
+
+valueSplitOp: Integer -> Integer ! {Terminal, Storage} = {
+    p in Integer => {
+        let op = treeKind(p)
+        if op == 226 and treeTo(p) == p + 3 and treeByte(p + 1) == 136 {
+            return setSymbol(scalarAt(p, 3))
+        }
+        return op
+    }
+}
+
+// A step belongs to one range, not to an arbitrary union. Multiplication
+// by zero is not injective, so it cannot move through difference or
+// intersection: applying it to both operands could change an empty set.
+valueDistributes: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (op, top) in (Integer, Integer) => {
+        var p = 1995620
+        while p < top {
+            if load(p) == 256 {
+                return 0
+            }
+            if op != 124 and load(p) == 42 and load(p + 1) == 0 {
+                return 0
+            }
+            p = p + 3
+        }
+        return 1
+    }
+}
+
+valuePrimary: (Integer, Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (scope, start, end, outer, capture) in (Integer, Integer, Integer, Integer, Integer) => {
+        let kind = treeKind(start)
+        var last = treeNext(treeTo(start), end)
+        if load(2048504) == 9 {
+            if kind != 256 or outer != 1995620 or last != end { return 0 }
+            let ty = valueWord(start)
+            if ty == 4 or ty == 5 { return 1 }
+            if ty != 0 or settingChoice(start, "Snippet Json") != 0 { return 0 }
+        }
+        if kind == 256 {
+            if capture > 0 and last < end and treeKind(last) == 257 { return 0 }
+            if last < end and last == treeTo(start) and treeKind(last) == 257 and settingWord(start, "language") == 1 {
+                if outer != 1995620 { return 0 }
+                return snippetLanguage(last, end)
+            }
+            if last < end and treeKind(last) == 257 and settingWord(start, "regex") == 1 {
+                if outer != 1995620 { return 0 }
+                var input = 0
+                if load(2048504) == 4 { input = load(2048503) }
+                return textPattern(start, end, input, 0)
+            }
+            while last < end and treeKind(last) == 46 {
+                let next = treeNext(last + 1, end)
+                if next == end or treeKind(next) != 256 {
+                    return 0
+                }
+                last = treeNext(treeTo(next), end)
+            }
+        }
+        var dots = 0
+        if kind == 43 or kind == 45 or kind == 46 or digit(kind) == 1 {
+            dots = start
+            if kind != 46 {
+                dots = valueNumberEnd(start, end)
+            }
+            if dots == 0 or dots + 1 >= end or treeByte(dots) != 46 or treeByte(dots + 1) != 46 {
+                return 0
+            }
+            last = treeNext(dots + 2, end)
+            if last < end and (digit(treeByte(last)) == 1 or treeByte(last) == 43 or treeByte(last) == 45) {
+                last = valueNumberEnd(last, end)
+                if last == 0 {
+                    return 0
+                }
+            }
+        }
+        let ops = valueActions(last, end, outer)
+        if ops == 0 {
+            return 0
+        }
+        if dots > 0 {
+            return valueRange(0, start, dots, last, ops, capture)
+        }
+        if kind == 123 {
+            if capture > 0 { return 0 }
+            return valueFinite(start, treeTo(start) - 1, ops)
+        }
+        if kind == 40 {
+            let close = treeTo(start) - 1
+            return valueDomainAt(scope, treeNext(start + 1, close), close, ops, capture)
+        }
+        if kind == 226 and pathEquals(start, treeTo(start) - start, "∅") == 1 and valueHasStep(ops) == 0 {
+            return -1
+        }
+        if kind != 256 {
+            return 0
+        }
+        if treeNext(treeTo(start), end) == last {
+            let position = settingChoice(start, builtinWords(0))
+            if position != 0 {
+                let family = domainBuiltin(position)
+                if ops == 1995620 and capture == 0 {
+                    return domainHolds(family, load(2048504), load(2048505) >= 0)
+                }
+                let numeric = domainGrid(family)
+                if numeric != 0 { return valueRange(numeric, 0, 0, 0, ops, capture) }
+                return 0
+            }
+        }
+        let record = valuePath(scope, start, last)
+        if record == 0 or load(record + 3) == 0 or load(record + 2) != 0 {
+            return 0
+        }
+        let limit = load(record + 4)
+        let body = treeNext(load(record + 3) + 1, limit)
+        return valueDomainAt(load(record + 1), body, limit, ops, capture)
+    }
+}

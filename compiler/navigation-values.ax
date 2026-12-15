@@ -1,0 +1,55 @@
+import { Terminal } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { navFail, navNat } from "./navigation-index.ax"
+import { optionRow } from "./navigation-options.ax"
+import { domainRead } from "./domain-reader.ax"
+import { optionDisplay } from "./navigation-arithmetic.ax"
+
+// A reference changes lexical scope and starts a fresh domain parse.
+// An active stream is a cycle on this path only. A second use in a
+// sibling expression is legitimate and contributes its display spelling.
+optionDomain: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (meta, field, depth) in (Integer, Integer, Integer) => {
+        let stream = load(meta + 2 + field)
+        if stream == 0 or depth > 64 or load(stream - 1) != 0 { return 0 }
+        store(stream - 1, 1)
+        let result = domainRead(load(meta + 1), depth, stream)
+        store(stream - 1, 0)
+        return result
+    }
+}
+
+optionValues: Integer -> Integer ! {Terminal, Storage} = {
+    file in Integer => {
+        let meta = optionRow(navNat(load(107)))
+        var source = load(meta)
+        while source >= 70000 {
+            source = load(source)
+        }
+        if source != file { return navFail(0) }
+        let top = load(105)
+        store(112, 0)
+        let answer = optionDomain(meta, navNat(1), 0)
+        if answer > 0 {
+            out(",[6")
+            store(109, 1)
+            var p = load(answer)
+            while p != 0 {
+                if load(104) >= 1000000 { return navFail(0) }
+                store(104, load(104) + 1)
+                put(44)
+                optionDisplay(load(load(p + 2) + 3))
+                p = load(p + 3)
+            }
+            store(109, 0)
+            put(93)
+        } else {
+            if answer == -1 {
+                out(",[8]")
+            } else {
+                out(",[7]")
+            }
+        }
+        return store(105, top)
+    }
+}

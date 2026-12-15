@@ -1,0 +1,141 @@
+// Generate the standard library snapshot with Axiom itself. Supply the
+// repository's lib/*.axiom files in byte order. No filename enters an
+// identifier and the generated string contents are always escaped.
+import { Terminal, Process, Files } from "axiom:effects"
+
+writeByte: Integer -> Integer ! {Terminal} = {
+    c => {
+        if c == 10 { return out("\\n") }
+        if c == 13 { return out("\\r") }
+        if c == 9 { return out("\\t") }
+        if c == 92 or c == 34 { put(92) }
+        if c < 32 { return stop(1) }
+        return put(c)
+    }
+}
+
+basenameAt: Integer -> Integer ! {Process} = {
+    arg => {
+        var i = 0
+        var first = 0
+        while argumentByte(arg, i) >= 0 {
+            if argumentByte(arg, i) == 47 { first = i + 1 }
+            i = i + 1
+        }
+        return first
+    }
+}
+
+// The notation reader needs random access to the operator table.
+rawTable: Integer -> Bool ! {Process} = {
+    arg => {
+        let name = "operators.axiom"
+        let start = basenameAt(arg)
+        for i in 0..count(name) - 1 {
+            if argumentByte(arg, start + i) != byteAt(name, i) { return false }
+        }
+        return argumentByte(arg, start + count(name)) == -1
+    }
+}
+
+// An 8192-byte ring holds the previous 4096 bytes and up to 68
+// upcoming bytes. A hash hit only suggests a location. Compare the
+// actual bytes before encoding it, even on a collision. Keep whole
+// UTF-8 sequences literal, including when the ring wraps.
+packLibrary: Integer -> Integer ! {Terminal} = {
+    arg => {
+        var bytes = grid(8192, 1, 0)
+        var last = grid(65536, 1, -1)
+        var i = 0
+        var end = 0
+        var c = get(0)
+        while i < end or c >= 0 {
+            while c >= 0 and end < i + 68 {
+                if c < 32 and c != 9 and c != 10 and c != 13 { return stop(1) }
+                bytes[end % 8192, 0] = c
+                end = end + 1
+                c = get(0)
+            }
+            var length = 0
+            var distance = 0
+            if i + 5 <= end {
+                var hash = 0
+                for k in 0..3 { hash = (hash * 131 + bytes[(i + k) % 8192, 0]) % 65536 }
+                let prior = last[hash, 0]
+                last[hash, 0] = i
+                distance = i - prior
+                if prior >= 0 and distance <= 4096 {
+                    while i + length < end and bytes[(i + length) % 8192, 0] < 128 and bytes[(i + length) % 8192, 0] == bytes[(prior + length) % 8192, 0] {
+                        length = length + 1
+                    }
+                }
+            }
+            if length >= 5 {
+                put(126)
+                writeByte(40 + quotient(distance - 1, 64))
+                writeByte(40 + (distance - 1) % 64)
+                writeByte(40 + length - 5)
+                i = i + length
+            } else {
+                let literal = bytes[i % 8192, 0]
+                if literal == 126 { put(126) }
+                writeByte(literal)
+                i = i + 1
+            }
+        }
+        return 0
+    }
+}
+
+writeTable: Integer -> Integer ! {Terminal, Process, Files} = {
+    contents => {
+        if contents == 1 {
+            line("libraryBytes: Integer -> Text ! {} = {")
+        } else {
+            line("libraryKey: Integer -> Text ! {} = {")
+        }
+        line("    index in Integer => {")
+        var arg = 1
+        while argumentByte(arg, 0) != -2 {
+            out("        if index == ")
+            decimal(arg)
+            line(" {")
+            out("            return \"")
+            if contents == 1 {
+                fileInput(arg)
+                if rawTable(arg) {
+                    var c = get(0)
+                    while c >= 0 {
+                        writeByte(c)
+                        c = get(0)
+                    }
+                } else {
+                    packLibrary(arg)
+                }
+            } else {
+                var i = basenameAt(arg)
+                while argumentByte(arg, i) >= 0 {
+                    writeByte(argumentByte(arg, i))
+                    i = i + 1
+                }
+            }
+            line("\"")
+            line("        }")
+            arg = arg + 1
+        }
+        line("        return \"\"")
+        line("    }")
+        line("}")
+        return 0
+    }
+}
+
+main: Integer -> Integer ! {Terminal, Process, Files} = {
+    unused => {
+        if argumentByte(1, 0) == -2 { return 2 }
+        line("// Generated from lib/*.axiom by compiler/library-source.ax.")
+        writeTable(0)
+        put(10)
+        return writeTable(1)
+    }
+}

@@ -1,0 +1,92 @@
+import { setSymbol } from "./declaration-shapes.ax"
+import { Terminal } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { navFail, navNat } from "./navigation-index.ax"
+import { optionAllocate, optionRow } from "./navigation-options.ax"
+import { treeBadEncoding, treeByte, writeTreeToken } from "./structure-lex.ax"
+import { scalarAt } from "./unicode.ax"
+
+// Spellings are interned once. The host supplies the lexical category
+// and bytes, never a pointer, parsed set, membership key or precedence.
+// Only numeric ordinals are echoed. No token becomes source to run.
+optionToken: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (start, len, kind) in (Integer, Integer, Integer) => {
+        if kind == 6 { return 263 }
+        if len == 0 {
+            if kind == 7 { return 265 }
+            if kind == 8 { return 261 }
+            return navFail(0)
+        }
+        if kind == 1 { return 256 }
+        if kind == 2 { return 259 }
+        if kind == 3 { return 257 }
+        if kind == 5 { return 261 }
+        if kind != 4 { return navFail(0) }
+        if len == 1 { return treeByte(start) }
+        if len == 3 and treeByte(start) == 226 {
+            let sign = setSymbol(scalarAt(start, len))
+            if sign == 8709 { return 264 }
+            if sign != 0 { return sign }
+        }
+        return 262
+    }
+}
+
+optionWords: Integer -> Integer ! {Terminal, Storage} = {
+    countWords in Integer => {
+        var i = 0
+        while i < countWords {
+            let id = navNat(65520)
+            if id == 0 or load(805000 + id) != 0 { return navFail(0) }
+            var kinds = 6
+            if load(106) == 3 { kinds = 8 }
+            let kind = navNat(kinds)
+            let len = navNat(4096)
+            let start = optionAllocate(len + 4)
+            var pos = start
+            while pos < start + len {
+                let c = get(0)
+                if c <= 0 { return navFail(0) }
+                store(pos, c)
+                pos = pos + 1
+            }
+            if get(0) != 32 or treeBadEncoding(start, pos) >= 0 { return navFail(0) }
+            writeTreeToken(start, pos * 1000 + optionToken(start, len, kind))
+            store(805000 + id, start)
+            i = i + 1
+        }
+        return countWords
+    }
+}
+
+// One active flag before each stream, one zero after. The identifier
+// table ends before the scratch hash buckets at 871000.
+optionStreams: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        optionWords(navNat(65520))
+        // In version 3 an additional 65521 means the token did not
+        // immediately follow the preceding one in the source.
+        var maximum = 65520
+        if load(106) == 3 { maximum = 131041 }
+        let n = navNat(load(107) * 2)
+        var i = 0
+        while i < n {
+            let slot = optionRow(navNat(load(107))) + 2 + navNat(1)
+            if load(slot) != 0 { return navFail(0) }
+            let size = navNat(4096)
+            let first = optionAllocate(size + 2) + 1
+            store(slot, first)
+            var p = first
+            while p < first + size {
+                let encoded = navNat(maximum)
+                let id = encoded % 65521
+                if id == 0 or load(805000 + id) == 0 { return navFail(0) }
+                store(p, encoded)
+                p = p + 1
+            }
+            store(p, 0)
+            i = i + 1
+        }
+        return n
+    }
+}

@@ -1,0 +1,42 @@
+// Generated from lib/*.axiom by compiler/library-source.ax.
+libraryKey: Integer -> Text ! {} = {
+    index in Integer => {
+        if index == 1 {
+            return "effects.axiom"
+        }
+        if index == 2 {
+            return "geometry.axiom"
+        }
+        if index == 3 {
+            return "net.axiom"
+        }
+        if index == 4 {
+            return "operators.axiom"
+        }
+        if index == 5 {
+            return "values.axiom"
+        }
+        return ""
+    }
+}
+
+libraryBytes: Integer -> Text ! {} = {
+    index in Integer => {
+        if index == 1 {
+            return "// The effects of the standard library: `import { Files, Network } from\n// \"axiom:~)2*\"`. A contract names what a function does besides working out\n// its result, `read: Path -> Text ! {~*2(}`, and `! {}` says it~)B)nothing\n// else. Proj~+P(that ~+;*their~,*,from here say~,5)ame ~)0( with\n//~(>-word, so `~*4(` is not `Storage` in one file~*O)Disk~(>(the\n// next. A~,=-with an~*9*~)9(ever~,H(ed out on hover.\n// A~(R,a p~+H) needs~)W(this~)e)~-U(not have,~,L(eclares itself:\n// `~/() Gesture`.\n\n// Reads or write~)8)~)G)folders.\n~(_*~,/(\n// Talks to another machine: a request, a socke~(1(download~)2,~1K*\n// Start~*((stops~);,program,~*B(aits for one~),,Process\n~+,,the key~3T(a terminal~)((~+C)to it~(g,T~(H*\n// Draws on a screen: a window, a panel~(0(ictur~*+-Display\n~*+,~40*pers~4.+~/](keys~)((ointer or a g~.1)~*9,Inp~4J)W~+X,a ~)2): a ~-A(ion, an approva~*=(click~)-,Human~*9-a secret: a key, a token,~+?(sswor~.@-S~(R(~-;2tim~+Y-Clock\n~,Z,a value at random~*.,R~(6(\n"
+        }
+        if index == 2 {
+            return "// Signed fields. Negative is inside, zero is the boundary. Use~(9(same\n// unit for both~)7) values and~(R(blend radius. No set operator changes.\nB~(N({\n    a: Number~(5(b~(50~)0)~(:,}\n\n// Polynomial smooth minimum. Beyo~*10b~*@)is~+E+exact\n//~([-At equal input~,+*~*G(lower~(8)~,d( by~+B* / 4.\n// The result is an implicit~,F), not necessarily an ~**( distance.\n~+,)Union: ~,A)->~,;* ! {} = ~,R)p in~(I*=>~(;*    var low = p.a~-.(~(=+high~(>(b~(>,if p.b < p.a~)+.   ~)+,~(T-    ~)+,~)B-}~)5,let gap =~(N)- low~(D,if~(C(>= p.~/2)~)X2return~([0~)B1h = 1 -~).(/~)-,~)H,~(g- -~(E, * h~(+(/ 4~(Q(}\n~0`)Upper joint between a disk at~2f(origin~35(a horizontal strip~/X(For 0 <= t <= 1~(R(~(7(~3a)<=~)7)- rail, their s~6))~/Z+s\n// on the~5a)contour are ~)/(*t*t~)B(~(5)(1-t)*~(-(.\nDiskRail~-2*disk~4H,   ~)`(~(80~)+(~(90t~(5,}\n\nshoulderY: ~)B,~1g?~(L,~2*0~.1*p.rail + p.~)^( * (1~.C(t)~(3/~.?0The~-T/coordinat~:J(the posi~:Z(square root of this~:)).~+.,X2~+/`let r~4Y(disk~+00p.t * p.t~*d(    let y = ~-*,(p)~(D,~,9*r * r - y * y~(D(}\n}\n"
+        }
+        if index == 3 {
+            return "// Names and addresses on a network: `import { Hostname, Port } from\n// \"axiom:net\"`. Each is a set the checker holds a value against, as in\n// ~).)~(E(s (where Url~*F(Email are): a text in~)E(wrong shape is\n// `invalid-~)2(`. Nothing ~)9(is looked up; whether a machine answers at a~*>)~,A) is no~+90's to say.\n\n// The name of one~)9+~+I(one label of DNS: `node42`, `alpha01`.\n~-K+ = regex\"[A-Za-z0-9](~(3--]{0,61}~(9-])?\"~*,(A~**)in DNS,~)[)s with dots betwee~,b(m: `example.net`,\n// `api.~(=/.\nDomain~*:,~*/.~*;D\\.)+~*L*]{2,63}~*M*n~1X+ of IPv4: `192.0.2.10`.\nIPv4~)Z-(25[0-5]|2[0-4][0-9]|1~(.(~(,(|[1-9]?~(3()\\.){3}~(ZP~*=:6: `2001:db8::1`.~/K(~371its digit~5/(\n// colons,~0U(every rul~0=(it (that `::` stands once)~+X(6~+X-[0-9a-fA-F]{0,4}:){2,7}~(>3~*_7either.\nIP =~-B( | IPv6~0F+~7A) by its first~.4,and~5<(length of~(K(prefix:\n//~.L-0/24`,~,F//32`.\nCidr~+.-~.,P~._V/([~02([12~0<*3[0-2])|~(@(~-)F~))--9~)**1[01~(2+2[0-8])~-O* ~<2(of TCP or UDP.\n~<5(= 0..65535~-N(W~9R(a service listens:~9O.or an~-`0a~)F(,~8A+:22~6:*~4@+5:443`, `[~2<.]~(<(~2A)~*F(is held as five~2D,t most.\nEndpoint~.M-~6I*0-9.-]+|\\[[~1e,:]+\\]):[0-9]{1,5~6g*The protocols ~*`) is opened for.\nP~(G* = {tcp, udp}\n"
+        }
+        if index == 4 {
+            return "// Operator meanings and the words that represent them in each notation.\n\n// The signs a word can stand for. Brackets, braces, `,`, `:`, `=` and `.`\n// are not among them: they say where something begins and ends, or what a\n// name is.\nSign = {\"|\", \"&\", \"\\\\\", \"->\", \"!\", \"=>\", \"..\", \"+\", \"-\", \"*\", \"/\", \"%\", \"==\", \"!=\", \"<\", \"<=\", \">\", \">=\"}\n\n// What an operator does.\nMeaning = {union, intersection, difference, plus, minus, times, over, remainder, equal, unequal, less, atMost, greater, atLeast, join}\n\n// A word that stands for a sign: letters, digits and `_`, from a letter.\nWord = regex\"[A-Za-z][A-Za-z0-9_]*\"\n\n// What each sign means, by the kind of value it stands between. A sign that\n// is not listed for a kind does not work on it: a text has no operator.\nOperators {\n    // Sets: types, sets of numbers, and the shapes of an icon.\n    \"set\" {\n        \"|\": Meaning = union\n        \"&\": Meaning = intersection\n        \"\\\\\": Meaning = difference\n    }\n    \"number\" {\n        \"+\": Meaning = plus\n        \"-\": Meaning = minus\n        \"*\": Meaning = times\n        \"/\": Meaning = over\n        \"%\": Meaning = remainder\n        \"<\": Meaning = less\n        \"<=\": Meaning = atMost\n        \">\": Meaning = greater\n        \">=\": Meaning = atLeast\n    }\n    // Two lists one after the other.\n    \"list\" {\n        \"+\": Meaning = join\n    }\n    // Every value is equal to itself and to nothing else.\n    \"value\" {\n        \"==\": Meaning = equal\n        \"!=\": Meaning = unequal\n    }\n    // On a set whose members are numbers, these work on each member: `0..9\n    // + 10` is `10..19`, `{1, 2} * 3` is `{3, 6}`.\n    \"member\" {\n        \"+\": Meaning = plus\n        \"-\": Meaning = minus\n        \"*\": Meaning = times\n    }\n}\n\n// The notations the core ships, by name; `notation = en` in a folder's\n// `axiom.axiom` reads its files with the words of `en`. `signs` has none.\nNotations {\n    \"en\" {\n        \"|\": Word = \"union\"\n        \"&\": Word = \"intersect\"\n        \"\\\\\": Word = \"without\"\n        \"->\": Word = \"to\"\n        \"!\": Word = \"does\"\n        \"=>\": Word = \"gives\"\n        \"..\": Word = \"through\"\n        \"+\": Word = \"plus\"\n        \"-\": Word = \"minus\"\n        \"*\": Word = \"times\"\n        \"/\": Word = \"over\"\n        \"%\": Word = \"mod\"\n        \"==\": Word = \"is\"\n        \"!=\": Word = \"isnt\"\n        \"<\": Word = \"below\"\n        \"<=\": Word = \"upto\"\n        \">\": Word = \"above\"\n        \">=\": Word = \"atleast\"\n    }\n}\n"
+        }
+        if index == 5 {
+            return "// Everyday values of the standard library: `import { Color, Url } from\n// \"axiom:~)-)\"`. Each is a set\n//~)>(checker already holds a~)d) against: a text in~(\\(wrong shape, or a\n// name it does not list, is `invalid-~*3(`. Nothing here says how~)\\,is\n// written for HTML or SwiftUI;~*,(destinations do (~+W)ui, ~(1)swiftui).\n\n// A colour is~)C,as `#rgb`, `#rrggbb` or~(4,aa`~+G(by a~+G(.~)1)named~)7.the~(5+~.U(at~(U( w~+H(it is shown:~*a(browser'~+O(`red`,~+B+'s `~/5(.red`.~*]-by its digits is~)0(same every~)Q(.\nHex = regex\"#([0-9a-fA-F]{3}|~(6/6~(618})\"\n~)_(Name = {black, white, gray, red, orange, yellow, green, teal, cyan, blue, indigo, purple, pink, brown, transparent}~)`) = Hex |~34)Name~.^)n address o~1d*eb, and one to~/4(e to.\nUrl~+e,https?://[^\\s]+\"\nEmai~(F-[^@\\s]+@~(/*\\.~(0*\"~)\\) share of a whol~+6(~(1) percent.\nP~(0) = 0..100~(b*length with~.Z(unit: `12px`, `1.5rem`, `50%`.\nL~(V)~.]+[0-9]+(\\.~(0))?(px|pt|em|rem|%)~*I,pan of time~)T4250ms`, `2~(-(5min`, `1h`.\nDur~4\\(~,R,~)Q)~)Z/ms|s|min|h~)V,path fit~..(one line. Valid~)6)~91(~2?*yntax~*=(out reading~2Z(file.\nPath~)g-^\\n]+~+?,ize in bytes,~)+( a unit or~(6(out: `512`, `200M~(/(G`,~-D(GiB`.\nBytes~)I-~-<4B|K|M|G|T|KB|MB|GB|TB|KiB|MiB|GiB|TiB)?~*<)The mod~07*fi~06*octal: `644`, `0400`.\nFileMode~)d/7]{3,4}~)5)A version as SemVer~3+)s ~0P(0.6.0`~+4(2.0-beta.3`, `2.0.0+build.5`~:2*tag ~2N(release is `v`~4H(a~)Q+: `v~)>).\nV~)d*~1X+(0|[1-9]~0-(*)\\.~(8C(-[0-9A-Za-z.-]+)?(\\+~(:3~+R+commit of git ~;,*hash,~55*or cut short: `1b2fca9`.\nRevi~,M(~*P+[~;5)]{7,6~-3+How far a task is: ~=U)`waiting`, then `runn~(7)and at the end `done`,\n// `failed~@*)skipp~>+(The~)F(~F2(~AB)terminal are drawn~2A( it.\nStatus = {~*+*, ~)d*, done, ~)N), ~)J*}\n"
+        }
+        return ""
+    }
+}

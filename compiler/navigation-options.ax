@@ -1,0 +1,167 @@
+import { Terminal } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { navFail, navSlot } from "./navigation-index.ax"
+import { navAnswer } from "./navigation.ax"
+import { NameKind } from "./resolution-types.ax"
+import { resolveName } from "./resolution.ax"
+
+// The editor profile shares the declaration arena. Links grow upwards.
+// Between two queries only the temporary finite-set rows are released.
+optionStart: (Integer, Integer, Integer) -> Integer ! {} = {
+    (bottom, top, width) in (Integer, Integer, Integer) => {
+        if bottom < 900000 { return 0 }
+        if top > 1870000 { return 0 }
+        if top < bottom { return 0 }
+        if width < 1 { return 0 }
+        if width > top - bottom { return 0 }
+        return top - width
+    }
+}
+
+optionAllocate: Integer -> Integer ! {Terminal, Storage} = {
+    width in Integer => {
+        let start = optionStart(load(103), load(105), width)
+        if start == 0 { return navFail(0) }
+        store(105, start)
+        return start
+    }
+}
+
+// The first allocation reserves all four-cell rows at once. A new
+// ordinal never identifies a folder projection or a group copy.
+optionRow: Integer -> Integer ! {Terminal, Storage} = {
+    id in Integer => {
+        if id < 1 or id > load(107) { return navFail(0) }
+        return 1870000 - 4 * id
+    }
+}
+
+optionKey: Integer -> Integer ! {Terminal, Storage} = {
+    owner in Integer => {
+        if owner >= 70000 and owner < 725210 { return 16385 + quotient(owner - 70000, 10) }
+        if owner >= 1028 and owner <= 66560 { return quotient(owner - 1024, 4) }
+        return navFail(0)
+    }
+}
+
+// File and legacy roots keep the original spelling order. Other
+// owners list their own direct children. The two tables have 82000
+// cells each. A zero declaration denotes the local name of an import.
+optionAppend: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (owner, spelling, id) in (Integer, Integer, Integer) => {
+        let key = optionKey(owner)
+        let p = optionAllocate(3)
+        store(p, spelling)
+        store(p + 1, 0)
+        store(p + 2, id)
+        let tail = load(1952000 + key)
+        if tail == 0 {
+            store(1870000 + key, p)
+        } else {
+            if tail <= p or tail + 3 > 1870000 { return navFail(0) }
+            store(tail + 1, p)
+        }
+        return store(1952000 + key, p)
+    }
+}
+
+optionDeclaration: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (file, own, visible, id) in (Integer, Integer, Integer, Integer) => {
+        let meta = optionRow(id)
+        store(meta, own)
+        store(meta + 1, load(visible))
+        let name = load(own + 1)
+        optionAppend(file, name, id)
+        let root = load(file + 2)
+        if root != file {
+            optionAppend(root, name, id)
+        }
+        let parent = load(own)
+        if parent != file {
+            optionAppend(parent, name, id)
+        }
+        return 0
+    }
+}
+
+// A namespace selects the other file's root. A continued declaration
+// selects the scope at its source. Never project an ambiguous parent.
+optionOwner: (Integer, Integer, Integer, Bool) -> Integer ! {Terminal, Storage} = {
+    (file, owner, end, documentation) in (Integer, Integer, Integer, Bool) => {
+        if end == 800000 { return load(file + 2) }
+        let parent = resolveName(owner, 800000, end, documentation)
+        if parent.hits != 1 { return 0 }
+        if parent.kind == moduleName {
+            let key = navSlot(file, load(800000), false)
+            if key == 0 { return navFail(0) }
+            return load(key + 6)
+        }
+        if parent.kind != declarationNames { return 0 }
+        let slot = navSlot(parent.owner, load(parent.name), false)
+        if slot == 0 or load(slot + 2) == 0 { return navFail(0) }
+        return load(optionRow(load(load(slot + 2))))
+    }
+}
+
+optionMember: (Integer, Integer, Integer, Integer, Bool) -> Integer ! {Terminal, Storage} = {
+    (file, owner, end, spelling, documentation) in (Integer, Integer, Integer, Integer, Bool) => {
+        if spelling <= 0 or spelling > 65520 { return navFail(0) }
+        let seen = 725210 + spelling
+        if load(seen) == load(108) { return 0 }
+        store(seen, load(108))
+        store(end, spelling)
+        let answer = resolveName(owner, 800000, end + 1, documentation)
+        if answer.hits == 0 { return 0 }
+        out(",[")
+        decimal(spelling)
+        store(109, 2)
+        navAnswer(file, answer)
+        store(109, 1)
+        return put(93)
+    }
+}
+
+optionCandidates: (Integer, Integer, Integer, Bool) -> Integer ! {Terminal, Storage} = {
+    (file, owner, end, documentation) in (Integer, Integer, Integer, Bool) => {
+        let source = optionOwner(file, owner, end, documentation)
+        out(",[5")
+        store(109, 1)
+        if source > 0 {
+            var p = load(1870000 + optionKey(source))
+            while p > 0 {
+                if p < load(105) or p + 3 > 1870000 { return navFail(0) }
+                let id = load(p + 2)
+                if end == 800000 or (id != 0 and load(load(optionRow(id))) == source) {
+                    optionMember(file, owner, end, load(p), documentation)
+                }
+                p = load(p + 1)
+            }
+        }
+        store(109, 0)
+        return put(93)
+    }
+}
+
+// Binding-list completion reads each physical top-level declaration.
+// A repeated name remains two declarations, in declaration order.
+optionExports: Integer -> Integer ! {Terminal, Storage} = {
+    file in Integer => {
+        out(",[0")
+        store(109, 1)
+        if file > 0 {
+            var p = load(1870000 + optionKey(file))
+            while p > 0 {
+                let id = load(p + 2)
+                if id != 0 and load(load(optionRow(id))) == file {
+                    if load(104) >= 1000000 { return navFail(0) }
+                    store(104, load(104) + 1)
+                    put(44)
+                    decimal(id)
+                }
+                p = load(p + 1)
+            }
+        }
+        store(109, 0)
+        return put(93)
+    }
+}

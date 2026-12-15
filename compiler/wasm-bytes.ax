@@ -1,0 +1,199 @@
+import { Terminal } from "axiom:effects"
+import { Storage } from "./host.ax"
+
+// Wasm binary primitives. Reuse pattern scratch only after verification.
+// 190000 counts bytes, 190001 selects the output pass. Section and body
+// lengths are measured using exactly the same byte sequence as output.
+// Opcodes follow the WebAssembly core instruction index.
+wByte: Integer -> Integer ! {Terminal, Storage} = {
+    n in Integer => {
+        if n < 0 or n > 255 { return stop(70) }
+        if load(190001) == 1 {
+            put(n)
+        }
+        return store(190000, load(190000) + 1)
+    }
+}
+
+wUnsigned: Integer -> Integer ! {Terminal, Storage} = {
+    n in Integer => {
+        if n < 0 { return stop(70) }
+        var v = n
+        while v >= 128 {
+            wByte(v % 128 + 128)
+            v = quotient(v, 128)
+        }
+        return wByte(v)
+    }
+}
+
+// A positive signed immediate needs a final zero group when the
+// highest nonempty group has its sign bit set.
+wSigned: Integer -> Integer ! {Terminal, Storage} = {
+    n in Integer => {
+        if n < 0 { return stop(70) }
+        var v = n
+        while v >= 64 {
+            wByte(v % 128 + 128)
+            v = quotient(v, 128)
+        }
+        return wByte(v)
+    }
+}
+
+wFixed: Integer -> Integer ! {Terminal, Storage} = {
+    value in Integer => {
+        var n = value
+        var i = 0
+        while i < 4 {
+            wByte(n % 256)
+            n = quotient(n, 256)
+            i = i + 1
+        }
+        if n != 0 { return stop(70) }
+        return 0
+    }
+}
+
+wString: Text -> Integer ! {Terminal, Storage} = {
+    name in Text => {
+        wUnsigned(count(name))
+        var i = 0
+        while i < count(name) {
+            wByte(byteAt(name, i))
+            i = i + 1
+        }
+        return 0
+    }
+}
+
+wCode: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (op, operand) in (Integer, Integer) => {
+        wByte(op)
+        return wUnsigned(operand)
+    }
+}
+
+wConst: Integer -> Integer ! {Terminal, Storage} = {
+    n in Integer => {
+        wByte(66)
+        return wSigned(n)
+    }
+}
+
+wGet: Integer -> Integer ! {Terminal, Storage} = {
+    slot in Integer => { return wCode(32, slot) }
+}
+
+wSet: Integer -> Integer ! {Terminal, Storage} = {
+    slot in Integer => { return wCode(33, slot) }
+}
+
+wCall: Integer -> Integer ! {Terminal, Storage} = {
+    id in Integer => { return wCode(16, id) }
+}
+
+wPair: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (a, b) in (Integer, Integer) => {
+        wGet(a)
+        return wGet(b)
+    }
+}
+
+// The caller leaves an i32 error condition on the Wasm operand stack.
+wGuard: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        wCode(4, 64)
+        wByte(0)
+        return wByte(11)
+    }
+}
+
+// The logical address was checked as a 64-bit word before this step.
+wRead: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (op, align, offset) in (Integer, Integer, Integer) => {
+        wByte(167)
+        wCode(op, align)
+        return wUnsigned(offset)
+    }
+}
+
+wCells: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        if load(69) == 0 { return 0 }
+        if load(196) == 1 { return 2097152 }
+        return 1048576
+    }
+}
+
+// Private helpers above 20 are linked only on demand.
+wPrivate: Integer -> Integer ! {Terminal, Storage} = {
+    id in Integer => {
+        let index = load(190100 + id)
+        if index < 21 or index >= load(190004) { return stop(70) }
+        return wCall(index)
+    }
+}
+
+wOffset: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (slot, offset) in (Integer, Integer) => {
+        wGet(slot)
+        if offset != 0 {
+            wConst(offset)
+            wByte(124)
+        }
+        return 0
+    }
+}
+
+wAdvance: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (slot, amount) in (Integer, Integer) => {
+        wOffset(slot, amount)
+        return wSet(slot)
+    }
+}
+
+// All arena cursors count bytes. Slots hold absolute byte addresses.
+wLoadAt: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (address, offset) in (Integer, Integer) => {
+        wGet(address)
+        return wRead(41, 3, offset)
+    }
+}
+
+wStoreAt: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (address, offset, value) in (Integer, Integer, Integer) => {
+        wGet(address)
+        wByte(167)
+        wGet(value)
+        wCode(55, 3)
+        return wUnsigned(offset)
+    }
+}
+
+wPool: Integer -> Integer ! {Terminal, Storage} = {
+    unused => { return load(190009) + 9437184 * load(30) }
+}
+
+wLimit: Integer -> Integer ! {Terminal, Storage} = {
+    limit => {
+        wConst(limit)
+        wByte(90)
+        return wGuard(0)
+    }
+}
+
+// Source and destination lengths have already been checked. No memory
+// index is taken from the user, both indices select private memory 0.
+wCopy: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (dest, src, prefix, size) in (Integer, Integer, Integer, Integer) => {
+        wGet(dest)
+        wByte(167)
+        wOffset(src, prefix)
+        wByte(167)
+        wGet(size)
+        wByte(167)
+        wCode(252, 10)
+        return wCode(0, 0)
+    }
+}
