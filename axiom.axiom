@@ -6,7 +6,7 @@ Case = {PascalCase, camelCase, snake_case, UPPER_CASE}
 
 // The names a file of the language may have: letters, digits, dots and
 // hyphens, ending in one of its extensions.
-AxiomFile = regex"[A-Za-z0-9][A-Za-z0-9.-]*\.(axiom|ax|nao|pseudo)"
+AxiomFile = regex"[A-Za-z0-9][A-Za-z0-9.-]*\.(axiom|ax|pseudo)"
 
 Axiom {
     doc "The stored form is the one with braces; the stream form is a view of it."
@@ -17,7 +17,7 @@ Axiom {
     doc "The library, the editor and the tools: the file list keeps them under System."
     system = {
         "lib", "web", "crates", "compiler", "src", "desktop", "skills", "test", "scripts", "site", "proofs", "syntaxes", "deploy", "assets", "com.github.copilot",
-        "AGENTS.md", "CLAUDE.md", "LICENSE", "Cargo.toml", "Cargo.lock", "package.json", "package-lock.json", "tsconfig.json", "language-configuration.json",
+        "LICENSE", "Cargo.toml", "Cargo.lock", "package.json", "package-lock.json", "tsconfig.json", "language-configuration.json",
         "plugin.json", "mcp.json", "project.yaml", "get.sh", "install.sh", "setup.sh"
     }
     names {
