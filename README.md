@@ -34,11 +34,21 @@ compiler/build.sh --wasm-seed "$build/wasm"
 cmp compiler/seed.wasm "$build/wasm/seed.wasm"
 ```
 
+## Inspect the standard library
+
+The compiler embeds all 15 modules in [lib](lib). Use `library` to read a module
+without a local copy of its source. For example, print the UI declarations
+and compare the embedded SwiftUI module with the source file.
+
+```bash
+"$compiler" library axiom:ui
+"$compiler" library axiom:swiftui | cmp - lib/swiftui.axiom
+```
+
 ## Scope
 
-This snapshot includes the native compiler and five library modules in
-[lib](lib). The Rust workspace and editor are incomplete. Use the build
-commands above for this snapshot.
+The Rust workspace and editor are incomplete. Use the build commands above
+for this snapshot.
 
 Axiom is available under the [MIT license](LICENSE). The generated Unicode
 tables use data covered by the [Unicode license](compiler/LICENSE-UNICODE).

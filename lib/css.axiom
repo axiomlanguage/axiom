@@ -1,0 +1,232 @@
+// Import Sheet, Rule and related types from "axiom:css". The name of a
+// rule is its selector. Its fields are the CSS properties. Each property
+// has a declared name and a text value.
+import { Destination } from "./render.axiom"
+
+// The sheet; its parts are written one after the other.
+Sheet
+// A part of the sheet, named for what it styles; the names keep two rules
+// with one selector apart, as the order of a sheet needs them.
+Part
+// A comment that is written into the sheet: `Comment "model:begin"`.
+Comment
+// A rule: its name is its selector, its fields the properties it sets.
+Rule {
+    "-webkit-font-smoothing": Text
+    "-webkit-user-select": Text
+    "accent-color": Text
+    "align-items": Text
+    "align-self": Text
+    animation: Text
+    "animation-duration": Text
+    "aspect-ratio": Text
+    "backdrop-filter": Text
+    background: Text
+    "background-color": Text
+    "background-image": Text
+    "background-position": Text
+    "background-repeat": Text
+    "background-size": Text
+    border: Text
+    "border-bottom": Text
+    "border-bottom-color": Text
+    "border-bottom-width": Text
+    "border-collapse": Text
+    "border-color": Text
+    "border-inline-start": Text
+    "border-left": Text
+    "border-left-color": Text
+    "border-radius": Text
+    "border-right": Text
+    "border-right-color": Text
+    "border-style": Text
+    "border-top": Text
+    "border-top-color": Text
+    "border-top-style": Text
+    "border-width": Text
+    bottom: Text
+    "box-shadow": Text
+    "box-sizing": Text
+    color: Text
+    "color-scheme": Text
+    "column-gap": Text
+    "container-type": Text
+    content: Text
+    cursor: Text
+    display: Text
+    fill: Text
+    filter: Text
+    flex: Text
+    "flex-basis": Text
+    "flex-direction": Text
+    "flex-wrap": Text
+    font: Text
+    "font-display": Text
+    "font-family": Text
+    "font-size": Text
+    "font-style": Text
+    "font-variant-numeric": Text
+    "font-weight": Text
+    gap: Text
+    "grid-area": Text
+    "grid-column": Text
+    "grid-row": Text
+    "grid-template-columns": Text
+    "grid-template-rows": Text
+    height: Text
+    inset: Text
+    "justify-content": Text
+    "justify-self": Text
+    left: Text
+    "letter-spacing": Text
+    "line-height": Text
+    "list-style": Text
+    margin: Text
+    "margin-block": Text
+    "margin-bottom": Text
+    "margin-left": Text
+    "margin-right": Text
+    "margin-top": Text
+    "max-height": Text
+    "max-width": Text
+    "min-height": Text
+    "min-width": Text
+    "object-fit": Text
+    opacity: Text
+    outline: Text
+    "outline-offset": Text
+    overflow: Text
+    "overflow-wrap": Text
+    "overflow-x": Text
+    "overflow-y": Text
+    "overscroll-behavior": Text
+    padding: Text
+    "padding-block": Text
+    "padding-bottom": Text
+    "padding-inline-start": Text
+    "padding-left": Text
+    "padding-right": Text
+    "padding-top": Text
+    "paint-order": Text
+    "place-items": Text
+    "pointer-events": Text
+    position: Text
+    resize: Text
+    right: Text
+    "scrollbar-color": Text
+    "scrollbar-width": Text
+    src: Text
+    stroke: Text
+    "stroke-dasharray": Text
+    "stroke-dashoffset": Text
+    "stroke-linecap": Text
+    "stroke-linejoin": Text
+    "stroke-width": Text
+    "tab-size": Text
+    "text-align": Text
+    "text-anchor": Text
+    "text-box": Text
+    "text-decoration": Text
+    "text-decoration-color": Text
+    "text-decoration-style": Text
+    "text-decoration-thickness": Text
+    "text-overflow": Text
+    "text-transform": Text
+    "text-underline-offset": Text
+    top: Text
+    "touch-action": Text
+    transform: Text
+    "transform-origin": Text
+    transition: Text
+    "user-select": Text
+    visibility: Text
+    "white-space": Text
+    width: Text
+    "z-index": Text
+}
+// A rule that also sets custom properties (`--gap`), which no list can
+// know; it sets anything.
+Vars
+// A palette mapping writes a fixed set of CSS custom properties.
+PaletteVars {
+    "color-scheme": Text
+    "--ax-ground": Text
+    "--ax-raised": Text
+    "--ax-surface": Text
+    "--ax-line": Text
+    "--ax-text": Text
+    "--ax-quiet": Text
+    "--ax-neutral": Text
+    "--ax-on-neutral": Text
+    "--ax-accent": Text
+    "--ax-on-tone": Text
+    "--ax-good": Text
+    "--ax-warn": Text
+    "--ax-bad": Text
+}
+// A font the sheet ships: its name is the family.
+Face {
+    "font-family": Text
+    "font-weight": Text
+    "font-style": Text
+    "font-display": Text
+    "unicode-range": Text
+    src: Text
+}
+// Rules that hold only where a condition does: `Media "(max-width: 700px)"
+// { Rule nav { … } }`, `Container "(max-width: 560px)"`, `Supports
+// "(display: grid)"`. Their name is the condition.
+Media
+Container
+Supports
+// The steps of an animation, named by its name; its rules are named `from`,
+// `to` or a share: `Rule "50%"`.
+Keyframes
+
+Destination Css {
+    Sheet = "$children"
+    Part = "$children"
+    Comment = "/* $name */"
+    Rule = """
+    $name {
+      $fields
+    }
+    """
+    Vars = """
+    $name {
+      $fields
+    }
+    """
+    PaletteVars = """
+    $name {
+      $fields
+    }
+    """
+    Face = """
+    @font-face {
+      $fields
+    }
+    """
+    Media = """
+    @media $name {
+      $children
+    }
+    """
+    Container = """
+    @container $name {
+      $children
+    }
+    """
+    Supports = """
+    @supports $name {
+      $children
+    }
+    """
+    Keyframes = """
+    @keyframes $name {
+      $children
+    }
+    """
+    // One property of a rule.
+    Field = "$name: $value;"
+}

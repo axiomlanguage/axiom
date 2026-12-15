@@ -21,9 +21,15 @@ Manuscript page {
     Blank
     Example "compiler/build.sh --wasm-seed \"$build/wasm\"\ncmp compiler/seed.wasm \"$build/wasm/seed.wasm\"" { language = "bash" }
     Blank
+    Section "Inspect the standard library"
+    Blank
+    Paragraph "The compiler embeds all 15 modules in [lib](lib). Use `library` to read a module\nwithout a local copy of its source. For example, print the UI declarations\nand compare the embedded SwiftUI module with the source file."
+    Blank
+    Example "\"$compiler\" library axiom:ui\n\"$compiler\" library axiom:swiftui | cmp - lib/swiftui.axiom" { language = "bash" }
+    Blank
     Section "Scope"
     Blank
-    Paragraph "This snapshot includes the native compiler and five library modules in\n[lib](lib). The Rust workspace and editor are incomplete. Use the build\ncommands above for this snapshot."
+    Paragraph "The Rust workspace and editor are incomplete. Use the build commands above\nfor this snapshot."
     Blank
     Paragraph "Axiom is available under the [MIT license](LICENSE). The generated Unicode\ntables use data covered by the [Unicode license](compiler/LICENSE-UNICODE)."
 }
