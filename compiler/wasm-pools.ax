@@ -1,0 +1,413 @@
+import { Terminal } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { payloadBase, payloadLimit } from "./arena.ax"
+import { wAdvance, wByte, wCall, wCode, wConst, wCopy, wGet, wGuard, wLimit, wLoadAt, wOffset, wPair, wPool, wPrivate, wRead, wSet, wStoreAt, wUnsigned } from "./wasm-bytes.ax"
+
+// A dynamic handle follows the literal handles. Each directory entry
+// points at the low length word, four bytes before the actual payload.
+// The high four bytes of the native length are padding here.
+wTextAddress: Integer -> Integer ! {Terminal, Storage} = {
+    unused => {
+        wGet(0)
+        wConst(load(26))
+        wByte(90)
+        wCode(4, 64)
+        wGet(0)
+        wConst(load(26))
+        wByte(125)
+        wCode(34, 0)
+        wCode(35, 4)
+        wByte(90)
+        wGuard(0)
+        wGet(0)
+        wConst(2)
+        wByte(134)
+        wRead(53, 2, wPool(0))
+        wByte(15)
+        return wByte(11)
+    }
+}
+
+// The current handle count selects the last published boundary.
+// The directory contains word counts. Memory operations use byte offsets.
+wListCursor: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        wCode(35, 1)
+        wConst(2)
+        wByte(134)
+        return wRead(53, 2, load(190007))
+    }
+}
+
+wListPointer: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        wConst(3)
+        wByte(134)
+        wConst(load(190007) + payloadBase(0))
+        return wByte(124)
+    }
+}
+
+// Local cursor plus extra is the already checked end of the new list.
+// The caller increments the handle count after this store.
+wListPublish: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (cursor, extra) in (Integer, Integer) => {
+        wCode(35, 1)
+        wConst(2)
+        wByte(134)
+        wByte(167)
+        wOffset(cursor, extra)
+        wCode(62, 2)
+        return wUnsigned(load(190007) + 4)
+    }
+}
+
+// Helper 18 returns one word. The low half is a checked byte address
+// and the high half is the number of elements. Neither escapes to Axiom.
+wListLength: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        wConst(32)
+        return wByte(136)
+    }
+}
+
+wListSpan: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        wCode(35, 1)
+        wLimit(32769)
+        wListCursor(0)
+        wCode(34, 3)
+        wLimit(payloadLimit(0))
+        for i in 1..2 {
+            wGet(0)
+            wConst(2)
+            wByte(134)
+            wRead(53, 2, load(190007) + 4 * (i - 1))
+            wSet(i)
+        }
+        wPair(2, 3)
+        wByte(86)
+        wGuard(0)
+        wPair(1, 2)
+        wByte(86)
+        wGuard(0)
+        wPair(2, 1)
+        wByte(125)
+        wConst(32)
+        wByte(134)
+        wGet(1)
+        wListPointer(0)
+        return wByte(132)
+    }
+}
+
+// Resolve both operands once. Locals 0,1 hold pointers to their lengths,
+// 2,3 the lengths in bytes and 4 the sum. List lengths count words until
+// the capacity check. The returned handle is published after both copies.
+wAppend: Bool -> Integer ! {Terminal, Storage} = {
+    strings => {
+        var counter = 1
+        var header = 0
+        if strings {
+            counter = 4
+            header = 4
+        }
+        wCode(35, counter)
+        wLimit(32768)
+        for i in 0..1 {
+            wGet(i)
+            if strings {
+                wCall(15)
+                wCode(34, i)
+                wRead(53, 0, 0)
+                wSet(i + 2)
+            } else {
+                wCall(18)
+                wCode(34, i)
+                wListLength(0)
+                wSet(i + 2)
+                wGet(i)
+                wByte(167)
+                wByte(173)
+                wSet(i)
+            }
+        }
+        wPair(2, 3)
+        wByte(124)
+        wSet(4)
+        if strings {
+            // Round header plus length to a multiple of eight.
+            wOffset(4, 15)
+            wConst(3)
+            wByte(136)
+            wConst(3)
+            wByte(134)
+            wCode(35, 5)
+            wByte(124)
+            wCode(34, 6)
+            wLimit(8388609)
+            wCode(35, 5)
+            wConst(wPool(0) + 131072 + 4)
+            wByte(124)
+            wSet(5)
+            wCode(35, 4)
+            wConst(2)
+            wByte(134)
+            wByte(167)
+            wGet(5)
+            wCode(62, 2)
+            wUnsigned(wPool(0))
+            wGet(5)
+            wByte(167)
+            wGet(4)
+            wCode(62, 2)
+            wUnsigned(0)
+        } else {
+            wListCursor(0)
+            wCode(34, 5)
+            wGet(4)
+            wByte(124)
+            wCode(34, 6)
+            wLimit(payloadLimit(0))
+            wGet(5)
+            wListPointer(0)
+            wSet(5)
+            for k in 2..3 {
+                wGet(k)
+                wConst(3)
+                wByte(134)
+                wSet(k)
+            }
+        }
+        wAdvance(5, header)
+        wCopy(5, 0, header, 2)
+        wPair(5, 2)
+        wByte(124)
+        wSet(5)
+        wCopy(5, 1, header, 3)
+        if not strings { wListPublish(6, 0) }
+        wCode(35, counter)
+        if strings {
+            wConst(load(26))
+            wByte(124)
+            wGet(6)
+            wCode(36, 5)
+        }
+        wCode(35, counter)
+        wConst(1)
+        wByte(124)
+        return wCode(36, counter)
+    }
+}
+
+wTextEqual: Integer -> Integer ! {Terminal, Storage} = {
+    unused => {
+        for i in 0..1 {
+            wGet(i)
+            wCall(15)
+            wCode(34, i)
+            wRead(53, 0, 0)
+        }
+        wCode(34, 2)
+        wByte(82)
+        wCode(4, 64)
+        wConst(0)
+        wByte(15)
+        wByte(11)
+        wCode(2, 64)
+        wCode(3, 64)
+        wGet(2)
+        wByte(80)
+        wCode(13, 1)
+        for k in 0..1 {
+            wPair(k, 2)
+            wByte(124)
+            wRead(49, 0, 3)
+        }
+        wByte(82)
+        wCode(4, 64)
+        wConst(0)
+        wByte(15)
+        wByte(11)
+        wGet(2)
+        wConst(1)
+        wByte(125)
+        wSet(2)
+        wCode(12, 0)
+        wByte(11)
+        wByte(11)
+        return wConst(1)
+    }
+}
+
+// Grid header words are width, height and a byte address, then padding.
+// Descriptors never have a program-visible address. A copy uses the
+// published source descriptor and always gets fresh space.
+wGridDescriptor: Integer -> Integer ! {Terminal, Storage} = {
+    unused => {
+        wGet(0)
+        wCode(35, 2)
+        wByte(90)
+        wGuard(0)
+        wGet(0)
+        wConst(5)
+        wByte(134)
+        wConst(load(190009))
+        return wByte(124)
+    }
+}
+
+wGridCell: Integer -> Integer ! {Terminal, Storage} = {
+    unused => {
+        wGet(0)
+        wPrivate(25)
+        wSet(0)
+        for i in 1..2 {
+            wGet(i)
+            wLoadAt(0, 8 * (i - 1))
+            wByte(90)
+            wGuard(0)
+        }
+        wGet(2)
+        wLoadAt(0, 0)
+        wByte(126)
+        wGet(1)
+        wByte(124)
+        wConst(3)
+        wByte(134)
+        wLoadAt(0, 16)
+        return wByte(124)
+    }
+}
+
+// Inputs: width or handle, height, fill value, copy flag. Local 4 is
+// the next descriptor, 5 the first byte, 6 the length and 7 the new end.
+wGridAllocate: Integer -> Integer ! {Terminal, Storage} = {
+    unused => {
+        wCode(35, 2)
+        wLimit(32768)
+        wGet(3)
+        wByte(80)
+        wCode(4, 64)
+        for i in 0..1 {
+            wGet(i)
+            wConst(1)
+            wByte(125)
+            wLimit(1048576)
+        }
+        wByte(5)
+        wGet(0)
+        wPrivate(25)
+        wSet(4)
+        wLoadAt(4, 0)
+        wSet(0)
+        wLoadAt(4, 8)
+        wSet(1)
+        wLoadAt(4, 16)
+        wSet(2)
+        wByte(11)
+        wPair(0, 1)
+        wByte(126)
+        wConst(3)
+        wByte(134)
+        wCode(34, 6)
+        wCode(35, 3)
+        wByte(124)
+        wCode(34, 7)
+        wLimit(8388609)
+        wCode(35, 2)
+        wConst(5)
+        wByte(134)
+        wConst(load(190009))
+        wByte(124)
+        wSet(4)
+        wCode(35, 3)
+        wConst(load(190009) + 1048576)
+        wByte(124)
+        wSet(5)
+        wStoreAt(4, 0, 0)
+        wStoreAt(4, 8, 1)
+        wStoreAt(4, 16, 5)
+        wGet(3)
+        wByte(80)
+        wCode(4, 64)
+        wCode(3, 64)
+        wStoreAt(5, 0, 2)
+        wAdvance(5, 8)
+        wGet(6)
+        wConst(8)
+        wByte(125)
+        wCode(34, 6)
+        wByte(80)
+        wByte(69)
+        wCode(13, 0)
+        wByte(11)
+        wByte(5)
+        wCopy(5, 2, 0, 6)
+        wByte(11)
+        wGet(7)
+        wCode(36, 3)
+        wCode(35, 2)
+        wCode(35, 2)
+        wConst(1)
+        wByte(124)
+        return wCode(36, 2)
+    }
+}
+
+wCollection: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (op, a, top) => {
+        if op == 23 or op == 36 or op == 37 {
+            wPair(top - 2, top - 1)
+            if op == 23 { wPrivate(21) }
+            if op == 36 { wPrivate(22) }
+            if op == 37 {
+                wPrivate(23)
+                if a == 257 {
+                    wByte(80)
+                    wByte(173)
+                }
+            }
+            return wSet(top - 2)
+        }
+        if op == 29 or op == 34 {
+            var dest = top - 1
+            if op == 29 {
+                dest = top - 3
+                wPair(dest, dest + 1)
+                wGet(dest + 2)
+                wConst(0)
+            } else {
+                wGet(dest)
+                wConst(0)
+                wConst(0)
+                wConst(1)
+            }
+            wPrivate(24)
+            return wSet(dest)
+        }
+        if op == 30 or op == 31 {
+            wGet(top - 1)
+            wPrivate(25)
+            wRead(41, 3, 8 * (op - 30))
+            return wSet(top - 1)
+        }
+        if op == 32 {
+            wPair(top - 3, top - 2)
+            wGet(top - 1)
+            wPrivate(26)
+            wRead(41, 3, 0)
+            return wSet(top - 3)
+        }
+        if op == 33 {
+            wPair(top - 4, top - 3)
+            wGet(top - 2)
+            wPrivate(26)
+            wByte(167)
+            wGet(top - 1)
+            wCode(55, 3)
+            return wUnsigned(0)
+        }
+        return stop(70)
+    }
+}

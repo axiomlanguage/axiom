@@ -1,0 +1,96 @@
+import { Terminal } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { deltaAt } from "./delta-index.ax"
+import { deltaNumber, deltaSameNumber, deltaSymbol } from "./delta-keys.ax"
+import { noteEnd } from "./notation.ax"
+import { treeByte, treeKind, treeTo } from "./structure-lex.ax"
+import { treeIsName, treeNext } from "./structure.ax"
+import { settingChoice } from "./workspace-settings.ax"
+
+// Follow lexical tokens, not whole balanced groups. Display preserves
+// the original spelling of a value with one space between tokens.
+deltaNext: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (p, end) in (Integer, Integer) => {
+        var i = treeNext(p, end)
+        while i < end and treeKind(i) == 10 {
+            i = treeNext(i + 1, end)
+        }
+        return i
+    }
+}
+
+deltaEnd: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (p, end) in (Integer, Integer) => {
+        if treeByte(p) == 46 { return p + 1 }
+        return noteEnd(p, end)
+    }
+}
+
+deltaSameTokens: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (left, right) in (Integer, Integer) => {
+        let a = load(left + 4)
+        let b = load(right + 4)
+        var x = load(deltaAt(left) + 1)
+        var y = load(deltaAt(right) + 1)
+        while x < a and y < b {
+            let stopAt = deltaEnd(x, a)
+            let last = deltaEnd(y, b)
+            if stopAt - x != last - y {
+                return 0
+            }
+            while x < stopAt {
+                if treeByte(x) != treeByte(y) {
+                    return 0
+                }
+                x = x + 1
+                y = y + 1
+            }
+            x = deltaNext(stopAt, a)
+            y = deltaNext(last, b)
+        }
+        if x == a and y == b {
+            return 1
+        }
+        return 0
+    }
+}
+
+// A quoted name and a bare name are equal. The three built-in
+// literal words true, false and null remain distinct from strings.
+deltaKey: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (left, right) in (Integer, Integer) => {
+        let x = load(deltaAt(left) + 1)
+        let y = load(deltaAt(right) + 1)
+        let a = load(left + 4)
+        let b = load(right + 4)
+        if treeIsName(x) == 1 and treeIsName(y) == 1 and treeTo(x) == deltaEnd(x, a) and treeTo(y) == deltaEnd(y, b) {
+            if deltaNext(treeTo(x), a) == a and deltaNext(treeTo(y), b) == b {
+                if treeKind(x) != treeKind(y) {
+                    if settingChoice(x, "true false null") != 0 or settingChoice(y, "true false null") != 0 {
+                        return 0
+                    }
+                }
+                return deltaSymbol(x, y)
+            }
+        }
+        if deltaNumber(x, a, 1994550) == 1 and deltaNumber(y, b, 1994554) == 1 {
+            return deltaSameNumber(1994550, 1994554)
+        }
+        return deltaSameTokens(left, right)
+    }
+}
+
+deltaLast: Integer -> Integer ! {Terminal, Storage} = {
+    use in Integer => {
+        let end = load(use + 4)
+        var p = load(use + 2)
+        var last = p
+        while p < end {
+            if treeIsName(p) == 1 {
+                last = p
+            }
+            p = treeNext(treeTo(p), end)
+        }
+        return last
+    }
+}

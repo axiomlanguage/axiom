@@ -30,7 +30,7 @@ cat > "$app/Contents/Info.plist" <<'PLIST'
 <dict>
     <key>CFBundleName</key><string>Canvas</string>
     <key>CFBundleDisplayName</key><string>Canvas</string>
-    <key>CFBundleIdentifier</key><string>net.os-home.axiom.canvas.dev</string>
+    <key>CFBundleIdentifier</key><string>dev.axlang.axiom.canvas.dev</string>
     <key>CFBundleExecutable</key><string>Canvas</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleShortVersionString</key><string>0.1</string>

@@ -1,0 +1,29 @@
+import { Manuscript, Heading, Blank, Paragraph, Section, Example, Markdown } from "./markdown.axiom"
+
+Manuscript page {
+    Heading "Axiom"
+    Blank
+    Paragraph "The Axiom compiler can compile its own source. Use `axiomc` to check programs,\ninspect their structure and generate native code or WebAssembly."
+    Blank
+    Section "Build the compiler"
+    Blank
+    Paragraph "Run these commands from the repository root in Bash. You need Node.js with\nWebAssembly support and a system C compiler named `cc`. The build uses the\nbundled WebAssembly compiler to start and compares three assembly outputs."
+    Blank
+    Example "build=$(mktemp -d)\ncompiler/build.sh \"$build/native\"\ncompiler=\"$build/native/axiomc\"\n\"$compiler\" --help\n\"$compiler\" compile --list" { language = "bash" }
+    Blank
+    Paragraph "Check the compiler directly from its entry point. The compiler follows\nimports within the source directory."
+    Blank
+    Example "\"$compiler\" check --project compiler statements.ax" { language = "bash" }
+    Blank
+    Section "Reproduce the WebAssembly seed"
+    Blank
+    Paragraph "The bootstrap loader checks [the SHA-256 digest](compiler/seed.sha256) before\nloading the bundled seed. Compare a fresh build against that seed."
+    Blank
+    Example "compiler/build.sh --wasm-seed \"$build/wasm\"\ncmp compiler/seed.wasm \"$build/wasm/seed.wasm\"" { language = "bash" }
+    Blank
+    Section "Scope"
+    Blank
+    Paragraph "This snapshot includes the native compiler and five library modules in\n[lib](lib). The Rust workspace and editor are incomplete. Use the build\ncommands above for this snapshot."
+    Blank
+    Paragraph "Axiom is available under the [MIT license](LICENSE). The generated Unicode\ntables use data covered by the [Unicode license](compiler/LICENSE-UNICODE)."
+}

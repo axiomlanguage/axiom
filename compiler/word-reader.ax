@@ -1,0 +1,151 @@
+// These rules run on a source interval in the compiler and a string in
+// the editor. The host supplies scalar access and Unicode properties.
+import { Terminal } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { wordScalar, wordAlphabetic, wordUpper, wordLower, wordNumeric, wordSimpleLower } from "./word-input.ax"
+
+wordWidth: Integer -> Integer ! {} = {
+    c in Integer => {
+        if c < 128 { return 1 }
+        if c < 2048 { return 2 }
+        if c < 65536 { return 3 }
+        return 4
+    }
+}
+
+// The first four rules follow the order in names. A single sign word
+// keeps its case (5). A member of a sign list is lowercased first (6).
+wordShape: (Integer, Integer, Integer) -> Bool ! {Terminal, Storage} = {
+    (start, end, rule) in (Integer, Integer, Integer) => {
+        if start < 0 or start >= end { return false }
+        if rule < 1 or rule > 6 { return true }
+        let upper = rule == 1 or rule == 4
+        var p = start
+        var separator = false
+        while p < end {
+            let c = wordScalar(p)
+            let width = wordWidth(c)
+            if c < 0 or width > end - p { return false }
+            if rule >= 5 {
+                // U+0130 expands to i and U+0307. The dot is not a word character.
+                if rule == 6 and c == 304 { return false }
+                if not wordAlphabetic(c) and (p == start or (c != 95 and not wordNumeric(c))) { return false }
+            } else {
+                let chosen = (upper and wordUpper(c)) or (not upper and wordLower(c))
+                if p == start and not chosen { return false }
+                if rule <= 2 {
+                    if not wordAlphabetic(c) and not wordNumeric(c) { return false }
+                } else {
+                    if c == 95 {
+                        if separator { return false }
+                    } else {
+                        if not chosen and not wordNumeric(c) { return false }
+                    }
+                    separator = c == 95
+                }
+            }
+            p = p + width
+        }
+        return not separator
+    }
+}
+
+// Each dictionary is sorted by scalar value, with a single space between
+// entries. Search at entry boundaries. Compare whole words, never prefixes.
+wordList: Bool -> Text ! {} = {
+    german in Bool => {
+        if german { return "aber als auch auf bei dann das dass dem den der des die diese dieser dieses durch ein eine einem einen einer es für ich im ist jede jeder kann kein keine mit muss nach nicht noch nur oder sich sind soll und vom von wenn werden wie wir wird wo zu zum zur über" }
+        return "a and are as be but by can does each every for from has have how if is it its must no not of on one only or should than that the their then there they this to what when where which with"
+    }
+}
+
+wordListed: (Integer, Bool) -> Bool ! {} = {
+    (key, german) in (Integer, Bool) => {
+        let words = wordList(german)
+        var lo = 0
+        var hi = count(words)
+        while lo < hi {
+            var first = lo + quotient(hi - lo, 2)
+            while first > lo and byteAt(words, first - 1) != 32 { first = first - 1 }
+            var i = first
+            var rest = key
+            var order = 0
+            while i < hi and byteAt(words, i) != 32 {
+                var letter = byteAt(words, i)
+                // The only non-ASCII letter in the two lists is ü.
+                if letter == 195 { letter = 252; i = i + 1 }
+                if order == 0 {
+                    order = rest % 256 - letter
+                    rest = quotient(rest, 256)
+                }
+                i = i + 1
+            }
+            if order == 0 and rest == 0 { return true }
+            if order < 0 { hi = first } else { lo = i + 1 }
+        }
+        return false
+    }
+}
+
+// The result indexes the folder language list, with zero for no decision.
+wordHint: (Integer, Integer, Integer) -> Integer ! {} = {
+    (total, english, german) in (Integer, Integer, Integer) => {
+        if total < 4 { return 0 }
+        if english >= 2 and english > german { return 1 }
+        if german >= 2 and german > english { return 2 }
+        return 0
+    }
+}
+
+// Zero means no bytes yet. A negative key counts the word but cannot
+// match. Each possible word fits in the low six bytes of one integer.
+wordLanguage: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (start, end) in (Integer, Integer) => {
+        if start < 0 or start >= end { return 0 }
+        var p = start
+        var key = 0
+        var place = 1
+        var size = 0
+        var total = 0
+        var english = 0
+        var german = 0
+        while p <= end {
+            var c = 0
+            if p < end {
+                c = wordScalar(p)
+                if c < 0 or wordWidth(c) > end - p { return 0 }
+            }
+            if wordAlphabetic(c) {
+                // Store only a possible dictionary key. A seventh letter
+                // rules out a hit without splitting the input word.
+                if size < 6 and key >= 0 {
+                    let folded = wordSimpleLower(c)
+                    if c == 304 or folded > 255 {
+                        key = -1
+                    } else {
+                        key = key + folded * place
+                        place = place * 256
+                    }
+                }
+                size = size + 1
+            } else {
+                if size > 0 {
+                    total = total + 1
+                    if size <= 6 and key > 0 {
+                        if wordListed(key, false) {
+                            english = english + 1
+                        } else {
+                            if wordListed(key, true) { german = german + 1 }
+                        }
+                    }
+                    size = 0
+                    key = 0
+                    place = 1
+                }
+            }
+            if p == end { return wordHint(total, english, german) }
+            p = p + wordWidth(c)
+        }
+        return 0
+    }
+}

@@ -1,0 +1,228 @@
+import { Terminal, Process, Files } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { ImportIssue } from "./import-policy.ax"
+import { bindingDecision, bindingTarget } from "./workspace-issues.ax"
+import { treeKind, treeTo } from "./structure-lex.ax"
+import { treeNext } from "./structure.ax"
+import { folderSettings } from "./workspace-folder.ax"
+import { workJson } from "./workspace-report.ax"
+import { workFrom } from "./workspace-imports.ax"
+import { pathEquals, workLimit, workspaceName } from "./workspace-paths.ax"
+import { workLocation, workspaceEntry, workspaceOne, workspaceRead } from "./workspace.ax"
+
+// Workspace and project commands use the same file reader. Only the
+// caller's choice of ROOT in argv differs. Never accept a source path
+// as a replacement for the caller's root argument.
+workRootArg: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        if load(1985116) == 0 {
+            if workJson(0) == 1 { return 3 }
+            return 2
+        }
+        return load(1985116)
+    }
+}
+
+projectFileError: (Integer, Text) -> Integer ! {Terminal, Storage} = {
+    (row, reason) in (Integer, Text) => {
+        workspaceName(row)
+        out("  ")
+        line(reason)
+        return stop(1)
+    }
+}
+
+// The structural declaration index skips balanced groups in function
+// bodies and expressions. Check all their token starts as well. Only
+// workImport can mark a validated root import with kind 998. Its jump
+// skips the whole statement and its bytes remain available for interning.
+projectImports: Integer -> Integer ! {Terminal, Storage} = {
+    row in Integer => {
+        let end = load(row + 5)
+        var p = load(row + 4)
+        while p < end {
+            let kind = treeKind(p)
+            if kind == 998 or kind == 257 {
+                let next = treeTo(p)
+                if next <= p or next > end {
+                    return projectFileError(row, "invalid import or string span")
+                }
+                p = next
+            } else {
+                if kind == 256 {
+                    let next = treeTo(p)
+                    if pathEquals(p, next - p, "import") == 1 or (workFrom(p) == 1 and treeKind(treeNext(next, end)) == 257) {
+                        workLocation(row, p)
+                        line("expected a complete top-level import")
+                        return stop(1)
+                    }
+                    p = next
+                } else {
+                    p = p + 1
+                }
+            }
+        }
+        return 0
+    }
+}
+
+projectValidate: Integer -> Integer ! {Terminal, Storage} = {
+    row in Integer => {
+        let status = load(row + 6)
+        if status == 5 {
+            return projectFileError(row, "cannot read project source")
+        }
+        if status == 3 {
+            return projectFileError(row, "draft project source")
+        }
+        if status == 4 and row >= load(1985108) {
+            // workspaceSource opened the file under ROOT without
+            // reading it. It occupies no part of the packed program.
+            return store(row + 4, 0)
+        }
+        if status != 2 {
+            return projectFileError(row, "expected an Axiom project source")
+        }
+        if load(row + 5) > 1939997 {
+            return projectFileError(row, "project input exceeds 1939996 bytes")
+        }
+        return projectImports(row)
+    }
+}
+
+// Once the entire graph has been loaded, the two path buffers are free.
+// 1940000..1941023 hold the dependency order; 1941024..1942047 hold colors
+// by row ordinal (zero unseen, one active, two complete). Each live stack
+// frame has a row in 1942048..1943071 and a record cursor in 1943072..1944095.
+projectPush: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (row, depth) in (Integer, Integer) => {
+        if depth < 0 or depth >= 1024 {
+            return workLimit(0)
+        }
+        store(1941024 + quotient(row - 1985200, 8), 1)
+        store(1942048 + depth, row)
+        store(1943072 + depth, load(row + 3) + 8)
+        return depth + 1
+    }
+}
+
+// Follow binding records in source order. A back edge is already active
+// and therefore does not require another visit. Function signatures can
+// be resolved for the entire cycle before any body is checked.
+projectOrder: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        var i = 0
+        while i < 1024 {
+            store(1941024 + i, 0)
+            i = i + 1
+        }
+        let countRows = projectVisit(1985200, 0)
+        if load(1985108) == 1985216 and load(1941025) == 0 {
+            return store(1985117, projectVisit(1985208, countRows))
+        }
+        return store(1985117, countRows)
+    }
+}
+
+// A second explicit root shares the visited set and postorder buffer.
+// Even if the two roots import one another, each file is checked once.
+projectVisit: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (first, offset) in (Integer, Integer) => {
+        var depth = projectPush(first, 0)
+        var total = offset
+        while depth > 0 {
+            let frame = depth - 1
+            let row = load(1942048 + frame)
+            let record = load(1943072 + frame)
+            if record < load(row + 7) {
+                store(1943072 + frame, record + 8)
+                let kind = load(record + 7)
+                if kind == -1 or kind == -3 {
+                    let child = bindingTarget(record)
+                    let issue = bindingDecision(child, record)
+                    if issue == inspectExports {
+                        if load(1941024 + quotient(child - 1985200, 8)) == 0 {
+                            depth = projectPush(child, depth)
+                        }
+                    } else {
+                        // Only a whole document can finish without a
+                        // visit. It has no declarations to schedule.
+                        if issue != importOk { return projectFileError(row, "invalid project binding") }
+                    }
+                }
+            } else {
+                // A local effects.axiom is an ordinary file. Only the
+                // built-in module supplies the compiler's external effects.
+                if load(row + 2) != 1 or pathEquals(load(row), load(row + 1), "effects.axiom") == 0 {
+                    if total == 1024 {
+                        return workLimit(0)
+                    }
+                    store(1940000 + total, row)
+                    total = total + 1
+                }
+                store(1941024 + quotient(row - 1985200, 8), 2)
+                depth = frame
+            }
+        }
+        return total
+    }
+}
+
+// The entry is the first canonical workspace row. Keep the indexed
+// snapshot in physical read order for offsets and name lookup. The
+// separate postorder list controls only declaration processing. Only
+// render can also request the file that owns the selected destination.
+projectRead: Integer -> Integer ! {Terminal, Storage, Process, Files} = {
+    rootArg in Integer => {
+        if rootArg != 3 and rootArg != 5 {
+            return stop(2)
+        }
+        if argumentByte(rootArg, 0) < 0 or argumentByte(rootArg + 1, 0) < 0 or argumentByte(rootArg + 2, 0) != -2 {
+            return stop(2)
+        }
+        return projectLoad(rootArg)
+    }
+}
+
+// Callers validate their own trailing arguments. Only the entry after
+// ROOT is a path, even when a command also accepts a name selector.
+projectLoad: Integer -> Integer ! {Terminal, Storage, Process, Files} = {
+    rootArg in Integer => {
+        return projectRoots(rootArg, 0)
+    }
+}
+
+projectRoots: (Integer, Integer) -> Integer ! {Terminal, Storage, Process, Files} = {
+    (rootArg, extra) in (Integer, Integer) => {
+        store(1985116, rootArg)
+        store(2048500, 2000010)
+        store(2048507, 0 - 1)
+        store(1985100, 1985200)
+        store(1985101, 1948192)
+        workspaceOne(rootArg + 1)
+        if extra != 0 {
+            workspaceEntry(extra, 1)
+        }
+        store(1985108, load(1985100))
+        folderSettings(1)
+        // A diagnostic from settings or notation must never be followed
+        // by assembly on the same output stream.
+        if load(1985115) != 0 or load(1985103) != 0 {
+            return stop(1)
+        }
+        var pos = load(1985112)
+        var row = 1985200
+        while row < load(1985100) {
+            pos = workspaceRead(row, pos)
+            if load(1985115) != 0 or load(1985103) != 0 {
+                return stop(1)
+            }
+            projectValidate(row)
+            if pos - 3 > 1939997 {
+                return projectFileError(row, "project input exceeds 1939996 bytes")
+            }
+            row = row + 8
+        }
+        return pos - 3
+    }
+}

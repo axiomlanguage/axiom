@@ -1,0 +1,56 @@
+import { Terminal, Process } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { renderByte } from "./render-text.ax"
+import { fail } from "./scan.ax"
+import { shaTables } from "./digest-input.ax"
+import { shaStart, digestBlocks } from "./digest-core.ax"
+
+digestWords: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (first, last) in (Integer, Integer) => {
+        if first < 1 or last < first { return fail(2) }
+        if load(0) == 0 {
+            if last > 1500000 { return fail(2) }
+        } else {
+            if first < 1024 or last > load(25) or last > 1941020 { return fail(2) }
+        }
+        shaTables(0)
+        shaStart(0)
+        return digestBlocks(first, last - first)
+    }
+}
+
+// Hash the original bytes before expanding a compact file. In single
+// file generation there are no project declarations or picture spans.
+// The last eight cells survive packing of the expanded input.
+compactDigest: Integer -> Integer ! {Terminal, Storage} = {
+    end in Integer => {
+        digestWords(1, end)
+        var i = 0
+        while i < 8 {
+            store(2097144 + i, load(1500000 + i))
+            i = i + 1
+        }
+        return 0
+    }
+}
+
+sourceDigest: (Integer, Integer) -> Integer ! {Terminal, Storage, Process} = {
+    (first, last) in (Integer, Integer) => {
+        var base = 2097144
+        if load(90) != 0 or load(64) != 0 or argumentByte(5, 0) == -2 {
+            digestWords(first, last)
+            base = 1500000
+        }
+        var i = 0
+        while i < 8 {
+            let word = load(base + i)
+            var scale = 268435456
+            while scale > 0 {
+                renderByte(byteAt("0123456789abcdef", quotient(word, scale) % 16))
+                scale = quotient(scale, 16)
+            }
+            i = i + 1
+        }
+        return 0
+    }
+}

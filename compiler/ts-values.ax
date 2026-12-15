@@ -1,0 +1,234 @@
+import { Terminal } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { signature } from "./contracts.ax"
+import { floatSpelling } from "./float.ax"
+import { recordFieldSet, recordIndex, recordSeparator } from "./records.ax"
+import { renderByte } from "./render-text.ax"
+import { accept, advance, expect, fail, sourceByte, token } from "./scan.ax"
+import { listElementType, listOf } from "./sequences.ax"
+import { tsExpression, tsOwned } from "./ts-expressions.ax"
+import { tsInsert, tsName, tsRotate, tsWrite } from "./ts-output.ax"
+import { tsDefault } from "./ts-types.ax"
+
+// The sign of a decimalSource span is the sign of its value. Move the
+// point using digit positions, never rounding the significand through
+// a host float. No source bytes except checked digits may be emitted.
+tsNumber: Integer -> Integer ! {Terminal, Storage} = {
+    span in Integer => {
+        var code = span
+        if span < 0 { code = 0 - span }
+        let start = quotient(code, 2000000)
+        let end = code % 2000000
+        if floatSpelling(start, end) == 0 { return fail(42) }
+        var first = 0 - 1
+        var last = 0
+        var countDigits = 0
+        var dot = end
+        var p = start
+        while p < end and sourceByte(p) != 69 and sourceByte(p) != 101 {
+            if sourceByte(p) == 46 {
+                dot = p
+            } else {
+                if sourceByte(p) != 48 {
+                    if first < 0 { first = countDigits }
+                    last = countDigits + 1
+                }
+                countDigits = countDigits + 1
+            }
+            p = p + 1
+        }
+        if first < 0 { return renderByte(48) }
+        var point = countDigits
+        if dot < end { point = dot - start }
+        if p < end {
+            p = p + 1
+            var sign = 1
+            if sourceByte(p) == 45 { sign = 0 - 1 }
+            if sourceByte(p) == 45 or sourceByte(p) == 43 { p = p + 1 }
+            var power = 0
+            while p < end {
+                power = power * 10 + sourceByte(p) - 48
+                if power > 2000000 { return fail(42) }
+                p = p + 1
+            }
+            point = point + sign * power
+        }
+        if last - point > 30 or point - last > 30 or last - first > 38 or point - first > 38 {
+            return fail(42)
+        }
+        if span < 0 {
+            renderByte(45)
+        }
+        var i = first
+        var whole = 0
+        if point <= first { i = point - 1 }
+        while i < last or i < point {
+            if i == point {
+                renderByte(46)
+            }
+            var c = 48
+            if i >= first and i < last {
+                p = start + i
+                if p >= dot { p = p + 1 }
+                c = sourceByte(p)
+            }
+            // Check the magnitude before publishing even if a default,
+            // decimal point or exponent supplied the integer. Each
+            // multiplication starts with at most 2^53 - 1.
+            if point >= last {
+                whole = whole * 10 + c - 48
+                if whole > 9007199254740991 { return fail(42) }
+            }
+            renderByte(c)
+            i = i + 1
+        }
+        return 0
+    }
+}
+
+// Each constructor has at most 32 fields. Cell 18 is the checked
+// syntax depth. A frame holds the rendered lengths in declaration order.
+// Rotate each newly appended property into place, including its separator.
+tsPlaceField: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (start, lengths, index, split) in (Integer, Integer, Integer, Integer) => {
+        tsWrite(", ")
+        store(lengths + index, load(75) - split)
+        var at = start
+        var i = 0
+        while i < index {
+            at = at + load(lengths + i)
+            i = i + 1
+        }
+        if at < split { return tsRotate(at, split) }
+        return 0
+    }
+}
+
+tsRecord: Integer -> Integer ! {Terminal, Storage} = {
+    ty in Integer => {
+        let base = signature(ty)
+        let size = load(base + 2)
+        if size < 1 or size > 32 or load(18) < 1 or load(18) > 48 { return fail(42) }
+        let lengths = 1100000 + load(18) * 32
+        var i = 0
+        while i < size {
+            store(lengths + i, 0)
+            i = i + 1
+        }
+        var close = 125
+        var separator = 61
+        if accept(40) == 1 {
+            close = 41
+            separator = 58
+        } else {
+            expect(123)
+        }
+        tsWrite("{ ")
+        let start = load(75)
+        while token(0) != close {
+            let key = token(0)
+            if key < 301 { return fail(42) }
+            let index = recordIndex(base, key)
+            if index < 0 or load(lengths + index) != 0 { return fail(42) }
+            advance(0)
+            expect(separator)
+            let split = load(75)
+            tsName(key)
+            tsWrite(": ")
+            tsOwned(recordFieldSet(load(base + 1) + 3 * index))
+            tsPlaceField(start, lengths, index, split)
+            recordSeparator(close)
+        }
+        advance(0)
+        i = 0
+        while i < size {
+            if load(lengths + i) == 0 {
+                let field = load(base + 1) + 3 * i
+                if load(field + 1) >= 0 { return fail(42) }
+                let split = load(75)
+                tsName(quotient(load(field), 32))
+                tsWrite(": ")
+                tsDefault(field)
+                tsPlaceField(start, lengths, i, split)
+            }
+            i = i + 1
+        }
+        store(75, load(75) - 2)
+        tsWrite(" }")
+        return ty
+    }
+}
+
+tsList: Integer -> Integer ! {Terminal, Storage} = {
+    required in Integer => {
+        expect(91)
+        renderByte(91)
+        var element = 0
+        if required >= 10000 and required < 20000 {
+            element = listElementType(required)
+        }
+        var size = 0
+        while token(0) != 93 {
+            if size > 0 {
+                expect(44)
+                tsWrite(", ")
+            }
+            let item = tsOwned(element)
+            if element == 0 { element = item }
+            size = size + 1
+        }
+        advance(0)
+        renderByte(93)
+        if required >= 10000 and required < 20000 { return required }
+        return listOf(element)
+    }
+}
+
+// List literals give their elements directly. Other operands spread
+// their values. An empty literal contributes neither an item nor a hole.
+tsAppend: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (start, ty) in (Integer, Integer) => {
+        if load(81) == 9 {
+            store(75, load(75) - 1)
+        } else {
+            tsInsert(start, "[...")
+        }
+        let right = load(75)
+        tsExpression(ty, 5)
+        if load(81) == 9 {
+            tsRotate(right, right + 1)
+            store(75, load(75) - 2)
+        } else {
+            tsInsert(right, "...")
+        }
+        if right > start + 1 and load(75) > right {
+            tsInsert(right, ", ")
+        }
+        renderByte(93)
+        return ty
+    }
+}
+
+// A write always names a mutable local. A read may receive a call or
+// list selection. Pass it once, before evaluating the two coordinates.
+tsIndex: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (start, ty, binding) in (Integer, Integer, Integer) => {
+        if ty != 20301 and ty != 20313 and ty != 20344 { return fail(42) }
+        expect(91)
+        if binding == 0 {
+            tsInsert(start, "$read(")
+        } else {
+            tsWrite(".cells[$cell(")
+            tsName(binding)
+        }
+        tsWrite(", ")
+        tsExpression(301, 1)
+        expect(44)
+        tsWrite(", ")
+        tsExpression(301, 1)
+        expect(93)
+        renderByte(41)
+        if binding != 0 { renderByte(93) }
+        return ty - 20000
+    }
+}

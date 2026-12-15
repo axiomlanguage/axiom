@@ -1,0 +1,42 @@
+// The bounds are stored in ascending inclusive pairs of four digits.
+// Fixed-width encoding lets both backends search the literal in place.
+rangeBound: (Text, Integer) -> Integer ! {} = {
+    (data, pos) in (Text, Integer) => {
+        var i = 0
+        var value = 0
+        while i < 4 {
+            value = value * 42 + byteAt(data, pos + i) - 48
+            i = i + 1
+        }
+        return value
+    }
+}
+
+// Absolute value is the first position of the next run. A positive
+// result means membership up to that boundary, a negative one a gap.
+unicodeLimit: (Text, Integer) -> Integer ! {} = {
+    (data, scalar) in (Text, Integer) => {
+        var lo = 0
+        var hi = quotient(count(data), 8)
+        var next = 1114112
+        while lo < hi {
+            let mid = quotient(lo + hi, 2)
+            let first = rangeBound(data, mid * 8)
+            if scalar < first {
+                hi = mid
+                next = first
+            } else {
+                let last = rangeBound(data, mid * 8 + 4)
+                if scalar <= last { return last + 1 }
+                lo = mid + 1
+            }
+        }
+        return 0 - next
+    }
+}
+
+unicodeRange: (Text, Integer) -> Bool ! {} = {
+    (data, scalar) in (Text, Integer) => {
+        return unicodeLimit(data, scalar) > 0
+    }
+}

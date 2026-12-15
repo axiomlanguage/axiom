@@ -1,0 +1,295 @@
+import { Terminal } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { armText } from "./arm.ax"
+import { signature } from "./contracts.ax"
+import { armCode, beginText, discard, literal, popWord, primitive, pushWord, textLimit } from "./emit.ax"
+import { bytesIn } from "./instructions.ax"
+import { literalScalar } from "./tagged.ax"
+import { returnDynamicArmText, returnDynamicX86Text, runtimeTextHeader } from "./runtime-text.ax"
+import { expect, fail, sourceByte, target } from "./scan.ax"
+import { unsafeCode } from "./verify.ax"
+import { x86Text } from "./x86.ax"
+
+// Valid UTF-8 has one spelling per scalar. Advance both physical
+// cursors separately, including across six- and twelve-byte escapes.
+sameLiteral: (Integer, Integer, Integer, Integer) -> Bool ! {Terminal, Storage} = {
+    (a, end, b, limit) in (Integer, Integer, Integer, Integer) => {
+        var p = a
+        var q = b
+        while p < end and q < limit {
+            let left = literalScalar(p, end)
+            let right = literalScalar(q, limit)
+            if quotient(left, 2000000) != quotient(right, 2000000) { return false }
+            p = left % 2000000
+            q = right % 2000000
+        }
+        return p == end and q == limit
+    }
+}
+
+// Text shares the spelling table with names. A negative physical
+// length distinguishes text from an identifier even on a hash collision.
+// Hash and compare decoded bytes so equivalent escapes have one value.
+// No spelling entry is removed during a compilation.
+textIdentity: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (first, last) in (Integer, Integer) => {
+        var hash = bytesIn(first + 1, last - 1, 3)
+        var probes = 0
+        while probes < 16381 {
+            let slot = 200000 + hash * 3
+            let candidate = load(slot)
+            if candidate == 0 {
+                let id = load(5) + 1
+                if id >= 8192 { return fail(2) }
+                store(5, id)
+                store(slot, first)
+                store(slot + 1, first - last)
+                store(slot + 2, id)
+                return id
+            }
+            if load(slot + 1) < 0 {
+                let end = candidate - load(slot + 1)
+                if sameLiteral(first + 1, last - 1, candidate + 1, end - 1) {
+                    return load(slot + 2)
+                }
+            }
+            hash = (hash + 1) % 16381
+            probes = probes + 1
+        }
+        return fail(2)
+    }
+}
+
+// Descriptors share the ordinary immutable text pool on every target.
+linkText: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (base, start, end) in (Integer, Integer, Integer) => {
+        store(base, -7)
+        store(base + 1, start)
+        store(base + 2, end)
+        store(base + 3, load(26))
+        let tail = load(28)
+        if tail == 0 {
+            store(27, base)
+        } else {
+            store(tail + 4, base)
+        }
+        store(28, base)
+        store(26, load(26) + 1)
+        return load(base + 3)
+    }
+}
+
+// A negative start never comes from the scanner. The descriptor has
+// no spelling, so a user literal cannot select or shadow the table.
+registerClass: Integer -> Integer ! {Terminal, Storage} = {
+    kind in Integer => {
+        if kind != 1 and kind != 2 { return fail(26) }
+        var item = load(27)
+        while item != 0 {
+            if load(item + 1) == -1 and load(item + 2) == kind { return load(item + 3) }
+            item = load(item + 4)
+        }
+        let id = load(5) + 1
+        if id >= 8192 { return fail(2) }
+        store(5, id)
+        return linkText(signature(id), -1, kind)
+    }
+}
+
+// The literal's immutable table number is its identity for the whole run.
+registerText: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        let first = load(2)
+        let last = load(3)
+        let base = signature(textIdentity(first, last))
+        if load(base) == 0 {
+            linkText(base, first + 1, last - 1)
+        }
+        expect(264)
+        return load(base + 3)
+    }
+}
+
+verifyTexts: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        if load(26) < 0 or load(26) >= 8192 or load(5) >= 8192 {
+            return unsafeCode(0)
+        }
+        var base = load(27)
+        var i = 0
+        while base != 0 {
+            if base < signature(344) or base > signature(load(5)) or i >= load(26) {
+                return unsafeCode(0)
+            }
+            if (base - 250000) % 12 != 0 {
+                return unsafeCode(0)
+            }
+            if load(base) != -7 or load(base + 3) != i {
+                return unsafeCode(0)
+            }
+            let a = load(base + 1)
+            let b = load(base + 2)
+            if a == -1 {
+                if b != 1 and b != 2 { return unsafeCode(0) }
+            } else {
+                if a < 1025 or b < a or b >= load(25) { return unsafeCode(0) }
+                if sourceByte(a - 1) != 34 or sourceByte(b) != 34 { return unsafeCode(0) }
+            }
+            bytesIn(a, b, 0)
+            base = load(base + 4)
+            i = i + 1
+        }
+        if i != load(26) {
+            return unsafeCode(0)
+        }
+        return 0
+    }
+}
+
+// The assembler resolves all offsets within a single read-only section.
+// Neither source bytes nor names are ever copied into assembler syntax.
+emitTexts: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        if target(0) >= 3 {
+            line(".section __TEXT,__const")
+        } else {
+            line(".section .rodata")
+        }
+        line(".p2align 3")
+        line("AxTexts:")
+        var i = 0
+        while i < load(26) {
+            out("    .quad AxString")
+            decimal(i)
+            line(" - AxTexts")
+            i = i + 1
+        }
+        if i == 0 {
+            line("    .quad 0")
+        }
+        var base = load(27)
+        while base != 0 {
+            let id = load(base + 3)
+            beginText(id)
+            bytesIn(load(base + 1), load(base + 2), 1)
+            out("AxEnd")
+            decimal(id)
+            line(":")
+            base = load(base + 4)
+        }
+        line(".text")
+        if load(66) == 1 {
+            return runtimeTextHeader(0)
+        }
+        return 0
+    }
+}
+
+armResolveText: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        textLimit(2)
+        put(10)
+        line("    cmp x0, x2")
+        line("    b.lo 1f")
+        if load(66) == 1 {
+            returnDynamicArmText(0)
+        } else {
+            line("    b AxTrap")
+        }
+        line("1:")
+        if target(0) == 4 {
+            line("    adrp x1, AxTexts@PAGE")
+            line("    add x1, x1, AxTexts@PAGEOFF")
+        } else {
+            line("    adrp x1, AxTexts")
+            line("    add x1, x1, :lo12:AxTexts")
+        }
+        line("    ldr x0, [x1, x0, lsl #3]")
+        return line("    add x1, x1, x0")
+    }
+}
+
+armLookup: Integer -> Integer ! {Terminal, Storage} = {
+    op in Integer => {
+        if op == 18 {
+            line("    ldr x3, [sp], #16")
+        }
+        popWord(0)
+        if load(66) == 1 {
+            line("    bl AxResolveText")
+        } else {
+            armResolveText(0)
+        }
+        if op == 18 {
+            line("    ldr x2, [x1], #8")
+            line("    cmp x3, x2")
+            line("    b.lo 1f")
+            line("    b AxTrap")
+            line("1:")
+            return line("    ldrb w0, [x1, x3]")
+        }
+        if op == 19 {
+            return line("    ldr x0, [x1]")
+        }
+        return armText(0)
+    }
+}
+
+x86ResolveText: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        out("    cmpq $")
+        textLimit(-1)
+        line(", %rax")
+        if load(66) == 1 {
+            line("    jb 1f")
+            returnDynamicX86Text(0)
+            line("1:")
+        } else {
+            line("    jae AxTrap")
+        }
+        line("    leaq AxTexts(%rip), %rdi")
+        return line("    addq (%rdi,%rax,8), %rdi")
+    }
+}
+
+x86Lookup: Integer -> Integer ! {Terminal, Storage} = {
+    op in Integer => {
+        if op == 18 {
+            line("    movq (%rsp), %rcx")
+            discard(0)
+        }
+        popWord(0)
+        if load(66) == 1 {
+            line("    call AxResolveText")
+        } else {
+            x86ResolveText(0)
+        }
+        if op == 18 {
+            line("    cmpq (%rdi), %rcx")
+            line("    jae AxTrap")
+            return line("    movzbq 8(%rdi,%rcx), %rax")
+        }
+        if op == 19 {
+            return line("    movq (%rdi), %rax")
+        }
+        return x86Text(0)
+    }
+}
+
+emitTextOperation: Integer -> Integer ! {Terminal, Storage} = {
+    op in Integer => {
+        if armCode(0) == 1 {
+            armLookup(op)
+        } else {
+            x86Lookup(op)
+        }
+        if op == 16 {
+            return literal(0)
+        }
+        if op == 17 {
+            literal(10)
+            return primitive(2)
+        }
+        return pushWord(0)
+    }
+}

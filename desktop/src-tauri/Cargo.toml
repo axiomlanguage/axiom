@@ -3,7 +3,7 @@ name = "axiom"
 version = "0.0.0"
 edition = "2021"
 license = "MIT"
-description = "The Axiom editor as a desktop app: the dev build Axiom Dev (net.os-home.axiom.dev)"
+description = "The Axiom editor as a desktop app: the dev build Axiom Dev (dev.axlang.axiom.dev)"
 publish = false
 
 # Its own workspace root: the desktop app is not part of the language crates.
@@ -27,7 +27,7 @@ objc2-app-kit = { version = "0.3", default-features = false, features = ["std", 
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSString", "NSURL"] }
 
 # Rust strips debug info from release builds by default; on macOS 27 that leaves the proc-macro dylibs
-# unloadable ("mis-aligned LINKEDIT string pool"). Keep them unstripped, as Systems Dev does.
+# unloadable ("mis-aligned LINKEDIT string pool"). Keep proc-macro libraries unstripped.
 [profile.release]
 strip = "none"
 

@@ -1,0 +1,207 @@
+import { Terminal } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { fits, numeric, signature } from "./contracts.ax"
+import { armCode, discard, popWord, pushWord } from "./emit.ax"
+import { precedence } from "./expression-order.ax"
+import { expression, primary } from "./expressions.ax"
+import { unionMemberValue } from "./field-types.ax"
+import { constantWord, instruction } from "./instructions.ax"
+import { accept, advance, digit, expect, fail, sourceByte, token } from "./scan.ax"
+import { signedWord } from "./sets.ax"
+import { unionType } from "./unions.ax"
+
+// Scan the decimal shape first. Preserve the original digits through
+// emission so bootstrap arithmetic cannot round the value a second time.
+fractionalEnd: Integer -> Integer ! {Terminal, Storage} = {
+    first in Integer => {
+        var p = first
+        while digit(sourceByte(p)) == 1 {
+            p = p + 1
+        }
+        var real = 0
+        if sourceByte(p) == 46 and digit(sourceByte(p + 1)) == 1 {
+            real = 1
+            p = p + 1
+            while digit(sourceByte(p)) == 1 {
+                p = p + 1
+            }
+        }
+        if sourceByte(p) == 101 or sourceByte(p) == 69 {
+            real = 1
+            p = p + 1
+            if sourceByte(p) == 43 or sourceByte(p) == 45 {
+                p = p + 1
+            }
+            if digit(sourceByte(p)) != 1 {
+                return fail(4)
+            }
+            while digit(sourceByte(p)) == 1 {
+                p = p + 1
+            }
+        }
+        if real == 0 {
+            return 0
+        }
+        return p
+    }
+}
+
+// Decimal constants and field defaults use a signed pair of source
+// offsets until lowered. The source limit keeps both below 2000000.
+decimalSource: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        let negative = accept(45)
+        let code = load(2) * 2000000 + load(3)
+        if token(0) != 263 and token(0) != 265 and token(0) != 266 {
+            return fail(6)
+        }
+        advance(0)
+        if negative == 1 {
+            return -code
+        }
+        return code
+    }
+}
+
+constantValue: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (ty, n) in (Integer, Integer) => {
+        if unionType(ty) == 1 {
+            if n < 0 { return unionMemberValue(ty, n) }
+            if n < load(signature(ty) + 2) or n >= load(signature(ty) + 1) {
+                return fail(6)
+            }
+            constantWord(0)
+            constantWord(n)
+            return instruction(20, 2, 0, -1)
+        }
+        if ty != 344 {
+            return signedWord(n)
+        }
+        var code = n
+        if code < 0 {
+            code = -n
+        }
+        instruction(26, quotient(code, 2000000), code % 2000000, 1)
+        if n < 0 {
+            instruction(27, 45, 0, 0)
+        }
+        return 0
+    }
+}
+
+floatBinary: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (left, right, op) in (Integer, Integer, Integer) => {
+        var convert = 0
+        if left != 344 {
+            numeric(left)
+            convert = 1
+        }
+        if right != 344 {
+            numeric(right)
+            convert = convert + 2
+        }
+        if op == 37 {
+            return fail(6)
+        }
+        instruction(25, op, convert, -1)
+        if precedence(op) == 3 {
+            return 313
+        }
+        return 344
+    }
+}
+
+mathCall: Integer -> Integer ! {Terminal, Storage} = {
+    id in Integer => {
+        let ty = expression(1)
+        if id >= 350 {
+            expect(44)
+            let other = expression(1)
+            expect(41)
+            return mathPair(id, ty, other)
+        }
+        expect(41)
+        if id == 349 and ty != 344 {
+            numeric(ty)
+            instruction(35, id, 0, 0)
+            return 301
+        }
+        fits(ty, 344)
+        instruction(27, id, 0, 0)
+        return 344
+    }
+}
+
+negativeWord: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        if accept(265) == 1 {
+            signedWord(-9223372036854775807 - 1)
+            return 301
+        }
+        let ty = primary(0)
+        if ty == 344 {
+            instruction(27, 45, 0, 0)
+            return 344
+        }
+        numeric(ty)
+        instruction(35, 45, 0, 0)
+        return 301
+    }
+}
+
+integerMath: Integer -> Integer ! {Terminal, Storage} = {
+    op in Integer => {
+        if op == 350 or op == 351 {
+            if armCode(0) == 1 {
+                line("    ldr x1, [sp], #16")
+                popWord(0)
+                line("    cmp x0, x1")
+                if op == 350 {
+                    line("    csel x0, x0, x1, le")
+                } else {
+                    line("    csel x0, x0, x1, ge")
+                }
+            } else {
+                line("    movq (%rsp), %rcx")
+                discard(0)
+                popWord(0)
+                line("    cmpq %rcx, %rax")
+                if op == 350 {
+                    line("    cmovgq %rcx, %rax")
+                } else {
+                    line("    cmovlq %rcx, %rax")
+                }
+            }
+        } else {
+            popWord(0)
+            if armCode(0) == 1 {
+                if op == 349 {
+                    line("    tbz x0, #63, 1f")
+                }
+                line("    negs x0, x0")
+                line("    b.vc 1f")
+                line("    b AxTrap")
+            } else {
+                if op == 349 {
+                    line("    testq %rax, %rax")
+                    line("    jns 1f")
+                }
+                line("    negq %rax")
+                line("    jo AxTrap")
+            }
+            line("1:")
+        }
+        return pushWord(0)
+    }
+}
+mathPair: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (id, ty, other) in (Integer, Integer, Integer) => {
+        if ty == 344 or other == 344 {
+            return floatBinary(ty, other, id)
+        }
+        numeric(ty)
+        numeric(other)
+        instruction(35, id, 0, -1)
+        return 301
+    }
+}

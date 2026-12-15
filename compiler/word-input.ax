@@ -1,0 +1,68 @@
+// The cursor is a byte offset in a validated UTF-8 span. Properties are
+// independent. For example, Roman numerals can be both alphabetic and numeric.
+import { Terminal } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { treeByte } from "./structure-lex.ax"
+import { scalarAt, scalarWidth } from "./unicode.ax"
+import { rangeBound, unicodeRange } from "./unicode-lookup.ax"
+import { unicodeAlphabetic, unicodeLowercase, unicodeLowerMap, unicodeNumbers, unicodeUppercase } from "./unicode-ranges.ax"
+
+wordScalar: Integer -> Integer ! {Terminal, Storage} = {
+    p in Integer => { return scalarAt(p, scalarWidth(treeByte(p))) }
+}
+
+wordAlphabetic: Integer -> Bool ! {} = {
+    c in Integer => {
+        if c < 128 { return (65 <= c and c <= 90) or (97 <= c and c <= 122) }
+        return unicodeRange(unicodeAlphabetic(0), c)
+    }
+}
+
+wordUpper: Integer -> Bool ! {} = {
+    c in Integer => {
+        if c < 128 { return 65 <= c and c <= 90 }
+        return unicodeRange(unicodeUppercase(0), c)
+    }
+}
+
+wordLower: Integer -> Bool ! {} = {
+    c in Integer => {
+        if c < 128 { return 97 <= c and c <= 122 }
+        return unicodeRange(unicodeLowercase(0), c)
+    }
+}
+
+wordNumeric: Integer -> Bool ! {} = {
+    c in Integer => {
+        if c < 128 { return 48 <= c and c <= 57 }
+        return unicodeRange(unicodeNumbers(0), c)
+    }
+}
+
+wordSimpleLower: Integer -> Integer ! {} = {
+    c in Integer => {
+        if c < 128 {
+            if c >= 65 and c <= 90 { return c + 32 }
+            return c
+        }
+        let data = unicodeLowerMap(0)
+        var lo = 0
+        var hi = quotient(count(data), 16)
+        while lo < hi {
+            let mid = quotient(lo + hi, 2)
+            let pos = 16 * mid
+            let first = rangeBound(data, pos)
+            if c < first {
+                hi = mid
+            } else {
+                if c <= rangeBound(data, pos + 4) {
+                    let offset = c - first
+                    if offset % rangeBound(data, pos + 12) != 0 { return c }
+                    return rangeBound(data, pos + 8) + offset
+                }
+                lo = mid + 1
+            }
+        }
+        return c
+    }
+}

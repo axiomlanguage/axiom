@@ -1,0 +1,162 @@
+import { Terminal } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { viewExpand } from "./native-values.ax"
+import { finiteType } from "./cases.ax"
+import { fieldNumber, numberSpan } from "./component-data.ax"
+import { signature } from "./contracts.ax"
+import { mappingAccepts } from "./component-reader.ax"
+import { renderPart } from "./parts.ax"
+import { partTemplate, partDomain } from "./destinations.ax"
+import { eventType, unionFieldSpan } from "./field-types.ax"
+import { renderPicture } from "./inline-svg.ax"
+import { textType } from "./pattern-types.ax"
+import { recordFieldSet, recordIndex } from "./records.ax"
+import { renderAtom, renderByte, renderFill } from "./render-text.ax"
+import { mappedWord, renderEscaped, renderShared, wordGroup, wordItem } from "./render-words.ax"
+import { fail } from "./scan.ax"
+import { unionType } from "./unions.ax"
+
+// A field descriptor is meaningful only in its own part. The field
+// names, as opposed to their type names, use the raw spelling table.
+partField: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (ty, key) in (Integer, Integer) => {
+        let base = signature(ty)
+        if load(base) != -6 and load(base) != -20 { return 0 }
+        let index = recordIndex(base, key)
+        if index < 0 { return 0 }
+        return load(base + 1) + 3 * index
+    }
+}
+
+// Defaults have already been checked as constants. Recover the original
+// immutable literal or finite member. Never turn a numeric payload into
+// a source address, even when it would be in bounds by coincidence.
+partDefault: Integer -> Integer ! {Terminal, Storage} = {
+    field in Integer => {
+        if field == 0 or load(field + 1) >= 0 { return fail(41) }
+        let ty = recordFieldSet(field)
+        let ordinal = load(field + 2)
+        if fieldNumber(ty) == 1 { return numberSpan(ty, ordinal) }
+        if textType(ty) == 1 {
+            var base = load(27)
+            while base != 0 {
+                if load(base + 3) == ordinal {
+                    return (load(base + 1) - 1) * 2000000 + load(base + 2) + 1
+                }
+                base = load(base + 4)
+            }
+        }
+        if unionType(ty) == 1 { return unionFieldSpan(ty, ordinal) }
+        if finiteType(ty) == 1 {
+            var id = load(signature(ty) + 2)
+            while id != 0 {
+                let cell = signature(id)
+                if load(cell + 2) == ordinal { return load(cell + 6) }
+                id = load(cell + 4)
+            }
+        }
+        return fail(41)
+    }
+}
+
+// Finite projections keep their declaration span. Select words by
+// that identity before falling back to a plain scalar or union label.
+renderDomain: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (ty, value) in (Integer, Integer) => {
+        if unionType(ty) == 0 { return ty }
+        let base = signature(ty)
+        var i = 0
+        while i < load(base + 2) {
+            let alt = load(base + 3 + i)
+            if finiteType(alt) == 1 {
+                var member = load(signature(alt) + 2)
+                while member != 0 {
+                    let item = signature(member)
+                    if load(item + 6) == value { return alt }
+                    member = load(item + 4)
+                }
+            }
+            i = i + 1
+        }
+        return ty
+    }
+}
+
+renderValue: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (ty, key, value) in (Integer, Integer, Integer) => {
+        let field = partField(ty, key)
+        var kind = 336
+        if field != 0 { kind = recordFieldSet(field) }
+        if value >= 4000000000000 {
+            let row = value - 4000000000000
+            if row < 940000 or row + 5 > load(77) or (row - 940000) % 5 != 0 { return fail(43) }
+            let child = load(row)
+            if partDomain(child) == 0 or not mappingAccepts(kind, child) { return fail(43) }
+            return renderPart(child, load(row + 1), load(row + 2), load(2048536))
+        }
+        if viewExpand(value, key, kind) == 1 { return 0 }
+        kind = renderDomain(kind, value)
+        let table = load(76)
+        let specific = wordItem(wordGroup(table, key), value)
+        if specific != 0 { return mappedWord(specific, key, 1) }
+        if textType(kind) == 0 and unionType(kind) == 0 {
+            let shared = wordItem(wordGroup(table, 0 - kind), value)
+            if shared != 0 { return mappedWord(shared, 0 - kind, 1) }
+            if kind > 0 and kind == load(200) { return renderPicture(value) }
+            return renderAtom(value, 1)
+        }
+        return renderEscaped(value)
+    }
+}
+
+renderField: (Integer, Integer, Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (ty, key, head, writing, first, last) in (Integer, Integer, Integer, Integer, Integer, Integer) => {
+        let field = partField(ty, key)
+        if field == 0 {
+            // Fields supplied on open structures also precede a word.
+            var provided = head
+            while provided != 0 and load(provided) != key { provided = load(provided + 3) }
+            if provided == 0 and renderShared(first, last, writing) == 1 { return 0 }
+            if load(signature(ty)) != -13 { return fail(38) }
+        }
+        if field != 0 and eventType(recordFieldSet(field)) == 1 {
+            if writing == 0 { return 0 }
+            var event = head
+            while event != 0 and load(event) != key { event = load(event + 3) }
+            if event == 0 { return 0 }
+            let template = partTemplate(load(76), recordFieldSet(field))
+            if template == 0 { return fail(38) }
+            store(event + 4, 1)
+            return renderFill(template, 0, load(event + 1), event, 0, 1)
+        }
+        if field != 0 and textType(recordFieldSet(field)) == 0 and fieldNumber(recordFieldSet(field)) == 0 and finiteType(recordFieldSet(field)) == 0 and unionType(recordFieldSet(field)) == 0 and partDomain(recordFieldSet(field)) == 0 {
+            return fail(41)
+        }
+        if writing == 0 { return 0 }
+        var row = head
+        while row != 0 {
+            if load(row) == key {
+                store(row + 4, 1)
+                return renderValue(ty, key, load(row + 2))
+            }
+            row = load(row + 3)
+        }
+        return renderValue(ty, key, partDefault(field))
+    }
+}
+
+// The Field template sees the same converted data as a named field.
+// A negative type denotes the owner of the single property being written.
+renderProperty: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (ty, row, margin) in (Integer, Integer, Integer) => {
+        let name = load(row + 1)
+        let template = partTemplate(load(76), 0)
+        if template == 0 {
+            renderEscaped(name)
+            renderByte(58)
+            renderByte(32)
+            return renderValue(ty, load(row), load(row + 2))
+        }
+        return renderFill(template, 0 - ty, name, row, margin, 1)
+    }
+}

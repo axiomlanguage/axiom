@@ -1,0 +1,116 @@
+import { Terminal, Process, Files } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { layoutPass } from "./layout.ax"
+import { treeByte, treeComment, treeDraft, treeEncoding, treeInput, treeKind, treeScan, treeTo, writeTreeToken } from "./structure-lex.ax"
+import { workLimit } from "./workspace-paths.ax"
+
+// The line-oriented surface also needs protected newlines in its
+// token index. Plain formatting tracks one protected interval instead.
+protectedLines: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (start, last) in (Integer, Integer) => {
+        var p = start
+        while p < last {
+            var next = p + 1
+            if treeKind(p) == 257 {
+                next = treeTo(p)
+            } else {
+                if treeByte(p) == 47 and (treeByte(p + 1) == 47 or treeByte(p + 1) == 42) {
+                    next = treeComment(p, last)
+                }
+            }
+            while p < next {
+                if treeByte(p) == 13 {
+                    line("Carriage returns are not supported by fmt")
+                    return stop(1)
+                }
+                if treeByte(p) == 10 and next > p + 1 {
+                    writeTreeToken(p, 999)
+                }
+                p = p + 1
+            }
+        }
+        return 0
+    }
+}
+
+formatPass: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (first, end, writing) in (Integer, Integer, Integer) => {
+        let result = layoutPass(first, end, writing)
+        if result >= 0 { return result }
+        if result == -1 {
+            line("Formatted output exceeds 2 MiB")
+            return stop(1)
+        }
+        if result == -3 {
+            line("Carriage returns are not supported by fmt")
+            return stop(1)
+        }
+        return workLimit(0)
+    }
+}
+
+formatStream: Integer -> Integer ! {Terminal, Storage} = {
+    checking in Integer => {
+        let last = treeInput(0)
+        let first = treeEncoding(last)
+        if treeDraft(first, last) == 1 {
+            if checking == 1 { return 0 }
+            var p = 1
+            while p < last {
+                put(treeByte(p))
+                p = p + 1
+            }
+            return 0
+        }
+        treeScan(first, last)
+        var mode = 0
+        if checking == 1 {
+            store(2048508, first)
+            mode = 3
+        }
+        let length = formatPass(first, last, mode)
+        if length + first - 1 > 2097152 {
+            line("Formatted output exceeds 2 MiB")
+            return stop(1)
+        }
+        if checking == 1 {
+            if load(2048508) == last { return 0 }
+            return 1
+        }
+        if first != 1 {
+            put(239)
+            put(187)
+            put(191)
+        }
+        formatPass(first, last, 1)
+        return 0
+    }
+}
+
+// Consume all named inputs even after a difference. The stream case
+// has no path to print. Do not retain a cursor across snapshots.
+checkFormat: Integer -> Integer ! {Terminal, Storage, Process, Files} = {
+    unused in Integer => {
+        var arg = 2
+        var files = 0
+        var dirty = 0
+        while argumentByte(arg, 0) != -2 {
+            if argumentByte(arg, 0) != 45 {
+                fileInput(arg)
+                files = files + 1
+                if formatStream(1) != 0 {
+                    dirty = 1
+                    var p = 0
+                    while argumentByte(arg, p) >= 0 {
+                        put(argumentByte(arg, p))
+                        p = p + 1
+                    }
+                    put(10)
+                }
+            }
+            arg = arg + 1
+        }
+        if files == 0 { return formatStream(1) }
+        return dirty
+    }
+}

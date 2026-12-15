@@ -1,0 +1,86 @@
+// Native scratch follows the retired instruction area. The generated
+// client implements the same operations on a borrowed byte slice and
+// a private 136-word array, using machine instructions for bit operations.
+import { Terminal } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { sourceByte } from "./scan.ax"
+
+digestInput: Integer -> Integer ! {Terminal, Storage} = {
+    offset => sourceByte(offset)
+}
+
+digestGet: Integer -> Integer ! {Storage} = {
+    slot => load(slot)
+}
+
+digestPut: (Integer, Integer) -> Integer ! {Storage} = {
+    (slot, word) => store(slot, word)
+}
+
+// A key is three four-bit inputs xyz. One entry contains their bitwise
+// parity, choice (x ? y : z) and majority in consecutive four-bit slots.
+shaEntry: Integer -> Integer ! {} = {
+    key in Integer => {
+        var bits = key
+        var scale = 1
+        var result = 0
+        while scale < 16 {
+            let x = quotient(bits, 256) % 2
+            let y = quotient(bits, 16) % 2
+            let z = bits % 2
+            let sum = x + y + z
+            let choose = x * y + (1 - x) * z
+            result = result + (sum % 2 + 16 * choose + 256 * quotient(sum, 2)) * scale
+            bits = quotient(bits, 2)
+            scale = scale * 2
+        }
+        return result
+    }
+}
+
+shaTables: Integer -> Integer ! {Storage} = {
+    unused in Integer => {
+        var i = 0
+        var power = 1
+        while i < 32 {
+            store(1500136 + i, power)
+            power = power * 2
+            i = i + 1
+        }
+        i = 0
+        while i < 4096 {
+            store(1500168 + i, shaEntry(i))
+            i = i + 1
+        }
+        return 0
+    }
+}
+
+// All arithmetic uses nonnegative signed integers. For 0 <= n < 32
+// the two parts of this rotation are disjoint and sum to at most 2^32-1.
+shaRotate: (Integer, Integer) -> Integer ! {Storage} = {
+    (word, n) in (Integer, Integer) => {
+        let power = load(1500136 + n)
+        return quotient(word, power) + (word % power) * quotient(4294967296, power)
+    }
+}
+
+shaLogic: (Integer, Integer, Integer, Integer) -> Integer ! {Storage} = {
+    (x, y, z, slot) in (Integer, Integer, Integer, Integer) => {
+        var a = x
+        var b = y
+        var c = z
+        var result = 0
+        var scale = 1
+        while scale < 4294967296 {
+            let key = (a % 16) * 256 + (b % 16) * 16 + c % 16
+            let digit = quotient(load(1500168 + key), slot) % 16
+            result = result + digit * scale
+            a = quotient(a, 16)
+            b = quotient(b, 16)
+            c = quotient(c, 16)
+            scale = scale * 16
+        }
+        return result
+    }
+}

@@ -1,0 +1,315 @@
+import { Terminal } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { bitFor } from "./body-reader.ax"
+import { ownsChildren } from "./component-data.ax"
+import { functionName, signature } from "./contracts.ax"
+import { declarePicture } from "./declaration-map.ax"
+import { declareStructure, partReference } from "./destinations.ax"
+import { eventType } from "./field-types.ax"
+import { instruction } from "./instructions.ax"
+import { constantValue } from "./numbers.ax"
+import { sourceBreak } from "./open-contracts.ax"
+import { projectDeclare, projectReference } from "./project-symbols.ax"
+import { recordDefault } from "./record-values.ax"
+import { recordFieldName, recordFieldSet, recordIndex, recordSeparator, recordType } from "./records.ax"
+import { renderSpan } from "./render-text.ax"
+import { accept, advance, expect, fail, skipSpace, sourceByte, token } from "./scan.ax"
+import { finishTarget, partialTarget, targetClause, targetRow } from "./target-states.ax"
+import { identifierWidth } from "./unicode.ax"
+
+// Record descriptors and immutable named values grow from the same
+// cursor. No declaration can replace an older descriptor or use the
+// set-expression region above it. Offsets never come from user data.
+recordSpace: Integer -> Integer ! {Terminal, Storage} = {
+    size in Integer => {
+        var first = load(348304)
+        if first == 0 {
+            first = 348305
+        }
+        if first < 348305 or size < 1 or size > 350000 - first {
+            return fail(2)
+        }
+        store(348304, first + size)
+        return first
+    }
+}
+
+// A completed value has tag -10 and one (type, payload) pair per
+// scalar leaf. A record reference can only reach an earlier value
+// with exactly the requested record type.
+namedSource: Integer -> Integer ! {Terminal, Storage} = {
+    ty in Integer => {
+        accept(260)
+        let other = signature(projectReference(0))
+        if load(other) != -10 or load(other + 1) != ty {
+            return fail(6)
+        }
+        functionName(0)
+        return load(other + 2)
+    }
+}
+
+namedAlias: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (id, ty) in (Integer, Integer) => {
+        let source = namedSource(ty)
+        let base = signature(id)
+        store(base + 1, ty)
+        store(base + 2, source)
+        store(base, -10)
+        store(89, 1)
+        return id
+    }
+}
+
+// Check the complete slice, including the last payload word,
+// before copying a nested value or narrowing a projected path.
+namedEnd: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (ty, first, limit) in (Integer, Integer, Integer) => {
+        var width = 1
+        if recordType(ty) == 1 {
+            width = load(signature(ty) + 3)
+        }
+        if width < 1 or width > 31 or first < 348305 or limit > 350000 or first > limit - 2 * width {
+            return fail(2)
+        }
+        return first + 2 * width
+    }
+}
+
+namedField: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (ty, dest) in (Integer, Integer) => {
+        let size = namedEnd(ty, dest, load(348304)) - dest
+        if recordType(ty) == 1 {
+            let source = namedSource(ty)
+            namedEnd(ty, source, dest)
+            var i = 0
+            while i < size {
+                store(dest + i, load(source + i))
+                i = i + 1
+            }
+        } else {
+            store(dest, ty)
+            store(dest + 1, recordDefault(ty))
+        }
+        return 0
+    }
+}
+
+namedFields: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (ty, dest, targetNode, depth) in (Integer, Integer, Integer, Integer) => {
+        let base = signature(ty)
+        var filled = 0
+        expect(123)
+        while token(0) != 125 {
+            if targetNode != 0 and sourceByte(skipSpace(load(3))) != 61 {
+                targetClause(ty, targetNode, depth)
+            } else {
+                let index = recordIndex(base, recordFieldName(0))
+                if index < 0 { return fail(12) }
+                let bit = bitFor(index)
+                if quotient(filled, bit) % 2 != 0 { return fail(8) }
+                expect(61)
+                let field = load(base + 1) + index * 3
+                let required = recordFieldSet(field)
+                if dest != 0 {
+                    namedField(required, dest + 2 * (load(field) % 32))
+                } else {
+                    if recordType(required) == 1 {
+                        namedSource(required)
+                    } else {
+                        recordDefault(required)
+                    }
+                }
+                filled = filled + bit
+            }
+            recordSeparator(125)
+        }
+        expect(125)
+        return filled
+    }
+}
+
+completeNamed: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (ty, dest, filled) in (Integer, Integer, Integer) => {
+        let base = signature(ty)
+        var i = 0
+        while i < load(base + 2) {
+            if quotient(filled, bitFor(i)) % 2 == 0 {
+                let field = load(base + 1) + i * 3
+                if load(field + 1) >= 0 {
+                    return 0
+                }
+                let slot = dest + 2 * (load(field) % 32)
+                namedEnd(recordFieldSet(field), slot, load(348304))
+                store(slot, recordFieldSet(field))
+                store(slot + 1, load(field + 2))
+            }
+            i = i + 1
+        }
+        return 1
+    }
+}
+
+// The contextual words now and target can still name ordinary
+// declarations. They have a special meaning only before a type.
+namedRole: Text -> Integer ! {Terminal, Storage} = {
+    word in Text => {
+        let start = load(2)
+        if load(3) - start != count(word) {
+            return 0
+        }
+        var i = 0
+        while i < count(word) {
+            if sourceByte(start + i) != byteAt(word, i) {
+                return 0
+            }
+            i = i + 1
+        }
+        return 1
+    }
+}
+
+namedStart: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        if token(0) < 301 {
+            return 0
+        }
+        let start = skipSpace(load(3))
+        let next = sourceByte(start)
+        if sourceBreak(load(3), start) == 1 { return 0 }
+        if next == 46 or next == 34 or next == 39 or identifierWidth(start, 0) > 0 {
+            return 1
+        }
+        return 0
+    }
+}
+
+// An event slot has no executable payload. Even a single named
+// button with no children must take the structure reader.
+eventRecord: Integer -> Integer ! {Terminal, Storage} = {
+    ty in Integer => {
+        let base = signature(ty)
+        var i = 0
+        while i < load(base + 2) {
+            if eventType(recordFieldSet(load(base + 1) + 3 * i)) == 1 { return 1 }
+            i = i + 1
+        }
+        return 0
+    }
+}
+
+declareNamedRecord: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        let raw = token(0)
+        let current = namedRole("now")
+        let requested = namedRole("target")
+        if current == 1 or requested == 1 {
+            advance(0)
+        }
+        let first = load(2)
+        let ty = partReference(0)
+        if ty >= 344 and ty < 8192 {
+            let kind = load(signature(ty))
+            if kind == 0 and ty == raw and load(90) != 0 and namedRole("Icon") == 1 { return declarePicture(0) }
+            let next = sourceByte(skipSpace(load(3)))
+            if kind == -13 or kind == -20 or (kind == -6 and (next == 34 or next == 39 or (current == 0 and requested == 0 and (eventRecord(ty) == 1 or ownsChildren(load(2)) == 1)))) {
+                if current != 0 or requested == 1 { return fail(6) }
+                return declareStructure(ty)
+            }
+        }
+        if recordType(ty) == 0 {
+            return fail(6)
+        }
+        advance(0)
+        let name = renderSpan(0)
+        var id = 0
+        if current == 1 and token(0) == 123 {
+            store(1, raw)
+            id = projectDeclare(0)
+            store(1, 123)
+        } else {
+            id = projectDeclare(0)
+            functionName(0)
+        }
+        let base = signature(id)
+        if id == 302 or load(base) != 0 {
+            return fail(8)
+        }
+        let width = load(signature(ty) + 3)
+        if width < 1 or width > 31 {
+            return fail(2)
+        }
+        let previous = load(348304)
+        let dest = recordSpace(width * 2)
+        if load(98) == 0 and current == 0 and requested == 0 {
+            store(base + 4, name)
+            store(base + 5, load(2))
+        }
+        var targetNode = 0
+        if requested == 1 and load(90) != 0 {
+            targetNode = targetRow(4, 0, first)
+            if targetNode != 0 and load(targetNode + 3) != quotient(name, 2000000) { return fail(6) }
+        }
+        let supplied = namedFields(ty, dest, targetNode, 0)
+        if targetNode != 0 {
+            finishTarget(targetNode, ty, supplied)
+        }
+        if completeNamed(ty, dest, supplied) == 0 {
+            if targetNode == 0 { return fail(6) }
+            return partialTarget(id, targetNode, ty, previous)
+        }
+        store(base + 1, ty)
+        store(base + 2, dest)
+        store(base + 11, load(65))
+        store(base, -10)
+        store(89, 1)
+        return id
+    }
+}
+
+// Select fields before emitting the constant. Reading a single leaf
+// needs no arena allocation. Only a complete aggregate crossing the
+// expression boundary gets a new immutable handle.
+readNamedRecord: Integer -> Integer ! {Terminal, Storage} = {
+    base => namedPath(base, false)
+}
+
+// A renderer needs the checked leaf address, never an emitted instruction.
+namedPath: (Integer, Bool) -> Integer ! {Terminal, Storage} = {
+    (base, leaf) in (Integer, Bool) => {
+        var ty = load(base + 1)
+        var pos = load(base + 2)
+        var limit = namedEnd(ty, pos, load(348304))
+        while accept(46) == 1 {
+            if recordType(ty) == 0 {
+                return fail(6)
+            }
+            let model = signature(ty)
+            let index = recordIndex(model, recordFieldName(0))
+            if index < 0 {
+                return fail(12)
+            }
+            let field = load(model + 1) + index * 3
+            pos = pos + 2 * (load(field) % 32)
+            ty = recordFieldSet(field)
+            limit = namedEnd(ty, pos, limit)
+        }
+        if recordType(ty) == 0 {
+            if ty != load(pos) {
+                return fail(6)
+            }
+            if leaf { return pos }
+            constantValue(ty, load(pos + 1))
+            return ty
+        }
+        if leaf { return fail(36) }
+        let width = quotient(limit - pos, 2)
+        var i = 0
+        while i < width {
+            constantValue(load(pos + 2 * i), load(pos + 2 * i + 1))
+            i = i + 1
+        }
+        instruction(20, width, 0, 1 - width)
+        return ty
+    }
+}

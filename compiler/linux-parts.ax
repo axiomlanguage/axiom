@@ -1,0 +1,25 @@
+// The two Linux writers use the same part numbers as the generator.
+// Operators are grouped by their verified operand kinds.
+linuxPair: Integer -> Integer ! {} = {
+    op in Integer => {
+        if op == 43 { return 0 }
+        if op == 45 { return 1 }
+        if op == 42 { return 2 }
+        if op == 47 { return 3 }
+        if op == 60 { return 4 }
+        if op == 62 { return 5 }
+        if op >= 256 and op <= 259 { return 6 + op - 256 }
+        if op == 350 { return 10 }
+        if op == 351 { return 11 }
+        if op == 37 { return 12 }
+        return -1
+    }
+}
+
+// Symbols 1 through 21 are imports. The remaining names are local.
+// A trailing space makes scanning the last name identical to the rest.
+linuxSymbols: Integer -> Text ! {} = {
+    unused in Integer => {
+        return "getchar putchar fwrite printf exit fflush ferror strlen freopen write open openat close fstat fdopen fgetc stdin stdout strtod __libc_start_main fclose main AxInputFailure AxTrap AxWorkspaceInput AxWorkspaceGet AxSetWorkspace AxResolveText AxJoinText AxTextFailure AxArguments AxInputError AxReadOnly AxDecimal AxWorkspaceStream AxCells AxTexts AxListCount AxLists AxGridCount AxGridMeta AxGridData AxTextState AxTextPool AxFloat1 AxTextCount AxFn302 AxFn0 AxL0 AxLiteral "
+    }
+}

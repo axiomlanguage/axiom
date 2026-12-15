@@ -1,0 +1,314 @@
+import { Terminal } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { functionName, reservedName, signature, slotOf } from "./contracts.ax"
+import { projectIndex } from "./project-snapshot.ax"
+import { advance, expect, fail, intern, skipSpace, sourceByte, token } from "./scan.ax"
+import { scopeDeclare, scopePath, scopeSearch } from "./scopes.ax"
+import { nameEnd } from "./unicode.ax"
+
+// A data declaration can have the same spelling as an unqualified
+// host effect. Keep one last-use row per such effect. Storage keeps
+// its fixed identity, so it has no data role.
+hostUseSlot: Integer -> Integer ! {} = {
+    id in Integer => {
+        if id == 310 { return 202 }
+        if id == 338 { return 201 }
+        if id == 341 { return 198 }
+        return 0
+    }
+}
+
+collectionName: Integer -> Integer ! {} = {
+    id in Integer => {
+        if id == 343 or id == 355 { return 1 }
+        return 0
+    }
+}
+
+projectDataName: Integer -> Integer ! {} = {
+    id in Integer => {
+        if hostUseSlot(id) != 0 { return 1 }
+        return collectionName(id)
+    }
+}
+
+// File-local keys and their selectors live at 2000010..2032758 after
+// the structural index is retired. Raw word IDs never serve as scoped
+// declaration IDs. An owned ID is below 8192, an alias encodes a direct
+// target key above 10000000, a namespace a file number above 20000000.
+// The symbol table has no deletion. A collision always checks the key.
+projectKey: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (row, raw) in (Integer, Integer) => {
+        if raw < 301 or raw >= 8192 {
+            return fail(12)
+        }
+        return projectIndex(row) * 8192 + raw
+    }
+}
+
+projectSlot: Integer -> Integer ! {Terminal, Storage} = {
+    key in Integer => {
+        if key < 301 or key >= 8388608 {
+            return fail(12)
+        }
+        var index = key % 32749
+        var visited = 0
+        while visited < 32749 {
+            let p = 2000010 + index
+            let word = load(p)
+            if word == 0 or quotient(word, 100000000) == key {
+                return p
+            }
+            index = (index + 1) % 32749
+            visited = visited + 1
+        }
+        return fail(2)
+    }
+}
+
+projectFind: Integer -> Integer ! {Terminal, Storage} = {
+    key in Integer => {
+        return load(projectSlot(key)) % 100000000
+    }
+}
+
+projectPublish: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (key, selector) in (Integer, Integer) => {
+        let p = projectSlot(key)
+        if load(p) != 0 {
+            return fail(22)
+        }
+        if selector < 1 or selector > 20001023 {
+            return fail(2)
+        }
+        return store(p, key * 100000000 + selector)
+    }
+}
+
+// Only a direct definition may satisfy an import. Aliases are never
+// followed transitively. Even an unused import has to resolve.
+projectOwn: Integer -> Integer ! {Terminal, Storage} = {
+    key in Integer => {
+        let id = projectFind(key)
+        if id == 0 or id >= 8192 or id == 302 {
+            return fail(23)
+        }
+        return id
+    }
+}
+
+projectSpelling: Integer -> Integer ! {Terminal, Storage} = {
+    p in Integer => {
+        let start = p + 1023
+        store(2, start)
+        if p < 1 or start >= load(25) { return fail(18) }
+        let cursor = nameEnd(start, load(25))
+        if cursor == start { return fail(18) }
+        return intern(start, cursor - start)
+    }
+}
+
+projectAlias: Integer -> Integer ! {Terminal, Storage} = {
+    entry in Integer => {
+        let pair = quotient(entry, 4000000000000)
+        let owner = 1985200 + quotient(pair, 1024) * 8
+        let destination = 1985200 + (pair % 1024) * 8
+        store(90, owner)
+        let local = projectSpelling(quotient(entry, 2000000) % 2000000)
+        let key = projectKey(owner, local)
+        if local == 302 {
+            return fail(22)
+        }
+        if entry % 2000000 == 0 {
+            if reservedName(local) == 1 {
+                return fail(22)
+            }
+            return projectPublish(key, 20000000 + projectIndex(destination))
+        }
+        let requested = projectSpelling(entry % 2000000)
+        if requested == 302 {
+            return fail(23)
+        }
+        if reservedName(local) == 1 {
+            if local != requested or (local != 311 and local != 319 and projectDataName(local) == 0) {
+                return fail(22)
+            }
+        }
+        return projectPublish(key, 10000000 + projectKey(destination, requested))
+    }
+}
+
+projectInstall: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        // The mapping arena first receives all destination triples.
+        store(203, 2032760)
+        var p = 2000010
+        while p < 2032759 {
+            store(p, 0)
+            p = p + 1
+        }
+        var i = 0
+        while i < load(1985119) {
+            projectAlias(load(1975010 + i))
+            i = i + 1
+        }
+        return 0
+    }
+}
+
+projectAudit: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        var i = 0
+        while i < load(1985119) {
+            let entry = load(1975010 + i)
+            if entry % 2000000 != 0 {
+                let pair = quotient(entry, 4000000000000)
+                store(90, 1985200 + quotient(pair, 1024) * 8)
+                let requested = projectSpelling(entry % 2000000)
+                projectOwn((pair % 1024) * 8192 + requested)
+            }
+            i = i + 1
+        }
+        return 0
+    }
+}
+
+// Declaration sites allocate separate identities. A second declaration
+// cannot capture an imported name. Entry and Storage retain their grammar
+// identities. The standard effect module is initialized independently.
+projectDeclare: Integer -> Integer ! {Terminal, Storage} = {
+    mode in Integer => {
+        let owner = load(90)
+        let raw = token(0)
+        if load(98) != 0 { return scopeDeclare(raw, mode) }
+        if owner == 0 {
+            return raw
+        }
+        if raw == 302 {
+            if owner != 1985200 {
+                return fail(24)
+            }
+            return raw
+        }
+        if raw != 311 and reservedName(raw) == 1 and (raw != 337 or mode != 3) {
+            // Only a finite choice may spell pass. A data declaration
+            // must not change the meaning of a preceding effect clause.
+            if mode == 2 and projectDataName(raw) == 1 {
+                let slot = hostUseSlot(raw)
+                if slot != 0 and load(slot) == owner { return fail(7) }
+            } else {
+                if mode != 1 or raw != 319 { return fail(8) }
+            }
+        }
+        var id = raw
+        if raw != 311 {
+            id = load(5) + 1
+            if id >= 8192 {
+                return fail(2)
+            }
+            store(5, id)
+        }
+        projectPublish(projectKey(owner, raw), id)
+        store(1, id)
+        return id
+    }
+}
+
+// Only file selectors carry a row ordinal. The row status survives
+// packing, unlike the retired workspace declaration index.
+projectDocument: Integer -> Integer ! {Terminal, Storage} = {
+    selector in Integer => {
+        if selector < 20000000 { return 0 }
+        let row = 1985200 + (selector - 20000000) * 8
+        if row >= load(1985100) { return fail(2) }
+        if load(row + 6) == 4 { return 1 }
+        return 0
+    }
+}
+
+// Called at reference sites only. Field names and lexical binders retain
+// their original spelling. A namespace consumes one qualifier here. Any
+// further fields are selected by the normal record reader.
+projectReference: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        let owner = load(90)
+        let raw = token(0)
+        if raw < 301 { return raw }
+        let local = scopeSearch(load(98), raw)
+        if local != 0 { return scopePath(local) }
+        if owner == 0 { return scopePath(raw) }
+        let targetName = projectFind(projectKey(owner, raw))
+        if targetName == 0 {
+            if raw == 302 and owner != 1985200 {
+                return fail(24)
+            }
+            return raw
+        }
+        var id = targetName
+        if targetName >= 20000000 {
+            if projectDocument(targetName) == 1 { return fail(45) }
+            advance(0)
+            expect(46)
+            let member = token(0)
+            if member < 301 or member == 302 {
+                return fail(23)
+            }
+            id = projectOwn((targetName - 20000000) * 8192 + member)
+        } else {
+            if targetName >= 10000000 {
+                id = projectOwn(targetName - 10000000)
+            }
+        }
+        return scopePath(id)
+    }
+}
+
+// Only a type application selects a built-in collection. Bare names
+// and qualified names select their declared types. This rule applies
+// before lookahead resolves or consumes the first token of a domain.
+projectDomain: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        let raw = token(0)
+        if collectionName(raw) == 1 and sourceByte(skipSpace(load(3))) == 40 { return raw }
+        return projectReference(0)
+    }
+}
+
+projectValue: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        let raw = token(0)
+        if raw == 337 and sourceByte(skipSpace(load(3))) == 40 { return raw }
+        if slotOf(raw) >= 0 {
+            return raw
+        }
+        return projectReference(0)
+    }
+}
+
+referenceName: Integer -> Integer ! {Terminal, Storage} = {
+    choice in Integer => {
+        projectReference(0)
+        return functionName(choice)
+    }
+}
+// The first word of a body may bind a local that shadows a namespace.
+// A bare namespace there has no value until the next token is a dot.
+projectProbe: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        let raw = token(0)
+        if raw < 301 { return raw }
+        if sourceByte(skipSpace(load(3))) != 46 {
+            if load(90) != 0 and projectFind(projectKey(load(90), raw)) >= 20000000 and scopeSearch(load(98), raw) == 0 {
+                return raw
+            }
+            return projectReference(0)
+        }
+        let id = projectReference(0)
+        if token(0) == raw and sourceByte(skipSpace(load(3))) == 46 { return id }
+        let arrow = skipSpace(load(3))
+        if load(signature(id)) != -4 or sourceByte(arrow) != 61 or sourceByte(arrow + 1) != 62 {
+            return fail(8)
+        }
+        return id
+    }
+}

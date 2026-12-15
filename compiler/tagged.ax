@@ -1,0 +1,168 @@
+import { Terminal } from "axiom:effects"
+import { EscapeMode, sourceEscape } from "./source-scanner.ax"
+import { Storage } from "./host.ax"
+import { scalarAt, scalarWidth } from "./unicode.ax"
+import { signature } from "./contracts.ax"
+import { bytesIn, constantWord } from "./instructions.ax"
+import { languageConstant, languageOf, languageType } from "./language-sets.ax"
+import { advance, fail, sameBytes, sourceByte, token } from "./scan.ax"
+import { snippetJson } from "./snippet-json.ax"
+import { snippetSvg } from "./snippet-svg.ax"
+
+// Tag and raw body form a key. The delimiter is syntax and is not part
+// of that key. The compiled program can only pass and compare opaque
+// identities, never read an offset, evaluate the body or forge a value.
+taggedType: Integer -> Integer ! {} = {
+    ty in Integer => {
+        if ty == 362 or ty == 363 { return 1 }
+        return 0
+    }
+}
+
+taggedName: (Integer, Integer, Text) -> Integer ! {Terminal, Storage} = {
+    (start, end, word) in (Integer, Integer, Text) => {
+        if end - start != count(word) { return 0 }
+        var p = start
+        while p < end {
+            if sourceByte(p) != byteAt(word, p - start) { return 0 }
+            p = p + 1
+        }
+        return 1
+    }
+}
+
+taggedWidth: Integer -> Integer ! {Terminal, Storage} = {
+    quote in Integer => {
+        let mark = sourceByte(quote)
+        if sourceByte(quote + 1) == mark and sourceByte(quote + 2) == mark { return 3 }
+        return 1
+    }
+}
+
+// Token 267 is a literal, 268 a language set. Cell 4 is its opening quote.
+// Determine all three bounds while scanning, even in unused bodies.
+taggedToken: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (start, quote) in (Integer, Integer) => {
+        let mark = sourceByte(quote)
+        let width = taggedWidth(quote)
+        let body = quote + width
+        var p = body
+        while sourceByte(p) != 0 {
+            let c = sourceByte(p)
+            if c == mark and (width == 1 or (sourceByte(p + 1) == mark and sourceByte(p + 2) == mark)) {
+                if taggedName(start, quote, "json") == 1 and snippetJson(body, p) != 1 {
+                    return fail(28)
+                }
+                if taggedName(start, quote, "svg") == 1 and snippetSvg(body, p) != 1 {
+                    return fail(29)
+                }
+                store(3, p + width)
+                store(4, quote)
+                if taggedName(start, quote, "language") == 1 { return 268 }
+                return 267
+            }
+            if width == 1 and c == 10 { return fail(3) }
+            if c == 92 and sourceByte(p + 1) != 0 { p = p + 1 }
+            p = p + 1
+        }
+        return fail(3)
+    }
+}
+
+taggedIntern: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (start, quote, body, end) in (Integer, Integer, Integer, Integer) => {
+        let tagSize = quote - start
+        let size = end - body
+        var prior = load(96)
+        while prior != 0 {
+            let entry = signature(prior)
+            let tag = load(entry + 1)
+            let text = load(entry + 3)
+            if load(entry + 2) - tag == tagSize and load(entry + 4) - text == size {
+                if sameBytes(start, tag, tagSize) == 1 and sameBytes(body, text, size) == 1 {
+                    return prior
+                }
+            }
+            prior = load(entry + 5)
+        }
+        let id = load(5) + 1
+        if id >= 8192 { return fail(2) }
+        let base = signature(id)
+        store(5, id)
+        store(base, 0 - 12)
+        store(base + 1, start)
+        store(base + 2, quote)
+        store(base + 3, body)
+        store(base + 4, end)
+        store(base + 5, load(96))
+        var ty = 363
+        if taggedName(start, quote, "json") == 1 { ty = 362 }
+        store(base + 6, ty)
+        store(96, id)
+        return id
+    }
+}
+
+taggedLiteral: Integer -> Integer ! {Terminal, Storage} = {
+    required in Integer => {
+        if token(0) == 264 and languageType(required) == 1 {
+            // Validate the same escape grammar as Text. Keep the raw
+            // body with an empty tag in the opaque literal table. A
+            // Text ordinal can never be passed off as a literal ID.
+            let first = load(2)
+            let end = load(3) - 1
+            bytesIn(first + 1, end, 0)
+            let plain = taggedIntern(first, first, first + 1, end)
+            advance(0)
+            return plain
+        }
+        if token(0) != 267 { return fail(6) }
+        let start = load(2)
+        let quote = load(4)
+        let width = taggedWidth(quote)
+        let id = taggedIntern(start, quote, quote + width, load(3) - width)
+        if required != 0 and languageConstant(required, id) == 0 {
+            return fail(6)
+        }
+        advance(0)
+        return id
+    }
+}
+
+taggedOperand: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        let id = taggedLiteral(0)
+        constantWord(id)
+        return languageOf(id)
+    }
+}
+
+// The source scanner has already validated UTF-8. Encode one scalar
+// and the first position after it, in either source representation.
+sourceCharacter: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (p, end) in (Integer, Integer) => {
+        if p >= end { return fail(3) }
+        let lead = sourceByte(p)
+        if lead >= 128 and (lead < 194 or lead > 244) { return fail(3) }
+        let width = scalarWidth(lead)
+        if p + width > end { return fail(3) }
+        return scalarAt(p, width) * 2000000 + p + width
+    }
+}
+
+// One decoded executable character and the next physical position.
+// Neither a zero byte nor a lone UTF-16 unit can enter the text pool.
+literalScalar: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (p, end) in (Integer, Integer) => {
+        if p >= end { return fail(3) }
+        let c = sourceByte(p)
+        if c < 32 { return fail(3) }
+        if c == 92 {
+            let part = sourceEscape(p, end, jsonText)
+            if part.code <= 0 or (part.code >= 55296 and part.code <= 57343) { return fail(3) }
+            return part.code * 2000000 + part.after
+        }
+        if c < 128 { return c * 2000000 + p + 1 }
+        return sourceCharacter(p, end)
+    }
+}

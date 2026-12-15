@@ -1,0 +1,192 @@
+import { Terminal } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { protectedLines } from "./format.ax"
+import { streamChild, streamNamePart, streamRead } from "./lines.ax"
+import { noteCopy } from "./notation.ax"
+import { treeByte, treeKind, treeScanStack, treeTo, writeTreeToken } from "./structure-lex.ax"
+import { treeWord } from "./structure.ax"
+
+// Write into the gap between the raw input and the stream rows.
+// A zero cursor means failure. No write crosses the lowest row.
+streamPut: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (p, c) in (Integer, Integer) => {
+        if p <= 0 or p >= load(1985150) {
+            return 0
+        }
+        store(p, c)
+        return p + 1
+    }
+}
+
+streamSegment: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (node, dest) in (Integer, Integer) => {
+        let name = load(node + 6)
+        if name > 0 {
+            let found = streamChild(load(node), name, 0)
+            if found < 0 {
+                return 0
+            }
+            if found == node {
+                return noteCopy(name, treeTo(name), dest, load(1985150))
+            }
+        }
+        var p = streamPut(dest, 35)
+        let number = load(node + 8)
+        var divisor = 1
+        while number >= divisor * 10 {
+            divisor = divisor * 10
+        }
+        while divisor > 0 {
+            p = streamPut(p, 48 + quotient(number, divisor) % 10)
+            divisor = quotient(divisor, 10)
+        }
+        return p
+    }
+}
+
+// The scanner's stack is free once brackets match. Walk ancestors
+// explicitly so the depth of the source never consumes the call stack.
+streamCursor: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (node, dest) in (Integer, Integer) => {
+        var p = streamPut(dest, 10)
+        p = streamPut(p, 97)
+        p = streamPut(p, 116)
+        p = streamPut(p, 32)
+        var stack = 1975010
+        var up = node
+        while up != 1939986 {
+            if stack >= 1985010 {
+                return 0
+            }
+            store(stack, up)
+            stack = stack + 1
+            up = load(up)
+        }
+        while stack > 1975010 and p > 0 {
+            stack = stack - 1
+            p = streamSegment(load(stack), p)
+            if stack > 1975010 {
+                p = streamPut(p, 46)
+            }
+        }
+        return streamPut(p, 10)
+    }
+}
+
+streamText: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (node, dest, surface) in (Integer, Integer, Integer) => {
+        var p = dest
+        let first = load(node + 4)
+        let last = load(node + 5)
+        if load(node + 9) != 0 {
+            p = streamPut(p, 10)
+        }
+        if surface == 3 {
+            if treeByte(first) == 92 or (treeWord(first) == 21 and streamNamePart(first, last) == 1) {
+                p = streamPut(p, 92)
+            }
+        }
+        let margin = (load(node + 10) - 1) * 4
+        var i = first
+        while i < last and p > 0 {
+            p = streamPut(p, treeByte(i))
+            i = i + 1
+            if surface == 3 and treeByte(i - 1) == 10 and treeKind(i - 1) != 999 {
+                let base = i
+                while i < last and i < base + margin and treeByte(i) == 32 {
+                    i = i + 1
+                }
+                if i < base + margin {
+                    i = base
+                }
+            }
+        }
+        if surface == 1 and load(node + 7) == 2 {
+            p = streamPut(p, 32)
+            p = streamPut(p, 123)
+        }
+        return streamPut(p, 10)
+    }
+}
+
+// A braces tree is allocated in depth first order. Show a block's direct
+// children before descending into its first nested section.
+streamSections: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (root, dest) in (Integer, Integer) => {
+        var p = dest
+        var section = root
+        while section >= load(1985150) and p > 0 {
+            if load(section + 7) == 2 {
+                if section != root {
+                    p = streamCursor(section, p)
+                }
+                var item = load(section + 1)
+                while item != 0 and p > 0 {
+                    p = streamText(item, p, 3)
+                    item = load(item + 3)
+                }
+            }
+            section = section - 11
+        }
+        return p
+    }
+}
+
+// Cursors may have reopened earlier blocks. Follow links instead of
+// physical row order. The ordinary formatter restores indentation later.
+streamBraces: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (root, dest) in (Integer, Integer) => {
+        var p = dest
+        var parent = root
+        var node = load(parent + 1)
+        while p > 0 and (node != 0 or parent != root) {
+            if node == 0 {
+                p = streamPut(p, 125)
+                p = streamPut(p, 10)
+                node = load(parent + 3)
+                parent = load(parent)
+            } else {
+                p = streamText(node, p, 1)
+                if load(node + 7) == 2 {
+                    parent = node
+                    node = load(parent + 1)
+                } else {
+                    node = load(node + 3)
+                }
+            }
+        }
+        return p
+    }
+}
+
+// A replacement changes byte offsets. No old bracket or protected line
+// marker may survive into the next pass, even in whitespace or comments.
+streamClear: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (first, end) in (Integer, Integer) => {
+        var p = first
+        while p < end {
+            writeTreeToken(p, 0)
+            p = p + 1
+        }
+        return 0
+    }
+}
+
+streamConvert: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (start, end, source) in (Integer, Integer, Integer) => {
+        treeScanStack(start, end, 1975010)
+        protectedLines(start, end)
+        let root = streamRead(start, end, source)
+        if root == 0 {
+            return 0
+        }
+        var last = 0
+        if source == 1 {
+            last = streamSections(root, end + 3)
+        } else {
+            last = streamBraces(root, end + 3)
+        }
+        streamClear(start, end)
+        return last
+    }
+}

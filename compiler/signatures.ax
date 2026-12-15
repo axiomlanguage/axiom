@@ -1,0 +1,69 @@
+import { Terminal } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { signature } from "./contracts.ax"
+
+// Resolve descriptor kinds only for actual signature tags. List,
+// grid and truth codes can lie beyond the signature table.
+resultKind: Integer -> Integer ! {Terminal, Storage} = {
+    tag in Integer => {
+        if tag > 344 and tag < 8192 { return load(signature(tag)) }
+        return 0
+    }
+}
+
+// Project raw contract facts, not the emitter's choice of whether
+// to release storage. Lean computes that decision independently.
+signatureRow: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (id, returns) in (Integer, Integer) => {
+        let base = signature(id)
+        let tag = load(base + 1)
+        let kind = resultKind(tag)
+        var parent = 0
+        if kind == -5 { parent = load(signature(tag) + 1) }
+        decimal(id)
+        put(32)
+        decimal(load(base))
+        put(32)
+        decimal(tag)
+        put(32)
+        decimal(kind)
+        put(32)
+        decimal(parent)
+        put(32)
+        decimal(resultKind(parent))
+        put(32)
+        decimal(returns)
+        return put(10)
+    }
+}
+
+// Called after verifyCode, under the same checks as assembly emission.
+// The verifier has already paired every entry with a written definition,
+// checked the arity, order and instruction bounds and closed all bodies.
+writeSignatures: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        out("AxiomFrames 1 ")
+        decimal(load(29))
+        put(32)
+        decimal(load(30))
+        put(32)
+        decimal(load(66))
+        put(10)
+        var p = 400000
+        var id = 0
+        var returns = 0
+        while p < load(8) {
+            let op = load(p)
+            if op == 11 {
+                id = load(p + 1)
+                returns = 0
+            }
+            if op == 13 { returns = returns + 1 }
+            if op == 12 {
+                signatureRow(id, returns)
+            }
+            p = p + 3
+        }
+        return 0
+    }
+}

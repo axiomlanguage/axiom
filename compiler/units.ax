@@ -1,0 +1,235 @@
+import { Terminal, Process, Files } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { helpText } from "./command.ax"
+import { declareFunction, signature } from "./contracts.ax"
+import { hostUseSlot } from "./project-symbols.ax"
+import { accept, advance, expect, fail, readSource, sourceByte, token } from "./scan.ax"
+import { declarations } from "./scopes.ax"
+
+// --units is an ordered, explicit compilation group with a single scope.
+// No path in source is ever opened. './name' must name a file supplied by
+// the caller. Cell 64 is the first argument and 65 the current one.
+// Cells 1024..2047 store sourceStart * 4096 + basenameOffset. The
+// argument number includes the command prefix. A nonempty basename
+// starts below 4096. Deferred imports keep eleven bits for the argument.
+unitBase: Integer -> Integer ! {Terminal, Storage, Process} = {
+    arg in Integer => {
+        var pos = 0
+        var first = 0
+        while argumentByte(arg, pos) >= 0 {
+            if argumentByte(arg, pos) == 47 {
+                first = pos + 1
+            }
+            pos = pos + 1
+            if pos > 4096 {
+                return fail(2)
+            }
+        }
+        if pos == first {
+            return fail(18)
+        }
+        return first
+    }
+}
+
+sameUnit: (Integer, Integer) -> Integer ! {Terminal, Storage, Process} = {
+    (a, b) in (Integer, Integer) => {
+        let i = load(1024 + a - load(64)) % 4096
+        let j = load(1024 + b - load(64)) % 4096
+        return unitTail(a, b, i, j)
+    }
+}
+
+unitTail: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage, Process} = {
+    (a, b, start, other) in (Integer, Integer, Integer, Integer) => {
+        var i = start
+        var j = other
+        while argumentByte(a, i) == argumentByte(b, j) {
+            if argumentByte(a, i) < 0 {
+                return 1
+            }
+            i = i + 1
+            j = j + 1
+        }
+        return 0
+    }
+}
+
+checkImport: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage, Process} = {
+    (owner, start, size) in (Integer, Integer, Integer) => {
+        if owner == 0 {
+            if size != 13 {
+                return fail(18)
+            }
+            var i = 0
+            while i < size {
+                if sourceByte(start + i) != byteAt("axiom:effects", i) {
+                    return fail(18)
+                }
+                i = i + 1
+            }
+            return 0
+        }
+        if size < 3 or sourceByte(start) != 46 or sourceByte(start + 1) != 47 {
+            return fail(18)
+        }
+        let first = load(1024 + owner - load(64)) % 4096
+        var pos = 0
+        while pos < size - 2 {
+            if sourceByte(start + pos + 2) != argumentByte(owner, first + pos) {
+                return fail(18)
+            }
+            pos = pos + 1
+        }
+        if argumentByte(owner, first + pos) != -1 {
+            return fail(18)
+        }
+        return 0
+    }
+}
+
+importUnit: Integer -> Integer ! {Terminal, Storage, Process} = {
+    unused in Integer => {
+        expect(123)
+        var owner = 0 - 1
+        var more = 1
+        while more == 1 {
+            let id = token(0)
+            var fromUnit = 0
+            if hostUseSlot(id) == 0 {
+                if id < 301 or load(64) == 0 {
+                    return fail(18)
+                }
+                fromUnit = load(signature(id) + 11)
+                if fromUnit < load(64) or fromUnit == load(65) or fromUnit > load(94) {
+                    return fail(18)
+                }
+                if fromUnit > load(65) and load(signature(id)) <= 0 {
+                    return fail(18)
+                }
+            }
+            if owner >= 0 and owner != fromUnit {
+                return fail(18)
+            }
+            owner = fromUnit
+            advance(0)
+            more = accept(44)
+        }
+        expect(125)
+        expect(333)
+        if token(0) != 264 {
+            return fail(18)
+        }
+        checkImport(owner, load(2) + 1, load(3) - load(2) - 2)
+        return advance(0)
+    }
+}
+
+// An explicit group may contain mutually recursive functions. Record
+// import locations during the declaration pass. The instruction area
+// is still unused and will be overwritten after the checks below.
+unitDelay: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        if load(93) >= 32768 {
+            return fail(2)
+        }
+        store(940000 + load(93), load(2) * 2048 + load(65))
+        store(93, load(93) + 1)
+        return unitImport(0)
+    }
+}
+
+unitImport: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        store(92, 1)
+        expect(123)
+        var more = 1
+        while more == 1 {
+            expect(301)
+            more = accept(44)
+        }
+        store(92, 0)
+        expect(125)
+        expect(333)
+        return expect(264)
+    }
+}
+
+unitValidate: Integer -> Integer ! {Terminal, Storage, Process} = {
+    last in Integer => {
+        store(94, last)
+        var i = 0
+        while i < load(93) {
+            let entry = load(940000 + i)
+            store(65, entry % 2048)
+            store(3, quotient(entry, 2048))
+            advance(0)
+            importUnit(0)
+            store(940000 + i, 0)
+            i = i + 1
+        }
+        return store(65, last)
+    }
+}
+
+// An explicit interface exposes signatures in the group scope. Its
+// implementation dependencies are private to the omitted bodies.
+// Reuse the normal header and balanced-body parser without linking
+// a body into the chain that the compiler will check and execute.
+unitInterface: Integer -> Integer ! {Terminal, Storage} = {
+    arg in Integer => {
+        var total = 0
+        while token(0) != 0 {
+            if accept(332) == 1 {
+                unitImport(0)
+            } else {
+                let id = declareFunction(1)
+                let base = signature(id)
+                if id == 302 or load(base) <= 0 or load(base + 9) != 0 { return fail(49) }
+                store(base + 11, arg)
+                total = total + 1
+            }
+            accept(59)
+        }
+        if total == 0 { return fail(49) }
+        return arg
+    }
+}
+
+// Three untouched zero bytes separate files. A comment, escape, partial
+// UTF-8 sequence or unfinished body cannot continue in another file.
+compileUnits: Integer -> Integer ! {Terminal, Storage, Process, Files} = {
+    first in Integer => {
+        var arg = first
+        var selected = 0
+        var cursor = 1024
+        while argumentByte(arg, 0) != -2 {
+            if arg - first >= 1024 {
+                return helpText(2)
+            }
+            store(65, arg)
+            store(1024 + arg - first, cursor * 4096)
+            store(2, cursor)
+            store(1024 + arg - first, cursor * 4096 + unitBase(arg))
+            var prior = first
+            while prior < arg {
+                if sameUnit(prior, arg) == 1 {
+                    return fail(18)
+                }
+                prior = prior + 1
+            }
+            fileInput(arg)
+            readSource(cursor)
+            advance(0)
+            if first == 7 and unitTail(arg, 5, load(1024 + arg - first) % 4096, 0) == 1 {
+                selected = unitInterface(arg)
+            } else {
+                declarations(0)
+            }
+            cursor = load(25) + 3
+            arg = arg + 1
+        }
+        if first == 7 and (selected == 0 or selected == arg - 1) { return fail(49) }
+        return unitValidate(arg - 1)
+    }
+}
