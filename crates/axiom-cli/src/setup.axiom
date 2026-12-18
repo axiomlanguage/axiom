@@ -1,0 +1,126 @@
+// The screens of `axiom setup` and `axiom uninstall`, in the words of
+// axiom:terminal. setup.rs shows one screen at
+// a time through the destination Terminal and gives the fields that change
+// while it runs: which parts are taken, where the cursor stands, how far each
+// task is, and what it found on the machine. The texts and the look are here;
+// the order of the steps is setup.spec.axiom (generated as setup_flow.rs), and
+// what each step does on the machine is setup.rs.
+import { Screen, Header, Line, Note, Gap, Hint, Check, Task } from "axiom:terminal"
+
+// Which parts to install.
+Screen choose {
+    Header top {
+        label = "axiom setup"
+    }
+    Gap a
+    Line "What should go on this machine?"
+    Gap b
+    Check command {
+        label = "axiom command"
+        mark = fixed
+    }
+    Line "Includes the local editor at axiom.localhost:4872 when available."
+    Check skill {
+        label = "Agent skill"
+    }
+    Check extension {
+        label = "VS Code extension"
+    }
+    Check app {
+        label = "Desktop app"
+        detail = "not published yet"
+        mark = missing
+    }
+    Gap c
+    Note path
+    Gap d
+    Hint "↑↓ move · space take or leave · enter install · q quit"
+}
+
+// The parts while they are installed.
+Screen work {
+    Header top {
+        label = "axiom setup"
+    }
+    Gap a
+    Line "Installing" {
+        tone = accent
+    }
+    Gap b
+    Task command {
+        label = "axiom command"
+    }
+    Task skill {
+        label = "Agent skill"
+    }
+    Task extension {
+        label = "VS Code extension"
+    }
+    Task kept {
+        label = "Choice kept for axiom update"
+    }
+}
+
+// What is there now.
+Screen done {
+    Gap a
+    Note result
+    Gap b
+    Line "Next" {
+        tone = accent
+    }
+    Line "axiom check .          check the files of a folder"
+    Line "axiom serve ~/notes    the editor in the browser"
+    Line "axiom update           the newest build, with the same parts"
+    Line "axiom uninstall        remove what axiom setup installed"
+}
+
+// What to remove.
+Screen leave {
+    Header top {
+        label = "axiom uninstall"
+    }
+    Gap a
+    Line "What should be removed?"
+    Gap b
+    Check command {
+        label = "axiom command"
+    }
+    Check skill {
+        label = "Agent skill"
+    }
+    Check extension {
+        label = "VS Code extension"
+    }
+    Check kept {
+        label = "Choice kept for axiom update"
+    }
+    Gap c
+    Hint "↑↓ move · space take or leave · enter remove · q quit"
+}
+
+// The parts while they are removed.
+Screen removing {
+    Header top {
+        label = "axiom uninstall"
+    }
+    Gap a
+    Line "Removing" {
+        tone = accent
+    }
+    Gap b
+    Task extension {
+        label = "VS Code extension"
+    }
+    Task skill {
+        label = "Agent skill"
+    }
+    Task kept {
+        label = "Choice kept for axiom update"
+    }
+    Task command {
+        label = "axiom command"
+    }
+    Gap c
+    Note result
+}

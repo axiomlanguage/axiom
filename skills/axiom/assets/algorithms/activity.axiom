@@ -1,0 +1,19 @@
+@draft
+// Fictional activity choice: the inner decision matters only on a dry day.
+Day
+weather: Day -> {dry, wet} ! {}
+energy: Day -> {high, low} ! {}
+
+chooseActivity: Day -> {walk, indoor, rest} ! {} = {
+    day in Day => {
+        match weather(day): {dry, wet} {
+            wet => return indoor
+            dry => {
+                match energy(day): {high, low} {
+                    high => return walk
+                    low => return rest
+                }
+            }
+        }
+    }
+}

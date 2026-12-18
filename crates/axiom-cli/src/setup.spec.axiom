@@ -1,0 +1,497 @@
+// How `axiom setup`, `axiom update` and `axiom uninstall` run (2026-12-10).
+// setup.rs implements the steps and setup.axiom defines the screens.
+// This file specifies the order of steps, key bindings, permitted changes
+// and outcomes.
+//
+// The keys, the choice and the three runs have bodies: they decide and touch
+// nothing but what they are given. What touches the machine (files, other
+// programs, the network, the terminal) is a contract without a body, so
+// `axiom gen setup.spec.axiom --to rust` writes the bodies and leaves those
+// contracts as a trait to be done by hand: setup_flow.rs is that output, and
+// setup.rs does the trait. After a change here, generate it again:
+//
+//     axiom gen crates/axiom-cli/src/setup.spec.axiom --to rust > crates/axiom-cli/src/setup_flow.rs
+import { Mark } from "axiom:terminal"
+import { Status } from "axiom:values"
+import { Files, Network, Process, Terminal } from "axiom:effects"
+
+// The keys, as setup.rs reads them from a terminal in raw mode.
+Key = {up, down, toggle, all, enter, quit, other}
+
+// What a key is: arrows or k/j move, space or x takes or leaves, a takes all
+// or leaves all, enter goes on, q, Esc, Ctrl-C or Ctrl-D stops.
+key: Text -> Key ! {} = {
+    bytes in Text => {
+        if bytes == "\u001b[A" or bytes == "\u001bOA" or bytes == "k" {
+            return up
+        }
+        if bytes == "\u001b[B" or bytes == "\u001bOB" or bytes == "j" or bytes == "\t" {
+            return down
+        }
+        if bytes == " " or bytes == "x" {
+            return toggle
+        }
+        if bytes == "a" {
+            return all
+        }
+        if bytes == "\r" or bytes == "\n" {
+            return enter
+        }
+        if bytes == "\u001b" or bytes == "q" or bytes == "\u0003" or bytes == "\u0004" {
+            return quit
+        }
+        return other
+    }
+}
+
+// The parts a run takes or leaves. `app` is shown and cannot be taken yet.
+PartId = {command, skill, extension, app, kept}
+Answer = {yes, no}
+
+// One line of a choice: its part, its mark (on, off, fixed = taken and
+// cannot be left, missing = cannot be taken here) and what was found for it.
+Part {
+    id: PartId
+    mark: Mark
+    detail: Text = ""
+}
+
+// The lines of one screen and where the cursor stands.
+Choice {
+    screen: Text
+    parts: List(Part)
+    here: Number = 0
+}
+
+// Whether a part with this mark is installed (or removed).
+taken: Mark -> Answer ! {} = {
+    on => yes
+    fixed => yes
+    off => no
+    missing => no
+}
+
+// Whether the cursor can stand on it and a key can change it.
+open: Mark -> Answer ! {} = {
+    on => yes
+    off => yes
+    fixed => no
+    missing => no
+}
+
+flip: Mark -> Mark ! {} = {
+    on => off
+    off => on
+    fixed => fixed
+    missing => missing
+}
+
+// What an option asks for, as a mark.
+chosen: Answer -> Mark ! {} = {
+    yes => on
+    no => off
+}
+
+// Where the cursor stands first: on the first line it can change.
+first: List(Part) -> Number ! {} = {
+    parts in List(Part) => {
+        var at = 0
+        for part in parts {
+            if open(part.mark) == yes {
+                return at
+            }
+            at = at + 1
+        }
+        return 0
+    }
+}
+
+// A key on a choice: a new choice, or the end of asking.
+Press {
+    choice: Choice
+    key: Key
+}
+
+press: Press -> Choice | {go, stop} ! {} = {
+    p in Press => match p.key: Key {
+        enter => return go
+        quit => return stop
+        up => return moved(Move(choice: p.choice, down: no))
+        down => return moved(Move(choice: p.choice, down: yes))
+        toggle => return flipped(p.choice)
+        all => return everything(p.choice)
+        other => return p.choice
+    }
+}
+
+// The cursor to the line before or after that it can stand on; at the
+// first or the last such line it stays.
+Move {
+    choice: Choice
+    down: Answer
+}
+
+moved: Move -> Choice ! {} = {
+    m in Move => {
+        var before = m.choice.here
+        var after = m.choice.here
+        var at = 0
+        for part in m.choice.parts {
+            if open(part.mark) == yes {
+                if at < m.choice.here {
+                    before = at
+                }
+                if at > m.choice.here and after == m.choice.here {
+                    after = at
+                }
+            }
+            at = at + 1
+        }
+        if m.down == yes {
+            return Choice(screen: m.choice.screen, parts: m.choice.parts, here: after)
+        }
+        return Choice(screen: m.choice.screen, parts: m.choice.parts, here: before)
+    }
+}
+
+// The line under the cursor taken or left; a fixed or missing one stays.
+flipped: Choice -> Choice ! {} = {
+    choice in Choice => {
+        var parts: List(Part) = []
+        var at = 0
+        for part in choice.parts {
+            if at == choice.here {
+                parts = parts + [Part(id: part.id, mark: flip(part.mark), detail: part.detail)]
+            } else {
+                parts = parts + [part]
+            }
+            at = at + 1
+        }
+        return Choice(screen: choice.screen, parts: parts, here: choice.here)
+    }
+}
+
+// Every line that can change taken; when all of them are, every one left.
+everything: Choice -> Choice ! {} = {
+    choice in Choice => {
+        var full: Answer = yes
+        for part in choice.parts {
+            if part.mark == off {
+                full = no
+            }
+        }
+        var parts: List(Part) = []
+        for part in choice.parts {
+            if open(part.mark) == yes and full == yes {
+                parts = parts + [Part(id: part.id, mark: off, detail: part.detail)]
+            } else {
+                if open(part.mark) == yes {
+                    parts = parts + [Part(id: part.id, mark: on, detail: part.detail)]
+                } else {
+                    parts = parts + [part]
+                }
+            }
+        }
+        return Choice(screen: choice.screen, parts: parts, here: choice.here)
+    }
+}
+
+// Whether one part of a choice is taken.
+Pick {
+    choice: Choice
+    part: PartId
+}
+
+picked: Pick -> Answer ! {} = {
+    p in Pick => {
+        for part in p.choice.parts {
+            if part.id == p.part {
+                return taken(part.mark)
+            }
+        }
+        return no
+    }
+}
+
+// The terminal. `show` draws a choice through the screens of setup.axiom
+// in place of what it drew before; `read` waits for one key.
+Next = {next}
+show: Choice -> {shown} ! {Terminal}
+read: Next -> Text ! {Terminal}
+
+// Shows a choice until enter takes it or a stop leaves it.
+ask: Choice -> Choice | {stop} ! {Terminal} = {
+    start in Choice => {
+        var choice = start
+        var asking: Answer = yes
+        while asking == yes {
+            let shown = show(choice)
+            let answer = press(Press(choice: choice, key: key(read(next))))
+            match answer: Choice | {go, stop} {
+                go => return choice
+                stop => return stop
+                pressed in Choice => {
+                    choice = pressed
+                }
+            }
+        }
+        return stop
+    }
+}
+
+// How a run ends; the command exits with 0, 1, 2 and 130.
+Exit = {installed, partly, usage, left}
+
+// axiom setup [--yes] [--no-skill] [--no-extension] [--skill on|off]
+// [--extension on|off] [--code CLI] [--command DIR]. `--skill off` is
+// `--no-skill`: a caller that has the choice as a word (the app of
+// apps/installer) need not leave an argument out. `--command DIR` puts the
+// command itself in DIR, as get.sh does; "" leaves it where it is.
+Options {
+    quiet: Answer = no
+    skill: Answer = yes
+    extension: Answer = yes
+    code: Text = ""
+    place: Text = ""
+}
+
+// What is on the machine: the command and whether its folder is on PATH,
+// the agents with a skill folder, the VS Code CLI (--code, AXIOM_CODE,
+// code-insiders, code; "" when none), npx, whether the input is a terminal,
+// the address of the downloads it came from (INSTALL_BASE; "" when it
+// came through the GitHub CLI), and the folder the command is to be put in
+// (--command; "" when it stays where it is). With a folder, `command` and
+// `onPath` say where it will be.
+Machine {
+    command: Text
+    onPath: Answer
+    agents: Text = ""
+    code: Text = ""
+    npx: Answer = no
+    terminal: Answer = no
+    downloads: Text = ""
+    place: Text = ""
+}
+
+find: Options -> Machine ! {Files, Process}
+
+// The choice setup offers: the command is fixed, the skill and the
+// extension as the options say, the extension missing without a VS Code
+// CLI, the app missing. The detail of the extension is the CLI it goes
+// into; setup.rs writes it as "into <cli>" (a text has no operator).
+Offer {
+    options: Options
+    machine: Machine
+}
+
+offer: Offer -> Choice ! {} = {
+    o in Offer => {
+        var vscode = Part(id: extension, mark: missing, detail: "VS Code was not found (no code-insiders, no code)")
+        if o.machine.code != "" {
+            vscode = Part(id: extension, mark: chosen(o.options.extension), detail: o.machine.code)
+        }
+        let parts = [Part(id: command, mark: fixed, detail: o.machine.command), Part(id: skill, mark: chosen(o.options.skill), detail: o.machine.agents), vscode, Part(id: app, mark: missing, detail: "not published yet")]
+        return Choice(screen: "choose", parts: parts, here: first(parts))
+    }
+}
+
+// The steps that touch the machine. Each says done or failed and gives
+// setup.rs a line for the screen.
+//
+// installSkill: the skills out of the binary (axiom and problem-model) into
+// ~/.agents/skills, each with skills.sh (`npx skills add`, linked into each
+// agent's folder, nothing sent) or, without npx, written there directly. What
+// a person put into a skill's folder is read before and put back after,
+// since skills.sh replaces the folder. Leave unrelated skill folders alone.
+installSkill: Machine -> {done, failed} ! {Files, Process}
+// placeCommand: the running command copied into the folder of --command
+// (made when missing) as `axiom`, through a copy beside it that is then
+// renamed, so a run of the old file goes on.
+placeCommand: Machine -> {done, failed} ! {Files}
+// installExtension: the package given with --extension, else axiom.vsix
+// from the downloads with curl, or from the newest release through the
+// GitHub CLI, used only when it matches its checksum; installed with the
+// VS Code CLI. An extension under a former id is left and named, with the
+// command that removes it.
+installExtension: Machine -> {done, failed} ! {Files, Network, Process}
+
+// What was taken, kept in ~/.config/axiom/setup.axiom for `axiom update`.
+Kept {
+    skill: Answer
+    extension: Answer
+    code: Text = ""
+    downloads: Text = ""
+}
+
+keep: Kept -> {done, failed} ! {Files}
+
+// One task on the work screen, or one line without a terminal.
+Report {
+    part: PartId
+    progress: Status
+}
+
+tell: Report -> {shown} ! {Terminal}
+
+// One part installed when it is taken, with what the screen says before
+// and after. The command is there already: get.sh put it there.
+Work {
+    part: PartId
+    taken: Answer
+    machine: Machine
+}
+
+work: Work -> Status ! {Files, Network, Process, Terminal} = {
+    w in Work => {
+        if w.taken == no {
+            let shown = tell(Report(part: w.part, progress: skipped))
+            return skipped
+        }
+        let running = tell(Report(part: w.part, progress: running))
+        var outcome: Status = done
+        if w.part == command and w.machine.place != "" {
+            outcome = placeCommand(w.machine)
+        }
+        if w.part == skill {
+            outcome = installSkill(w.machine)
+        }
+        if w.part == extension {
+            outcome = installExtension(w.machine)
+        }
+        let shown = tell(Report(part: w.part, progress: outcome))
+        return outcome
+    }
+}
+
+// The end, under the tasks: good when every part went in, else a warning.
+finish: Exit -> {shown} ! {Terminal}
+
+// axiom setup: what is there, the choice (asked on a terminal unless
+// --yes), each part in order, the choice kept, the end. A part that fails
+// does not stop the ones after it.
+setup: Options -> Exit ! {Files, Network, Process, Terminal} = {
+    options in Options => {
+        let machine = find(options)
+        var choice = offer(Offer(options: options, machine: machine))
+        if options.quiet == no and machine.terminal == yes {
+            match ask(choice): Choice | {stop} {
+                stop => return left
+                answered in Choice => {
+                    choice = answered
+                }
+            }
+        }
+        var failures = 0
+        let order: List(PartId) = [command, skill, extension]
+        for part in order {
+            let progress = work(Work(part: part, taken: picked(Pick(choice: choice, part: part)), machine: machine))
+            if progress == failed {
+                failures = failures + 1
+            }
+        }
+        let choiceKept = Kept(skill: picked(Pick(choice: choice, part: skill)), extension: picked(Pick(choice: choice, part: extension)), code: machine.code, downloads: machine.downloads)
+        let saved = keep(choiceKept)
+        let told = tell(Report(part: kept, progress: saved))
+        if saved == failed {
+            failures = failures + 1
+        }
+        if failures == 0 {
+            let shown = finish(installed)
+            return installed
+        }
+        let shown = finish(partly)
+        return partly
+    }
+}
+
+// axiom update: get.sh again, for the newest build, with the kept parts and
+// nothing asked (AXIOM_YES=1), into the folder of this command; from the
+// downloads when it came from them, else from the default branch through
+// the GitHub CLI. get.sh ends by bringing the installed skill to skills/axiom
+// of the repository, file by file, and `axiom update --skill` runs get.sh for
+// that step alone (AXIOM_ONLY=skill): the same flow, nothing else touched,
+// nothing removed, and nothing written when the skill is current.
+Source = {downloads, github}
+
+source: Kept -> Source ! {} = {
+    kept in Kept => {
+        if kept.downloads != "" {
+            return downloads
+        }
+        return github
+    }
+}
+
+Again {
+    kept: Kept
+    from: Source
+}
+
+again: Again -> Exit ! {Files, Network, Process}
+remembered: Next -> Kept ! {Files}
+
+update: Next -> Exit ! {Files, Network, Process} = {
+    next => {
+        let last = remembered(next)
+        return again(Again(kept: last, from: source(last)))
+    }
+}
+
+// axiom uninstall [--yes]: what is installed is offered, what is not is
+// missing; without a terminal it removes only with --yes. The extension
+// first, then the skill, the kept choice, and the command last.
+Leaving {
+    quiet: Answer = no
+}
+
+present: Machine -> Choice ! {Files, Process}
+
+Removal {
+    part: PartId
+    machine: Machine
+}
+
+remove: Removal -> {done, failed} ! {Files, Process}
+
+uninstall: Leaving -> Exit ! {Files, Process, Terminal} = {
+    leaving in Leaving => {
+        let machine = find(Options())
+        var choice = present(machine)
+        if leaving.quiet == no {
+            if machine.terminal == no {
+                return usage
+            }
+            match ask(choice): Choice | {stop} {
+                stop => return left
+                answered in Choice => {
+                    choice = answered
+                }
+            }
+        }
+        var failures = 0
+        let order: List(PartId) = [extension, skill, kept, command]
+        for part in order {
+            if picked(Pick(choice: choice, part: part)) == yes {
+                if remove(Removal(part: part, machine: machine)) == failed {
+                    failures = failures + 1
+                }
+            }
+        }
+        if failures == 0 {
+            let shown = finish(installed)
+            return installed
+        }
+        let shown = finish(partly)
+        return partly
+    }
+}
+
+// What holds in every run:
+//   - get.sh installs the command before setup runs; setup reports it and installs the rest
+//   - a part that fails does not stop the parts after it; the exit says that one failed
+//   - without a terminal, or with --yes, setup asks nothing and installs what the options name
+//   - uninstall without a terminal removes nothing unless --yes is given
+//   - a downloaded binary or extension is used only when it matches its checksum
+//   - uninstall removes the command last, and only a file named axiom
+//   - a skill folder that is a link is removed as a link and never followed
+//   - a text the program gives a screen carries no ESC: axiom:terminal takes it out

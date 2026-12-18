@@ -1,0 +1,130 @@
+// Run the CLI decisions directly on native and WebAssembly targets.
+// The first failed expectation becomes the process status.
+import * as Build from "../src/build.spec.axiom"
+import * as Cli from "../src/commands.axiom"
+
+main: Integer -> Integer ! {} = {
+    n in Integer => {
+        if Cli.route("compile", true, true, true) != Cli.nativeCommand { return 1 }
+        if Cli.route("compiler", false, true, true) != Cli.nativePrefix { return 2 }
+        if Cli.route("compiler", true, true, true) != Cli.nativeHelp { return 3 }
+        if Cli.route("serve", false, false, true) != Cli.fileCheck { return 4 }
+        if Cli.route("compile", true, true, false) != Cli.fileCheck { return 5 }
+        if Cli.isOption("") or Cli.isOption("é") or not Cli.isOption("--") { return 6 }
+        if count(Cli.usageLines(true, true)) != 29 { return 7 }
+        if Cli.checkPlan(["verify", "--json"], true).path != "." { return 8 }
+        if Cli.checkPlan(["check", "--json", ".", "--json"], false).valid { return 9 }
+        if Cli.genPlan(["--to", "nix", "host.ax", "a.b"]).instance != "a.b" { return 10 }
+        if Cli.genPlan(["file", "--to", "rust", "x"]).task != Cli.invalidRequest { return 11 }
+        if Cli.filePlan(["--as","lines","-","--as","braces"], Cli.viewMode).toForm != 4 { return 12 }
+        if Cli.filePlan(["--as","lines","x","--as","braces"], Cli.formatMode).file != -1 { return 13 }
+        if not Cli.filePlan(["--json", "-", "--json"], Cli.deltaMode).json { return 14 }
+        if Cli.route("guide", true, false, false) != Cli.readGuide { return 15 }
+        if Cli.route("guide", false, true, true) != Cli.readGuide { return 16 }
+
+        if Cli.drawingPlan(["a.Md"], false).drawing != Cli.markdownPage { return 17 }
+        if Cli.drawingPlan(["é.md", "b"], false).drawing != Cli.shownDrawing { return 18 }
+        let library = Cli.drawingPlan(["a.ax", "b", "--to", "axiom:html", "c"], false)
+        if library.drawing != Cli.libraryDrawing or library.split != 2 { return 19 }
+        if Cli.drawingPlan(["a.ax", "--to", "b.ax"], false).drawing != Cli.fileDrawing { return 20 }
+        if Cli.drawingPlan(["a.ax", "--to"], false).drawing != Cli.badDrawing { return 21 }
+        if Cli.drawingPlan(["a.ax", "--to", "b"], true).drawing != Cli.badDrawing { return 22 }
+        if Cli.guidePlan(["--list"]).action != Cli.listParts or Cli.guideName("axiom") != "overview" { return 23 }
+
+        if Cli.servicePart(Cli.runMcp, "--folder", true, true) != Cli.badServicePart { return 24 }
+        if Cli.servicePart(Cli.serveFiles, "--allow-origin", false, true) != Cli.badServicePart { return 25 }
+        if Cli.servicePart(Cli.runMcp, "--allow-frame", false, true) != Cli.badServicePart { return 26 }
+        if Cli.servicePart(Cli.shareFiles, "--codes", true, false) != Cli.badServicePart { return 27 }
+        if Cli.networkPart(Cli.workspacePath) or not Cli.networkPart(Cli.portNumber) { return 28 }
+        if Cli.serviceMode(Cli.runMcp, true, false, false) != Cli.standardInput { return 29 }
+        if Cli.serviceMode(Cli.runMcp, false, false, true) != Cli.listenHttp { return 30 }
+        if Cli.serviceMode(Cli.shareFiles, true, false, true) != Cli.badService { return 31 }
+        if Cli.serviceMode(Cli.shareFiles, false, true, true) != Cli.badService { return 32 }
+        if Cli.serviceMode(Cli.shareFiles, true, true, false) != Cli.listenHttp { return 33 }
+        if Cli.invitationPlan(["--codes", "first", "end", "a", "--codes", "last"]).codes != 5 { return 34 }
+        if Cli.invitationPlan(["new"]).action != Cli.badInvitation { return 35 }
+
+        let setup = Cli.setupPlan(["-y", "--no-skill", "--skill", "on", "--extension", "a.vsix", "--extension", "off"])
+        if not setup.valid or not setup.quiet or not setup.skill or setup.extension or setup.packageFile != 5 { return 36 }
+        if Cli.setupPlan(["--command", ""]).valid or Cli.setupPlan(["--skill", "yes"]).valid { return 37 }
+        if Cli.installAction(Cli.install, ["--code", "--help"]) != Cli.showHelp { return 38 }
+        if Cli.installAction(Cli.install, ["--local-editor", "off"]) != Cli.stopEditor { return 39 }
+        if Cli.installAction(Cli.upgrade, ["--skill"]) != Cli.updateSkill { return 40 }
+        if Cli.installAction(Cli.removeInstall, ["--yes", "-y"]) != Cli.badInstall { return 41 }
+        if not Cli.hookRequest(["--name", "--hook"]) { return 42 }
+        if Cli.speechPart("-x", false) != Cli.spokenWord or Cli.speechPart("-x", true) != Cli.badSpeech { return 43 }
+        if Cli.speechPart("--root", true) != Cli.rootPath or Cli.speechPart("--root", false) != Cli.badSpeech { return 44 }
+        if Cli.agentId("") or Cli.agentId("ö") or not Cli.agentId("Az-0_9.") { return 45 }
+        if Cli.agentId("12345678901234567890123456789012345678901234567890123456789012345") { return 46 }
+        if Cli.hookActivity("Stop", "Read") != "Finished its turn" { return 47 }
+        if Cli.speechError(true, true) != "" or Cli.speechError(true, false) == "" { return 48 }
+
+        if count(Cli.traceEndings(0)) != 26 or count(Cli.commonEndings(0)) != 21 { return 49 }
+        if count(Cli.editorEndings(0)) != 73 or count(Cli.editorNames(0)) != 6 or count(Cli.skippedNames(0)) != 6 { return 50 }
+        let budget = Cli.workspaceBudget(0)
+        if budget.entries != 10000 or budget.levels != 64 { return 51 }
+        if not Cli.fitsRead(2097152, 67108864) or Cli.fitsRead(2097153, 67108864) { return 52 }
+        if Cli.fitsRead(1, 67108865) or Cli.fitsRead(1, 0) { return 53 }
+        if not Cli.fitsPath(4096, 64, false) or Cli.fitsPath(4097, 64, false) { return 54 }
+        if not Cli.fitsPath(512, 1, true) or Cli.fitsPath(513, 1, true) or Cli.fitsPath(80, 65, false) { return 55 }
+        if Cli.permittedPart(".env", false, false, false) or Cli.permittedPart("out", false, true, false) { return 56 }
+        if not Cli.permittedPart(".env", true, false, false) or Cli.permittedPart("..", true, false, false) { return 57 }
+        if Cli.permittedPart("", false, false, false) or Cli.permittedPart("x", true, false, true) { return 58 }
+        if not Cli.unverifiedCode("type-unvalidated") or not Cli.unverifiedCode("unsupported-name") or not Cli.unverifiedCode("a-limit-b") { return 59 }
+        if Cli.unverifiedCode("open-imports") or not Cli.unverifiedCode("open-comment") or Cli.unverifiedCode("") { return 60 }
+        if Cli.findingStatus(true, true) != "refuted" or Cli.findingStatus(false, true) != "unverified" { return 61 }
+        if Cli.checkExit(true, false, true, true, false) != 2 or Cli.checkExit(false, false, true, true, true) != 1 { return 62 }
+        if Cli.checkExit(false, true, false, false, false) != 2 or Cli.checkExit(true, false, false, false, true) != 2 { return 63 }
+        if Cli.sourceOffset(5, 11, 2, 4, 0) != 7 or Cli.sourceOffset(5, 11, 2, 4, 7) != 10 or Cli.sourceOffset(5, 11, 2, 4, 20) != 11 { return 64 }
+        let linux = Build.driverPlan("linux", "aarch64", "64", "little")
+        if linux.target != "aarch64-linux" or linux.separateObject { return 65 }
+        let mac = Build.driverPlan("macos", "aarch64", "64", "little")
+        if mac.target != "arm64-macos" or not mac.separateObject { return 66 }
+        if Build.driverPlan("linux", "x86_64", "64", "little").target != "x86_64-linux" { return 67 }
+        if Build.driverPlan("macos", "x86_64", "64", "little").target != "x86_64-macos" { return 68 }
+        let skip = Build.driverPlan("linux", "x86_64", "32", "little")
+        if skip.target != "" or skip.separateObject or count(Build.buildSteps(skip, ".")) != 2 { return 69 }
+        if Build.driverPlan("linux", "aarch64", "64", "big").target != "" { return 70 }
+        if Build.driverPlan("linux", "arm64", "64", "little").target != "" { return 71 }
+        if Build.driverPlan("windows", "x86_64", "64", "little").target != "" { return 72 }
+        let steps = Build.buildSteps(mac, "with spaces")
+        if count(steps) != 3 or steps(2).output != "driver.s" { return 73 }
+        let args = steps(2).arguments
+        if count(args) != 6 or args(2) != mac.target or args(4) != "with spaces" { return 74 }
+        let assets = Build.editorAssets(0)
+        if count(assets) != 73 or assets(0) != "index.html" { return 75 }
+        for i in 0..count(assets) - 1 {
+            for j in 0..i - 1 {
+                if assets(i) == assets(j) { return 76 }
+            }
+        }
+        if Cli.invocation(["view", "-", "--as", "compact"], true, true).action != Cli.nativeCommand { return 77 }
+        if Cli.invocation(["view", "--from", "compact", "a.ax"], false, true).action != Cli.nativeCommand { return 78 }
+        if Cli.invocation(["check", "a.ax", "--from", "compact"], true, true).action != Cli.nativeCommand { return 79 }
+        if Cli.invocation(["gen", "a.ax", "--to", "swift", "--from", "compact"], true, true).action != Cli.nativeCommand { return 80 }
+        if Cli.invocation(["view", "compact"], true, true).action != Cli.showView { return 81 }
+        if Cli.invocation(["view", "a.ax", "--notation", "compact"], true, true).action != Cli.showView { return 82 }
+        if Cli.invocation(["view", "a.ax", "--as", "compact"], true, false).action != Cli.showView { return 83 }
+        if Cli.invocation(["fmt", "a.ax", "--from", "compact"], true, true).action != Cli.formatFile { return 84 }
+        let report = Cli.invocation(["check", "a.ax", "--from", "compact", "--json"], true, true)
+        if report.action != Cli.fileCheck or not report.json { return 85 }
+        if Cli.invocation(["verify", "a.ax", "--json"], true, true).action != Cli.strictCheck { return 86 }
+        if Cli.invocation([], true, true).action != Cli.fileCheck { return 87 }
+        let input = ["-"]
+        let plain = Cli.viewChoice(input, Cli.filePlan(input, Cli.viewMode), false)
+        if plain.source != "braces" or plain.target != "" or plain.written != "signs" or plain.translate { return 88 }
+        let path = ["a.ax", "--from-notation", "mine"]
+        let personal = Cli.viewChoice(path, Cli.filePlan(path, Cli.viewMode), false)
+        if personal.source != "" or personal.shown != "mine" or not personal.translate { return 89 }
+        let words = ["a.ax", "--notation", "en"]
+        let plan = Cli.filePlan(words, Cli.viewMode)
+        let normal = Cli.viewChoice(words, plan, false)
+        if normal.written != "folder" or normal.shown != "en" { return 90 }
+        let settings = Cli.viewChoice(words, plan, true)
+        if settings.written != "signs" or settings.source != "braces" { return 91 }
+        let explicit = ["-", "--from", "lines", "--as", "indent", "--notation", ""]
+        let chosen = Cli.viewChoice(explicit, Cli.filePlan(explicit, Cli.viewMode), false)
+        if chosen.source != "lines" or chosen.target != "indent" or chosen.shown != "" or not chosen.translate { return 92 }
+        return 0
+    }
+}
