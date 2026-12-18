@@ -6,7 +6,7 @@ import { Storage } from "./host.ax"
 // lengths are measured using exactly the same byte sequence as output.
 // Opcodes follow the WebAssembly core instruction index.
 wByte: Integer -> Integer ! {Terminal, Storage} = {
-    n in Integer => {
+    n => {
         if n < 0 or n > 255 { return stop(70) }
         if load(190001) == 1 {
             put(n)
@@ -16,7 +16,7 @@ wByte: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 wUnsigned: Integer -> Integer ! {Terminal, Storage} = {
-    n in Integer => {
+    n => {
         if n < 0 { return stop(70) }
         var v = n
         while v >= 128 {
@@ -30,7 +30,7 @@ wUnsigned: Integer -> Integer ! {Terminal, Storage} = {
 // A positive signed immediate needs a final zero group when the
 // highest nonempty group has its sign bit set.
 wSigned: Integer -> Integer ! {Terminal, Storage} = {
-    n in Integer => {
+    n => {
         if n < 0 { return stop(70) }
         var v = n
         while v >= 64 {
@@ -42,7 +42,7 @@ wSigned: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 wFixed: Integer -> Integer ! {Terminal, Storage} = {
-    value in Integer => {
+    value => {
         var n = value
         var i = 0
         while i < 4 {
@@ -68,33 +68,33 @@ wString: Text -> Integer ! {Terminal, Storage} = {
 }
 
 wCode: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (op, operand) in (Integer, Integer) => {
+    (op, operand) => {
         wByte(op)
         return wUnsigned(operand)
     }
 }
 
 wConst: Integer -> Integer ! {Terminal, Storage} = {
-    n in Integer => {
+    n => {
         wByte(66)
         return wSigned(n)
     }
 }
 
 wGet: Integer -> Integer ! {Terminal, Storage} = {
-    slot in Integer => { return wCode(32, slot) }
+    slot => { return wCode(32, slot) }
 }
 
 wSet: Integer -> Integer ! {Terminal, Storage} = {
-    slot in Integer => { return wCode(33, slot) }
+    slot => { return wCode(33, slot) }
 }
 
 wCall: Integer -> Integer ! {Terminal, Storage} = {
-    id in Integer => { return wCode(16, id) }
+    id => { return wCode(16, id) }
 }
 
 wPair: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (a, b) in (Integer, Integer) => {
+    (a, b) => {
         wGet(a)
         return wGet(b)
     }
@@ -102,7 +102,7 @@ wPair: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 
 // The caller leaves an i32 error condition on the Wasm operand stack.
 wGuard: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         wCode(4, 64)
         wByte(0)
         return wByte(11)
@@ -111,7 +111,7 @@ wGuard: Integer -> Integer ! {Terminal, Storage} = {
 
 // The logical address was checked as a 64-bit word before this step.
 wRead: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (op, align, offset) in (Integer, Integer, Integer) => {
+    (op, align, offset) => {
         wByte(167)
         wCode(op, align)
         return wUnsigned(offset)
@@ -119,7 +119,7 @@ wRead: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 wCells: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         if load(69) == 0 { return 0 }
         if load(196) == 1 { return 2097152 }
         return 1048576
@@ -128,7 +128,7 @@ wCells: Integer -> Integer ! {Terminal, Storage} = {
 
 // Private helpers above 20 are linked only on demand.
 wPrivate: Integer -> Integer ! {Terminal, Storage} = {
-    id in Integer => {
+    id => {
         let index = load(190100 + id)
         if index < 21 or index >= load(190004) { return stop(70) }
         return wCall(index)
@@ -136,7 +136,7 @@ wPrivate: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 wOffset: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (slot, offset) in (Integer, Integer) => {
+    (slot, offset) => {
         wGet(slot)
         if offset != 0 {
             wConst(offset)
@@ -147,7 +147,7 @@ wOffset: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 wAdvance: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (slot, amount) in (Integer, Integer) => {
+    (slot, amount) => {
         wOffset(slot, amount)
         return wSet(slot)
     }
@@ -155,14 +155,14 @@ wAdvance: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 
 // All arena cursors count bytes. Slots hold absolute byte addresses.
 wLoadAt: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (address, offset) in (Integer, Integer) => {
+    (address, offset) => {
         wGet(address)
         return wRead(41, 3, offset)
     }
 }
 
 wStoreAt: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (address, offset, value) in (Integer, Integer, Integer) => {
+    (address, offset, value) => {
         wGet(address)
         wByte(167)
         wGet(value)
@@ -186,7 +186,7 @@ wLimit: Integer -> Integer ! {Terminal, Storage} = {
 // Source and destination lengths have already been checked. No memory
 // index is taken from the user, both indices select private memory 0.
 wCopy: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (dest, src, prefix, size) in (Integer, Integer, Integer, Integer) => {
+    (dest, src, prefix, size) => {
         wGet(dest)
         wByte(167)
         wOffset(src, prefix)

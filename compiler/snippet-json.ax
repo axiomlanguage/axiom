@@ -8,7 +8,7 @@ import { EscapeMode, sourceEscape } from "./source-scanner.ax"
 // position, -1 for invalid syntax, or 0 if another container would exceed
 // the depth budget. All positions are in the half-open raw body span.
 snippetJsonSpace: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (first, end) in (Integer, Integer) => {
+    (first, end) => {
         var p = first
         while p < end {
             let c = sourceByte(p)
@@ -35,7 +35,7 @@ snippetJsonWord: (Integer, Integer, Text) -> Integer ! {Terminal, Storage} = {
 }
 
 snippetJsonString: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (first, end) in (Integer, Integer) => {
+    (first, end) => {
         if first >= end or sourceByte(first) != 34 { return -1 }
         var p = first + 1
         while p < end {
@@ -54,7 +54,7 @@ snippetJsonString: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 snippetJsonDigits: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (first, end) in (Integer, Integer) => {
+    (first, end) => {
         var p = first
         while p < end and digit(sourceByte(p)) == 1 {
             p = p + 1
@@ -67,7 +67,7 @@ snippetJsonDigits: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // Scan digits without converting or accumulating a number. A syntactic
 // check accepts arbitrary precision and arbitrarily large exponents.
 snippetJsonNumber: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (first, end) in (Integer, Integer) => {
+    (first, end) => {
         var p = first
         if p < end and sourceByte(p) == 45 { p = p + 1 }
         if p < end and sourceByte(p) == 48 {
@@ -95,7 +95,7 @@ snippetJsonNumber: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // container may end before its first value. Objects also require a
 // string and a colon before each value. Siblings use a loop.
 snippetJsonItems: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (first, end, depth) in (Integer, Integer, Integer) => {
+    (first, end, depth) => {
         let close = sourceByte(first) + 2
         var p = snippetJsonSpace(first + 1, end)
         if p < end and sourceByte(p) == close { return p + 1 }
@@ -121,7 +121,7 @@ snippetJsonItems: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} =
 }
 
 snippetJsonValue: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (first, end, depth) in (Integer, Integer, Integer) => {
+    (first, end, depth) => {
         if first >= end { return -1 }
         let c = sourceByte(first)
         if c == 91 or c == 123 {
@@ -137,7 +137,7 @@ snippetJsonValue: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} =
 }
 
 snippetJson: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (start, end) in (Integer, Integer) => {
+    (start, end) => {
         if start < 1 or (load(0) == 0 and end > 1939997) or (load(0) != 0 and end > load(25)) or start >= end { return -1 }
         let p = snippetJsonValue(snippetJsonSpace(start, end), end, 0)
         if p <= 0 { return p }

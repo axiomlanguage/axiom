@@ -13,7 +13,7 @@ import { expect } from "./scan.ax"
 // The five temporaries are the immutable text, byte position, byte
 // length, state number and current scalar. Nothing enters user Storage.
 patternByte: Integer -> Integer ! {Terminal, Storage} = {
-    slot in Integer => {
+    slot => {
         fetchLocal(slot)
         fetchLocal(slot + 1)
         instruction(18, 0, 0, -1)
@@ -25,7 +25,7 @@ patternByte: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 patternSmall: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (slot, limit, otherwise) in (Integer, Integer, Integer) => {
+    (slot, limit, otherwise) => {
         fetchLocal(slot)
         constantWord(limit)
         combine(60)
@@ -34,7 +34,7 @@ patternSmall: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 patternTrail: Integer -> Integer ! {Terminal, Storage} = {
-    slot in Integer => {
+    slot => {
         fetchLocal(slot + 4)
         constantWord(64)
         combine(42)
@@ -47,7 +47,7 @@ patternTrail: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 patternLead: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (slot, base) in (Integer, Integer) => {
+    (slot, base) => {
         fetchLocal(slot + 4)
         constantWord(base)
         combine(45)
@@ -59,7 +59,7 @@ patternLead: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // Every continuation read also uses the checked byteAt instruction.
 // The end marker lies above all three scalar bands.
 patternScalar: Integer -> Integer ! {Terminal, Storage} = {
-    slot in Integer => {
+    slot => {
         let end = fresh(0)
         let ready = fresh(0)
         fetchLocal(slot + 1)
@@ -103,7 +103,7 @@ patternScalar: Integer -> Integer ! {Terminal, Storage} = {
 // discover additional states. Destinations are emitted in a second
 // pass, so every backward edge returns to the initialized loop header.
 patternDispatch: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (slot, yes, no) in (Integer, Integer, Integer) => {
+    (slot, yes, no) => {
         let step = fresh(0)
         labelHere(step)
         patternScalar(slot)
@@ -149,7 +149,7 @@ patternDispatch: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = 
 // Both outcomes preserve the input and all earlier operands. The caller
 // can branch again on the same candidate, trap, or produce a Boolean.
 patternBranch: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (yes, no) in (Integer, Integer) => {
+    (yes, no) => {
         patternFragments(0)
         stateKey(1)
         stateIntern(0)
@@ -173,7 +173,7 @@ patternBranch: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 patternQuery: Integer -> Integer ! {Terminal, Storage} = {
-    search in Integer => {
+    search => {
         fits(expression(1), 336)
         expect(44)
         patternLiteral(search)
@@ -187,7 +187,7 @@ patternQuery: Integer -> Integer ! {Terminal, Storage} = {
 
 // Both paths still own the same candidate. Consume it at the join.
 queryResult: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (yes, no) in (Integer, Integer) => {
+    (yes, no) => {
         let done = fresh(0)
         let slot = reserve(-1, 0, 313)
         labelHere(yes)

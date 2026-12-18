@@ -1,0 +1,17 @@
+import { Terminal } from "axiom:effects"
+import { Storage } from "./host.ax"
+
+checkStorage: Integer -> Integer ! {Terminal, Storage} = {
+    n in Integer => {
+        let key = get(0)
+        if key == 65 { return load(-1) }
+        if key == 66 { return load(n) }
+        if key == 67 { return store(n, 1) }
+        if key == 68 { return store(4294967296, 1) }
+        if key == 69 { return load(9223372036854775807) }
+        if load(0) != 0 or load(n-1) != 0 { return 1 }
+        store(0, 10)
+        store(n-1, 12)
+        return load(0) + load(n-1)
+    }
+}

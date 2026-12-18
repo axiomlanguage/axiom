@@ -10,7 +10,7 @@ import { wNumber } from "./wasm-number.ax"
 // Move only the inputs of a single operation to the Wasm operand stack.
 // This leaves every block boundary empty, including short circuit joins.
 wBinary: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (op, dest) in (Integer, Integer) => {
+    (op, dest) => {
         wPair(dest, dest + 1)
         if op == 43 { return wCall(8) }
         if op == 45 { return wCall(9) }
@@ -54,7 +54,7 @@ wCellAddress: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 wPrimitive: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (id, top) in (Integer, Integer) => {
+    (id, top) => {
         if id == 4 {
             wCellAddress(top - 2)
             wByte(167)
@@ -103,7 +103,7 @@ wPrimitive: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // The dispatch local is dead inside a basic block. Every back edge
 // writes a fresh label before branching to the dispatcher.
 wBlock: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (size, start) in (Integer, Integer) => {
+    (size, start) => {
         wCode(35, 1)
         wLimit(32768)
         wListCursor(0)
@@ -133,7 +133,7 @@ wBlock: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 wExpression: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (op, a, b, top) in (Integer, Integer, Integer, Integer) => {
+    (op, a, b, top) => {
         if op == 1 {
             wConst(a)
             return wSet(top)

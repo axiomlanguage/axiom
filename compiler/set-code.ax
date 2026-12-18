@@ -12,7 +12,7 @@ import { signedWord } from "./sets.ax"
 // evaluation and generated checks consume the same projection. No
 // runtime multiplication of an unchecked candidate is needed.
 setProject: Integer -> Integer ! {Terminal, Storage} = {
-    node in Integer => {
+    node => {
         let kind = load(node)
         if kind == 7 {
             return 0
@@ -45,7 +45,7 @@ setProject: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 setContains: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (node, n) in (Integer, Integer) => {
+    (node, n) => {
         let op = load(node)
         if op <= 7 {
             if setProject(node) == 0 or n < load(80) or n > load(81) {
@@ -78,7 +78,7 @@ setContains: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // Intersections continue on a hit, unions on a miss, and a difference
 // reverses the right operand's two continuations.
 setBranch: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (node, yes, no) in (Integer, Integer, Integer) => {
+    (node, yes, no) => {
         let op = load(node)
         if op > 7 {
             let middle = fresh(0)
@@ -130,7 +130,7 @@ setBranch: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 fitRange: Integer -> Integer ! {Terminal, Storage} = {
-    id in Integer => {
+    id => {
         let yes = fresh(0)
         let no = fresh(0)
         setBranch(load(signature(id) + 1), yes, no)
@@ -143,31 +143,44 @@ fitRange: Integer -> Integer ! {Terminal, Storage} = {
 // Split at leaf boundaries. Within one run every active leaf tests a
 // congruence, so the whole predicate repeats after their common period.
 // A zero period denotes a gap. Skip it without subtracting far endpoints.
-countRun: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (node, start, limit) in (Integer, Integer, Integer) => {
-        if load(node) > 7 {
-            let left = countRun(load(node + 1), start, limit)
-            return countRun(load(node + 2), start, left)
+NumberRun { last: Integer, period: Integer, bounded: Bool }
+
+jointPeriod: (Integer, Integer) -> Integer ! {} = {
+    (a, b) => {
+        if a == 0 { return b }
+        if b == 0 { return a }
+        let factor = quotient(b, gridDivisor(a, b))
+        if factor > quotient(4096, a) { return 4097 }
+        return a * factor
+    }
+}
+
+countRun: (Integer, Integer, Integer) -> NumberRun ! {Terminal, Storage} = {
+    (node, start, limit) => {
+        let op = load(node)
+        if op > 7 {
+            let a = countRun(load(node + 1), start, limit)
+            let b = countRun(load(node + 2), start, a.last)
+            var bounded = a.bounded
+            if op == 124 { bounded = a.bounded and b.bounded }
+            if op == 38 { bounded = a.bounded or b.bounded }
+            if (op != 124 and a.period == 0) or (op == 38 and b.period == 0) {
+                return NumberRun(b.last, 0, bounded)
+            }
+            return NumberRun(b.last, jointPeriod(a.period, b.period), bounded)
         }
-        if load(node) != 3 and load(node) != 6 and load(node) != 7 { return fail(6) }
-        if setProject(node) == 0 or load(81) < start { return limit }
-        if load(80) > start {
-            if load(80) <= limit { return load(80) - 1 }
-            return limit
+        let finite = op == 3 or op == 6 or op == 7
+        if setProject(node) == 0 or load(81) < start or load(80) > limit {
+            return NumberRun(limit, 0, finite)
         }
-        let stride = load(82)
-        let period = load(84)
-        if period == 0 { store(84, stride) } else {
-            let factor = quotient(stride, gridDivisor(period, stride))
-            if factor > quotient(4096, period) { store(84, 4097) } else { store(84, period * factor) }
-        }
-        if load(81) < limit { return load(81) }
-        return limit
+        if load(80) > start { return NumberRun(load(80) - 1, 0, finite) }
+        if load(81) < limit { return NumberRun(load(81), load(82), finite) }
+        return NumberRun(limit, load(82), finite)
     }
 }
 
 countNumbers: Integer -> Integer ! {Terminal, Storage} = {
-    node in Integer => {
+    node => {
         // A single closed grid needs no period scan, even for a large stride.
         if load(node) == 3 {
             if setProject(node) == 0 { return 0 }
@@ -182,9 +195,10 @@ countNumbers: Integer -> Integer ! {Terminal, Storage} = {
         var total = 0
         var budget = quotient(4194304, load(node + 6))
         while true {
-            store(84, 0)
-            let last = countRun(node, start, 9223372036854775807)
-            let period = load(84)
+            let run = countRun(node, start, 9223372036854775807)
+            if not run.bounded { return fail(6) }
+            let last = run.last
+            let period = run.period
             budget = budget - 1
             if budget < 0 { return fail(2) }
             if period > 0 {
@@ -206,5 +220,49 @@ countNumbers: Integer -> Integer ! {Terminal, Storage} = {
             start = last + 1
         }
         return total
+    }
+}
+
+// Bits 1, 2 and 4 witness left-only, right-only and shared membership.
+setWitness: (Integer, Integer, Integer) -> Integer ! {} = {
+    (seen, left, right) => {
+        if left == 0 and right == 0 { return seen }
+        var bit = 1
+        if right == 1 {
+            bit = 2
+            if left == 1 { bit = 4 }
+        }
+        if quotient(seen, bit) % 2 == 1 { return seen }
+        return seen + bit
+    }
+}
+
+numericWitnesses: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (a, b) => {
+        var start = 0 - 9223372036854775807 - 1
+        var seen = 0
+        var budget = quotient(4194304, load(a + 6) + load(b + 6))
+        while true {
+            let left = countRun(a, start, 9223372036854775807)
+            let right = countRun(b, start, left.last)
+            let last = right.last
+            var samples = jointPeriod(left.period, right.period)
+            budget = budget - 1
+            if budget < 0 { return fail(2) }
+            var point = start
+            while samples > 0 {
+                if budget == 0 or point - start >= 4096 { return fail(2) }
+                budget = budget - 1
+                seen = setWitness(seen, setContains(a, point), setContains(b, point))
+                if seen == 7 { return seen }
+                if point == last { samples = 0 } else {
+                    samples = samples - 1
+                    point = point + 1
+                }
+            }
+            if last == 9223372036854775807 { return seen }
+            start = last + 1
+        }
+        return seen
     }
 }

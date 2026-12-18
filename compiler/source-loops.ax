@@ -61,9 +61,9 @@ sourceControl: (ListTarget, Integer, Bool) -> Integer ! {Terminal, Storage} = {
 
 listLoopForm: ListTarget -> SequenceForm ! {} = {
     language in ListTarget => {
-        if language == scriptList { return SequenceForm(prefix: "for (const ", middle: " of ", suffix: ")") }
-        if language == cppList { return SequenceForm(prefix: "for ([[maybe_unused]] const auto& ", middle: " : std::vector(", suffix: "))") }
-        return SequenceForm(prefix: "for ", middle: " in ", suffix: "")
+        if language == scriptList { return SequenceForm("for (const ", " of ", ")") }
+        if language == cppList { return SequenceForm("for ([[maybe_unused]] const auto& ", " : std::vector(", "))") }
+        return SequenceForm("for ", " in ", "")
     }
 }
 

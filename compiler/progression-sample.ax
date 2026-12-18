@@ -1,0 +1,127 @@
+import { NumberGrid, GridDialect, gridAffine, gridPlus, gridProduct, gridMeet, gridFirst, gridDecimal, literalDecimal, gridLiteral, scriptGuard, gridOutside, rustGrid, cppGrid } from "./number-grid.ax"
+
+// Subtract complementary halves first. Unlike a + b, the exact sum
+// of these two differences fits even when m is the largest signed word.
+referenceSum: (Integer, Integer, Integer) -> Integer ! {} = {
+    (a, b, m) in (Integer, Integer, Integer) => {
+        let half = quotient(m, 2)
+        return ((a - half) + (b - (m - half))) % m
+    }
+}
+
+sumChecks: Integer -> Integer ! {} = {
+    largest in Integer => {
+        for m in 1..96 {
+            for a in 0..m - 1 {
+                for b in 0..m - 1 {
+                    if gridPlus(a, b, m) != (a + b) % m { return 10 }
+                }
+            }
+        }
+        let moduli = [4611686018427387905, largest - 1, largest]
+        for m in moduli {
+            let half = quotient(m, 2)
+            let values = [0, 1, 2, half, half + 1, m - 2, m - 1]
+            for a in values {
+                for b in values {
+                    if gridPlus(a, b, m) != referenceSum(a, b, m) { return 11 }
+                }
+            }
+        }
+        return 0
+    }
+}
+
+guardChecks: Integer -> Integer ! {} = {
+    unused => {
+        let below = NumberGrid(edges: 2, low: 0, high: 1, stride: 0, origin: 0, unit: 1000)
+        if scriptGuard(below) != "return Number.isFinite(n) && n <= 0.001;" { return 3 }
+        let step = NumberGrid(edges: 1, low: -5, high: 0, stride: 3, origin: 1, unit: 1)
+        if scriptGuard(step) != "if (!Number.isSafeInteger(n) || n < -5) return false;\n  return ((n % 3) + 3) % 3 === 1;" { return 4 }
+        let whole = NumberGrid(edges: 2, low: 0, high: 9, stride: 1, origin: 0, unit: 1)
+        if gridOutside(rustPredicate, whole) != "n > 9" { return 5 }
+        let finite = NumberGrid(edges: 3, low: -250, high: 300, stride: 0, origin: 0, unit: 100)
+        if gridOutside(cppPredicate, finite) != "!std::isfinite(n) || n < -2.5 || n > 3.0" { return 6 }
+        if gridDecimal(-4503599627370495, 1000000000000, false) != "-4503.599627370495" { return 8 }
+        if gridDecimal(0, 100, true) != "0.0" { return 9 }
+        let rust = rustGrid("Limit", true, "outside", "ok", "bounds")
+        let cpp = cppGrid("Limit", true, "outside", "ok", "message")
+        if count(rust) < 20 or count(cpp) < 20 { return 7 }
+        return 0
+    }
+}
+
+slotChecks: Integer -> Integer ! {} = {
+    unused => {
+        let ids = NumberGrid(edges: 3, low: 301, high: 8191, stride: 1, origin: 301, unit: 1)
+        let cells = NumberGrid(edges: 3, low: 1110000, high: 1175535, stride: 1, origin: 1110000, unit: 1)
+        if not gridAffine(ids, cells, 1110000, 8, false) { return 20 }
+        if gridAffine(ids, cells, 1110008, 8, false) { return 21 }
+        return 0
+    }
+}
+
+affineChecks: Integer -> Integer ! {} = {
+    largest in Integer => {
+        let inputs = NumberGrid(edges: 3, low: -2, high: 4, stride: 2, origin: 0, unit: 1)
+        let fits = NumberGrid(edges: 3, low: 1, high: 19, stride: 6, origin: 1, unit: 1)
+        let misses = NumberGrid(edges: 3, low: 1, high: 19, stride: 9, origin: 1, unit: 1)
+        if not gridAffine(inputs, fits, 13, 3, true) { return 22 }
+        if gridAffine(inputs, misses, 13, 3, true) { return 23 }
+        return overflowChecks(inputs, largest)
+    }
+}
+
+overflowChecks: (NumberGrid, Integer) -> Integer ! {} = {
+    (inputs, largest) in (NumberGrid, Integer) => {
+        let any = NumberGrid(edges: 0, low: 0, high: 0, stride: 1, origin: 0, unit: 1)
+        if gridAffine(inputs, any, largest, 1, true) or gridAffine(inputs, any, largest, 1, false) { return 24 }
+        if gridAffine(inputs, any, 0, largest, false) { return 25 }
+        let minimum = -9223372036854775807 - 1
+        let edge = NumberGrid(edges: 3, low: minimum, high: minimum, stride: 1, origin: 0, unit: 1)
+        if not gridAffine(edge, any, 0, 1, false) or gridAffine(edge, any, 0, 1, true) { return 26 }
+        return 0
+    }
+}
+
+literalChecks: Integer -> Integer ! {} = {
+    unused => {
+        let top = "170141183460469231731687303715884105727"
+        let bottom = "-170141183460469231731687303715884105728"
+        if literalDecimal(top, 0) != top or literalDecimal(bottom, 0) != bottom { return 50 }
+        if literalDecimal("-22500", -3) != "-22.5" or literalDecimal("100", -2) != "1" { return 51 }
+        if literalDecimal("-1", -30) != "-0.000000000000000000000000000001" { return 52 }
+        if literalDecimal("1", 30) != "1000000000000000000000000000000" { return 53 }
+        if literalDecimal(top, 1) != "" or literalDecimal("1", -31) != "" { return 54 }
+        if literalDecimal("170141183460469231731687303715884105728", 0) != "" { return 55 }
+        if literalDecimal("-170141183460469231731687303715884105729", -1) != "" { return 56 }
+        let edge = NumberGrid(edges: 2, low: 0, high: -1, stride: 0, origin: 0, unit: 1)
+        if gridLiteral(edge, "-99", -2) or not gridLiteral(edge, "-101", -2) { return 57 }
+        let step = NumberGrid(edges: 0, low: 0, high: 0, stride: 3, origin: 1, unit: 1)
+        if not gridLiteral(step, top, 0) or not gridLiteral(step, bottom, 0) { return 58 }
+        if gridLiteral(step, "1001", -3) or gridLiteral(step, "2", 0) { return 59 }
+        let tiny = NumberGrid(edges: 3, low: 0, high: 1, stride: 0, origin: 0, unit: 1000000000000)
+        if not gridLiteral(tiny, "1", -42) or gridLiteral(tiny, "-1", -42) { return 60 }
+        return 0
+    }
+}
+
+main: Integer -> Integer ! {} = {
+    unused => {
+        let literals = literalChecks(0)
+        if literals != 0 { return literals }
+        let largest = 9223372036854775807
+        if gridProduct(largest - 1, largest - 1, largest) != 1 { return 1 }
+        let a = NumberGrid(edges: 3, low: 1, high: 100, stride: 4, origin: 1, unit: 1)
+        let b = NumberGrid(edges: 3, low: 3, high: 100, stride: 6, origin: 3, unit: 1)
+        let both = gridMeet(a, b)
+        if both.edges != 3 or gridFirst(both) != 9 or both.stride != 12 { return 2 }
+        let slots = slotChecks(0)
+        if slots != 0 { return slots }
+        let affine = affineChecks(largest)
+        if affine != 0 { return affine }
+        let status = guardChecks(0)
+        if status != 0 { return status }
+        return sumChecks(largest)
+    }
+}

@@ -1,27 +1,24 @@
 import { Terminal } from "axiom:effects"
 import { Storage } from "./host.ax"
-import { textSpace } from "./pattern-values.ax"
-import { sourceByte, wordByte } from "./scan.ax"
-import { sourceCharacter } from "./tagged.ax"
+import { docBlank, docByte, docMatch } from "./doc-input.ax"
+import { sourceName, sourceDrawing } from "./source-scanner.ax"
 
-// Recognize drawing fragments used by axiom:icons. These are raw
-// literal bodies, not shape expressions or input for the SVG emitter.
-// The reader never interprets style, fetches a resource or draws text.
-// A cursor is positive, zero leaves a question open, -1 is a mismatch.
+// Positive cursors consume input. Zero means depth exhaustion.
+// Negative codes preserve the first error through nested elements.
 drawingSpace: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (start, end) in (Integer, Integer) => {
+    (start, end) => {
         var p = start
         while p < end {
-            let value = sourceCharacter(p, end)
-            if textSpace(quotient(value, 2000000)) == 0 { return p }
-            p = value % 2000000
+            let width = docBlank(p, end)
+            if width == 0 { return p }
+            p = p + width
         }
         return p
     }
 }
 
 drawingName: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (start, end) in (Integer, Integer) => {
+    (start, end) => {
         let options = "title desc text tspan svg g path circle ellipse rect line polyline polygon defs linearGradient radialGradient stop clipPath mask symbol "
         var i = 0
         var p = start
@@ -33,7 +30,7 @@ drawingName: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
                 result = result + 1
                 p = start
             } else {
-                if p < end and sourceByte(p) == expected {
+                if p < end and docByte(p) == expected {
                     p = p + 1
                 } else {
                     p = end + 1
@@ -45,48 +42,35 @@ drawingName: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
     }
 }
 
-drawingPrefix: (Integer, Integer, Text) -> Integer ! {Terminal, Storage} = {
-    (start, end, word) in (Integer, Integer, Text) => {
-        if start + count(word) > end { return 0 }
-        var i = 0
-        while i < count(word) {
-            var c = sourceByte(start + i)
-            if c >= 65 and c <= 90 { c = c + 32 }
-            if c != byteAt(word, i) { return 0 }
-            i = i + 1
-        }
-        return 1
-    }
-}
-
 drawingAttributes: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (start, end) in (Integer, Integer) => {
+    (start, end) => {
         var p = drawingSpace(start, end)
         while p < end {
             let name = p
-            while p < end and (wordByte(sourceByte(p)) == 1 or sourceByte(p) == 45 or sourceByte(p) == 58) {
+            while p < end and (sourceName(docByte(p), 0, 1) == 1 or docByte(p) == 45 or docByte(p) == 58) {
                 p = p + 1
             }
-            if p == name or drawingPrefix(name, p, "on") == 1 { return 0 }
-            if p == name + 4 and drawingPrefix(name, p, "href") == 1 { return 0 }
-            if p >= name + 5 and drawingPrefix(p - 5, p, ":href") == 1 { return 0 }
-            if p == name + 11 and drawingPrefix(name, p, "xmlns:xlink") == 1 { return 0 }
+            if p == name { return -1 }
+            if docMatch(name, p, "on", 1) == 1 { return -2 }
+            if p == name + 4 and docMatch(name, p, "href", 1) == 1 { return -3 }
+            if p >= name + 5 and docMatch(p - 5, p, ":href", 1) == 1 { return -3 }
+            if p == name + 11 and docMatch(name, p, "xmlns:xlink", 1) == 1 { return -3 }
             p = drawingSpace(p, end)
-            if p >= end or sourceByte(p) != 61 { return 0 }
+            if p >= end or docByte(p) != 61 { return -4 }
             p = drawingSpace(p + 1, end)
-            if p >= end { return 0 }
-            let quote = sourceByte(p)
-            if quote != 34 and quote != 39 { return 0 }
+            if p >= end { return -5 }
+            let quote = docByte(p)
+            if quote != 34 and quote != 39 { return -5 }
             p = p + 1
             let first = p
-            while p < end and sourceByte(p) != quote { p = p + 1 }
-            if p == end { return 0 }
+            while p < end and docByte(p) != quote { p = p + 1 }
+            if p == end { return -6 }
             var i = first
             while i < p {
-                if drawingPrefix(i, p, "url(") == 1 {
+                if (docByte(i) == 85 or docByte(i) == 117) and docMatch(i, p, "url(", 1) == 1 {
                     i = drawingSpace(i + 4, p)
-                    while i < p and (sourceByte(i) == 34 or sourceByte(i) == 39) { i = i + 1 }
-                    if i >= p or sourceByte(i) != 35 { return 0 }
+                    while i < p and (docByte(i) == 34 or docByte(i) == 39) { i = i + 1 }
+                    if i >= p or docByte(i) != 35 { return -7 }
                 }
                 i = i + 1
             }
@@ -97,48 +81,49 @@ drawingAttributes: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 drawingElements: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (start, end, parent, depth) in (Integer, Integer, Integer, Integer) => {
+    (start, end, parent, depth) => {
         if depth > 64 { return 0 }
         var p = start
         while p < end {
-            if sourceByte(p) != 60 {
+            if docByte(p) != 60 {
                 if parent >= 1 and parent <= 4 {
-                    while p < end and sourceByte(p) != 60 { p = p + 1 }
+                    while p < end and docByte(p) != 60 { p = p + 1 }
                 } else {
                     let next = drawingSpace(p, end)
-                    if next == p { return -1 }
+                    if next == p { return -8 }
                     p = next
                 }
             } else {
                 p = p + 1
-                if drawingPrefix(p, end, "!--") == 1 {
+                if docMatch(p, end, "!--", 1) == 1 {
                     p = p + 3
-                    while p + 3 <= end and drawingPrefix(p, end, "-->") == 0 { p = p + 1 }
-                    if p + 3 > end { return -1 }
+                    while p + 3 <= end and docMatch(p, end, "-->", 1) == 0 { p = p + 1 }
+                    if p + 3 > end { return -9 }
                     p = p + 3
                 } else {
                     let begin = p
-                    while p < end and sourceByte(p) != 62 { p = p + 1 }
-                    if p == end { return -1 }
+                    while p < end and docByte(p) != 62 { p = p + 1 }
+                    if p == end { return -10 }
                     var last = p
                     p = p + 1
-                    if begin >= last { return -1 }
-                    if sourceByte(begin) == 47 {
+                    if begin >= last { return -11 }
+                    if docByte(begin) == 47 {
                         let close = drawingSpace(begin + 1, last)
                         var at = close
-                        while at < last and wordByte(sourceByte(at)) == 1 { at = at + 1 }
+                        while at < last and sourceName(docByte(at), 0, 1) == 1 { at = at + 1 }
                         if parent == 0 or drawingName(close, at) != parent or drawingSpace(at, last) != last {
-                            return -1
+                            return -12
                         }
                         return p
                     }
-                    let alone = sourceByte(last - 1) == 47
+                    let alone = docByte(last - 1) == 47
                     if alone { last = last - 1 }
                     var at = begin
-                    while at < last and wordByte(sourceByte(at)) == 1 { at = at + 1 }
+                    while at < last and sourceName(docByte(at), 0, 1) == 1 { at = at + 1 }
                     let name = drawingName(begin, at)
-                    if name == 0 or (at < last and drawingSpace(at, last) == at) { return -1 }
-                    if drawingAttributes(at, last) == 0 { return -1 }
+                    if name == 0 or (at < last and drawingSpace(at, last) == at) { return -11 }
+                    let valid = drawingAttributes(at, last)
+                    if valid < 0 { return valid }
                     if not alone {
                         p = drawingElements(p, end, name, depth + 1)
                         if p <= 0 { return p }
@@ -146,17 +131,15 @@ drawingElements: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, St
                 }
             }
         }
-        if parent != 0 { return -1 }
+        if parent != 0 { return -13 }
         return end
     }
 }
 
 snippetSvg: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (start, end) in (Integer, Integer) => {
-        if end - start > 65536 { return -1 }
-        let next = drawingElements(start, end, 0, 0)
-        if next <= 0 { return next }
-        if next != end { return -1 }
-        return 1
+    (start, end) => {
+        let result = sourceDrawing(start, end)
+        if result < 0 { return -1 }
+        return result
     }
 }

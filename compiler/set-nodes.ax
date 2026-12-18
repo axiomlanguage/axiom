@@ -1,6 +1,8 @@
 import { Terminal } from "axiom:effects"
 import { Storage } from "./host.ax"
 import { NumberGrid, domainGap, gridBuiltin, gridFirst, gridMeet, gridUnavailable } from "./number-grid.ax"
+import { setContains } from "./set-code.ax"
+import { setFraction } from "./set-fractions.ax"
 import { fail } from "./scan.ax"
 import { setAdd, setProduct, setSubtract } from "./set-exact.ax"
 
@@ -12,7 +14,7 @@ import { setAdd, setProduct, setSubtract } from "./set-exact.ax"
 // Kinds 4, 5, 6 and 7 are Integer, Natural, one point and the empty set.
 // Other kinds are ASCII set signs. Cell 70 tracks the end of the table.
 setNode: (Integer, Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (kind, a, b, step, scale) in (Integer, Integer, Integer, Integer, Integer) => {
+    (kind, a, b, step, scale) => {
         var p = load(70)
         if p == 0 {
             p = 350000
@@ -49,7 +51,7 @@ setNode: (Integer, Integer, Integer, Integer, Integer) -> Integer ! {Terminal, S
 }
 
 clearSetNodes: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         var p = 350000
         while p < load(72) {
             store(p, 0)
@@ -60,7 +62,7 @@ clearSetNodes: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 setBounds: (Integer, Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (kind, a, b, step, scale) in (Integer, Integer, Integer, Integer, Integer) => {
+    (kind, a, b, step, scale) => {
         if step < 0 or scale < 1 or (kind == 3 and a > b) {
             return fail(6)
         }
@@ -81,7 +83,7 @@ setBounds: (Integer, Integer, Integer, Integer, Integer) -> Integer ! {Terminal,
 // Reduce a pair of numeric leaves only when the exact descriptor fits.
 // A failed reduction still has the original two membership tests.
 setGrid: Integer -> NumberGrid ! {Terminal, Storage} = {
-    node in Integer => {
+    node => {
         let kind = load(node)
         if kind == 4 or kind == 5 { return gridBuiltin(kind - 3) }
         if kind > 3 { return gridUnavailable(0) }
@@ -91,7 +93,7 @@ setGrid: Integer -> NumberGrid ! {Terminal, Storage} = {
 }
 
 setMeet: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (left, right) in (Integer, Integer) => {
+    (left, right) => {
         let g = gridMeet(setGrid(left), setGrid(right))
         if g.unit == 0 { return setNode(38, left, right, 0, 1) }
         if g.edges >= 4 { return setNode(7, 0, 0, 0, 1) }
@@ -100,7 +102,7 @@ setMeet: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 setStep: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (node, step, scale) in (Integer, Integer, Integer) => {
+    (node, step, scale) => {
         var kind = load(node)
         if kind == 4 or kind == 5 {
             if scale != 1 {
@@ -128,7 +130,7 @@ setStep: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // difference or an intersection. A nonempty interval or a singleton has
 // image {0}, while an empty set stays empty. Leave uncertainty explicit.
 setOccupied: Integer -> Integer ! {Terminal, Storage} = {
-    node in Integer => {
+    node => {
         let kind = load(node)
         if kind == 7 {
             return 0
@@ -166,8 +168,53 @@ setOccupied: Integer -> Integer ! {Terminal, Storage} = {
     }
 }
 
+// Search a cover of the expression. Only the root decides membership.
+// A hit proves occupancy even if earlier candidates were unavailable.
+SetProbe { state: Integer, remaining: Integer }
+
+setCover: (Integer, Integer, Integer) -> SetProbe ! {Terminal, Storage} = {
+    (root, node, budget) => {
+        let kind = load(node)
+        let a = load(node + 1)
+        let b = load(node + 2)
+        if kind > 7 {
+            let first = setCover(root, a, budget)
+            if first.state == 1 or kind == 92 { return first }
+            if kind == 38 and first.state == 0 { return first }
+            let second = setCover(root, b, first.remaining)
+            if kind == 124 and first.state < 0 and second.state == 0 {
+                return SetProbe(state: -1, remaining: second.remaining)
+            }
+            return second
+        }
+        if kind == 7 { return SetProbe(state: 0, remaining: budget) }
+        let step = load(node + 3)
+        if kind != 6 and (kind != 3 or (step == 0 and a != b)) {
+            return SetProbe(state: -1, remaining: budget)
+        }
+        let scale = load(node + 4)
+        var point = a
+        var left = budget
+        while left > 0 {
+            left = left - 1
+            var hit = 0
+            if point % scale == 0 {
+                hit = setContains(root, quotient(point, scale))
+            } else {
+                hit = setFraction(root, point, scale)
+            }
+            if hit == 1 { return SetProbe(state: 1, remaining: left) }
+            if step == 0 or point > 9223372036854775807 - step or point + step > b {
+                return SetProbe(state: 0, remaining: left)
+            }
+            point = point + step
+        }
+        return SetProbe(state: -1, remaining: 0)
+    }
+}
+
 setShift: (Integer, Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (kind, node, op, n, scale) in (Integer, Integer, Integer, Integer, Integer) => {
+    (kind, node, op, n, scale) => {
         if kind % 2 == 0 and kind != 6 and load(node + 3) > 0 {
             return fail(6)
         }
@@ -202,7 +249,7 @@ setShift: (Integer, Integer, Integer, Integer, Integer) -> Integer ! {Terminal, 
 // Cancel a decimal place before forming the product. Both endpoints and
 // the stride share one denominator and must lose exactly the same factor.
 setFactor: (Integer, Integer, Integer, Integer) -> Integer ! {} = {
-    (a, b, step, multiplier) in (Integer, Integer, Integer, Integer) => {
+    (a, b, step, multiplier) => {
         if multiplier % 10 == 0 {
             return 1
         }
@@ -220,7 +267,7 @@ setFactor: (Integer, Integer, Integer, Integer) -> Integer ! {} = {
 }
 
 setScale: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (kind, node, n, scale) in (Integer, Integer, Integer, Integer) => {
+    (kind, node, n, scale) => {
         var lo = load(node + 1)
         var hi = load(node + 2)
         var step = load(node + 3)
@@ -263,15 +310,18 @@ setScale: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} 
 }
 
 setLift: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (node, op, n, scale) in (Integer, Integer, Integer, Integer) => {
+    (node, op, n, scale) => {
         let kind = load(node)
         if kind == 7 {
             return node
         }
         if op == 42 and n == 0 {
-            let occupied = setOccupied(node)
+            var occupied = setOccupied(node)
             if occupied < 0 {
-                return fail(6)
+                var budget = quotient(4194304, load(node + 6))
+                if budget > 4096 { budget = 4096 }
+                occupied = setCover(node, node, budget).state
+                if occupied < 0 { return fail(6) }
             }
             return setNode(7 - occupied, 0, 0, 0, 1)
         }

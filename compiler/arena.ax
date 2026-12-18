@@ -5,7 +5,7 @@ import { target } from "./scan.ax"
 
 // AxLists is a private 8 MiB region, separate from user cells.
 arenaHeader: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         if target(0) >= 3 {
             line(".zerofill __DATA,__bss,AxListCount,8,3")
             return line(".zerofill __DATA,__bss,AxLists,8388608,3")
@@ -24,11 +24,11 @@ arenaHeader: Integer -> Integer ! {Terminal, Storage} = {
 // Each offset counts whole words. A handle names adjacent offsets,
 // so rewinding the handle count restores the payload cursor as well.
 payloadBase: Integer -> Integer ! {} = {
-    unused in Integer => (32768 + 2) * 4
+    unused => (32768 + 2) * 4
 }
 
 payloadLimit: Integer -> Integer ! {} = {
-    unused in Integer => quotient(8388608 - payloadBase(0), 8) + 1
+    unused => quotient(8388608 - payloadBase(0), 8) + 1
 }
 
 armRequire: Text -> Integer ! {Terminal, Storage} = {
@@ -71,7 +71,7 @@ armDirectory: Bool -> Integer ! {Terminal, Storage} = {
 
 // Consume a handle. Only form the pointer after checking both ends.
 armSpan: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         line("    ldr x3, [sp], #16")
         line("    cmp x3, x2")
         armRequire("lo")
@@ -88,7 +88,7 @@ armSpan: Integer -> Integer ! {Terminal, Storage} = {
 // x7 is the new end. The inputs and x9 are already bounded, hence
 // adding up to three counts cannot wrap. No store precedes this test.
 armDestination: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         out("    cmp x7, #")
         decimal(quotient(payloadLimit(0), 4096))
         line(", lsl #12")
@@ -98,7 +98,7 @@ armDestination: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 armPublish: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         line("    add x3, x2, #1")
         line("    str w7, [x4, x3, lsl #2]")
         line("    str x3, [x1]")
@@ -107,7 +107,7 @@ armPublish: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 armArena: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (op, size) in (Integer, Integer) => {
+    (op, size) => {
         armDirectory(op == 20)
         if op == 20 {
             out("    mov x3, #")
@@ -151,7 +151,7 @@ x86Directory: Bool -> Integer ! {Terminal, Storage} = {
 
 // Return a checked source in rsi and its word count in rcx.
 x86Span: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         line("    movq (%rsp), %rsi")
         discard(0)
         line("    cmpq %rax, %rsi")
@@ -169,7 +169,7 @@ x86Span: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 x86Destination: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         out("    cmpq $")
         decimal(payloadLimit(0))
         line(", %r9")
@@ -181,14 +181,14 @@ x86Destination: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 x86Publish: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         line("    movl %r9d, 4(%rdx,%rax,4)")
         return line("    incq AxListCount(%rip)")
     }
 }
 
 x86Arena: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (op, size) in (Integer, Integer) => {
+    (op, size) => {
         x86Directory(op == 20)
         if op == 20 {
             out("    movq $")
@@ -221,7 +221,7 @@ x86Arena: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // 20: size operands to a list. 21: list to length. 22: list and index
 // to an element. All three leave exactly one operand.
 arenaOp: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (op, size) in (Integer, Integer) => {
+    (op, size) => {
         if op < 20 or op > 22 {
             return stop(70)
         }

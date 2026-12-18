@@ -1,6 +1,8 @@
 import { Terminal } from "axiom:effects"
 import { Storage } from "./host.ax"
 import { bindingSlice } from "./declaration-shapes.ax"
+import { HeadSlice } from "./declaration-types.ax"
+import { labelPartsEnd } from "./document-walk.ax"
 import { declStep } from "./declaration-input.ax"
 import { reportBinding, reportHead } from "./workspace-declarations.ax"
 import { indexHeads, knownPart, partNumber } from "./instances.ax"
@@ -22,7 +24,7 @@ import { workLimit, workspaceName } from "./workspace-paths.ax"
 // An explicit use ends at its last complete name. A dot without a
 // following identifier is outside the reference's diagnostic span.
 useEnd: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (start, end) in (Integer, Integer) => {
+    (start, end) => {
         var last = treeTo(start)
         var p = treeNext(last, end)
         while p < end and treeKind(p) == 46 {
@@ -41,7 +43,7 @@ useEnd: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // that can straddle the boundary. Subsequent files each get one
 // contiguous range after their own input. The cursor never goes back.
 workspaceIndex: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (row, start, end, next) in (Integer, Integer, Integer, Integer) => {
+    (row, start, end, next) => {
         if load(1985116) == 0 {
             if next < end + 3 or next > 1940000 { return workLimit(0) }
             let free = load(2048500)
@@ -61,14 +63,14 @@ workspaceIndex: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Sto
 }
 
 recordNext: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (record, limit) in (Integer, Integer) => {
+    (record, limit) => {
         if record == 2048490 and limit < 2000010 { return load(1985107) }
         return record + 8
     }
 }
 
 recordOwned: (Integer, Integer) -> Bool ! {Terminal, Storage} = {
-    (row, owner) in (Integer, Integer) => {
+    (row, owner) => {
         let root = load(row + 3)
         let limit = load(row + 7)
         if root < limit { return root <= owner and owner < limit }
@@ -82,7 +84,7 @@ recordOwned: (Integer, Integer) -> Bool ! {Terminal, Storage} = {
 // Index the entire input before following even one reference, so forward
 // references work and ambiguous names never pick an arbitrary declaration.
 valueRecord: (Integer, Integer, Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (name, parent, annotation, equals, end, instance) in (Integer, Integer, Integer, Integer, Integer, Integer) => {
+    (name, parent, annotation, equals, end, instance) => {
         var record = load(2048500)
         if record == 2048498 and load(1985116) == 0 and (load(2048507) == -1 or load(2048507) == -3) {
             record = load(1985107)
@@ -128,7 +130,7 @@ valueRecord: (Integer, Integer, Integer, Integer, Integer, Integer) -> Integer !
 }
 
 valueStatement: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (start, end, parent) in (Integer, Integer, Integer) => {
+    (start, end, parent) => {
         let checking = load(2048507) == -1 and load(2048522) == 41 and load(load(1985102) + 2) == 0
         if treeIsName(start) == 0 {
             if checking and treeKind(start) != 262 {
@@ -227,7 +229,13 @@ valueStatement: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
             }
             return end
         }
-        let head = treeHead(start, second, end, word, knownPart(parent, start))
+        var head = treeHead(start, second, end, word, knownPart(parent, start))
+        if head.kind == 0 and settingWord(start, "Label") == 1 {
+            let after = labelPartsEnd(second, end)
+            if after > second and (after == end or (treeKind(after) == 123 and treeTo(after) == end)) {
+                head = HeadSlice(kind: 5, first: start, until: second, name: start, opening: after, after: end)
+            }
+        }
         if checking {
             if head.kind == 0 or head.kind == 4 or (head.kind == 6 and load(parent + 7) > 0) or word == 6 or word == 8 or valuePlain(head.name) == 0 or treeKind(head.first) != 256 {
                 store(2048523, 1)
@@ -264,7 +272,7 @@ valueStatement: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 valueIndex: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (start, end) in (Integer, Integer) => {
+    (start, end) => {
         let root = valueRecord(0, 0, 0, 0, end, 0)
         // A private settings read can lend its root to the next file.
         // Its snapshot address stays outside both record regions.
@@ -299,7 +307,7 @@ valueIndex: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // Quoted and bare names share a key. Escaped contents need a decoder,
 // so agreement of two spellings with escapes stays open.
 valueSame: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (a, b) in (Integer, Integer) => {
+    (a, b) => {
         var x = a
         var y = b
         var last = treeTo(a)
@@ -329,7 +337,7 @@ valueSame: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // Field checks select exactly one direct declaration. A local binding
 // with the same spelling already makes the selection ambiguous.
 valueLookup: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (scope, name) in (Integer, Integer) => {
+    (scope, name) => {
         if scope <= 0 or name <= 0 { return 0 }
         if workspaceIndexLive(0) {
             let slot = issueSlot(scope, name)
@@ -341,7 +349,7 @@ valueLookup: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 valueSibling: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (scope, name) in (Integer, Integer) => {
+    (scope, name) => {
         if scope <= 0 or name <= 0 { return 0 }
         var found = 0
         var p = load(scope + 5)
@@ -359,7 +367,7 @@ valueSibling: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // Use exactly the key selected for navigation and diagnostics. A
 // successful namespace or documentation lookup never creates a value.
 valuePath: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (scope, start, end) in (Integer, Integer, Integer) => {
+    (scope, start, end) => {
         if start <= 0 or start >= end or treeKind(start) != 256 { return 0 }
         let result = resolveName(scope, start, end, false)
         if result.kind != declarationNames or result.hits != 1 { return 0 }

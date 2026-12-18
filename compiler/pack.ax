@@ -8,7 +8,7 @@ effect ExtendedStorage
 // Four bytes per word below 600000. Close each fragment on a word
 // boundary, with a fresh final word even when it ends exactly there.
 capture: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (first, delimiter) in (Integer, Integer) => {
+    (first, delimiter) => {
         var i = first
         var word = 0
         var scale = 1
@@ -34,7 +34,7 @@ capture: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 octet: Integer -> Integer ! {Terminal, Storage} = {
-    p in Integer => {
+    p => {
         let word = load(quotient(p, 4))
         let k = p % 4
         if k == 0 { return word % 256 }
@@ -57,7 +57,7 @@ begins: (Integer, Integer, Text) -> Bool ! {Terminal, Storage} = {
 }
 
 printSpan: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (first, end) in (Integer, Integer) => {
+    (first, end) => {
         var p = first
         while p < end {
             put(octet(p))
@@ -68,7 +68,7 @@ printSpan: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 afterLine: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (first, end) in (Integer, Integer) => {
+    (first, end) => {
         var p = first
         while p < end {
             if octet(p) == 10 { return p + 1 }
@@ -81,7 +81,7 @@ afterLine: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // Compiler units have one-line imports before the first declaration.
 // Once the header ends, even a text line starting with import is data.
 headerEnd: (Integer, Integer, Bool) -> Integer ! {Terminal, Storage} = {
-    (first, end, copy) in (Integer, Integer, Bool) => {
+    (first, end, copy) => {
         var p = first
         while p < end {
             if begins(p, end, "import ") {
@@ -98,7 +98,7 @@ headerEnd: (Integer, Integer, Bool) -> Integer ! {Terminal, Storage} = {
 }
 
 combineUnits: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         var n = 0
         var end = capture(0, 0)
         while end > 0 {
@@ -115,13 +115,13 @@ combineUnits: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 isLetter: Integer -> Bool ! {} = {
-    c in Integer => {
+    c => {
         return (c >= 65 and c <= 90) or (c >= 97 and c <= 122) or c == 95 or c >= 128
     }
 }
 
 wordEnd: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (first, end) in (Integer, Integer) => {
+    (first, end) => {
         var p = first
         while p < end {
             let c = octet(p)
@@ -133,7 +133,7 @@ wordEnd: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 sameName: (Integer, Integer, Integer) -> Bool ! {Terminal, Storage} = {
-    (row, first, end) in (Integer, Integer, Integer) => {
+    (row, first, end) => {
         let start = load(row)
         if load(row + 1) - start != end - first { return false }
         var i = 0
@@ -148,7 +148,7 @@ sameName: (Integer, Integer, Integer) -> Bool ! {Terminal, Storage} = {
 // At most 8192 distinct entries, so linear probing always finds a
 // free slot in the 16384-word table. Never identify a name by hash.
 nameSlot: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (first, end) in (Integer, Integer) => {
+    (first, end) => {
         var h = 0
         var p = first
         while p < end {
@@ -167,7 +167,7 @@ nameSlot: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // Queue positions are independent of source order. Mark before
 // enqueueing so a back edge or a diamond cannot consume a second slot.
 selectRow: Integer -> Integer ! {Terminal, Storage} = {
-    row in Integer => {
+    row => {
         if row == 0 or load(row + 3) != 0 { return 0 }
         let n = load(600001)
         if n >= 8192 { return stop(65) }
@@ -180,7 +180,7 @@ selectRow: Integer -> Integer ! {Terminal, Storage} = {
 // Only top-level declarations start at column zero in the combined
 // compiler. The replacement entry is one function named main.
 indexSource: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (end, entry) in (Integer, Integer) => {
+    (end, entry) => {
         var p = 0
         var next = 630000
         var hidden = false
@@ -230,7 +230,7 @@ indexSource: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // Each field must occur once, except for readSource's two bounds.
 // Store only token starts. Quoted digits and comments never move.
 place: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (field, first, end, replacement) in (Integer, Integer, Integer, Integer) => {
+    (field, first, end, replacement) => {
         let base = 680000 + 3 * field
         if load(base + 1) != 0 { return stop(65) }
         store(base, first)
@@ -240,7 +240,7 @@ place: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 layoutField: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (row, first, end) in (Integer, Integer, Integer) => {
+    (row, first, end) => {
         if end - first < 4 or end - first > 7 { return 0 }
         var value = 0
         var p = first
@@ -278,7 +278,7 @@ layoutField: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 afterQuote: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (first, end, quote) in (Integer, Integer, Integer) => {
+    (first, end, quote) => {
         var p = first + 1
         while p < end {
             let c = octet(p)
@@ -295,7 +295,7 @@ afterQuote: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // may keep extra declarations. The full compiler still resolves and
 // checks the resulting program before the next executable can run.
 followNames: Integer -> Integer ! {Terminal, Storage} = {
-    row in Integer => {
+    row => {
         var p = load(row + 1)
         let end = load(row + 2)
         while p < end {
@@ -323,7 +323,7 @@ followNames: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 writeRow: (Integer, Bool) -> Integer ! {Terminal, Storage} = {
-    (row, small) in (Integer, Bool) => {
+    (row, small) => {
         var p = load(row)
         let end = load(row + 2)
         if small {
@@ -397,7 +397,7 @@ exactLine: (Integer, Text) -> Bool ! {Terminal, Storage} = {
 // Inspect the listing that will actually be linked. ELF uses a label
 // followed by a .zero directive. Mach-O uses a single .zerofill.
 allocation: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         var bytes = 0
         var end = capture(0, 10)
         while load(600000) != -1 or end != 0 {
@@ -433,7 +433,7 @@ option: Text -> Bool ! {Process} = {
 }
 
 main: Integer -> Integer ! {Terminal, Storage, Process, ExtendedStorage} = {
-    unused in Integer => {
+    unused => {
         if argumentByte(2, 0) != -2 { return stop(2) }
         if option("join") { return combineUnits(0) }
         if option("small") { return reduceSource(true) }

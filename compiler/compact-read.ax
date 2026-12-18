@@ -9,11 +9,11 @@ import { settingWord } from "./workspace-settings.ax"
 // Reuse the retired bracket stack. Six pairs of source offsets start
 // at 1975010. Each pair is a binder and the type assigned to it.
 compactSlot: Integer -> Integer ! {} = {
-    index in Integer => { return 1975010 + index * 2 }
+    index => { return 1975010 + index * 2 }
 }
 
 compactGap: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (first, end) in (Integer, Integer) => {
+    (first, end) => {
         var p = first
         while p < end and (treeByte(p) == 32 or treeByte(p) == 9) { p = p + 1 }
         return p
@@ -21,7 +21,7 @@ compactGap: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 compactNext: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (p, end) in (Integer, Integer) => {
+    (p, end) => {
         if p >= end or treeKind(p) == 0 { return end }
         return compactGap(treeTo(p), end)
     }
@@ -30,7 +30,7 @@ compactNext: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // A named domain or an application to one named domain. Do not
 // duplicate a multiline type, a comment or a refinement expression.
 compactTypeEnd: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (p, end) in (Integer, Integer) => {
+    (p, end) => {
         if p >= end or treeKind(p) != 256 { return 0 }
         let after = treeTo(p)
         if after < end and treeKind(after) == 40 {
@@ -43,7 +43,7 @@ compactTypeEnd: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 compactSame: (Integer, Integer, Integer) -> Bool ! {Terminal, Storage} = {
-    (first, stopAt, other) in (Integer, Integer, Integer) => {
+    (first, stopAt, other) => {
         var p = first
         while p < stopAt {
             if treeByte(p) != treeByte(other + p - first) { return false }
@@ -56,7 +56,7 @@ compactSame: (Integer, Integer, Integer) -> Bool ! {Terminal, Storage} = {
 // Modes 0 and 1 read types and names of an ordinary signature.
 // Mode 2 reads groups such as (first, last: Integer, item: Text).
 compactParams: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (start, end, mode) in (Integer, Integer, Integer) => {
+    (start, end, mode) => {
         var p = start
         var limit = end
         let tuple = treeKind(start) == 40
@@ -102,7 +102,7 @@ compactParams: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // Result and effects are copied together. Both remain explicit.
 // The position returned is the first byte after '=' and its spaces.
 compactResult: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (arrow, end) in (Integer, Integer) => {
+    (arrow, end) => {
         if arrow >= end or treeKind(arrow) != 258 { return 0 }
         let result = compactNext(arrow, end)
         let after = compactTypeEnd(result, end)
@@ -120,7 +120,7 @@ compactResult: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // A declaration that does not match exactly is still available to the
 // ordinary reader. In particular, never silently repair a type error.
 compactBinding: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (input, after, n, outer) in (Integer, Integer, Integer, Integer) => {
+    (input, after, n, outer) => {
         if treeKind(outer) != 123 { return 0 }
         let last = treeTo(outer) - 1
         let opening = compactGap(outer + 1, last)
@@ -146,7 +146,7 @@ compactBinding: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Sto
 // Restrict the short expression form to a single line. Braces,
 // comments and additional statements need their own boundaries.
 compactExpression: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (start, end) in (Integer, Integer) => {
+    (start, end) => {
         var p = start
         var last = start
         while p < end and treeKind(p) != 10 {
@@ -168,7 +168,7 @@ compactExpression: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 compactReturn: Integer -> Integer ! {Terminal, Storage} = {
-    body in Integer => {
+    body => {
         let end = treeTo(body) - 1
         let word = compactGap(body + 2, end)
         if word >= end or settingWord(word, "return") == 0 { return 0 }

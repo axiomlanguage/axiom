@@ -1,0 +1,2 @@
+Shade = {literal, variable, keyword, comment, number, constant, operatorSign, field, callable}
+Syntax = {markup, style, expression, data, maths, template}

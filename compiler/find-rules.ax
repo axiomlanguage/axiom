@@ -1,0 +1,988 @@
+// The rules of the search in everything that is written in Axiom: what a
+// point is, how a name is ranked and what is written for an answer. They
+// read and write numbered cells and write bytes through three contracts
+// that find-input.ax declares, so the program scripts/find.ax and the
+// `axiom` command run the same rules.
+import { Terminal } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { cell, setCell, write } from "./find-input.ax"
+
+// Cells 0 to 511 hold the tar header, 512 to 1023 the path, 1100 to 1130
+// the state, 1200 to 1263 and 1300 to 1363 the names a line stands inside,
+// 1390 to 1911 the words asked for, 1920 to 1983 the numbers of the points
+// a line stands inside, 2000 to 25999 the answers, 30000 to
+// 399999 their text and 400000 onward the content of one file.
+
+lowerByte: Integer -> Integer ! {} = {
+    c in Integer => {
+        if c >= 65 and c <= 90 { return c + 32 }
+        return c
+    }
+}
+
+digitByte: Integer -> Bool ! {} = {
+    c in Integer => c >= 48 and c <= 57
+}
+
+upperByte: Integer -> Bool ! {} = {
+    c in Integer => c >= 65 and c <= 90
+}
+
+// A byte of a name. Every byte of a letter outside ASCII counts.
+wordByte: Integer -> Bool ! {} = {
+    c in Integer => {
+        if c >= 97 and c <= 122 { return true }
+        if c >= 65 and c <= 90 { return true }
+        if c >= 48 and c <= 57 { return true }
+        return c == 95 or c >= 128
+    }
+}
+
+spaceByte: Integer -> Bool ! {} = {
+    c in Integer => c == 32 or c == 9 or c == 13
+}
+
+at: Integer -> Integer ! {Storage} = {
+    i in Integer => cell(400000 + i)
+}
+
+bump: Integer -> Integer ! {Storage} = {
+    address in Integer => {
+        setCell(address, cell(address) + 1)
+        return 0
+    }
+}
+
+skipSpaces: (Integer, Integer) -> Integer ! {Storage} = {
+    (begin, end) in (Integer, Integer) => {
+        var p = begin
+        while p < end and spaceByte(at(p)) {
+            p = p + 1
+        }
+        return p
+    }
+}
+
+wordEnd: (Integer, Integer) -> Integer ! {Storage} = {
+    (begin, end) in (Integer, Integer) => {
+        var p = begin
+        while p < end and wordByte(at(p)) {
+            p = p + 1
+        }
+        return p
+    }
+}
+
+// The closing quote of the text that opens at `from`, or `end`.
+textEnd: (Integer, Integer) -> Integer ! {Storage} = {
+    (begin, end) in (Integer, Integer) => {
+        var p = begin + 1
+        while p < end and at(p) != 34 {
+            if at(p) == 92 { p = p + 1 }
+            p = p + 1
+        }
+        if p > end { return end }
+        return p
+    }
+}
+
+isWord: (Integer, Integer, Text) -> Bool ! {Storage} = {
+    (begin, end, text) in (Integer, Integer, Text) => {
+        if end - begin != count(text) { return false }
+        var k = 0
+        while k < count(text) {
+            if at(begin + k) != byteAt(text, k) { return false }
+            k = k + 1
+        }
+        return true
+    }
+}
+
+// ---------------------------------------------------------------- writing
+
+// 1115 says where a byte goes: 0 to the output, 1 to the text of the
+// answers, 2 nowhere.
+emit: Integer -> Integer ! {Terminal, Storage} = {
+    c in Integer => {
+        if cell(1115) == 0 { return write(c) }
+        if cell(1115) == 1 and cell(1106) < 399999 {
+            setCell(cell(1106), c)
+            bump(1106)
+        }
+        return 0
+    }
+}
+
+emitText: Text -> Integer ! {Terminal, Storage} = {
+    text in Text => {
+        var k = 0
+        while k < count(text) {
+            emit(byteAt(text, k))
+            k = k + 1
+        }
+        return 0
+    }
+}
+
+emitRange: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (begin, end) in (Integer, Integer) => {
+        var p = begin
+        while p < end {
+            emit(at(p))
+            p = p + 1
+        }
+        return 0
+    }
+}
+
+emitNumber: Integer -> Integer ! {Terminal, Storage} = {
+    value in Integer => {
+        var unit = 1
+        while quotient(value, unit) >= 10 {
+            unit = unit * 10
+        }
+        var left = value
+        while unit > 0 {
+            emit(48 + quotient(left, unit))
+            left = left % unit
+            unit = quotient(unit, 10)
+        }
+        return 0
+    }
+}
+
+emitPath: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        var k = 0
+        while k < cell(1100) {
+            emit(cell(512 + k))
+            k = k + 1
+        }
+        return 0
+    }
+}
+
+// The names a line at this depth stands inside, with a dot between them
+// and, for a point that follows, one after them.
+emitInside: (Integer, Bool) -> Integer ! {Terminal, Storage} = {
+    (depth, followed) in (Integer, Bool) => {
+        var some = false
+        var d = 0
+        while d < depth and d < 64 {
+            if cell(1300 + d) > 0 {
+                if some { emit(46) }
+                emitRange(cell(1200 + d), cell(1200 + d) + cell(1300 + d))
+                some = true
+            }
+            d = d + 1
+        }
+        if some and followed { emit(46) }
+        return 0
+    }
+}
+
+// At most 140 bytes of the line, cut between two characters.
+emitLine: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        let begin = cell(1120)
+        var end = cell(1121)
+        if end - begin > 140 {
+            end = begin + 140
+            while end > begin and at(end) >= 128 and at(end) < 192 {
+                end = end - 1
+            }
+        }
+        return emitRange(begin, end)
+    }
+}
+
+Kind = {block, set, map, field, value, member, imported, note, instance, file}
+
+kindOf: Integer -> Kind ! {} = {
+    code in Integer => {
+        if code == 1 { return block }
+        if code == 2 { return set }
+        if code == 3 { return map }
+        if code == 4 { return field }
+        if code == 5 { return value }
+        if code == 6 { return member }
+        if code == 7 { return imported }
+        if code == 8 { return note }
+        if code == 10 { return file }
+        return instance
+    }
+}
+
+// An instance is called by the word before its name.
+emitKind: Integer -> Integer ! {Terminal, Storage} = {
+    code in Integer => {
+        let kind = kindOf(code)
+        if kind == block { return emitText("block") }
+        if kind == set { return emitText("set") }
+        if kind == map { return emitText("map") }
+        if kind == field { return emitText("field") }
+        if kind == value { return emitText("value") }
+        if kind == member { return emitText("member") }
+        if kind == imported { return emitText("import") }
+        if kind == note { return emitText("note") }
+        if kind == file { return emitText("file") }
+        return emitRange(cell(1124), cell(1125))
+    }
+}
+
+// path:line  Inside.name  kind | the line
+emitPoint: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (code, begin, end, depth) in (Integer, Integer, Integer, Integer) => {
+        emitPath(0)
+        emit(58)
+        emitNumber(cell(1110))
+        emitText("  ")
+        emitInside(depth, true)
+        emitRange(begin, end)
+        emitText("  ")
+        emitKind(code)
+        if kindOf(code) != file {
+            emitText(" | ")
+            emitLine(0)
+        }
+        return emit(10)
+    }
+}
+
+// A byte inside a text of JSON. A control byte becomes a space.
+emitQuoted: Integer -> Integer ! {Terminal, Storage} = {
+    c in Integer => {
+        if c == 34 or c == 92 { emit(92) }
+        if c < 32 { return emit(32) }
+        return emit(c)
+    }
+}
+
+emitQuotedRange: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (begin, end) in (Integer, Integer) => {
+        var p = begin
+        while p < end {
+            emitQuoted(at(p))
+            p = p + 1
+        }
+        return 0
+    }
+}
+
+// The number of the nearest point a line at this depth stands inside; the
+// file (1130) when there is none.
+insideNumber: Integer -> Integer ! {Storage} = {
+    depth in Integer => {
+        var d = depth - 1
+        if d > 63 { d = 63 }
+        while d >= 0 {
+            if cell(1300 + d) > 0 { return cell(1920 + d) }
+            d = d - 1
+        }
+        return cell(1130)
+    }
+}
+
+// The names in the code of the line (1120 to 1122), other than the place
+// of the point itself: a word outside a text, and inside one after `$`.
+emitNames: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (own, ownEnd) in (Integer, Integer) => {
+        let end = cell(1122)
+        var some = false
+        var quoted = false
+        var p = cell(1120)
+        while p < end {
+            let c = at(p)
+            if c == 34 { quoted = not quoted }
+            if quoted and c == 92 { p = p + 1 }
+            var named = wordByte(c) and not digitByte(c)
+            if quoted and (p == cell(1120) or at(p - 1) != 36) { named = false }
+            if named {
+                let last = wordEnd(p, end)
+                if p != own or last != ownEnd {
+                    if some { emit(44) }
+                    emit(34)
+                    emitQuotedRange(p, last)
+                    emit(34)
+                    some = true
+                }
+                p = last
+            } else {
+                if wordByte(c) { p = wordEnd(p, end) } else { p = p + 1 }
+            }
+        }
+        return 0
+    }
+}
+
+// One point as a line of JSON. Its number is the count of points so far.
+emitRecord: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (code, begin, end, depth) in (Integer, Integer, Integer, Integer) => {
+        emitText("{\"id\":")
+        emitNumber(cell(1103))
+        emitText(",\"in\":")
+        if kindOf(code) == file {
+            emitNumber(0)
+        } else {
+            emitNumber(insideNumber(depth))
+        }
+        emitText(",\"kind\":\"")
+        emitKind(code)
+        emitText("\",\"name\":\"")
+        emitQuotedRange(begin, end)
+        emitText("\",\"path\":\"")
+        var k = 0
+        while k < cell(1100) {
+            emitQuoted(cell(512 + k))
+            k = k + 1
+        }
+        emitText("\",\"line\":")
+        emitNumber(cell(1110))
+        emitText(",\"text\":\"")
+        if kindOf(code) != file {
+            var last = cell(1121)
+            if last - cell(1120) > 400 {
+                last = cell(1120) + 400
+                while last > cell(1120) and at(last) >= 128 and at(last) < 192 {
+                    last = last - 1
+                }
+            }
+            emitQuotedRange(cell(1120), last)
+        }
+        emitText("\",\"names\":[")
+        if kindOf(code) != file and kindOf(code) != note { emitNames(begin, end) }
+        emitText("]}")
+        return emit(10)
+    }
+}
+
+// ---------------------------------------------------------------- matching
+
+// Whether the asked word stands at this place. A search takes it in any
+// case; around a name (1117) it is taken as it is written.
+matchAt: (Integer, Integer) -> Bool ! {Storage} = {
+    (word, place) in (Integer, Integer) => {
+        var k = 0
+        while k < cell(1390 + word) {
+            var c = at(place + k)
+            if cell(1117) == 0 { c = lowerByte(c) }
+            if c != cell(1400 + 64 * word + k) { return false }
+            k = k + 1
+        }
+        return true
+    }
+}
+
+// A word of a name starts at a capital after a small letter and after a
+// byte that is no part of a name.
+wordStart: (Integer, Integer) -> Bool ! {Storage} = {
+    (place, begin) in (Integer, Integer) => {
+        if place == begin { return true }
+        let before = at(place - 1)
+        if before == 95 or not wordByte(before) { return true }
+        return upperByte(at(place)) and not upperByte(before)
+    }
+}
+
+// How an asked word meets a name: 0 the whole name, 1 its start, 2 the
+// start of a word in it, 3 anywhere in it, 9 not at all.
+rankName: (Integer, Integer, Integer) -> Integer ! {Storage} = {
+    (word, begin, end) in (Integer, Integer, Integer) => {
+        let size = cell(1390 + word)
+        var best = 9
+        var p = begin
+        while p + size <= end {
+            if matchAt(word, p) {
+                if p == begin {
+                    if size == end - begin { return 0 }
+                    return 1
+                }
+                if wordStart(p, begin) {
+                    if best > 2 { best = 2 }
+                } else {
+                    if best > 3 { best = 3 }
+                }
+            }
+            p = p + 1
+        }
+        return best
+    }
+}
+
+contains: (Integer, Integer, Integer) -> Bool ! {Storage} = {
+    (word, begin, end) in (Integer, Integer, Integer) => {
+        let size = cell(1390 + word)
+        var p = begin
+        while p + size <= end {
+            if matchAt(word, p) { return true }
+            p = p + 1
+        }
+        return false
+    }
+}
+
+// The asked word as a whole name in the code of a line. Inside a text
+// only a name after `$` counts, and a hyphen joins what it stands between.
+names: (Integer, Integer, Integer) -> Bool ! {Storage} = {
+    (word, begin, end) in (Integer, Integer, Integer) => {
+        let size = cell(1390 + word)
+        var quoted = false
+        var p = begin
+        while p + size <= end {
+            let c = at(p)
+            if c == 34 { quoted = not quoted }
+            if quoted and c == 92 { p = p + 1 }
+            if c != 34 and matchAt(word, p) {
+                var free = true
+                if p > begin and (wordByte(at(p - 1)) or at(p - 1) == 45) { free = false }
+                if p + size < end and (wordByte(at(p + size)) or at(p + size) == 45) { free = false }
+                if quoted and (p == begin or at(p - 1) != 36) { free = false }
+                if free { return true }
+            }
+            p = p + 1
+        }
+        return false
+    }
+}
+
+pathContains: Integer -> Bool ! {Storage} = {
+    word in Integer => {
+        let size = cell(1390 + word)
+        var p = 0
+        while p + size <= cell(1100) {
+            var k = 0
+            while k < size and lowerByte(cell(512 + p + k)) == cell(1400 + 64 * word + k) {
+                k = k + 1
+            }
+            if k == size { return true }
+            p = p + 1
+        }
+        return false
+    }
+}
+
+insideContains: (Integer, Integer) -> Bool ! {Storage} = {
+    (word, depth) in (Integer, Integer) => {
+        var d = 0
+        while d < depth and d < 64 {
+            if contains(word, cell(1200 + d), cell(1200 + d) + cell(1300 + d)) { return true }
+            d = d + 1
+        }
+        return false
+    }
+}
+
+// The rank of a point is that of its worst word: 0 to 3 by its name, 4 by
+// its line, 5 by its path or what it stands inside. A point that no word
+// meets by name or line is not found, and neither is one a word misses.
+rankPoint: (Integer, Integer, Integer, Integer) -> Integer ! {Storage} = {
+    (code, begin, end, depth) in (Integer, Integer, Integer, Integer) => {
+        var worst = 0
+        var best = 9
+        var word = 0
+        while word < cell(1116) {
+            var rank = 9
+            if kindOf(code) != note { rank = rankName(word, begin, end) }
+            if rank == 9 and kindOf(code) != file and contains(word, cell(1120), cell(1121)) { rank = 4 }
+            if rank == 9 and (pathContains(word) or insideContains(word, depth)) { rank = 5 }
+            if rank == 9 { return 9 }
+            if rank > worst { worst = rank }
+            if rank < best { best = rank }
+            word = word + 1
+        }
+        if best >= 5 { return 9 }
+        return worst
+    }
+}
+
+// ---------------------------------------------------------------- points
+
+Mode = {search, around, points, exported}
+
+modeOf: Integer -> Mode ! {} = {
+    code in Integer => {
+        if code == 1 { return around }
+        if code == 2 { return points }
+        if code == 3 { return exported }
+        return search
+    }
+}
+
+// One answer of a search: its rank and where its line of text is kept.
+keep: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (code, begin, end, depth) in (Integer, Integer, Integer, Integer) => {
+        let rank = rankPoint(code, begin, end, depth)
+        if rank == 9 { return 0 }
+        bump(1104)
+        if cell(1105) >= 8000 or cell(1106) + 1024 > 399999 { return 0 }
+        let start = cell(1106)
+        setCell(1115, 1)
+        emitPoint(code, begin, end, depth)
+        setCell(1115, 0)
+        let slot = 2000 + 3 * cell(1105)
+        setCell(slot, rank)
+        setCell(slot + 1, start)
+        setCell(slot + 2, cell(1106) - start)
+        return bump(1105)
+    }
+}
+
+// 1114 is the depth of the point that is looked around, or -1; 1126 says
+// that the line has been written already.
+look: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (code, begin, end, depth) in (Integer, Integer, Integer, Integer) => {
+        if kindOf(code) != note and rankName(0, begin, end) == 0 {
+            bump(1104)
+            emitText("is    ")
+            emitPoint(code, begin, end, depth)
+            setCell(1126, 1)
+            if kindOf(code) != file { setCell(1114, depth) }
+            return 0
+        }
+        if cell(1114) >= 0 and depth == cell(1114) + 1 {
+            emitText("part  ")
+            emitPoint(code, begin, end, depth)
+            setCell(1126, 1)
+        }
+        return 0
+    }
+}
+
+point: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (code, begin, end, depth) in (Integer, Integer, Integer, Integer) => {
+        bump(1103)
+        let mode = modeOf(cell(1101))
+        if mode == points { return emitPoint(code, begin, end, depth) }
+        if mode == exported { return emitRecord(code, begin, end, depth) }
+        if mode == around { return look(code, begin, end, depth) }
+        return keep(code, begin, end, depth)
+    }
+}
+
+// The name a deeper line stands inside at this depth, and its number: it
+// is the point that is counted next.
+inside: (Integer, Integer, Integer) -> Integer ! {Storage} = {
+    (depth, begin, end) in (Integer, Integer, Integer) => {
+        if depth < 64 {
+            setCell(1200 + depth, begin)
+            setCell(1300 + depth, end - begin)
+            setCell(1920 + depth, cell(1103) + 1)
+        }
+        return 0
+    }
+}
+
+// The members of a set as far as they are plain names or texts.
+members: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (begin, end, depth) in (Integer, Integer, Integer) => {
+        var p = begin
+        while p < end {
+            p = skipSpaces(p, end)
+            while p < end and at(p) == 44 {
+                p = skipSpaces(p + 1, end)
+            }
+            if p >= end or at(p) == 125 { return 0 }
+            let quoted = at(p) == 34
+            if not quoted and (not wordByte(at(p)) or digitByte(at(p))) { return 0 }
+            var last = wordEnd(p, end)
+            if quoted { last = textEnd(p, end) }
+            var first = p
+            var next = last
+            if quoted {
+                first = p + 1
+                next = last + 1
+            }
+            next = skipSpaces(next, end)
+            if next < end and at(next) != 44 and at(next) != 125 { return 0 }
+            point(6, first, last, depth)
+            p = next
+        }
+        return 0
+    }
+}
+
+arrow: (Integer, Integer) -> Bool ! {Storage} = {
+    (begin, end) in (Integer, Integer) => {
+        var p = begin
+        while p + 1 < end {
+            if at(p) == 45 and at(p + 1) == 62 { return true }
+            p = p + 1
+        }
+        return false
+    }
+}
+
+// A word that starts a step of a body or a line about the block it is in.
+stepWord: (Integer, Integer) -> Bool ! {Storage} = {
+    (begin, end) in (Integer, Integer) => {
+        if isWord(begin, end, "uses") or isWord(begin, end, "return") { return true }
+        if isWord(begin, end, "let") or isWord(begin, end, "var") { return true }
+        if isWord(begin, end, "if") or isWord(begin, end, "else") { return true }
+        if isWord(begin, end, "for") or isWord(begin, end, "while") { return true }
+        return isWord(begin, end, "match") or isWord(begin, end, "pass")
+    }
+}
+
+noteWord: (Integer, Integer) -> Bool ! {Storage} = {
+    (begin, end) in (Integer, Integer) => {
+        if isWord(begin, end, "doc") or isWord(begin, end, "todo") { return true }
+        return isWord(begin, end, "rule") or isWord(begin, end, "open")
+    }
+}
+
+// The body that opens on this line is skipped (1) or read as members (2).
+body: (Integer, Integer) -> Integer ! {Storage} = {
+    (depth, kind) in (Integer, Integer) => {
+        setCell(1109, depth)
+        setCell(1111, kind)
+        return 0
+    }
+}
+
+// `import … from "path"`: the point is the path.
+importLine: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (rest, end, depth) in (Integer, Integer, Integer) => {
+        var last = end - 1
+        while last > rest and at(last) != 34 {
+            last = last - 1
+        }
+        var first = last - 1
+        while first > rest and at(first) != 34 {
+            first = first - 1
+        }
+        if last > rest and at(first) == 34 { return point(7, first + 1, last, depth) }
+        return point(7, rest, end, depth)
+    }
+}
+
+// What a line of code declares, read from its first words. 1123 is the
+// number of blocks the line leaves open.
+declare: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (begin, end, depth) in (Integer, Integer, Integer) => {
+        if not wordByte(at(begin)) or digitByte(at(begin)) { return 0 }
+        let opens = cell(1123) > 0
+        let tail = wordEnd(begin, end)
+        let rest = skipSpaces(tail, end)
+        if isWord(begin, tail, "import") { return importLine(rest, end, depth) }
+        if noteWord(begin, tail) and rest < end and (at(rest) == 34 or at(rest) == 91) {
+            return point(8, begin, tail, depth)
+        }
+        if stepWord(begin, tail) { return 0 }
+        if rest >= end { return point(1, begin, tail, depth) }
+        let sign = at(rest)
+        if sign == 58 {
+            if arrow(rest, end) {
+                point(3, begin, tail, depth)
+            } else {
+                point(4, begin, tail, depth)
+            }
+            if opens { body(depth, 1) }
+            return 0
+        }
+        if sign == 61 {
+            if rest + 1 < end and (at(rest + 1) == 61 or at(rest + 1) == 62) { return 0 }
+            let start = skipSpaces(rest + 1, end)
+            inside(depth, begin, tail)
+            if start < end and at(start) == 123 {
+                point(2, begin, tail, depth)
+                members(start + 1, end, depth + 1)
+                if opens { body(depth, 2) }
+                return 0
+            }
+            return point(5, begin, tail, depth)
+        }
+        if sign == 123 {
+            inside(depth, begin, tail)
+            return point(1, begin, tail, depth)
+        }
+        setCell(1124, begin)
+        setCell(1125, tail)
+        if sign == 34 {
+            let close = textEnd(rest, end)
+            let after = skipSpaces(close + 1, end)
+            if after < end and at(after) != 123 { return 0 }
+            if close >= end or close - rest > 61 { return point(8, begin, tail, depth) }
+            inside(depth, rest + 1, close)
+            return point(9, rest + 1, close, depth)
+        }
+        if not wordByte(sign) { return 0 }
+        var first = rest
+        var last = wordEnd(rest, end)
+        var next = skipSpaces(last, end)
+        while next < end and wordByte(at(next)) {
+            first = next
+            last = wordEnd(next, end)
+            next = skipSpaces(last, end)
+        }
+        if next < end and at(next) != 123 { return 0 }
+        inside(depth, first, last)
+        return point(9, first, last, depth)
+    }
+}
+
+// A line of code that names what is looked around, with what it stands in.
+useLine: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (begin, end, depth) in (Integer, Integer, Integer) => {
+        if modeOf(cell(1101)) != around or cell(1126) == 1 { return 0 }
+        if not names(0, begin, end) { return 0 }
+        bump(1119)
+        emitText("use   ")
+        emitPath(0)
+        emit(58)
+        emitNumber(cell(1110))
+        emitText("  ")
+        emitInside(depth, false)
+        emitText(" | ")
+        emitLine(0)
+        return emit(10)
+    }
+}
+
+// One line of a file. A comment is no code, and a brace inside a text
+// opens nothing. A text can go on over lines (1118): each of them is a
+// note of the word that began it (1128, 1129) and holds no code before the
+// text closes.
+scanLine: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (start, limit) in (Integer, Integer) => {
+        bump(1110)
+        let begin = skipSpaces(start, limit)
+        var end = limit
+        while end > begin and spaceByte(at(end - 1)) {
+            end = end - 1
+        }
+        setCell(1120, begin)
+        setCell(1121, end)
+        setCell(1126, 0)
+        if begin == end { return 0 }
+        let depth = cell(1108)
+        var p = begin
+        var plain = true
+        if cell(1118) == 1 {
+            plain = false
+            setCell(1122, begin)
+            point(8, cell(1128), cell(1129), depth)
+            while p < end and at(p) != 34 {
+                if at(p) == 92 { p = p + 1 }
+                p = p + 1
+            }
+            if p >= end { return 0 }
+            setCell(1118, 0)
+            p = p + 1
+        }
+        var code = end
+        var opened = 0
+        var closed = 0
+        while p < code {
+            let c = at(p)
+            if c == 34 {
+                p = textEnd(p, end)
+                if p >= end {
+                    setCell(1118, 1)
+                    if plain {
+                        setCell(1128, begin)
+                        setCell(1129, wordEnd(begin, end))
+                    }
+                }
+            } else {
+                if c == 47 and p + 1 < end and at(p + 1) == 47 { code = p }
+                if c == 123 { opened = opened + 1 }
+                if c == 125 { closed = closed + 1 }
+            }
+            p = p + 1
+        }
+        if code > end { code = end }
+        while code > begin and spaceByte(at(code - 1)) {
+            code = code - 1
+        }
+        setCell(1123, opened - closed)
+        setCell(1122, code)
+        if plain and code > begin {
+            if cell(1109) >= 0 and depth > cell(1109) {
+                if cell(1111) == 2 { members(begin, code, cell(1109) + 1) }
+            } else {
+                inside(depth, begin, begin)
+                declare(begin, code, depth)
+            }
+            useLine(begin, code, depth)
+        }
+        var next = depth + opened - closed
+        if next < 0 { next = 0 }
+        setCell(1108, next)
+        if cell(1109) >= 0 and next <= cell(1109) {
+            setCell(1109, -1)
+            setCell(1111, 0)
+        }
+        if cell(1114) >= 0 and next <= cell(1114) { setCell(1114, -1) }
+        return 0
+    }
+}
+
+// The file is a point, named by its file name without what follows the
+// last dot. The name is kept behind the content.
+filePoint: Integer -> Integer ! {Terminal, Storage} = {
+    size in Integer => {
+        var first = cell(1100)
+        while first > 0 and cell(511 + first) != 47 {
+            first = first - 1
+        }
+        var last = cell(1100) - 1
+        while last > first and cell(512 + last) != 46 {
+            last = last - 1
+        }
+        if last <= first { last = cell(1100) }
+        var k = first
+        while k < last {
+            setCell(400000 + size + 1 + k - first, cell(512 + k))
+            k = k + 1
+        }
+        setCell(1120, size + 1)
+        setCell(1121, size + 1 + last - first)
+        setCell(1110, 1)
+        setCell(1130, cell(1103) + 1)
+        point(10, size + 1, size + 1 + last - first, 0)
+        setCell(1110, 0)
+        return 0
+    }
+}
+
+scanFile: Integer -> Integer ! {Terminal, Storage} = {
+    size in Integer => {
+        bump(1102)
+        setCell(1108, 0)
+        setCell(1109, -1)
+        setCell(1111, 0)
+        setCell(1114, -1)
+        setCell(1110, 0)
+        setCell(1118, 0)
+        setCell(1126, 0)
+        filePoint(size)
+        var start = 0
+        var p = 0
+        while p < size {
+            if at(p) == 10 {
+                scanLine(start, p)
+                start = p + 1
+            }
+            p = p + 1
+        }
+        if start < size { scanLine(start, size) }
+        return 0
+    }
+}
+
+// ---------------------------------------------------------------- answers
+
+count1: (Text, Integer) -> Integer ! {Terminal, Storage} = {
+    (word, value) in (Text, Integer) => {
+        let sink = cell(1115)
+        setCell(1115, 0)
+        emitText(word)
+        emit(32)
+        emitNumber(value)
+        emit(10)
+        setCell(1115, sink)
+        return 0
+    }
+}
+
+// The answers of a search, best rank first, sixty at most.
+answers: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        var shown = 0
+        var rank = 0
+        while rank < 6 {
+            var h = 0
+            while h < cell(1105) and shown < 60 {
+                let slot = 2000 + 3 * h
+                if cell(slot) == rank {
+                    var k = 0
+                    while k < cell(slot + 2) {
+                        write(cell(cell(slot + 1) + k))
+                        k = k + 1
+                    }
+                    shown = shown + 1
+                }
+                h = h + 1
+            }
+            rank = rank + 1
+        }
+        return shown
+    }
+}
+
+summary: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        let mode = modeOf(cell(1101))
+        if mode == exported { return 0 }
+        if mode == search {
+            let shown = answers(0)
+            if cell(1104) > shown { count1("more", cell(1104) - shown) }
+        }
+        count1("files", cell(1102))
+        count1("points", cell(1103))
+        if mode != points { count1("found", cell(1104)) }
+        if mode == around { count1("uses", cell(1119)) }
+        if cell(1107) > 0 { count1("too-large", cell(1107)) }
+        if mode != points and cell(1104) == 0 and cell(1119) == 0 { return 1 }
+        return 0
+    }
+}
+
+setPath: Text -> Integer ! {Storage} = {
+    text in Text => {
+        var k = 0
+        while k < count(text) {
+            setCell(512 + k, byteAt(text, k))
+            k = k + 1
+        }
+        setCell(1100, k)
+        return 0
+    }
+}
+
+// The asked words of a text, at most eight of 63 bytes.
+ask: Text -> Integer ! {Storage} = {
+    text in Text => {
+        var word = 0
+        var size = 0
+        var k = 0
+        while k <= count(text) and word < 8 {
+            var c = 32
+            if k < count(text) { c = byteAt(text, k) }
+            if c == 32 {
+                if size > 0 {
+                    setCell(1390 + word, size)
+                    word = word + 1
+                    size = 0
+                }
+            } else {
+                if size < 63 {
+                    if cell(1117) == 0 { c = lowerByte(c) }
+                    setCell(1400 + 64 * word + size, c)
+                    size = size + 1
+                }
+            }
+            k = k + 1
+        }
+        setCell(1116, word)
+        return word
+    }
+}
+
+fresh: Integer -> Integer ! {Storage} = {
+    mode in Integer => {
+        setCell(1101, mode)
+        setCell(1117, 0)
+        if modeOf(mode) == around { setCell(1117, 1) }
+        setCell(1102, 0)
+        setCell(1103, 0)
+        setCell(1104, 0)
+        setCell(1105, 0)
+        setCell(1106, 30000)
+        setCell(1107, 0)
+        setCell(1119, 0)
+        return 0
+    }
+}
+
+// Read a text as the file `kept/Shop.axiom` and say what was counted in

@@ -24,7 +24,7 @@ import { nameEnd } from "./unicode.ax"
 // Only the project reader can allocate here, after retiring the index
 // and installing the file bindings below 2032759.
 mappingNode: Integer -> Integer ! {Terminal, Storage} = {
-    kind in Integer => {
+    kind => {
         let node = load(203)
         if node < 2032760 or node > 2048492 or load(90) == 0 { return fail(2) }
         store(203, node + 8)
@@ -41,7 +41,7 @@ mappingNode: Integer -> Integer ! {Terminal, Storage} = {
 // Reserve two identities outside the symbol range. A real field named
 // children or name wins before the implicit property of a component.
 mappingKey: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (raw, first, last) in (Integer, Integer, Integer) => {
+    (raw, first, last) => {
         let field = partField(load(205), raw)
         if field != 0 { return raw }
         if taggedName(first, last, "name") == 1 { return 1 }
@@ -51,7 +51,7 @@ mappingKey: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 mappingType: Integer -> Integer ! {Terminal, Storage} = {
-    key in Integer => {
+    key => {
         if key == 1 { return 336 }
         if key == 2 { return 0 }
         return recordFieldSet(partField(load(205), key))
@@ -59,7 +59,7 @@ mappingType: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 mappingPath: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         expect(load(204))
         expect(46)
         let key = mappingKey(token(0), load(2), load(3))
@@ -71,7 +71,7 @@ mappingPath: Integer -> Integer ! {Terminal, Storage} = {
 // Store the checked field identity at each interpolation. Rendering
 // copies data without re-interpreting a substituted dollar as source.
 mappingString: Integer -> Integer ! {Terminal, Storage} = {
-    node in Integer => {
+    node => {
         let span = renderSpan(0)
         let first = load(2)
         let last = load(3) - 1
@@ -114,13 +114,13 @@ mappingString: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 mappingAccepts: (Integer, Integer) -> Bool ! {Terminal, Storage} = {
-    (required, given) in (Integer, Integer) => {
+    (required, given) => {
         return required == given or (unionType(required) == 1 and unionIndex(required, given) >= 0)
     }
 }
 
 mappingValue: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (node, required) in (Integer, Integer) => {
+    (node, required) => {
         if token(0) == 264 or token(0) == 270 {
             if required != 336 { return fail(43) }
             return mappingString(node)
@@ -165,7 +165,7 @@ mappingValue: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 mappingProperty: Integer -> Integer ! {Terminal, Storage} = {
-    ty in Integer => {
+    ty => {
         let node = mappingNode(1)
         store(node + 2, renderSpan(0))
         let key = recordFieldName(0)
@@ -186,7 +186,7 @@ mappingProperty: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 mappingCondition: Integer -> Integer ! {Terminal, Storage} = {
-    ty in Integer => {
+    ty => {
         enterSyntax(0)
         let node = mappingNode(3)
         expect(306)
@@ -220,7 +220,7 @@ mappingCondition: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 mappingPart: Integer -> Integer ! {Terminal, Storage} = {
-    ty in Integer => {
+    ty => {
         let node = mappingNode(2)
         store(node + 1, ty)
         if token(0) != 123 and token(0) != 125 and token(0) != 44 and token(0) != 59 and sourceBreak(load(99), load(2)) == 0 {
@@ -243,7 +243,7 @@ mappingPart: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 mappingStep: Integer -> Integer ! {Terminal, Storage} = {
-    ty in Integer => {
+    ty => {
         if token(0) == 306 { return mappingCondition(ty) }
         // The identity loop has exactly the effects of forwarding.
         if accept(320) == 1 {
@@ -291,7 +291,7 @@ mappingStep: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 mappingBlock: Integer -> Integer ! {Terminal, Storage} = {
-    ty in Integer => {
+    ty => {
         enterSyntax(0)
         expect(123)
         var head = 0
@@ -315,7 +315,7 @@ mappingBlock: Integer -> Integer ! {Terminal, Storage} = {
 // both arms, then reuse the scratch for the ordinary write check.
 // A nested part already checked its own body in mappingPart.
 mappingKeys: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (head, count) in (Integer, Integer) => {
+    (head, count) => {
         var size = count
         var step = head
         while step != 0 {
@@ -345,7 +345,7 @@ mappingKeys: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // are joined by union. Check each subtree once, before any instruction
 // is emitted. The bounded scratch is retired before compilation.
 mappingWrites: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (head, size, dest) in (Integer, Integer, Integer) => {
+    (head, size, dest) => {
         if dest < 400000 or size < 0 or size > 565 or dest + size > 500000 { return fail(2) }
         var i = 0
         while i < size {
@@ -377,7 +377,7 @@ mappingWrites: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 mappingWrite: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (dest, size, index, node) in (Integer, Integer, Integer, Integer) => {
+    (dest, size, index, node) => {
         if index < 0 or index >= size { return fail(43) }
         if load(dest + index) != 0 {
             store(2, quotient(load(node + 2), 2000000))

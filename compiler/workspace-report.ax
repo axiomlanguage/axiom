@@ -13,14 +13,14 @@ import { workLimit } from "./workspace-paths.ax"
 // finding count, cached row, last block, JSON escaping and position
 // before notation conversion and the selected report format.
 workJson: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         if load(2048516) == -708512 { return 1 }
         return 0
     }
 }
 
 reportBegin: Integer -> Integer ! {Terminal, Storage} = {
-    mode in Integer => {
+    mode => {
         store(2048516, 0 - 708512)
         store(2048517, 0)
         store(2048518, 0)
@@ -34,7 +34,7 @@ reportBegin: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 reportPath: Integer -> Integer ! {Terminal, Storage} = {
-    row in Integer => {
+    row => {
         if load(row + 2) == 1 {
             out("axiom:")
         }
@@ -72,7 +72,7 @@ reportFailure: (Integer, Integer, Text, Text, Integer) -> Integer ! {Terminal, S
 // their usual UTF-8 weights. A row cannot reach two million units,
 // so adding packed widths never carries into the byte count.
 reportMapped: Integer -> Bool ! {Terminal, Storage} = {
-    row in Integer => {
+    row => {
         if load(1985111) == 0 or load(1985121) > 1 or load(2048521) == row { return false }
         if load(1985123) != 2 and load(1985160) == 0 { return false }
         return load(row + 2) == 0 and isSettingsFile(row) == 0
@@ -80,7 +80,7 @@ reportMapped: Integer -> Bool ! {Terminal, Storage} = {
 }
 
 reportWidths: (Integer, Integer, Bool) -> Integer ! {Terminal, Storage} = {
-    (first, end, mapped) in (Integer, Integer, Bool) => {
+    (first, end, mapped) => {
         if not mapped { return (end - first) * 2000000 + deltaUnits(first, end) }
         var n = 0
         var p = first
@@ -106,7 +106,7 @@ reportWidths: (Integer, Integer, Bool) -> Integer ! {Terminal, Storage} = {
 // four-byte sequence. Only validated source boundaries become spans.
 // The 474 checkpoints fit immediately after the workspace name table.
 reportMeasure: (Integer, Integer, Bool) -> Integer ! {Terminal, Storage} = {
-    (row, pos, mapped) in (Integer, Integer, Bool) => {
+    (row, pos, mapped) => {
         let first = load(row + 4)
         if first < 1 or pos < first or pos > load(row + 5) or pos > 1939997 { return workLimit(0) }
         let block = quotient(pos - first, 4096)
@@ -128,13 +128,13 @@ reportMeasure: (Integer, Integer, Bool) -> Integer ! {Terminal, Storage} = {
 }
 
 reportUnits: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (row, pos) in (Integer, Integer) => {
+    (row, pos) => {
         return reportMeasure(row, pos, reportMapped(row)) % 2000000
     }
 }
 
 reportByte: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (row, pos) in (Integer, Integer) => {
+    (row, pos) => {
         if pos <= load(row + 5) and reportMapped(row) {
             return quotient(reportMeasure(row, pos, true), 2000000)
         }
@@ -143,7 +143,7 @@ reportByte: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 reportConverted: Integer -> Integer ! {Terminal, Storage} = {
-    row in Integer => {
+    row => {
         if load(1985111) == 0 or load(row + 2) != 0 or isSettingsFile(row) == 1 { return 0 }
         if load(2048521) == row { return 0 }
         if load(1985121) > 1 { return 1 }
@@ -154,7 +154,7 @@ reportConverted: Integer -> Integer ! {Terminal, Storage} = {
 // A syntax boundary can include a comment or horizontal whitespace.
 // A value or reference span ends immediately after its final token.
 findingLast: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (start, end) in (Integer, Integer) => {
+    (start, end) => {
         var p = treeNext(start, end)
         var result = start
         while p < end {
@@ -179,21 +179,21 @@ findingText: Text -> Integer ! {Terminal, Storage} = {
 }
 
 findingToken: Integer -> Integer ! {Terminal, Storage} = {
-    start in Integer => {
+    start => {
         if workJson(0) == 0 { return treeName(start) }
         return deltaWrite(start, treeTo(start))
     }
 }
 
 reportSource: Integer -> Integer ! {Terminal, Storage} = {
-    row in Integer => {
+    row => {
         if reportConverted(row) == 1 { return out(",\"source\":\"converted\"") }
         return out(",\"source\":\"original\"")
     }
 }
 
 reportItem: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         if load(2048517) != 0 {
             put(44)
         }
@@ -203,7 +203,7 @@ reportItem: Integer -> Integer ! {Terminal, Storage} = {
 
 // Leave the object open for its diagnostic or navigation fields.
 reportSpan: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (row, first, after) in (Integer, Integer, Integer) => {
+    (row, first, after) => {
         if first > after { return workLimit(0) }
         let start = reportUnits(row, first)
         let end = reportUnits(row, after)
@@ -243,7 +243,7 @@ findingStart: (Integer, Integer, Integer, Text, Integer) -> Integer ! {Terminal,
 }
 
 findingEnd: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         if workJson(0) == 1 { return out("\"}") }
         return put(10)
     }
@@ -262,7 +262,7 @@ findingLine: (Integer, Integer, Integer, Text, Text, Integer) -> Integer ! {Term
 }
 
 reportLexical: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (first, after, problem) in (Integer, Integer, Integer) => {
+    (first, after, problem) => {
         var error = 0
         if problem == 6 { error = 1 }
         findingStart(load(1985102), first, after, sourceCode(problem), error)
@@ -277,7 +277,7 @@ reportLexical: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 reportFinish: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (read, opaque, missing, noEntry) in (Integer, Integer, Integer, Integer) => {
+    (read, opaque, missing, noEntry) => {
         out("],\"errors\":[")
         var row = 1985200
         var n = 0

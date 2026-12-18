@@ -1,0 +1,58 @@
+// Exact decimal boundaries shared by native tools and editor adapters.
+// Compile with --project compiler decimal-sample.ax. Zero means success.
+import { Terminal } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { sourceDecimal, dimensionFits, pathStep } from "./source-scanner.ax"
+
+sampleBytes: Text -> Integer ! {Storage} = {
+    raw => {
+        var i = 0
+        while i < count(raw) {
+            store(i + 1, byteAt(raw, i))
+            i = i + 1
+        }
+        return i + 1
+    }
+}
+
+acceptPath: Text -> Bool ! {Terminal, Storage} = {
+    raw => {
+        let end = sampleBytes(raw)
+        var p = 1
+        var arity = -1
+        var used = 0
+        while true {
+            let step = pathStep(p, end, arity, used)
+            if step.issue != "" { return false }
+            if step.first == end { return step.after == end }
+            if step.first < p or step.after <= step.first or step.after > end { return false }
+            p = step.after
+            arity = step.arity
+            used = step.used
+        }
+        return false
+    }
+}
+
+main: Integer -> Integer ! {Terminal, Storage} = {
+    unused => {
+        let key = sourceDecimal(1, sampleBytes("00012.03000E-4"), false)
+        if key.first != 4 or key.last != 8 or key.dot != 6 { return 1 }
+        if key.digits != 4 or key.power != -6 or key.after != 15 { return 2 }
+        let zero = sourceDecimal(1, sampleBytes("000.000e+12"), false)
+        if zero.after != 12 or zero.digits != 0 or zero.power != 0 { return 3 }
+        if sourceDecimal(1, sampleBytes("1e-"), false).after >= 0 { return 4 }
+        if sourceDecimal(1, sampleBytes(".5"), false).after >= 0 { return 5 }
+        if sourceDecimal(1, sampleBytes("1."), false).after >= 0 { return 6 }
+        if sourceDecimal(1, sampleBytes("1e9007199254740992"), false).after >= 0 { return 7 }
+        if sourceDecimal(1, sampleBytes("1.2e9007199254740992"), false).power != 9007199254740991 { return 8 }
+        if not dimensionFits(sourceDecimal(1, sampleBytes("1000.0e3"), true)) { return 9 }
+        if dimensionFits(sourceDecimal(1, sampleBytes("1000000.00000000001"), true)) { return 10 }
+        if dimensionFits(sourceDecimal(1, sampleBytes("1e-324"), true)) { return 11 }
+        if not acceptPath("M.5-1. L+1.e6,1e-324z") { return 12 }
+        if acceptPath("M0,,0") or acceptPath("M0 0,") or acceptPath("M0 0 H1e") { return 13 }
+        if acceptPath("M0 0 H1000000.00000000001") or acceptPath("M0 0 H1e-325") { return 14 }
+        if acceptPath("M0 0 C1 2 3 4 5") or acceptPath("M0 0Z0") { return 15 }
+        return 0
+    }
+}

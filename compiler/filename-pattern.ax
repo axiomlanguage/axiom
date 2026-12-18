@@ -283,3 +283,199 @@ patternChoice: Integer -> Integer ! {Terminal, Storage} = {
         return 0
     }
 }
+
+// Text(...) builds a graph directly from Axiom terms. A bracketed
+// sequence preserves order. Braces select one of their members.
+shapeTextPeek: Integer -> Integer ! {Terminal, Storage} = {
+    unused => {
+        var c = patternPeek(0)
+        while c == 32 or c == 9 or c == 10 or c == 13 {
+            patternTake(0)
+            c = patternPeek(0)
+        }
+        return c
+    }
+}
+
+shapeTextEat: Integer -> Bool ! {Terminal, Storage} = {
+    c => {
+        if shapeTextPeek(0) != c { return false }
+        patternTake(0)
+        return true
+    }
+}
+
+shapeTextNatural: Integer -> Integer ! {Terminal, Storage} = {
+    limit => {
+        if not patternDigit(shapeTextPeek(0)) { return -1 }
+        var n = 0
+        while patternDigit(patternPeek(0)) {
+            n = n * 10 + patternTake(0) - 48
+            if n > limit { return -1 }
+        }
+        return n
+    }
+}
+
+shapeTextScalar: Integer -> Integer ! {Terminal, Storage} = {
+    unused => {
+        if shapeTextEat(34) {
+            let c = patternTake(0)
+            if c < 32 or c == 92 or c == 34 or patternTake(0) != 34 { return -1 }
+            return c
+        }
+        let c = shapeTextNatural(1114111)
+        if c >= 55296 and c <= 57343 { return -1 }
+        return c
+    }
+}
+
+// A class takes one transition irrespective of the number of ranges.
+shapeTextAlphabet: Integer -> Integer ! {Terminal, Storage} = {
+    excluded => {
+        var head = 0
+        var more = true
+        while more {
+            let low = shapeTextScalar(0)
+            if low < 0 { return 0 }
+            var high = low
+            if shapeTextEat(46) {
+                if not shapeTextEat(46) { return 0 }
+                high = shapeTextScalar(0)
+                if high < low { return 0 }
+            }
+            let row = patternNode(9, low)
+            if row == 0 { return 0 }
+            patternPut(row + 5, high)
+            patternPut(row + 2, head)
+            head = row
+            more = shapeTextEat(44)
+        }
+        if not shapeTextEat(125) { return 0 }
+        let node = patternNode(6, head)
+        if node != 0 { patternPut(node + 5, excluded) }
+        return node
+    }
+}
+
+shapeTextSequence: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (depth, close) => {
+        if depth > 32 { return 0 }
+        let branch = patternNode(8, 0)
+        if branch == 0 { return 0 }
+        var link = branch + 1
+        var more = true
+        while more {
+            let node = shapeTextTerm(depth)
+            if node == 0 { return 0 }
+            patternPut(link, node)
+            link = node + 2
+            more = shapeTextEat(44)
+        }
+        if not shapeTextEat(close) { return 0 }
+        return branch
+    }
+}
+
+shapeTextAtom: Integer -> Integer ! {Terminal, Storage} = {
+    depth => {
+        if shapeTextEat(123) { return shapeTextAlphabet(0) }
+        if shapeTextEat(48) {
+            if not shapeTextEat(46) or not shapeTextEat(46) or shapeTextNatural(1114111) != 1114111 { return 0 }
+            if not shapeTextEat(92) or not shapeTextEat(123) { return 0 }
+            return shapeTextAlphabet(1)
+        }
+        if shapeTextEat(34) {
+            var first = 0
+            var last = 0
+            while patternPeek(0) != 34 {
+                let c = patternTake(0)
+                if c < 32 or c == 92 { return 0 }
+                let literal = patternNode(1, c)
+                if literal == 0 { return 0 }
+                if last == 0 { first = literal } else { patternPut(last + 2, literal) }
+                last = literal
+            }
+            patternTake(0)
+            if first == last { return first }
+            let branch = patternNode(8, first)
+            if branch == 0 { return 0 }
+            return patternNode(7, branch)
+        }
+        if not shapeTextEat(91) { return 0 }
+        let branch = shapeTextSequence(depth + 1, 93)
+        if branch == 0 { return 0 }
+        return patternNode(7, branch)
+    }
+}
+
+shapeTextCount: Integer -> Integer ! {Terminal, Storage} = {
+    node => {
+        if shapeTextEat(123) {
+            var head = 0
+            var more = true
+            while more {
+                let n = shapeTextNatural(1000)
+                if n < 0 { return 0 }
+                let copy = patternNode(patternGet(node), patternGet(node + 1))
+                if copy == 0 { return 0 }
+                patternPut(copy + 3, n)
+                patternPut(copy + 4, n)
+                patternPut(copy + 5, patternGet(node + 5))
+                let branch = patternNode(8, copy)
+                if branch == 0 { return 0 }
+                patternPut(branch + 2, head)
+                head = branch
+                more = shapeTextEat(44)
+            }
+            if not shapeTextEat(125) { return 0 }
+            return patternNode(7, head)
+        }
+        let low = shapeTextNatural(1000)
+        if low < 0 { return 0 }
+        var high = low
+        if shapeTextEat(46) {
+            if not shapeTextEat(46) { return 0 }
+            high = 1001
+            if patternDigit(shapeTextPeek(0)) {
+                high = shapeTextNatural(1000)
+                if high < low { return 0 }
+            }
+        }
+        patternPut(node + 3, low)
+        patternPut(node + 4, high)
+        return node
+    }
+}
+
+shapeTextTerm: Integer -> Integer ! {Terminal, Storage} = {
+    depth => {
+        var first = 0
+        var link = 0
+        var more = true
+        while more {
+            var node = shapeTextAtom(depth)
+            if node == 0 { return 0 }
+            if shapeTextEat(42) {
+                node = shapeTextCount(node)
+                if node == 0 { return 0 }
+            }
+            more = shapeTextEat(124)
+            if not more and first == 0 { return node }
+            let branch = patternNode(8, node)
+            if branch == 0 { return 0 }
+            if first == 0 { first = branch } else { patternPut(link, branch) }
+            link = branch + 2
+        }
+        return patternNode(7, first)
+    }
+}
+
+shapeTextLanguage: Integer -> Integer ! {Terminal, Storage} = {
+    unused => {
+        if not shapeTextEat(40) { return 0 }
+        let root = shapeTextSequence(0, 41)
+        if shapeTextPeek(0) >= 0 { return 0 }
+        return root
+    }
+}

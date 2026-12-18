@@ -16,7 +16,7 @@ import { workOpen } from "./workspace.ax"
 // Validate the shapes of settings words and paths. They do not install a
 // spelling dictionary, grant access to a directory or change the lexer.
 settingQuote: Integer -> Integer ! {Terminal, Storage} = {
-    p in Integer => {
+    p => {
         if treeKind(p) != 257 {
             return 0
         }
@@ -28,7 +28,7 @@ settingQuote: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 settingSystemPath: Integer -> Integer ! {Terminal, Storage} = {
-    tokenPos in Integer => {
+    tokenPos => {
         let width = settingQuote(tokenPos)
         let end = treeTo(tokenPos) - width
         var part = tokenPos + width
@@ -47,14 +47,14 @@ settingSystemPath: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 settingPlainWord: (Integer, Integer) -> Bool ! {Terminal, Storage} = {
-    (tokenPos, rule) in (Integer, Integer) => {
+    (tokenPos, rule) => {
         let width = settingQuote(tokenPos)
         return wordShape(tokenPos + width, treeTo(tokenPos) - width, rule)
     }
 }
 
 settingItems: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (start, mode) in (Integer, Integer) => {
+    (start, mode) => {
         if treeKind(start) == 257 and mode > 0 {
             if settingPlainWord(start, 5) { return 1 }
             return 0
@@ -83,7 +83,7 @@ settingItems: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // Unicode default lowercasing for a list member. Only capital sigma
 // depends on its neighbors. A quoted scalar never looks past its word.
 settingCased: (Integer, Integer, Integer) -> Bool ! {Terminal, Storage} = {
-    (cursor, bound, direction) in (Integer, Integer, Integer) => {
+    (cursor, bound, direction) => {
         var p = cursor
         while p != bound {
             if direction < 0 {
@@ -99,7 +99,7 @@ settingCased: (Integer, Integer, Integer) -> Bool ! {Terminal, Storage} = {
 }
 
 settingUnit: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (p, first, end, fold) in (Integer, Integer, Integer, Integer) => {
+    (p, first, end, fold) => {
         let c = wordScalar(p)
         if fold == 0 { return c }
         if c == 931 and settingCased(p, first, -1) and not settingCased(p + 2, end, 1) { return 962 }
@@ -108,7 +108,7 @@ settingUnit: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storag
 }
 
 settingSameWord: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (left, lowerLeft, right, lowerRight) in (Integer, Integer, Integer, Integer) => {
+    (left, lowerLeft, right, lowerRight) => {
         let a = settingQuote(left)
         let b = settingQuote(right)
         var p = left + a
@@ -130,7 +130,7 @@ settingSameWord: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, St
 }
 
 settingEnglishSign: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (tokenPos, fold) in (Integer, Integer) => {
+    (tokenPos, fold) => {
         if load(1985123) != 2 {
             return 0
         }
@@ -158,7 +158,7 @@ settingEnglishSign: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // before reporting a duplicate, and allow several words for the same sign.
 // Each temporary slot packs a token position, a sign index and a fold bit.
 settingClaim: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (row, tokenPos, slot, fold) in (Integer, Integer, Integer, Integer) => {
+    (row, tokenPos, slot, fold) => {
         var taken = settingEnglishSign(tokenPos, fold)
         if taken == 0 {
             let width = settingQuote(tokenPos)
@@ -197,7 +197,7 @@ settingClaim: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Stora
 }
 
 settingClaims: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (row, start, slot) in (Integer, Integer, Integer) => {
+    (row, start, slot) => {
         if treeKind(start) == 257 {
             return settingClaim(row, start, slot, 0)
         }
@@ -216,7 +216,7 @@ settingClaims: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // Negative mode is system, zero is words, positive is a sign index.
 // Validate an entire declaration before registering any of its words.
 settingCollection: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (row, record, mode) in (Integer, Integer, Integer) => {
+    (row, record, mode) => {
         let key = load(record)
         let end = load(record + 4)
         var pos = key
@@ -253,7 +253,7 @@ settingCollection: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} 
 // The notation can follow the signs block. Process own words only after
 // all of the root settings have been seen, in their original source order.
 settingSigns: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (row, blockId) in (Integer, Integer) => {
+    (row, blockId) => {
         let recordEnd = load(row + 7)
         var record = recordNext(blockId, recordEnd)
         while record != recordEnd {

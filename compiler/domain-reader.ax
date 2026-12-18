@@ -31,6 +31,17 @@ domainPlan: (Integer, Bool, Bool) -> PairPlan ! {} = {
     }
 }
 
+// Read either list in first-occurrence order. Only union has a
+// nonempty prefix. Its scan accepts exactly the missing right keys.
+FiniteScan { right: Bool, prefix: Bool, keep: Bool }
+domainScan: PairPlan -> FiniteScan ! {} = {
+    plan => FiniteScan(
+        plan == mergeLists or plan == selectRight,
+        plan == mergeLists,
+        plan == retainMatches or plan == selectLeft or plan == selectRight
+    )
+}
+
 // The positions are those of builtinWords and the public editor API.
 // Preserve that order while folding alternate mathematical spellings.
 BuiltinSet = {integerSet, naturalSet, numberSet, textSet, boolSet, jsonSet, snippetSet, unitSet, opaqueSet}
@@ -72,6 +83,20 @@ domainHolds: (BuiltinSet, Integer, Bool) -> Integer ! {} = {
         if family == jsonSet and kind == 7 { return 1 }
         if family == snippetSet and (kind == 7 or kind == 8) { return 1 }
         return -1
+    }
+}
+
+// Membership of a canonical key. Quoted true and false are separate
+// text keys. A numeric interval needs the exact coefficient only for
+// a number. Never read decimal storage for an unrelated member.
+domainScalar: (Bool, Bool, Bool) -> Integer ! {} = {
+    (numeric, whole, boolean) => {
+        if numeric {
+            if whole { return 1 }
+            return 6
+        }
+        if boolean { return 2 }
+        return 5
     }
 }
 
@@ -138,7 +163,14 @@ domainAtom: (Integer, Integer, Integer) -> DomainPiece ! {Terminal, Storage} = {
                 if domainKind(p + 1) != 256 { return invalid }
                 p = p + 2
             }
-            if domainKind(p) == 40 { return invalid }
+            if domainKind(p) == 40 {
+                if p != first + 1 { return invalid }
+                while domainKind(p) != 41 {
+                    if domainKind(p) == 0 or p - first > 2048 { return invalid }
+                    p = p + 1
+                }
+                p = p + 1
+            }
             return DomainPiece(handle: domainAlias(scope, depth, first, p), next: p)
         }
         if kind == 259 or kind == 43 or kind == 45 or kind == 46 {

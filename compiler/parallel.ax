@@ -1,0 +1,64 @@
+// Count first + i * stride <= last for nonnegative i.
+// Negative results distinguish an invalid stride and an oversized count.
+roundCount: (Integer, Integer, Integer) -> Integer ! {} = {
+    (first, last, stride) in (Integer, Integer, Integer) => {
+        if stride <= 0 { return -1 }
+        if last < first { return 0 }
+        let limit = 9223372036854775807
+        if first >= 0 or last < 0 {
+            let span = quotient(last - first, stride)
+            if span == limit { return -2 }
+            return span + 1
+        }
+        // Split at -1 so even the magnitude of the first part fits.
+        let below = -(first + 1)
+        let left = quotient(below, stride)
+        let right = quotient(last, stride)
+        var extra = 1
+        if last % stride >= stride - 1 - below % stride { extra = 2 }
+        if left > limit - extra - right { return -2 }
+        return left + right + extra
+    }
+}
+
+// Precondition: 0 <= index < roundCount(first, last, stride).
+roundValue: (Integer, Integer, Integer) -> Integer ! {} = {
+    (first, stride, index) in (Integer, Integer, Integer) => {
+        if first >= 0 { return first + index * stride }
+        let below = -(first + 1)
+        let pivot = quotient(below, stride)
+        if index <= pivot { return first + index * stride }
+        let base = stride - 1 - below % stride
+        return base + (index - pivot - 1) * stride
+    }
+}
+
+// floor(total * rank / size), including the final exclusive boundary.
+// The remainder product is bounded by the square of the MPI rank limit.
+roundCut: (Integer, Integer, Integer) -> Integer ! {} = {
+    (total, rank, size) in (Integer, Integer, Integer) => {
+        if total < 0 or size < 1 or size > 2147483647 { return -1 }
+        if rank < 0 or rank > size { return -1 }
+        return quotient(total, size) * rank + quotient(total % size * rank, size)
+    }
+}
+
+// Number of rounds before a nonnegative grid boundary. An oversized
+// prefix contains all of the actual rounds, whose count already fits.
+roundPrefix: (Integer, Integer, Integer, Integer) -> Integer ! {} = {
+    (first, stride, total, bound) in (Integer, Integer, Integer, Integer) => {
+        if bound < 0 or stride <= 0 or total < 0 { return -1 }
+        let size = roundCount(first, bound - 1, stride)
+        if size < 0 or size > total { return total }
+        return size
+    }
+}
+
+// MPI_Allgatherv counts and displacements are measured in bytes.
+roundBytes: (Integer, Integer, Integer) -> Integer ! {} = {
+    (lines, across, width) in (Integer, Integer, Integer) => {
+        if lines < 0 or across <= 0 or width <= 0 { return -1 }
+        if lines > quotient(quotient(2147483647, width), across) { return -1 }
+        return lines * across * width
+    }
+}

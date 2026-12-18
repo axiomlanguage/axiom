@@ -31,6 +31,19 @@ wLabels: Integer -> Integer ! {Terminal, Storage} = {
     }
 }
 
+// A forward branch skips the block for its own destination. Jumping
+// to the current label also needs the dispatcher, including at the end.
+wForward: (Integer, Integer) -> Bool ! {} = {
+    (current, destination) in (Integer, Integer) => destination > current
+}
+
+wDepth: (Integer, Integer, Integer) -> Integer ! {} = {
+    (current, destination, labels) in (Integer, Integer, Integer) => {
+        if destination > current { return destination - current - 1 }
+        return labels - current
+    }
+}
+
 wLoops: Integer -> Bool ! {Terminal, Storage} = {
     start in Integer => {
         var p = start
@@ -39,7 +52,7 @@ wLoops: Integer -> Bool ! {Terminal, Storage} = {
             let op = load(p) % 64
             if op == 4 { current = current + 1 }
             if op == 3 or op == 5 {
-                if load(2049 + 3 * load(p + 1)) <= current { return true }
+                if not wForward(current, load(2049 + 3 * load(p + 1))) { return true }
             }
             p = p + 3
         }
@@ -131,11 +144,10 @@ wLeave: Bool -> Integer ! {Terminal, Storage} = {
 
 wBranch: (Integer, Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
     (op, top, labels, current, destination) in (Integer, Integer, Integer, Integer, Integer) => {
-        var depth = destination - current - 1
-        if destination <= current {
+        let depth = wDepth(current, destination, labels)
+        if depth == labels - current {
             wConst(destination)
             wSet(101)
-            depth = labels - current
         }
         if op == 3 {
             wGet(top - 1)

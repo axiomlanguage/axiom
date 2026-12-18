@@ -1,0 +1,491 @@
+// The lexer supplies one row at a time. Balance counts all three
+// bracket kinds. Minimum is the lowest prefix balance on this row.
+// A missing closing partner has row -1.
+effect Storage
+SurfaceForm = {braces, indent, lines}
+RowInput {
+    column: Integer
+    tab: Bool
+    blank: Bool
+    escaped: Bool
+    marker: Bool
+    cursor: Bool
+    comment: Bool
+    continues: Bool
+    balance: Integer
+    minimum: Integer
+    head: Bool
+    closing: Bool
+    partner: Integer
+}
+IndentEvent = {blankLine, closeBody, openBody, copyRows, unescapeRows, moveCursor}
+IndentResult { row: Integer, message: Text }
+RowPlan { action: IndentEvent, last: Integer, canOpen: Bool }
+
+rowInput: Integer -> RowInput ! {Storage}
+indentEmit: (IndentEvent, Integer, Integer, Integer) -> Integer ! {Storage}
+
+// Only a complete, balanced head with a clean closing line can
+// become a tree node. The parent owns the row at limit.
+braceCandidate: (RowInput, Integer, Integer) -> Bool ! {} = {
+    (item, row, limit) in (RowInput, Integer, Integer) =>
+    item.head and item.balance == 1 and item.minimum >= 0 and
+    not item.comment and not item.continues and row < item.partner and item.partner < limit
+}
+
+rowPlan: (SurfaceForm, RowInput, Integer, Integer) -> RowPlan ! {Storage} = {
+    (form, item, row, limit) in (SurfaceForm, RowInput, Integer, Integer) => {
+        if item.blank { return RowPlan(action: blankLine, last: row, canOpen: false) }
+        if form == braces and braceCandidate(item, row, limit) {
+            let end = rowInput(item.partner)
+            if end.closing and not end.comment {
+                return RowPlan(action: openBody, last: item.partner, canOpen: false)
+            }
+        }
+        var last = row
+        var balance = item.balance
+        var more = item.continues
+        while last + 1 < limit and (balance > 0 or more) {
+            last = last + 1
+            let part = rowInput(last)
+            balance = balance + part.balance
+            more = part.continues
+        }
+        let single = last == row and not item.comment and not item.continues
+        var action = copyRows
+        if form != braces and item.escaped {
+            action = unescapeRows
+        } else if form == lines and item.cursor {
+            action = moveCursor
+        } else if form == indent and single and item.marker {
+            action = openBody
+        }
+        return RowPlan(action: action, last: last, canOpen: single)
+    }
+}
+
+// The builder saves the enclosing limit with the partial parent.
+// A close returns that saved limit. No second stack or event log.
+braceEmit: (IndentEvent, Integer, Integer, Integer, Integer) -> Integer ! {Storage}
+
+readBraces: Integer -> Bool ! {Storage} = {
+    size in Integer => {
+        var row = 0
+        var limit = size
+        var depth = 0
+        while row < size {
+            if row == limit {
+                if depth == 0 { return false }
+                depth = depth - 1
+                limit = braceEmit(closeBody, row, row, depth, limit)
+                if limit <= row or limit > size { return false }
+                row = row + 1
+            } else {
+                let plan = rowPlan(braces, rowInput(row), row, limit)
+                braceEmit(plan.action, row, plan.last, depth, limit)
+                if plan.action == openBody {
+                    depth = depth + 1
+                    limit = plan.last
+                    row = row + 1
+                } else {
+                    row = plan.last + 1
+                }
+            }
+        }
+        return row == size and depth == 0
+    }
+}
+
+missingBody: Integer -> IndentResult ! {} = {
+    row in Integer => IndentResult(row, "Indent a body under this head, or use braces for an empty body.")
+}
+
+readIndent: Integer -> IndentResult ! {Storage} = {
+    size in Integer => {
+        var columns = grid(256, 1, 0)
+        var depth = 0
+        var head = -1
+        var blanks = 0
+        var row = 0
+        while row < size {
+            let item = rowInput(row)
+            let plan = rowPlan(indent, item, row, size)
+            if plan.action == blankLine {
+                blanks = blanks + 1
+            } else {
+                if item.tab {
+                    return IndentResult(row, "Use spaces for indentation.")
+                }
+                if head >= 0 {
+                    if item.column <= columns[depth, 0] { return missingBody(head) }
+                    if depth + 1 >= width(columns) {
+                        return IndentResult(row, "The indentation is nested too deeply.")
+                    }
+                    depth = depth + 1
+                    columns[depth, 0] = item.column
+                    head = -1
+                }
+                while depth > 0 and item.column < columns[depth, 0] {
+                    depth = depth - 1
+                    indentEmit(closeBody, row, row, depth)
+                }
+                if item.column != columns[depth, 0] {
+                    return IndentResult(row, "Indent only after a body head and dedent to an earlier level.")
+                }
+                while blanks > 0 {
+                    indentEmit(blankLine, row, row, depth)
+                    blanks = blanks - 1
+                }
+                indentEmit(plan.action, row, plan.last, depth)
+                if plan.action == openBody { head = row }
+                row = plan.last
+            }
+            row = row + 1
+        }
+        if head >= 0 { return missingBody(head) }
+        while depth > 0 {
+            depth = depth - 1
+            indentEmit(closeBody, size, size, depth)
+        }
+        return IndentResult(size, "")
+    }
+}
+
+// One tree projects to three forms. A stream defers every block's
+// children to its cursor section. An empty indented block needs braces.
+blockSuffix: (SurfaceForm, Bool, Bool) -> Text ! {} = {
+    (form, empty, equals) in (SurfaceForm, Bool, Bool) => {
+        if form == lines { return "" }
+        if form == braces or empty { return " {" }
+        if equals { return "" }
+        return ":"
+    }
+}
+
+lineEscape: (SurfaceForm, Bool, Bool, Bool) -> Bool ! {} = {
+    (form, slash, cursor, marker) in (SurfaceForm, Bool, Bool, Bool) => {
+        if form == lines { return slash or cursor }
+        return form == indent and (slash or marker)
+    }
+}
+
+// Each section owns its own index. A zero ordinal denotes an unseen
+// name. Blanks occupy physical indices but have no ordinal.
+CursorChoice { index: Integer, ordinal: Integer, repeated: Bool }
+
+cursorHit: (CursorChoice, Integer, Integer) -> CursorChoice ! {} = {
+    (previous, index, ordinal) in (CursorChoice, Integer, Integer) => {
+        if previous.ordinal == 0 {
+            return CursorChoice(index: index, ordinal: ordinal, repeated: false)
+        }
+        return CursorChoice(index: previous.index, ordinal: previous.ordinal, repeated: true)
+    }
+}
+
+// A state such as now Editor uses now as its cursor name. A typed
+// binding uses its first token. Otherwise use the last leading name.
+cursorName: (Integer, Bool, Bool, Bool) -> Integer ! {} = {
+    (leading, binding, state, complete) in (Integer, Bool, Bool, Bool) => {
+        if binding or leading == 2 and state and complete { return 0 }
+        return leading - 1
+    }
+}
+
+cursorFailure: (Text, Text, Text) -> Text ! {} = {
+    (name, parent, suggestion) in (Text, Text, Text) => {
+        if count(suggestion) == 0 {
+            return join("Nothing named ", join(name, join(" under ", join(parent, "."))))
+        }
+        return join(name, join(" is not unique under ", join(parent,
+                    join("; use its position, such as #", join(suggestion, ".")))))
+    }
+}
+
+// A row numbered r is node r+1. Zero is both the root and the end
+// of a sibling chain. Only a node's own section can append a child.
+StreamField = {parentNode, firstChild, lastChild, nextChild, lastIndexed, lastRow, nodeKind, slashRow}
+streamGet: (Integer, StreamField) -> Integer ! {Storage}
+streamPut: (Integer, StreamField, Integer) -> Integer ! {Storage}
+CursorToken = {cursorEnd, cursorWord, cursorHash, cursorPosition, cursorDot, badToken}
+cursorToken: (Integer, Integer) -> CursorToken ! {Storage}
+indexChild: (Integer, Integer, Bool) -> Integer ! {Storage}
+findChild: (Integer, Integer, Integer) -> CursorChoice ! {Storage}
+cursorText: (Integer, Integer, Integer) -> Text ! {Storage}
+ordinalText: Integer -> Text ! {Storage}
+
+StreamResult { row: Integer, section: Integer, code: Text, message: Text }
+
+streamOK: (Integer, Integer) -> StreamResult ! {} = {
+    (row, section) => StreamResult(row: row, section: section, code: "", message: "")
+}
+
+badCursor: Integer -> StreamResult ! {} = {
+    row in Integer => StreamResult(row: row, section: 0, code: "cursor", message: "A cursor is `at` and a path such as `Axiom.Core`, `\"shop\".\"web\"` or `#2`, alone on its line. A statement that starts with `at` is written `\\at`.")
+}
+
+// Check the complete path before consulting the first section.
+// A bare at returns to the root. A trailing dot never does.
+validCursor: Integer -> Bool ! {Storage} = {
+    row in Integer => {
+        var p = 1
+        if cursorToken(row, p) == cursorEnd { return true }
+        while cursorToken(row, p) != cursorEnd {
+            let part = cursorToken(row, p)
+            if part == cursorHash {
+                p = p + 1
+                if cursorToken(row, p) != cursorPosition { return false }
+            } else if part != cursorWord { return false }
+            p = p + 1
+            let separator = cursorToken(row, p)
+            if separator == cursorEnd { return true }
+            if separator != cursorDot { return false }
+            p = p + 1
+        }
+        return false
+    }
+}
+
+// Extend the index only over new siblings. Blank rows never receive
+// an ordinal. A later append cannot change a prior node's name.
+indexSection: Integer -> Integer ! {Storage} = {
+    parent in Integer => {
+        let old = streamGet(parent, lastIndexed)
+        var child = streamGet(parent, firstChild)
+        if old != 0 { child = streamGet(old, nextChild) }
+        while child != 0 {
+            if streamGet(child, nodeKind) != 0 {
+                indexChild(parent, child, streamGet(child, slashRow) != 0)
+            }
+            streamPut(parent, lastIndexed, child)
+            child = streamGet(child, nextChild)
+        }
+        return 0
+    }
+}
+
+followCursor: Integer -> StreamResult ! {Storage} = {
+    row in Integer => {
+        if not validCursor(row) { return badCursor(row) }
+        var parent = 0
+        var p = 1
+        while cursorToken(row, p) != cursorEnd {
+            let start = p
+            if cursorToken(row, p) == cursorHash { p = p + 1 }
+            indexSection(parent)
+            let hit = findChild(parent, row, p)
+            p = p + 1
+            if hit.index <= 0 or hit.repeated {
+                var path = "the top of the file"
+                if start > 1 { path = cursorText(row, 1, start - 1) }
+                var suggestion = ""
+                if hit.repeated { suggestion = ordinalText(hit.ordinal) }
+                let message = cursorFailure(cursorText(row, start, p), path, suggestion)
+                return StreamResult(row: row, section: 0, code: "cursor-target", message: message)
+            }
+            parent = hit.index
+            if streamGet(parent, nodeKind) == 1 {
+                let message = join(cursorText(row, 1, p), " cannot hold lines: only a one-line statement without a comment can.")
+                return StreamResult(row: row, section: 0, code: "cursor-target", message: message)
+            }
+            streamPut(parent, nodeKind, 3)
+            if cursorToken(row, p) == cursorDot { p = p + 1 }
+        }
+        return streamOK(row, parent)
+    }
+}
+
+// Kinds are blank, fixed statement, possible head, opened head.
+appendRow: (Integer, Integer, Integer, Integer, Bool) -> Integer ! {Storage} = {
+    (parent, row, last, kind, escaped) => {
+        let child = row + 1
+        let tail = streamGet(parent, lastChild)
+        if tail == 0 {
+            streamPut(parent, firstChild, child)
+        } else {
+            streamPut(tail, nextChild, child)
+        }
+        streamPut(parent, lastChild, child)
+        streamPut(child, parentNode, parent)
+        streamPut(child, lastRow, last)
+        streamPut(child, nodeKind, kind)
+        if escaped { streamPut(child, slashRow, 1) }
+        return 0
+    }
+}
+
+// Follow parent links on the way out. An empty block closes on
+// the next iteration. A closing brace shares its head's origin.
+emitStream: Integer -> Integer ! {Storage} = {
+    root in Integer => {
+        var parent = root
+        var node = streamGet(root, firstChild)
+        var depth = 0
+        while node != 0 or parent != root {
+            if node == 0 {
+                node = parent
+                parent = streamGet(node, parentNode)
+                depth = depth - 1
+                indentEmit(closeBody, node - 1, node - 1, depth)
+                node = streamGet(node, nextChild)
+            } else {
+                let kind = streamGet(node, nodeKind)
+                if kind == 3 {
+                    indentEmit(openBody, node - 1, node - 1, depth)
+                    parent = node
+                    node = streamGet(node, firstChild)
+                    depth = depth + 1
+                } else {
+                    var action = copyRows
+                    if kind == 0 { action = blankLine }
+                    if streamGet(node, slashRow) != 0 { action = unescapeRows }
+                    indentEmit(action, node - 1, streamGet(node, lastRow), depth)
+                    node = streamGet(node, nextChild)
+                }
+            }
+        }
+        return 0
+    }
+}
+
+readLines: Integer -> StreamResult ! {Storage} = {
+    size in Integer => {
+        var cursor = 0
+        var row = 0
+        var pending = 0
+        while row < size {
+            let item = rowInput(row)
+            let plan = rowPlan(lines, item, row, size)
+            if plan.action == moveCursor {
+                if not plan.canOpen { return badCursor(row) }
+                let result = followCursor(row)
+                if count(result.code) > 0 { return result }
+                cursor = result.section
+            } else if plan.action != blankLine {
+                while pending < row {
+                    appendRow(cursor, pending, pending, 0, false)
+                    pending = pending + 1
+                }
+                var kind = 1
+                if plan.canOpen { kind = 2 }
+                appendRow(cursor, row, plan.last, kind, plan.action == unescapeRows)
+            }
+            row = plan.last + 1
+            if plan.action != blankLine { pending = row }
+        }
+        while pending < size {
+            appendRow(cursor, pending, pending, 0, false)
+            pending = pending + 1
+        }
+        emitStream(0)
+        return streamOK(size, cursor)
+    }
+}
+// Each source row has one borrowed spelling in the host. The tree
+// adapter pairs a head with its closing row in the stored order.
+PrintKind = {plainRow, literalRow, spacerRow, headRow, endRow}
+PrintRow {
+    kind: PrintKind
+    depth: Integer
+    pair: Integer
+    extra: Integer
+    empty: Bool
+    slash: Bool
+    cursor: Bool
+    marker: Bool
+}
+
+// A blank inside a string remains a literal with an origin.
+printRow: (Integer, Bool, Bool, Integer) -> PrintRow ! {} = {
+    (depth, literal, blank, extra) => {
+        var kind = plainRow
+        var column = extra
+        if literal {
+            kind = literalRow
+            column = 0
+        } else if blank {
+            kind = spacerRow
+        }
+        return PrintRow(kind: kind, depth: depth, pair: -1, extra: column, empty: false, slash: false, cursor: false, marker: false)
+    }
+}
+
+indentWidth: Integer -> Integer ! {} = {
+    depth in Integer => depth * 4
+}
+
+// A cursor event introduces one blank and one path line. On a normal
+// event mirror also maps the hidden closing brace to its stream head.
+PrintStep {
+    source: Integer
+    line: Integer
+    prefix: Integer
+    shown: Integer
+    stored: Integer
+    mirror: Integer
+    escape: Bool
+    suffix: Text
+    section: Bool
+}
+
+printStep: (SurfaceForm, PrintRow, Integer, Integer) -> PrintStep ! {} = {
+    (form, row, source, line) => {
+        var stored = indentWidth(row.depth)
+        if row.kind == literalRow { stored = 0 }
+        var prefix = stored
+        if form == lines or row.kind == spacerRow { prefix = 0 }
+        var mirror = -1
+        var suffix = ""
+        var escape = lineEscape(form, row.slash, row.cursor, row.marker)
+        if row.kind == headRow {
+            suffix = blockSuffix(form, row.empty, row.marker)
+            escape = form == lines and (row.slash or row.cursor)
+            if form == lines { mirror = row.pair }
+        }
+        var shown = prefix + row.extra
+        if escape { shown = shown + 1 }
+        stored = stored + row.extra
+        if row.kind == spacerRow { stored = -1 }
+        return PrintStep(source: source, line: line, prefix: prefix, shown: shown, stored: stored, mirror: mirror, escape: escape, suffix: suffix, section: false)
+    }
+}
+
+// Emit braces and indentation in one pass. A stream first emits the
+// root siblings, then one section per head in preorder. Jumping over
+// each subtree means a row is visited once by its own section.
+printLayout: (SurfaceForm, List(PrintRow)) -> List(PrintStep) ! {} = {
+    (form, rows) => {
+        var output: List(PrintStep) = []
+        let size = count(rows)
+        var section = -1
+        var line = 0
+        while section < size {
+            var stop = size
+            if section >= 0 {
+                let head = rows(section)
+                if head.kind != headRow or head.pair <= section or head.pair >= size { return [] }
+                stop = head.pair
+                output = output + [PrintStep(source: section, line: line + 1, prefix: head.depth, shown: 0, stored: -1, mirror: -1, escape: false, suffix: "", section: true)]
+                line = line + 2
+            }
+            var i = section + 1
+            while i < stop {
+                let row = rows(i)
+                var next = i + 1
+                if row.kind == headRow {
+                    if row.pair <= i or row.pair >= stop { return [] }
+                    if form == lines { next = row.pair + 1 }
+                    if form == indent and row.empty { next = row.pair }
+                }
+                if row.kind != endRow or form == braces or (form == indent and row.empty) {
+                    output = output + [printStep(form, row, i, line)]
+                    line = line + 1
+                }
+                i = next
+            }
+            if form != lines { return output }
+            section = section + 1
+            while section < size and rows(section).kind != headRow { section = section + 1 }
+        }
+        return output
+    }
+}

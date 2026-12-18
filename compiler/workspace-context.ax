@@ -18,7 +18,7 @@ import { settingWord } from "./workspace-settings.ax"
 // A declaration may name a type in a different file. Resolve a candidate
 // in the scope of that declaration, never the scope of the use.
 contextListed: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (owner, first, end, candidate) in (Integer, Integer, Integer, Integer) => {
+    (owner, first, end, candidate) => {
         if owner <= 0 or first <= 0 or first >= end { return 0 }
         store(2048503, candidate)
         store(2048508, treeTo(candidate))
@@ -32,7 +32,7 @@ contextListed: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Stor
 // Function bodies are opaque to workspace indexing. Recover only the
 // input before the top-level arrow of a uniquely resolved declaration.
 contextInputs: Integer -> InputSlice ! {Terminal, Storage} = {
-    owner in Integer => {
+    owner => {
         if owner > 0 and load(owner) > 0 {
             let end = load(owner + 4)
             let colon = treeNext(treeTo(load(owner)), end)
@@ -46,14 +46,14 @@ contextInputs: Integer -> InputSlice ! {Terminal, Storage} = {
                 }
             }
         }
-        return InputSlice(first: 0, end: 0)
+        return InputSlice(0, 0)
     }
 }
 
 // Patterns and languages are sets. They still have opaque literal
 // bodies, like snippets, and a tag never names a value on its own.
 contextTagged: (Integer, Integer) -> Bool ! {Terminal, Storage} = {
-    (first, end) in (Integer, Integer) => {
+    (first, end) => {
         if first >= end or treeKind(first) != 256 { return false }
         let quote = treeTo(first)
         if quote >= end or treeKind(quote) != 257 { return false }
@@ -62,13 +62,13 @@ contextTagged: (Integer, Integer) -> Bool ! {Terminal, Storage} = {
 }
 
 contextQuery: (Integer, Integer) -> Bool ! {Terminal, Storage} = {
-    (name, open) in (Integer, Integer) => {
+    (name, open) => {
         return shapeQuery(name, treeTo(open))
     }
 }
 
 contextCall: (Integer, Integer, Integer, Integer, Bool) -> Integer ! {Terminal, Storage} = {
-    (row, scope, callee, open, unique) in (Integer, Integer, Integer, Integer, Bool) => {
+    (row, scope, callee, open, unique) => {
         let close = treeTo(open) - 1
         let owner = valuePath(scope, callee, open)
         let inputs = contextInputs(owner)
@@ -103,7 +103,7 @@ contextCall: (Integer, Integer, Integer, Integer, Bool) -> Integer ! {Terminal, 
 // An event is a declared field of the type of the containing instance.
 // A block with the same spelling elsewhere has no authority over state.
 contextEvent: Integer -> Integer ! {Terminal, Storage} = {
-    block in Integer => {
+    block => {
         let parent = load(block + 1)
         if parent == 0 or load(parent + 7) <= 0 { return 0 }
         var child = block
@@ -128,7 +128,7 @@ contextEvent: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 contextAssignment: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (row, record, previous) in (Integer, Integer, Integer) => {
+    (row, record, previous) => {
         let equals = load(record + 3)
         if equals == 0 or load(record + 7) != 0 { return 0 }
         let end = load(record + 4)

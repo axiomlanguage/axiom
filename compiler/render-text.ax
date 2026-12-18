@@ -15,20 +15,20 @@ import { initialCapital, nameEnd } from "./unicode.ax"
 // the radix. Quoted values are copied as data and are never parsed again
 // as a template. All writes precede the single final output operation.
 renderSpan: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         return load(2) * 2000000 + load(3)
     }
 }
 
 renderLiteral: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         if token(0) == 264 or token(0) == 269 or token(0) == 270 { return 1 }
         return 0
     }
 }
 
 renderByte: Integer -> Integer ! {Terminal, Storage} = {
-    c in Integer => {
+    c => {
         let p = load(75)
         if p < 400000 or p >= 940000 or c < 1 or c > 255 { return fail(39) }
         store(p, c)
@@ -37,7 +37,7 @@ renderByte: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 renderBreak: Integer -> Integer ! {Terminal, Storage} = {
-    margin in Integer => {
+    margin => {
         renderByte(10)
         var i = 0
         while i < margin {
@@ -49,7 +49,7 @@ renderBreak: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 renderAtom: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (span, writing) in (Integer, Integer) => {
+    (span, writing) => {
         var p = atomStart(span)
         let last = atomEnd(span)
         while p < last {
@@ -67,7 +67,7 @@ renderAtom: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // lines, shared indentation and CRLF. Return first, last and the amount
 // to remove from each line, all less than two million.
 renderBlock: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (first, last) in (Integer, Integer) => {
+    (first, last) => {
         var p = first
         var start = first
         var limit = last
@@ -101,7 +101,7 @@ renderBlock: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 renderTrim: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (first, last, amount) in (Integer, Integer, Integer) => {
+    (first, last, amount) => {
         var p = first
         while p < last and p - first < amount and (sourceByte(p) == 32 or sourceByte(p) == 9) {
             p = p + 1
@@ -113,7 +113,7 @@ renderTrim: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // Only a child or field list consumes a row sequence. Every other
 // placeholder returns zero after resolving in its own template context.
 renderHole: (Integer, Integer, Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (ty, first, last, name, value, writing) in (Integer, Integer, Integer, Integer, Integer, Integer) => {
+    (ty, first, last, name, value, writing) => {
         if ty == -8 { return fail(38) }
         if taggedName(first, last, "name") == 1 {
             if ty == -1 or ty == -4 or ty == -7 { return fail(38) }
@@ -155,7 +155,7 @@ renderHole: (Integer, Integer, Integer, Integer, Integer, Integer) -> Integer ! 
 // is recursive on the text just written. Each descent follows a checked child
 // link. Direct field lookups never advance another placeholder's cursor.
 renderFill: (Integer, Integer, Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (span, ty, name, value, margin, writing) in (Integer, Integer, Integer, Integer, Integer, Integer) => {
+    (span, ty, name, value, margin, writing) => {
         let quote = quotient(span, 2000000)
         let size = taggedWidth(quote)
         var p = quote + size

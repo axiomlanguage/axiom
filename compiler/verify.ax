@@ -19,14 +19,14 @@ import { verifyTexts } from "./text.ax"
 // definition. Forward edges intersect their initialized slots. A back edge
 // has to preserve every slot the loop header relied on.
 unsafeCode: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         line("Compiler rejected an unsafe instruction stream")
         return stop(70)
     }
 }
 
 hasSlot: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (mask, slot) in (Integer, Integer) => {
+    (mask, slot) => {
         if slot < 0 or slot >= 32 {
             return unsafeCode(0)
         }
@@ -35,7 +35,7 @@ hasSlot: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 intersection: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (left, right) in (Integer, Integer) => {
+    (left, right) => {
         if left == right {
             return left
         }
@@ -56,7 +56,7 @@ intersection: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 changeHeight: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (taken, given) in (Integer, Integer) => {
+    (taken, given) => {
         let before = load(20)
         if before < 0 {
             return 0
@@ -122,7 +122,7 @@ mergeEdge: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 checkSlot: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (op, slot) in (Integer, Integer) => {
+    (op, slot) => {
         let mask = load(21)
         let known = hasSlot(mask, slot)
         if op == 6 {
@@ -139,7 +139,7 @@ checkSlot: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 verifyCall: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (op, id, arity) in (Integer, Integer, Integer) => {
+    (op, id, arity) => {
         if id < 302 or id >= 8192 or arity < 1 or arity > 6 {
             return unsafeCode(0)
         }
@@ -312,7 +312,7 @@ verifyStep: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage
 // resolved. Reuse that word to mark exactly the written function list.
 // The ordinary verifier checks its order against every actual entry.
 indexDefinitions: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         var id = load(12)
         while id != 0 {
             if id < 302 or id >= 8192 { return unsafeCode(0) }
@@ -328,7 +328,7 @@ indexDefinitions: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 verifyCode: Integer -> Integer ! {Terminal, Storage} = {
-    tracing in Integer => {
+    tracing => {
         if load(8) <= 400000 or load(8) > 1552000 or (load(8) - 400000) % 3 != 0 {
             return unsafeCode(0)
         }
@@ -389,7 +389,7 @@ verifyCode: Integer -> Integer ! {Terminal, Storage} = {
     }
 }
 verifyNumeric: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (op, a, b) in (Integer, Integer, Integer) => {
+    (op, a, b) => {
         if op == 24 {
             return changeHeight(1, 1)
         }

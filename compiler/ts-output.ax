@@ -6,7 +6,9 @@ import { signature } from "./contracts.ax"
 import { enterSyntax, exitSyntax } from "./diagnostics.ax"
 import { recordType } from "./records.ax"
 import { renderByte } from "./render-text.ax"
-import { ListTarget } from "./expression-order.ax"
+import { utf8Chunk } from "./unicode.ax"
+import { literalScalar } from "./tagged.ax"
+import { ListTarget, literalByte } from "./expression-order.ax"
 import { atomEnd, atomStart, atomStep } from "./render-words.ax"
 import { fail, sourceByte } from "./scan.ax"
 import { nameEnd } from "./unicode.ax"
@@ -27,7 +29,7 @@ tsWrite: Text -> Integer ! {Terminal, Storage} = {
 }
 
 tsIndent: Integer -> Integer ! {Terminal, Storage} = {
-    depth in Integer => {
+    depth => {
         var i = 0
         while i < depth {
             tsWrite("  ")
@@ -40,7 +42,7 @@ tsIndent: Integer -> Integer ! {Terminal, Storage} = {
 // Transposing adjacent spans allows an inferred type to be printed
 // before its initializer without evaluating or copying the initializer.
 tsReverse: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (first, last) in (Integer, Integer) => {
+    (first, last) => {
         var p = first
         var q = last - 1
         while p < q {
@@ -55,7 +57,7 @@ tsReverse: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 tsRotate: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (first, split) in (Integer, Integer) => {
+    (first, split) => {
         let last = load(75)
         if first < 400000 or split < first or last < split or last > 940000 { return fail(42) }
         if split != first and split != last {
@@ -76,7 +78,7 @@ tsInsert: (Integer, Text) -> Integer ! {Terminal, Storage} = {
 }
 
 tsSpan: Integer -> Integer ! {Terminal, Storage} = {
-    span in Integer => {
+    span => {
         var p = quotient(span, 2000000)
         let end = span % 2000000
         if p < 512 or end < p or end > load(25) { return fail(42) }
@@ -88,42 +90,39 @@ tsSpan: Integer -> Integer ! {Terminal, Storage} = {
     }
 }
 
-// Decode Axiom text once and quote each byte for a JavaScript string.
-// All text projections consume the same decoded literal. Use fixed
-// octal bytes for C++ so the following digit cannot extend the escape.
+// Decoded program escapes may contribute several UTF-8 bytes.
+// Structural spans and single-quoted keys retain the rendering dialect.
 quotedBytes: (Integer, ListTarget) -> Integer ! {Terminal, Storage} = {
-    (span, language) in (Integer, ListTarget) => {
+    (span, language) => {
         renderByte(34)
         var p = atomStart(span)
         let last = atomEnd(span)
-        let digits = "0123456789abcdef"
-        while p < last {
-            let pair = atomStep(span, p)
-            let c = pair % 256
-            p = quotient(pair, 256)
-            if c == 9 or c == 10 or c == 13 {
-                if c == 9 { tsWrite("\\t") }
-                if c == 10 { tsWrite("\\n") }
-                if c == 13 { tsWrite("\\r") }
-            } else if language == cppList and (c < 32 or c >= 127) {
-                renderByte(92)
-                renderByte(48 + quotient(c, 64))
-                renderByte(48 + quotient(c, 8) % 8)
-                renderByte(48 + c % 8)
-            } else if c < 32 or c == 127 {
-                if language == scriptList {
-                    tsWrite("\\u00")
-                    renderByte(byteAt(digits, quotient(c, 16)))
-                    renderByte(byteAt(digits, c % 16))
+        let program = span >= 0 and sourceByte(quotient(span, 2000000)) == 34
+        var pending = 0
+        while p < last or pending > 0 {
+            if pending == 0 {
+                if program and sourceByte(p) == 92 {
+                    let part = literalScalar(p, last)
+                    pending = utf8Chunk(quotient(part, 2000000))
+                    p = part % 2000000
                 } else {
-                    tsWrite("\\u{")
-                    if c >= 16 { renderByte(48 + quotient(c, 16)) }
-                    renderByte(byteAt(digits, c % 16))
-                    renderByte(125)
+                    let pair = atomStep(span, p)
+                    pending = pair % 256
+                    p = quotient(pair, 256)
                 }
-            } else {
-                if c == 34 or c == 92 or (c == 63 and language == cppList) { renderByte(92) }
-                renderByte(c)
+            }
+            let c = pending % 256
+            pending = quotient(pending, 256)
+            let lead = literalByte(language, c, 0)
+            renderByte(lead)
+            if lead == 92 {
+                var i = 1
+                var next = literalByte(language, c, i)
+                while next >= 0 {
+                    renderByte(next)
+                    i = i + 1
+                    next = literalByte(language, c, i)
+                }
             }
         }
         return renderByte(34)
@@ -131,14 +130,14 @@ quotedBytes: (Integer, ListTarget) -> Integer ! {Terminal, Storage} = {
 }
 
 tsQuote: Integer -> Integer ! {Terminal, Storage} = {
-    span in Integer => { return quotedBytes(span, scriptList) }
+    span => { return quotedBytes(span, scriptList) }
 }
 
 // Rebuild the reverse index after verification. There is no allocation
 // of new user identifiers during replay. A declaration number, member
 // or quoted string without an identifier spelling cannot become code.
 tsSpellings: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         var id = 0
         while id < 8192 {
             store(940000 + id, 0)
@@ -171,7 +170,7 @@ tsSpellings: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 tsSpelling: Integer -> Integer ! {Terminal, Storage} = {
-    id in Integer => {
+    id => {
         if id < 301 or id >= 8192 { return fail(42) }
         let span = load(940000 + id)
         let start = quotient(span, 2000000)
@@ -183,7 +182,7 @@ tsSpelling: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 escapePrefix: (Integer, Integer) -> Bool ! {Terminal, Storage} = {
-    (first, end) in (Integer, Integer) => {
+    (first, end) => {
         if end - first < 4 { return false }
         return taggedName(first, first + 4, "axu0") == 1 or taggedName(first, first + 4, "Axu0") == 1
     }
@@ -193,12 +192,23 @@ escapePrefix: (Integer, Integer) -> Bool ! {Terminal, Storage} = {
 // differ. Escape both prefix spellings as well, so that the encoding
 // remains one-to-one even when a user writes the encoded name verbatim.
 encodedName: (Integer, Bool) -> Bool ! {Terminal, Storage} = {
-    (span, capital) in (Integer, Bool) => {
+    (span, capital) => encodedSpelling(span, capital, false)
+}
+
+// Rust uses underscores as case boundaries and to escape keywords.
+// Decide before emitting any bytes, including a possible escape prefix.
+encodedSpelling: (Integer, Bool, Bool) -> Bool ! {Terminal, Storage} = {
+    (span, capital, rust) => {
         let first = quotient(span, 2000000)
         let end = span % 2000000
+        var escape = escapePrefix(first, end)
         var p = first
-        while p < end and sourceByte(p) < 128 { p = p + 1 }
-        if p == end and not escapePrefix(first, end) { return false }
+        while p < end and not escape {
+            let c = sourceByte(p)
+            escape = c >= 128 or (rust and (c == 95 or (not capital and p == first and c >= 65 and c <= 90)))
+            p = p + 1
+        }
+        if not escape { return false }
         if capital { tsWrite("Axu0") } else { tsWrite("axu0") }
         let digits = "0123456789abcdef"
         for i in first..end - 1 {
@@ -211,7 +221,7 @@ encodedName: (Integer, Bool) -> Bool ! {Terminal, Storage} = {
 }
 
 tsName: Integer -> Integer ! {Terminal, Storage} = {
-    id in Integer => {
+    id => {
         let span = tsSpelling(id)
         if encodedName(span, false) { return 0 }
         return tsSpan(span)
@@ -252,14 +262,14 @@ reservedSpelling: (Integer, Text) -> Bool ! {Terminal, Storage} = {
 }
 
 tsBinder: Integer -> Integer ! {Terminal, Storage} = {
-    id in Integer => {
+    id => {
         let words = "break case catch class const continue debugger default delete do else enum export extends false finally for function if import in instanceof new null return super switch this throw true try typeof var void while with as implements interface let package private protected public static yield any boolean constructor declare get module require number set string symbol type from of async await undefined arguments eval never unknown object bigint Error RangeError Math Number String TextEncoder unreachable Grid gridOf gridCopy Array "
         return generatedBinder(id, words, 42)
     }
 }
 
 tsType: Integer -> Integer ! {Terminal, Storage} = {
-    ty in Integer => {
+    ty => {
         if choiceSubset(ty) == 1 { return fail(42) }
         if ty == 301 or ty == 312 or ty == 344 { return tsWrite("number") }
         if truthSet(ty) == 1 { return tsWrite("boolean") }

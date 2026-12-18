@@ -16,7 +16,7 @@ import { identifierWidth, nameEnd } from "./unicode.ax"
 // the second holds the ordinary signature. Only the block is exported
 // by the file. Slot 98 is the current block, zero at file level.
 scopeOf: Integer -> Integer ! {Terminal, Storage} = {
-    id in Integer => {
+    id => {
         if id <= 364 or id >= 8192 { return 0 }
         let entry = signature(id - 1)
         if load(entry) != -17 { return 0 }
@@ -25,7 +25,7 @@ scopeOf: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 scopeRoot: Integer -> Integer ! {Terminal, Storage} = {
-    id in Integer => {
+    id => {
         if id < 344 or id >= 8192 { return 0 }
         let base = signature(id)
         if load(base) == -16 { return id }
@@ -35,7 +35,7 @@ scopeRoot: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 scopeFind: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (scope, raw) in (Integer, Integer) => {
+    (scope, raw) => {
         if scope == 0 { return 0 }
         var node = load(signature(scope) + 1)
         while node != 0 {
@@ -48,7 +48,7 @@ scopeFind: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 scopeSearch: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (scope, raw) in (Integer, Integer) => {
+    (scope, raw) => {
         var current = scope
         while current != 0 {
             let member = scopeFind(current, raw)
@@ -60,7 +60,7 @@ scopeSearch: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 scopeDeclare: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (raw, choice) in (Integer, Integer) => {
+    (raw, choice) => {
         // An intrinsic spelling such as "line" may be a qualified member.
         // It gets an ordinary declaration ID and cannot grant an effect.
         if builtinOperation(raw) == 0 and reservedName(raw) == 1 and (choice == 0 or raw != 319) {
@@ -87,7 +87,7 @@ scopeDeclare: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // a record the field reader gets the rest of the path. A missing member
 // of a named block can never fall back to a sibling or outer declaration.
 scopePath: Integer -> Integer ! {Terminal, Storage} = {
-    id in Integer => {
+    id => {
         var current = id
         var scope = scopeRoot(current)
         while scope != 0 and sourceByte(skipSpace(load(3))) == 46 {
@@ -103,7 +103,7 @@ scopePath: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 blockWord: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         if token(0) < 344 { return 0 }
         let at = skipSpace(load(3))
         let next = sourceByte(at)
@@ -116,7 +116,7 @@ blockWord: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 blockDoc: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         if token(0) < 344 { return 0 }
         let at = skipSpace(load(3))
         if sourceByte(at) != 34 {
@@ -148,7 +148,7 @@ blockDoc: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 scopeBlock: Integer -> Integer ! {Terminal, Storage, Process} = {
-    unused in Integer => {
+    unused => {
         enterSyntax(0)
         if sourceByte(skipSpace(load(3))) != 123 {
             advance(0)
@@ -173,7 +173,7 @@ scopeBlock: Integer -> Integer ! {Terminal, Storage, Process} = {
 }
 
 writeSpelling: Integer -> Integer ! {Terminal, Storage} = {
-    position in Integer => {
+    position => {
         var p = position
         let end = nameEnd(position, load(25))
         while p < end {
@@ -185,7 +185,7 @@ writeSpelling: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 writeScope: Integer -> Integer ! {Terminal, Storage} = {
-    scope in Integer => {
+    scope => {
         if scope != 0 {
             let base = signature(scope)
             writeScope(load(base + 2))
@@ -198,7 +198,7 @@ writeScope: Integer -> Integer ! {Terminal, Storage} = {
 // Both uses and doc attachments need the final lexical scope. Retain
 // the exact span until later siblings and imported contracts are known.
 scopeUse: Integer -> Integer ! {Terminal, Storage} = {
-    document in Integer => {
+    document => {
         let id = load(5) + 1
         if id >= 8192 { return fail(2) }
         store(5, id)
@@ -222,7 +222,7 @@ scopeUse: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 auditUses: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         let previous = load(90)
         let owner = load(65)
         let position = load(2)
@@ -258,7 +258,7 @@ auditUses: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 declarations: Integer -> Integer ! {Terminal, Storage, Process} = {
-    unused in Integer => {
+    unused => {
         while token(0) != 0 and (load(98) == 0 or token(0) != 125) {
             if load(98) != 0 and (token(0) == 332 or token(0) == 333) { return fail(18) }
             if load(90) != 0 and (token(0) == 332 or token(0) == 333) {
@@ -286,7 +286,7 @@ declarations: Integer -> Integer ! {Terminal, Storage, Process} = {
 }
 
 declaration: Integer -> Integer ! {Terminal, Storage, Process} = {
-    unused in Integer => {
+    unused => {
         if blockWord(0) == 1 { return scopeBlock(0) }
         if namedRole("uses") == 1 and identifierWidth(skipSpace(load(3)), 0) > 0 {
             return scopeUse(0)

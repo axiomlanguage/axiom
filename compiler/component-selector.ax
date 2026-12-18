@@ -13,7 +13,7 @@ import { fail } from "./scan.ax"
 // command enters this path. A helper is a pure, one-argument function
 // selecting a finite value. No foreign code or indirect calls run here.
 retainSelectors: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         store(209, 1000000)
         if load(12) == 0 { return 0 }
         var p = 400000
@@ -55,7 +55,7 @@ retainSelectors: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 selectedField: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (ty, name, head, offset) in (Integer, Integer, Integer, Integer) => {
+    (ty, name, head, offset) => {
         let base = signature(ty)
         if load(base) != -6 or offset < 0 or offset >= load(base + 3) { return fail(43) }
         var i = 0
@@ -80,7 +80,7 @@ selectedField: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Stor
 }
 
 selectedSpan: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (ty, ordinal) in (Integer, Integer) => {
+    (ty, ordinal) => {
         if finiteType(ty) == 0 or choiceAccepts(ty, choiceRoot(ty), ordinal) == 0 { return fail(43) }
         var member = load(signature(ty) + 2)
         while member != 0 {
@@ -95,7 +95,7 @@ selectedSpan: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // Stack [210,274). Only -1 denotes the input record. No instruction
 // may turn a runtime integer into a pointer or a table offset.
 renderSelector: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (ty, name, head, id) in (Integer, Integer, Integer, Integer) => {
+    (ty, name, head, id) => {
         let base = signature(id)
         let first = load(base + 8)
         let end = load(base + 7)

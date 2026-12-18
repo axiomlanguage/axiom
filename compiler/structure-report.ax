@@ -13,7 +13,7 @@ import { tokenSpan } from "./token-report.ax"
 import { reportItem } from "./workspace-report.ax"
 
 syntaxAfter: Integer -> Integer ! {Terminal, Storage} = {
-    p in Integer => {
+    p => {
         let k = treeKind(p)
         if k == 40 or k == 91 or k == 123 { return p + 1 }
         return treeTo(p)
@@ -23,7 +23,7 @@ syntaxAfter: Integer -> Integer ! {Terminal, Storage} = {
 // Style 0 reconstructs single spaces where the original had a gap.
 // Style 1 joins dotted components. Style 2 spaces every unknown token.
 syntaxText: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (first, end, style) in (Integer, Integer, Integer) => {
+    (first, end, style) => {
         put(34)
         var p = bodyStart(first, end)
         var after = 0
@@ -38,7 +38,7 @@ syntaxText: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 syntaxIds: (Integer, Integer, Bool) -> Integer ! {Terminal, Storage} = {
-    (first, end, members) in (Integer, Integer, Bool) => {
+    (first, end, members) => {
         put(91)
         var p = bodyStart(first, end)
         var comma = false
@@ -65,7 +65,7 @@ syntaxIds: (Integer, Integer, Bool) -> Integer ! {Terminal, Storage} = {
 // Grouping parentheses disappear. A union inherits its bounds from
 // its first and last effective option. Each descent shortens the slice.
 syntaxEdge: (Integer, Integer, Bool) -> Integer ! {Terminal, Storage} = {
-    (first, end, final) in (Integer, Integer, Bool) => {
+    (first, end, final) => {
         var a = first
         var b = end
         var depth = 0
@@ -132,7 +132,7 @@ syntaxHead: (TypeWindow, Integer) -> Integer ! {Terminal, Storage} = {
 // Validate the whole type before writing its first node. A malformed
 // child makes the outermost expression one opaque spelling.
 syntaxType: (Integer, Integer, Integer, Bool) -> Bool ! {Terminal, Storage} = {
-    (first, end, depth, write) in (Integer, Integer, Integer, Bool) => {
+    (first, end, depth, write) => {
         let node = typeWindow(first, end, depth)
         if node.form == 0 { return false }
         if node.form == 8 { return syntaxType(node.left, node.right, depth + 1, write) }
@@ -166,7 +166,7 @@ syntaxType: (Integer, Integer, Integer, Bool) -> Bool ! {Terminal, Storage} = {
 }
 
 syntaxDomain: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (first, end) in (Integer, Integer) => {
+    (first, end) => {
         let start = bodyStart(first, end)
         if start == end { return out("null") }
         if syntaxType(start, end, 0, false) {
@@ -179,7 +179,7 @@ syntaxDomain: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 syntaxAction: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (first, end, depth) in (Integer, Integer, Integer) => {
+    (first, end, depth) => {
         if first >= end { return out("{\"kind\":\"other\",\"start\":0,\"end\":0,\"text\":\"\"}") }
         let choice = matchWindow(first, end)
         let next = bodyNext(first, end)
@@ -210,7 +210,7 @@ syntaxAction: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 syntaxBlock: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (opening, close, depth) in (Integer, Integer, Integer) => {
+    (opening, close, depth) => {
         tokenSpan(documentUnits(opening), documentUnits(syntaxAfter(close)))
         out(",\"cases\":[")
         var p = bodyNext(opening, close)

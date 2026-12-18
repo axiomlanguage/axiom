@@ -5,11 +5,11 @@ import { finiteType, truthSet } from "./cases.ax"
 import { signature } from "./contracts.ax"
 import { recordFieldSet, recordType } from "./records.ax"
 import { partDefault } from "./render-fields.ax"
-import { NumberGrid, gridOutput, scriptGuard } from "./number-grid.ax"
+import { gridDecimal, gridOutput, scriptGuard } from "./number-grid.ax"
 import { setGrid } from "./set-nodes.ax"
 import { renderByte } from "./render-text.ax"
 import { advance, fail, sourceByte } from "./scan.ax"
-import { encodedName, escapePrefix, tsBinder, tsName, tsQuote, tsReverse, tsSpelling, tsType, tsWrite } from "./ts-output.ax"
+import { encodedName, escapePrefix, tsBinder, tsName, tsQuote, tsSpelling, tsType, tsWrite } from "./ts-output.ax"
 import { tsNumber } from "./ts-values.ax"
 import { tsComment } from "./typescript.ax"
 
@@ -17,7 +17,7 @@ import { tsComment } from "./typescript.ax"
 // defaults retain their source span. Text and enum members are resolved
 // from the immutable tables, even when their payload is zero.
 tsDefault: Integer -> Integer ! {Terminal, Storage} = {
-    field in Integer => {
+    field => {
         let ty = recordFieldSet(field)
         let value = load(field + 2)
         if load(field + 1) >= 0 { return fail(42) }
@@ -30,68 +30,13 @@ tsDefault: Integer -> Integer ! {Terminal, Storage} = {
         }
         if ty == 344 { return tsNumber(value) }
         if ty != 301 and ty != 312 { return fail(42) }
-        return tsScaled(value, 1)
-    }
-}
-
-// Numeric partitions use the checked declaration's descriptor. The
-// scanner resumes after its original final token, without reparsing an
-// initializer or allocating a second descriptor over the output cursor.
-tsScaled: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (n, unit) in (Integer, Integer) => {
-        if unit <= 0 or n < -9007199254740991 or n > 9007199254740991 { return fail(42) }
-        var magnitude = n
-        if n < 0 {
-            renderByte(45)
-            magnitude = 0 - n
-        }
-        var integer = quotient(magnitude, unit)
-        let start = load(75)
-        renderByte(48 + integer % 10)
-        while integer > 9 {
-            integer = quotient(integer, 10)
-            renderByte(48 + integer % 10)
-        }
-        tsReverse(start, load(75))
-        var tail = magnitude % unit
-        var place = unit
-        if tail > 0 { renderByte(46) }
-        while tail > 0 {
-            place = quotient(place, 10)
-            if place == 0 { return fail(42) }
-            renderByte(48 + quotient(tail, place))
-            tail = tail % place
-        }
-        return 0
-    }
-}
-
-tsGridPiece: (NumberGrid, Text) -> Integer ! {Terminal, Storage} = {
-    (g, pattern) in (NumberGrid, Text) => {
-        var i = 0
-        while i < count(pattern) {
-            let c = byteAt(pattern, i)
-            if c == 64 {
-                i = i + 1
-                if i >= count(pattern) { return fail(42) }
-                let key = byteAt(pattern, i)
-                if key == 108 { tsScaled(g.low, g.unit) }
-                else if key == 104 { tsScaled(g.high, g.unit) }
-                else if key == 112 { tsScaled(g.stride, 1) }
-                else if key == 114 { tsScaled(g.origin, 1) }
-                else if key == 117 { tsScaled(g.unit, 1) }
-                else { return fail(42) }
-            } else {
-                renderByte(c)
-            }
-            i = i + 1
-        }
-        return 0
+        if value < -9007199254740991 or value > 9007199254740991 { return fail(42) }
+        return tsWrite(gridDecimal(value, 1, false))
     }
 }
 
 tsNumericSet: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (id, first) in (Integer, Integer) => {
+    (id, first) => {
         let base = signature(id)
         let last = load(base + 4)
         if last < load(3) or last > load(25) { return fail(42) }
@@ -107,11 +52,7 @@ tsNumericSet: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
         tsWrite("(n: number): n is ")
         tsName(id)
         tsWrite(" {\n  ")
-        let whole = g.unit == 1 and g.stride > 0
-        let checked = g.stride > 0 and not (whole and g.stride == 1)
-        for part in scriptGuard(whole, checked, g.edges % 2 == 1, g.edges >= 2) {
-            tsGridPiece(g, part)
-        }
+        tsWrite(scriptGuard(g))
         return tsWrite("\n}\n")
     }
 }
@@ -177,7 +118,7 @@ tsExportName: (Integer, Text, Bool) -> Integer ! {Terminal, Storage} = {
 }
 
 tsRecordDefaults: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (base, mode) in (Integer, Integer) => {
+    (base, mode) => {
         var i = 0
         var n = 0
         tsWrite("{ ")
@@ -207,7 +148,7 @@ tsRecordDefaults: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 tsRecordType: Integer -> Integer ! {Terminal, Storage} = {
-    id in Integer => {
+    id => {
         let base = signature(id)
         tsWrite("\n// ")
         tsName(id)
@@ -275,7 +216,7 @@ tsChoices: (Integer, Text) -> Integer ! {Terminal, Storage} = {
 }
 
 tsChoiceType: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (id, start, end) in (Integer, Integer, Integer) => {
+    (id, start, end) => {
         tsComment(start, end)
         tsWrite("export type ")
         tsBinder(id)
@@ -292,7 +233,7 @@ tsChoiceType: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 tsGridTypes: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         for part in gridRuntime(scriptList) { tsWrite(part) }
         return 0
     }

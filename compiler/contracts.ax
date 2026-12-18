@@ -12,12 +12,12 @@ import { languageDomain, languageFits } from "./language-sets.ax"
 import { matrixDomain } from "./matrices.ax"
 import { namedRole } from "./named-records.ax"
 import { attachBody, declareOpen, endedDeclaration } from "./open-contracts.ax"
-import { patternAlternatives, domainProbe, patternPrimary, patternShared, quotedSet } from "./pattern-sets.ax"
+import { patternAlternatives, domainProbe, patternPrimary, patternShared, quotedSet, textSequenceStart } from "./pattern-sets.ax"
 import { patternGuard, patternType, textType } from "./pattern-types.ax"
 import { hostUseSlot, projectDeclare, projectDomain, projectKey, projectPublish, projectReference } from "./project-symbols.ax"
 import { defineRecord, recordType } from "./records.ax"
 import { accept, advance, expect, fail, sourceByte, token } from "./scan.ax"
-import { listDomain } from "./sequences.ax"
+import { readListType } from "./sequences.ax"
 import { fitRange } from "./set-code.ax"
 import { setAdopt, setAlternatives, setAnonymous, setFromType, setNumericStart, setNumericType, setShared } from "./set-parse.ax"
 import { defineConstant, defineSet, namedSet, requireFalse } from "./sets.ax"
@@ -28,13 +28,13 @@ import { injectVariant, unionType } from "./unions.ax"
 // pass registers all contracts before any body is accepted. Forward calls
 // and recursion therefore get exactly the same checks as backward calls.
 signature: Integer -> Integer ! {} = {
-    id in Integer => {
+    id => {
         return 250000 + id * 12
     }
 }
 
 domain: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         if token(0) == 40 and domainProbe(0) == 1 {
             return patternAlternatives(patternShared(patternPrimary(0)))
         }
@@ -56,11 +56,15 @@ domain: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 bareDomain: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         if token(0) == 268 { return languageDomain(0) }
-        if quotedSet(0) == 1 or (token(0) == 359 and sourceByte(load(3)) == 34) { return patternPrimary(0) }
+        if textSequenceStart(0) or quotedSet(0) == 1 or (token(0) == 359 and sourceByte(load(3)) == 34) { return patternPrimary(0) }
         let raw = token(0)
         let resolved = projectDomain(0)
+        if resolved == 8192 or resolved == 8193 {
+            advance(0)
+            return resolved
+        }
         if load(90) != 0 and raw >= 345 and raw == resolved and load(signature(raw)) == 0 and namedRole("Icon") == 1 and load(2048562) > 0 {
             advance(0)
             return pictureType(0)
@@ -92,7 +96,7 @@ bareDomain: Integer -> Integer ! {Terminal, Storage} = {
             return matrixDomain(0)
         }
         if accept(343) == 1 {
-            return listDomain(0)
+            return readListType(0)
         }
         if recordType(token(0)) == 1 {
             let record = token(0)
@@ -106,7 +110,7 @@ bareDomain: Integer -> Integer ! {Terminal, Storage} = {
 // The four native flags are fixed. A named effect is a further
 // obligation on calls. It never grants an operating-system capability.
 declareEffect: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         let word = token(0)
         if hostUseSlot(word) != 0 {
             if load(98) != 0 { return fail(8) }
@@ -148,7 +152,7 @@ declareEffect: Integer -> Integer ! {Terminal, Storage} = {
 // Use the declaration reached by name lookup, so a renamed import
 // cannot add or remove the marker on the original effect.
 effectBit: Integer -> Integer ! {Terminal, Storage} = {
-    owner in Integer => {
+    owner => {
         let spelling = token(0)
         let resolved = projectReference(0)
         // Declarations are read one file at a time. A qualified or
@@ -182,7 +186,7 @@ effectBit: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 effectMask: Integer -> Integer ! {Terminal, Storage} = {
-    owner in Integer => {
+    owner => {
         expect(33)
         expect(123)
         var mask = 0
@@ -207,7 +211,7 @@ effectMask: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 allow: Integer -> Integer ! {Terminal, Storage} = {
-    required in Integer => {
+    required => {
         if load(31) != 0 and required != 0 {
             return fail(19)
         }
@@ -227,7 +231,7 @@ allow: Integer -> Integer ! {Terminal, Storage} = {
 // In member position pass is a finite choice. As a statement it
 // always keeps its original no-op meaning.
 functionName: Integer -> Integer ! {Terminal, Storage} = {
-    choice in Integer => {
+    choice => {
         let id = token(0)
         if id != 302 and (choice == 0 or id != 319) {
             if reservedName(id) == 1 {
@@ -240,7 +244,7 @@ functionName: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 inputTypes: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (base, checking) in (Integer, Integer) => {
+    (base, checking) => {
         var tuple = accept(40)
         var countArgs = 0
         var more = 1
@@ -278,7 +282,7 @@ inputTypes: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 declareFunction: Integer -> Integer ! {Terminal, Storage} = {
-    interfaceOnly in Integer => {
+    interfaceOnly => {
         let position = load(2)
         let id = functionName(0)
         let base = signature(id)
@@ -341,7 +345,7 @@ declareFunction: Integer -> Integer ! {Terminal, Storage} = {
 // A local must have been initialized in the current or an enclosing scope.
 // Its slot, mutability and set are tracked separately from runtime values.
 slotOf: Integer -> Integer ! {Terminal, Storage} = {
-    id in Integer => {
+    id => {
         var i = load(9)
         while i > 0 {
             i = i - 1
@@ -354,7 +358,7 @@ slotOf: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 binding: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         var id = token(0)
         if load(90) != 0 or load(98) != 0 {
             id = load(91)
@@ -374,7 +378,7 @@ binding: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 reserve: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (id, mutable, ty) in (Integer, Integer, Integer) => {
+    (id, mutable, ty) => {
         let slot = load(9)
         if slot >= 32 {
             return fail(2)
@@ -388,7 +392,7 @@ reserve: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 argumentsOf: Integer -> Integer ! {Terminal, Storage} = {
-    base in Integer => {
+    base => {
         let arity = load(base)
         let tuple = accept(40)
         var i = 0
@@ -416,7 +420,7 @@ argumentsOf: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 numeric: Integer -> Integer ! {Terminal, Storage} = {
-    ty in Integer => {
+    ty => {
         if ty == 313 or ty == 336 or ty == 344 {
             return fail(6)
         }
@@ -433,7 +437,7 @@ numeric: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 fits: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (given, required) in (Integer, Integer) => {
+    (given, required) => {
         if given == required {
             return 0
         }
@@ -482,7 +486,7 @@ fits: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 checkMain: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         let base = signature(302)
         if load(base) != 1 {
             return fail(11)
@@ -500,14 +504,14 @@ checkMain: Integer -> Integer ! {Terminal, Storage} = {
 // The scanner assigns one contiguous range to the built-in operations.
 // Calling one and naming a finite member are separate grammar roles.
 builtinOperation: Integer -> Integer ! {} = {
-    id in Integer => {
+    id => {
         if id >= 321 and id <= 330 { return 1 }
         return 0
     }
 }
 
 reservedName: Integer -> Integer ! {} = {
-    id in Integer => {
+    id => {
         if id <= 344 or id == 355 or id == 356 or id == 357 or id == 364 or taggedType(id) == 1 {
             return 1
         }

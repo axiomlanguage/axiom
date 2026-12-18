@@ -1,0 +1,405 @@
+// A single iterative traversal supplies components, dependency order
+// and the union of facts reachable from each vertex, including itself.
+import { Storage } from "./host.ax"
+import { graphCount, graphGet, graphPut, graphNext } from "./dependency-input.ax"
+
+// A reachability query folds the children of a block by conjunction,
+// and the arms of a complete choice by disjunction. Structural queries
+// still inspect all children in lexical order.
+BodyShape = {straightLine, exitLine, loopBody, stepBlock, alternatives}
+BodyRoute = {continues, terminates, allSteps, anyArm}
+
+bodyRoute: (BodyShape, Bool) -> BodyRoute ! {} = {
+    (shape, exhaustive) => {
+        if shape == exitLine { return terminates }
+        if shape == stepBlock { return allSteps }
+        if shape == alternatives and exhaustive { return anyArm }
+        return continues
+    }
+}
+
+inspectChild: (BodyRoute, Bool, Bool) -> Bool ! {} = {
+    (route, structural, hidden) => {
+        if hidden { return false }
+        return structural or route == allSteps or route == anyArm
+    }
+}
+
+afterChild: (BodyRoute, Bool) -> BodyRoute ! {} = {
+    (route, through) => {
+        if route == allSteps and not through { return terminates }
+        if route == anyArm and through { return continues }
+        return route
+    }
+}
+
+canContinue: BodyRoute -> Bool ! {} = {
+    route => route == continues or route == allSteps
+}
+
+// Per vertex: discovery number (0 unseen, -1 closed), low link,
+// next edge, call stack, active stack, finish order and two facts.
+// The three stack/order fields are indexed by position, not by owner.
+dependencyFacts: (Bool, Bool) -> Integer ! {} = {
+    (needsHost, runsEach) in (Bool, Bool) => {
+        var bits = 0
+        if needsHost { bits = 1 }
+        if runsEach { bits = bits + 2 }
+        return bits
+    }
+}
+
+mergeFacts: (Integer, Integer) -> Integer ! {} = {
+    (a, b) => dependencyFacts(a % 2 == 1 or b % 2 == 1, a >= 2 or b >= 2)
+}
+
+inheritDependency: (Integer, Integer) -> Integer ! {Storage} = {
+    (parent, child) in (Integer, Integer) => {
+        let bits = mergeFacts(graphGet(parent, 6), graphGet(child, 6))
+        return graphPut(parent, 6, bits)
+    }
+}
+
+lowerLink: (Integer, Integer) -> Integer ! {Storage} = {
+    (v, link) in (Integer, Integer) => {
+        if link < graphGet(v, 1) { graphPut(v, 1, link) }
+        return 0
+    }
+}
+
+// All outgoing edges of a completed group already have their results.
+// Gather once, then assign to every member before returning to a caller.
+closeComponent: (Integer, Integer, Bool) -> Integer ! {Storage} = {
+    (root, top, propagate) in (Integer, Integer, Bool) => {
+        var start = top
+        var bits = 0
+        var found = false
+        while start > 0 and not found {
+            start = start - 1
+            let member = graphGet(start, 4)
+            if propagate { bits = mergeFacts(bits, graphGet(member, 6)) }
+            found = member == root
+        }
+        if not found { return -1 }
+        for i in start..top - 1 {
+            let member = graphGet(i, 4)
+            graphPut(member, 0, -1)
+            graphPut(member, 1, root)
+            if propagate { graphPut(member, 6, bits) }
+        }
+        return start
+    }
+}
+
+planDependencies: Integer -> Bool ! {Storage} = {
+    unused in Integer => planComponents(true)
+}
+
+// In the alias graph slot 6 holds the original target, never a fact mask.
+planComponents: Bool -> Bool ! {Storage} = {
+    propagate in Bool => {
+        let size = graphCount(0)
+        var depth = 0
+        var active = 0
+        var seen = 0
+        var written = 0
+        var start = 0
+        while start < size {
+            if graphGet(start, 0) == 0 {
+                graphPut(0, 3, start)
+                depth = 1
+            }
+            start = start + 1
+            while depth > 0 {
+                let v = graphGet(depth - 1, 3)
+                if graphGet(v, 0) == 0 {
+                    if active >= size { return false }
+                    seen = seen + 1
+                    graphPut(v, 0, seen)
+                    graphPut(v, 1, seen)
+                    graphPut(active, 4, v)
+                    active = active + 1
+                }
+                let offset = graphGet(v, 2)
+                let child = graphNext(v, offset)
+                if child < -1 or child >= size { return false }
+                if child >= 0 {
+                    graphPut(v, 2, offset + 1)
+                    let state = graphGet(child, 0)
+                    if state == 0 {
+                        if depth >= size { return false }
+                        graphPut(depth, 3, child)
+                        depth = depth + 1
+                    } else if state > 0 {
+                        lowerLink(v, state)
+                    } else if propagate {
+                        inheritDependency(v, child)
+                    }
+                } else {
+                    if graphGet(v, 0) == graphGet(v, 1) {
+                        active = closeComponent(v, active, propagate)
+                        if active < 0 { return false }
+                    }
+                    depth = depth - 1
+                    graphPut(written, 5, v)
+                    written = written + 1
+                    if depth > 0 {
+                        let parent = graphGet(depth - 1, 3)
+                        if graphGet(v, 0) >= 0 { lowerLink(parent, graphGet(v, 1)) }
+                        else if propagate { inheritDependency(parent, v) }
+                    }
+                }
+            }
+        }
+        return active == 0 and written == size
+    }
+}
+
+// Every option has one edge, including literals and containers which
+// point to a shared sink. Prepend in reverse order so that the first
+// owner can precede the DFS root. Slot 3 is the current owner, 4 links
+// owners, and 2 counts options consumed from the current owner.
+planUnions: Integer -> Bool ! {Storage} = {
+    unused in Integer => {
+        let size = graphCount(0)
+        if size < 1 or graphNext(size - 1, 0) != -1 { return false }
+        if not planComponents(false) { return false }
+        for v in 0..size - 1 {
+            graphPut(v, 3, -1)
+            graphPut(v, 2, 0)
+        }
+        var owner = size - 1
+        while owner > 0 {
+            owner = owner - 1
+            let root = graphGet(owner, 1)
+            graphPut(owner, 4, graphGet(root, 3))
+            graphPut(root, 3, owner)
+        }
+        return true
+    }
+}
+
+// Return the original owner. Slot 2 at the root is now one past the
+// selected ordinal. Repeated reads after exhaustion stay exhausted.
+nextUnionExit: Integer -> Integer ! {Storage} = {
+    root in Integer => {
+        if root < 0 or root >= graphCount(0) - 1 { return -1 }
+        if graphGet(root, 1) != root { return -1 }
+        var owner = graphGet(root, 3)
+        while owner >= 0 {
+            let ordinal = graphGet(root, 2)
+            let child = graphNext(owner, ordinal)
+            if child == -1 {
+                owner = graphGet(owner, 4)
+                graphPut(root, 3, owner)
+                graphPut(root, 2, 0)
+            } else {
+                graphPut(root, 2, ordinal + 1)
+                if graphGet(child, 1) != root { return owner }
+            }
+        }
+        return -1
+    }
+}
+
+// Direct aliases form a partial function. Slot 6 is the one-based
+// target (zero for a terminal). Slots 0 and 1 link predecessors,
+// 2 holds the queue and 3 distinguishes pending, resolved and opened.
+// Slot 4 is final on enqueue. Never follow an edge out of a cut.
+resolveAliases: Integer -> Bool ! {Storage} = {
+    unused in Integer => {
+        let size = graphCount(0)
+        var front = 0
+        var end = 0
+        var v = 0
+        while v < size {
+            let target = graphGet(v, 6)
+            if target < 0 or target > size { return false }
+            if target == 0 {
+                graphPut(v, 3, 1)
+                graphPut(v, 4, v)
+                graphPut(end, 2, v)
+                end = end + 1
+            } else {
+                graphPut(v, 1, graphGet(target - 1, 0))
+                graphPut(target - 1, 0, v + 1)
+            }
+            v = v + 1
+        }
+        // Drain all known predecessors before choosing another cut.
+        var candidate = 0
+        while front < end or candidate < size {
+            if front < end {
+                let resolved = graphGet(front, 2)
+                front = front + 1
+                var link = graphGet(resolved, 0)
+                while link > 0 {
+                    let source = link - 1
+                    if graphGet(source, 3) == 0 {
+                        graphPut(source, 3, 1)
+                        graphPut(source, 4, graphGet(resolved, 4))
+                        graphPut(end, 2, source)
+                        end = end + 1
+                    }
+                    link = graphGet(source, 1)
+                }
+            } else {
+                if graphGet(candidate, 3) == 0 {
+                    graphPut(candidate, 3, 2)
+                    graphPut(candidate, 4, candidate)
+                    graphPut(end, 2, candidate)
+                    end = end + 1
+                }
+                candidate = candidate + 1
+            }
+        }
+        return front == size
+    }
+}
+
+// After planning, an edge inside the same component witnesses a
+// nonempty return path. A singleton without a self-edge is acyclic.
+onCycle: Integer -> Bool ! {Storage} = {
+    vertex in Integer => {
+        let size = graphCount(0)
+        if vertex < 0 or vertex >= size { return false }
+        let group = graphGet(vertex, 1)
+        var offset = 0
+        var child = graphNext(vertex, offset)
+        while child >= 0 and child < size {
+            if graphGet(child, 1) == group { return true }
+            offset = offset + 1
+            child = graphNext(vertex, offset)
+        }
+        return false
+    }
+}
+
+// An alias has either a direct target or container edges. Direct edges
+// also participate in expansion. A nominal declaration has neither.
+// Reuse the finish order for compound cuts and the queue for diagnostics.
+planAliases: Integer -> Integer ! {Storage} = {
+    unused in Integer => {
+        let size = graphCount(0)
+        var nested = false
+        for v in 0..size - 1 {
+            let target = graphGet(v, 6)
+            if target < 0 or target > size { return -1 }
+            let child = graphNext(v, 0)
+            if child < -1 or child >= size { return -1 }
+            if target == 0 {
+                if child >= 0 { nested = true }
+            } else if child != target - 1 or graphNext(v, 1) != -1 { return -1 }
+        }
+        if nested {
+            if not planComponents(false) { return -1 }
+            for v in 0..size - 1 {
+                var cut = 0
+                if graphGet(v, 6) == 0 and onCycle(v) { cut = 1 }
+                graphPut(v, 5, cut)
+                graphPut(v, 0, 0)
+                graphPut(v, 2, 0)
+                graphPut(v, 3, 0)
+            }
+        }
+        if not resolveAliases(0) { return -1 }
+        var cuts = 0
+        for v in 0..size - 1 {
+            if graphGet(v, 3) == 2 {
+                graphPut(cuts, 2, v)
+                cuts = cuts + 1
+            }
+        }
+        if nested {
+            for v in 0..size - 1 {
+                if graphGet(v, 5) == 1 {
+                    graphPut(cuts, 2, v)
+                    cuts = cuts + 1
+                }
+            }
+        }
+        return cuts
+    }
+}
+
+// Each vertex is a union after alias resolution. Slot 6 names a matching
+// listed member (one-based, zero if absent). For typed alternatives,
+// graphNext returns another union, -1 for end, -2 for a matching leaf
+// or -3 for a mismatch. A query owns fresh zeroed scratch slots.
+// Slots 0 and 1 hold the path and selected ordinals by depth.
+// Slot 2 marks discovered types. A failed subtree never needs a retry.
+literalPath: (Integer, Integer) -> Integer ! {Storage} = {
+    (root, limit) in (Integer, Integer) => {
+        let size = graphCount(0)
+        if root < 0 or root >= size or limit < 1 { return 0 }
+        var depth = 0
+        graphPut(0, 0, root)
+        while depth >= 0 {
+            let v = graphGet(depth, 0)
+            if graphGet(v, 2) == 0 {
+                graphPut(v, 2, 1)
+                let direct = graphGet(v, 6)
+                if direct > 0 {
+                    if depth >= limit { return 0 }
+                    graphPut(depth, 1, direct - 1)
+                    return depth + 1
+                }
+                graphPut(depth, 1, 0)
+            }
+            let index = graphGet(depth, 1)
+            let child = graphNext(v, index)
+            if child == -2 {
+                if depth >= limit { return 0 }
+                return depth + 1
+            }
+            if child < -3 or child >= size { return 0 }
+            if child == -1 {
+                depth = depth - 1
+                if depth >= 0 { graphPut(depth, 1, graphGet(depth, 1) + 1) }
+            } else {
+                if child >= 0 and graphGet(child, 2) == 0 {
+                    depth = depth + 1
+                    if depth >= size { return 0 }
+                    graphPut(depth, 0, child)
+                } else {
+                    graphPut(depth, 1, index + 1)
+                }
+            }
+        }
+        return 0
+    }
+}
+
+// One word per resolved identity. Zero is absent. A positive one-based
+// ordinal is available, and its negative has already matched a case.
+indexAlternative: (Integer, Integer) -> Integer ! {} = {
+    (previous, ordinal) in (Integer, Integer) => {
+        if previous == 0 { return ordinal + 1 }
+        return previous
+    }
+}
+
+Selection { ordinal: Integer, next: Integer }
+
+selectAlternative: (Integer, Bool) -> Selection ! {} = {
+    (slot, consume) in (Integer, Bool) => {
+        if slot == 0 { return Selection(ordinal: 0 - 1, next: slot) }
+        if slot < 0 { return Selection(ordinal: 0 - 2, next: slot) }
+        var state = slot
+        if consume { state = 0 - slot }
+        return Selection(ordinal: slot - 1, next: state)
+    }
+}
+
+FitKind = {keepValue, asInteger, asNumber, tryUnion, noFit}
+ScalarKind = {naturalKind, integerKind, numberKind, choiceKind, otherKind}
+
+fitKind: (ScalarKind, ScalarKind, Bool) -> FitKind ! {} = {
+    (source, target, same) in (ScalarKind, ScalarKind, Bool) => {
+        if same { return keepValue }
+        if source == naturalKind and target == integerKind { return asInteger }
+        if (source == naturalKind or source == integerKind) and target == numberKind { return asNumber }
+        if target == choiceKind { return tryUnion }
+        return noFit
+    }
+}

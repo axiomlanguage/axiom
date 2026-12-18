@@ -9,7 +9,7 @@ import { setProduct } from "./set-exact.ax"
 // The scale is 10^k for 1 <= k <= 18 and the numerator is reduced.
 // Cancel each 5. All remaining denominators are powers of two.
 setBinary: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (n, scale) in (Integer, Integer) => {
+    (n, scale) => {
         var remaining = scale
         var coefficient = n
         while remaining > 1 {
@@ -30,7 +30,7 @@ setBinary: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // common scale. Only fractional candidates reach this path, so neither
 // Integer nor Natural can hold them.
 setFraction: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (node, n, scale) in (Integer, Integer, Integer) => {
+    (node, n, scale) => {
         let kind = load(node)
         let a = load(node + 1)
         let b = load(node + 2)
@@ -79,7 +79,7 @@ setFraction: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // Remember both the checked exact value and its literal for emission.
 // A reference to a constant goes through the same membership check.
 setFractionalConstant: (Integer, Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (id, ty, n, scale, spelling) in (Integer, Integer, Integer, Integer, Integer) => {
+    (id, ty, n, scale, spelling) => {
         if ty != 344 {
             if ty <= 344 or ty >= 8192 or load(signature(ty)) != -2 {
                 return fail(6)

@@ -3,11 +3,11 @@
 import { Terminal } from "axiom:effects"
 import { Storage } from "./host.ax"
 import { CaseWindow, MatchWindow, TypeChild, TypeWindow, ScalarUse, ScalarForm, ScalarSlice, PathRule, InputSlice, CommaItem, CallShape, InputChoice, RouteStatus, ScopeStatus, StatementForm, StatementWindow, LoopWindow, ControlWindow, RangeMode, RangeCursor } from "./body-types.ax"
-import { ListTarget, SequenceForm, sequenceForm, rangeForm, rangeHelper, byteForm, selectionHelper, gridRuntime, Infix, RemainderTarget, MathTarget, CallForm, ControlHead, controlForm, Builtin, builtinArity, mathForm, infixCode, operatorText, precedence, prefixSign, remainderStart, skipRight } from "./expression-order.ax"
+import { literalByte, ListTarget, SequenceForm, sequenceForm, rangeForm, rangeHelper, byteForm, selectionHelper, gridRuntime, Infix, RemainderTarget, MathTarget, CallForm, ControlHead, controlForm, Builtin, builtinArity, mathForm, infixCode, operatorText, precedence, prefixSign, remainderStart, skipRight } from "./expression-order.ax"
 import { bodyOperator, bodyKind, bodyNext, bodyBack, bodyMate, bodyWord, bodyNumber, bodyTouch } from "./body-input.ax"
 
 bodyStart: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (first, end) in (Integer, Integer) => {
+    (first, end) => {
         var p = first
         while p < end and bodyKind(p, end) == 10 { p = bodyNext(p, end) }
         return p
@@ -15,17 +15,17 @@ bodyStart: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 bodyStep: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (p, end) in (Integer, Integer) => {
+    (p, end) => {
         return bodyStart(bodyNext(p, end), end)
     }
 }
 
 bodyOpener: Integer -> Bool ! {} = {
-    k in Integer => { return k == 40 or k == 91 or k == 123 }
+    k => { return k == 40 or k == 91 or k == 123 }
 }
 
 bodyClose: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (p, end) in (Integer, Integer) => {
+    (p, end) => {
         let k = bodyKind(p, end)
         if not bodyOpener(k) { return end }
         let close = bodyMate(p, end)
@@ -40,7 +40,7 @@ bodyClose: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // Walk top-level groups once. Calls nested inside the final argument
 // cannot become its receiver. A literal or grouping has no receiver.
 bodyPostfix: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (first, end) in (Integer, Integer) => {
+    (first, end) => {
         var p = first
         while p < end {
             let k = bodyKind(p, end)
@@ -60,7 +60,7 @@ bodyPostfix: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // 258 is a signature arrow, 264 a case arrow. 301 and 302 select
 // the contextual words in and by. A matched group protects newlines.
 bodySeek: (Integer, Integer, Integer, Bool) -> Integer ! {Terminal, Storage} = {
-    (first, end, wanted, lines) in (Integer, Integer, Integer, Bool) => {
+    (first, end, wanted, lines) => {
         var p = first
         while p < end {
             let k = bodyKind(p, end)
@@ -84,7 +84,7 @@ bodySeek: (Integer, Integer, Integer, Bool) -> Integer ! {Terminal, Storage} = {
 // Stop before an incomplete dot. A prefix is useful on unfinished
 // text. A whole path must consume all the input after layout.
 pathEnd: (Integer, Integer, Bool) -> Integer ! {Terminal, Storage} = {
-    (first, end, lines) in (Integer, Integer, Bool) => {
+    (first, end, lines) => {
         if bodyKind(first, end) != 256 { return first }
         var p = bodyNext(first, end)
         if lines { p = bodyStart(p, end) }
@@ -162,22 +162,22 @@ pathStart: (Integer, Integer, PathRule) -> Integer ! {Terminal, Storage} = {
 }
 
 nextTypePath: (Integer, Integer) -> InputSlice ! {Terminal, Storage} = {
-    (first, end) in (Integer, Integer) => {
+    (first, end) => {
         var p = first
         while p < end {
             let k = bodyKind(p, end)
-            if k == 256 { return InputSlice(first: p, end: pathEnd(p, end, false)) }
+            if k == 256 { return InputSlice(p, pathEnd(p, end, false)) }
             if k == 123 { p = bodyClose(p, end) }
             p = bodyNext(p, end)
         }
-        return InputSlice(first: end, end: end)
+        return InputSlice(end, end)
     }
 }
 
 // The path of a call cannot start with a pointer. Keep incomplete
 // argument text available to a passive view of the enclosing call.
 callOpening: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (first, end) in (Integer, Integer) => {
+    (first, end) => {
         let p = pathEnd(first, end, false)
         if p == first or bodyKind(p, end) != 40 { return end }
         let close = bodyClose(p, end)
@@ -187,23 +187,23 @@ callOpening: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 inputWindow: (Integer, Integer) -> InputSlice ! {Terminal, Storage} = {
-    (start, end) in (Integer, Integer) => {
+    (start, end) => {
         let first = bodyStart(start, end)
         if bodyKind(first, end) == 40 {
             let close = bodyClose(first, end)
             if close < end and bodyStep(close, end) == end {
-                return InputSlice(first: bodyStep(first, close), end: close)
+                return InputSlice(bodyStep(first, close), close)
             }
         }
-        if bodySeek(first, end, 44, false) < end { return InputSlice(first: end, end: end) }
-        return InputSlice(first: first, end: end)
+        if bodySeek(first, end, 44, false) < end { return InputSlice(end, end) }
+        return InputSlice(first, end)
     }
 }
 
 // next advances even on an empty part. Recovery can still visit the
 // remaining names. Evaluation needs every part to be complete.
 commaItem: (Integer, Integer, Bool) -> CommaItem ! {Terminal, Storage} = {
-    (start, end, trailing) in (Integer, Integer, Bool) => {
+    (start, end, trailing) => {
         let first = bodyStart(start, end)
         let until = bodySeek(first, end, 44, false)
         let next = bodyStep(until, end)
@@ -213,7 +213,7 @@ commaItem: (Integer, Integer, Bool) -> CommaItem ! {Terminal, Storage} = {
 }
 
 inputArity: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (first, end) in (Integer, Integer) => {
+    (first, end) => {
         var p = first
         var size = 0
         while p < end {
@@ -230,7 +230,7 @@ inputArity: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // evaluates the operands. Resolution and generation can describe wider
 // products without making them executable.
 callShape: (Integer, Integer, Bool) -> CallShape ! {} = {
-    (expected, given, pure) in (Integer, Integer, Bool) => {
+    (expected, given, pure) => {
         if expected < 1 or expected > 6 { return unsupportedCall }
         if given != expected { return wrongArity }
         if not pure { return blockedCall }
@@ -241,7 +241,7 @@ callShape: (Integer, Integer, Bool) -> CallShape ! {} = {
 // A single tuple can bind names or describe one combination of labels.
 // Explicit bindings take priority, even over labels with the same names.
 inputChoice: (Integer, Integer, Bool, Bool) -> InputChoice ! {} = {
-    (arity, rows, explicit, labels) in (Integer, Integer, Bool, Bool) => {
+    (arity, rows, explicit, labels) => {
         if rows == 1 and (explicit or not labels) { return bindInputs }
         if arity == 1 { return chooseValue }
         return chooseProduct
@@ -251,7 +251,7 @@ inputChoice: (Integer, Integer, Bool, Bool) -> InputChoice ! {} = {
 // A complete table fits in the low 62 bits of a signed word. Check
 // before multiplying, even for widths supplied by an external host.
 productLimit: (Integer, Integer) -> Integer ! {} = {
-    (size, radix) in (Integer, Integer) => {
+    (size, radix) => {
         if size <= 0 or radix <= 0 or size > quotient(62, radix) { return 0 }
         return size * radix
     }
@@ -259,13 +259,13 @@ productLimit: (Integer, Integer) -> Integer ! {} = {
 
 // Both callers have checked the radix, the digit and the total size.
 productIndex: (Integer, Integer, Integer) -> Integer ! {} = {
-    (prior, radix, digit) in (Integer, Integer, Integer) => {
+    (prior, radix, digit) => {
         return prior * radix + digit
     }
 }
 
 bitFor: Integer -> Integer ! {} = {
-    index in Integer => {
+    index => {
         var power = 1
         var i = 0
         while i < index {
@@ -277,7 +277,7 @@ bitFor: Integer -> Integer ! {} = {
 }
 
 includeRow: (Integer, Integer) -> Integer ! {} = {
-    (covered, index) in (Integer, Integer) => {
+    (covered, index) => {
         let bit = bitFor(index)
         if quotient(covered, bit) % 2 != 0 { return -1 }
         return covered + bit
@@ -346,6 +346,91 @@ selectProduct: (Integer, Integer, List(Integer)) -> Integer ! {} = {
         }
         if covered != bitFor(size) - 1 { return -1 }
         return found
+    }
+}
+
+// Direct tables also admit one column. Check the bound before
+// reading labels or expanding the product for the diagram.
+tableSize: List(List(Text)) -> Integer ! {} = {
+    columns in List(List(Text)) => {
+        if count(columns) < 1 or count(columns) > 6 { return 0 }
+        var size = 1
+        for column in columns {
+            size = productLimit(size, count(column))
+            if size == 0 { return 0 }
+        }
+        return size
+    }
+}
+
+// The same spelling can have a different digit in another column.
+tableOrdinal: (List(List(Text)), List(Text)) -> Integer ! {} = {
+    (columns, label) in (List(List(Text)), List(Text)) => {
+        if count(label) != count(columns) or tableSize(columns) == 0 { return -1 }
+        var index = 0
+        for i in 0..count(columns) - 1 {
+            let column = columns(i)
+            var digit = -1
+            for j in 0..count(column) - 1 {
+                if column(j) == label(i) {
+                    if digit >= 0 { return -1 }
+                    digit = j
+                }
+            }
+            if digit < 0 { return -1 }
+            index = productIndex(index, count(column), digit)
+        }
+        return index
+    }
+}
+
+tableRow: (List(List(Text)), List(List(Text)), Integer) -> Integer ! {} = {
+    (columns, labels, wanted) in (List(List(Text)), List(List(Text)), Integer) => {
+        let size = tableSize(columns)
+        if wanted < 0 or wanted >= size or count(labels) != size { return -1 }
+        var rows: List(Integer) = []
+        for label in labels {
+            let index = tableOrdinal(columns, label)
+            if index < 0 { return -1 }
+            rows = rows + [index]
+        }
+        return selectProduct(size, wanted, rows)
+    }
+}
+
+completeTable: (List(List(Text)), List(List(Text))) -> Bool ! {} = {
+    (columns, labels) in (List(List(Text)), List(List(Text))) => {
+        return tableRow(columns, labels, 0) >= 0
+    }
+}
+
+chooseTuple: (List(List(Text)), List(List(Text)), List(Text)) -> Integer ! {} = {
+    (columns, labels, input) in (List(List(Text)), List(List(Text)), List(Text)) => {
+        if count(columns) < 2 { return -1 }
+        return tableRow(columns, labels, tableOrdinal(columns, input))
+    }
+}
+
+// A diagram can contain arbitrarily many draft rows. Enumerate
+// the bounded keys once, then let the host index their source spans.
+tupleLabels: List(List(Text)) -> List(List(Text)) ! {} = {
+    columns in List(List(Text)) => {
+        var tuples: List(List(Text)) = []
+        let size = tableSize(columns)
+        if size == 0 or count(columns) < 2 { return tuples }
+        var widths: List(Integer) = []
+        for column in columns { widths = widths + [count(column)] }
+        for index in 0..size - 1 {
+            let digits = productDigits(widths, index)
+            var label: List(Text) = []
+            for i in 0..count(columns) - 1 {
+                let column = columns(i)
+                label = label + [column(digits(i))]
+            }
+            if tableOrdinal(columns, label) != index { return [] }
+            tuples = tuples + [label]
+        }
+        return tuples
     }
 }
 
@@ -423,7 +508,7 @@ routeStatus: (Bool, Bool, Bool) -> RouteStatus ! {} = {
 }
 
 scopeStatus: (Integer, Bool, Bool) -> ScopeStatus ! {} = {
-    (openCount, unclear, effects) in (Integer, Bool, Bool) => {
+    (openCount, unclear, effects) => {
         if openCount > 0 { return openScope }
         if unclear { return unknownScope }
         if effects { return effectScope }
@@ -434,7 +519,7 @@ scopeStatus: (Integer, Bool, Bool) -> ScopeStatus ! {} = {
 // A newline can continue a conditional. A comma between parts or a
 // semicolon between statements always ends it outside paired groups.
 statementEnd: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (first, end, separator) in (Integer, Integer, Integer) => {
+    (first, end, separator) => {
         var p = bodySeek(first, end, separator, true)
         if not bodyWord(first, "if") { return p }
         while p < end and bodyKind(p, end) == 10 {
@@ -446,11 +531,9 @@ statementEnd: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
     }
 }
 
-// Only simple lines need a delimiter search. Compound statements
-// hand their cursor to the corresponding group reader.
-statementWindow: (Integer, Integer) -> StatementWindow ! {Terminal, Storage} = {
-    (first, end) in (Integer, Integer) => {
-        let next = bodyNext(first, end)
+statementHead: (Integer, Integer) -> StatementForm ! {Terminal, Storage} = {
+    (first, end) => {
+        if first >= end { return invalidLine }
         var form: StatementForm = expressionLine
         let k = bodyKind(first, end)
         if k == 10 or k == 59 { form = skipLine }
@@ -461,20 +544,32 @@ statementWindow: (Integer, Integer) -> StatementWindow ! {Terminal, Storage} = {
             if bodyWord(first, "for") { form = forLine }
             if bodyWord(first, "each") { form = eachLine }
             if bodyWord(first, "pass") { form = passLine }
+            if bodyWord(first, "return") { form = returnLine }
+            if bodyWord(first, "let") { form = bindLet }
+            if bodyWord(first, "var") { form = bindVar }
         }
-        if form != expressionLine { return StatementWindow(form: form, value: first, until: next) }
+        return form
+    }
+}
+
+// Only simple lines need a delimiter search. Compound statements
+// hand their cursor to the corresponding group reader.
+statementWindow: (Integer, Integer) -> StatementWindow ! {Terminal, Storage} = {
+    (first, end) => {
+        let next = bodyNext(first, end)
+        var form = statementHead(first, end)
+        if form != expressionLine and form != bindLet and form != bindVar and form != returnLine {
+            return StatementWindow(form: form, value: first, until: next)
+        }
         let until = statementEnd(first, end, 59)
         var value = first
-        if bodyWord(first, "return") {
+        if form == returnLine {
             value = next
-            form = returnLine
-        } else if bodyWord(first, "let") or bodyWord(first, "var") {
+        } else if form == bindLet or form == bindVar {
             let equals = bodyNext(next, until)
-            form = bindLet
-            if bodyWord(first, "var") { form = bindVar }
             if bodyKind(next, until) != 256 or bodyKind(equals, until) != 61 { form = invalidLine }
             value = bodyNext(equals, until)
-        } else if k == 256 and bodyKind(next, until) == 61 {
+        } else if bodyKind(first, until) == 256 and bodyKind(next, until) == 61 {
             value = bodyNext(next, until)
             form = assignLine
         }
@@ -483,10 +578,61 @@ statementWindow: (Integer, Integer) -> StatementWindow ! {Terminal, Storage} = {
     }
 }
 
+// One complete statement with trivia removed. An optional annotation
+// or index list occupies [inner, stop). Both equal end when absent.
+LowerIssue = {readyLine, missingName, missingValue, badBinding}
+LowerWindow { form: StatementForm, inner: Integer, stop: Integer, value: Integer, issue: LowerIssue }
+
+lowerWindow: (Integer, Integer) -> LowerWindow ! {Terminal, Storage} = {
+    (first, end) => {
+        var form = statementHead(first, end)
+        var inner = end
+        var stop = end
+        var value = first
+        var issue: LowerIssue = readyLine
+        let next = bodyNext(first, end)
+        if form == returnLine { value = next }
+        if form == bindLet or form == bindVar {
+            let after = bodyNext(next, end)
+            let equals = bodySeek(after, end, 61, false)
+            value = bodyNext(equals, end)
+            if bodyKind(next, end) != 256 {
+                issue = missingName
+            } else if equals == end or value == end {
+                issue = missingValue
+            } else if after != equals {
+                inner = bodyNext(after, end)
+                stop = equals
+                if bodyKind(after, end) != 58 or inner >= stop { issue = badBinding }
+            }
+        } else if form == expressionLine {
+            form = invalidLine
+            if bodyKind(first, end) == 256 {
+                let sign = bodyKind(next, end)
+                if sign == 61 {
+                    form = assignLine
+                    value = bodyNext(next, end)
+                } else if sign == 40 or sign == 91 {
+                    let close = bodyClose(next, end)
+                    let after = bodyNext(close, end)
+                    if sign == 40 and close < end and after == end { form = expressionLine }
+                    if sign == 91 and bodyKind(after, end) == 61 {
+                        form = assignLine
+                        inner = bodyNext(next, end)
+                        stop = close
+                        value = bodyNext(after, end)
+                    }
+                }
+            }
+        }
+        return LowerWindow(form: form, inner: inner, stop: stop, value: value, issue: issue)
+    }
+}
+
 // A final else begins directly at its brace. The caller follows
 // other even for skipped branches, without evaluating the condition.
 controlWindow: (Integer, Integer) -> ControlWindow ! {Terminal, Storage} = {
-    (first, end) in (Integer, Integer) => {
+    (first, end) => {
         let bad = ControlWindow(condition: end, opening: end, close: end, other: end)
         var start = first
         var opening = first
@@ -513,7 +659,7 @@ controlWindow: (Integer, Integer) -> ControlWindow ! {Terminal, Storage} = {
 // An opening brace in dots means a list. In stepAt it means the
 // implicit step of one. The surrounding end marks an invalid header.
 loopWindow: (Integer, Integer) -> LoopWindow ! {Terminal, Storage} = {
-    (start, end) in (Integer, Integer) => {
+    (start, end) => {
         let bad = LoopWindow(item: end, first: end, dots: end, stepAt: end, opening: end, close: end)
         let item = bodyNext(start, end)
         if bodyKind(item, end) != 256 { return bad }
@@ -543,13 +689,13 @@ loopWindow: (Integer, Integer) -> LoopWindow ! {Terminal, Storage} = {
 // Editor numbers travel as binary64. The difference of two safe
 // integers fits in a signed word even at opposite ends of the interval.
 crossesEnd: (Integer, Integer, Integer) -> Bool ! {} = {
-    (value, last, step) in (Integer, Integer, Integer) => {
+    (value, last, step) => {
         return value > last - step
     }
 }
 
 rangeCursor: (Integer, Integer, Integer) -> RangeCursor ! {} = {
-    (first, last, step) in (Integer, Integer, Integer) => {
+    (first, last, step) => {
         let limit = 9007199254740991
         if first < 0 - limit or first > limit or last < 0 - limit or last > limit or step > limit or step < 0 - limit {
             return RangeCursor(mode: rejectRange, value: 0, last: 0, step: 0)
@@ -574,7 +720,7 @@ nextRound: RangeCursor -> RangeCursor ! {} = {
 // A passive reader can skip a damaged line. Execution instead rejects
 // the whole case sequence, including valid branches before the error.
 bodyLabel: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (first, end) in (Integer, Integer) => {
+    (first, end) => {
         var p = bodyStart(first, end)
         while p < end {
             let at = bodySeek(p, end, 264, true)
@@ -590,8 +736,27 @@ bodyLabel: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
     }
 }
 
+// A bare case expression can span lines. Stop at a complete line
+// or semicolon. A following case label never supplies an operand.
+caseEnd: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (first, end) => {
+        var line = first
+        var limit = bodySeek(line, end, 59, true)
+        while bodyKind(limit, end) == 10 {
+            let last = bodyBack(line, limit)
+            if last == limit or precedence(bodyOperator(last, limit)) == 0 { return limit }
+            line = bodyStep(limit, end)
+            if line == end { return limit }
+            let next = bodySeek(line, end, 59, true)
+            if bodySeek(line, next, 264, false) < next { return limit }
+            limit = next
+        }
+        return limit
+    }
+}
+
 caseWindow: (Integer, Integer, Bool) -> CaseWindow ! {Terminal, Storage} = {
-    (first, end, execute) in (Integer, Integer, Bool) => {
+    (first, end, execute) => {
         var label = bodyStart(first, end)
         if first > 0 and bodyKind(label, end) == 59 { label = bodyStep(label, end) }
         if not execute { label = bodyLabel(label, end) }
@@ -599,7 +764,14 @@ caseWindow: (Integer, Integer, Bool) -> CaseWindow ! {Terminal, Storage} = {
         if arrow <= label or bodyKind(arrow, end) != 264 {
             return CaseWindow(label: label, arrow: end, action: end, until: end, next: end, block: false)
         }
-        let start = bodyNext(arrow, end)
+        var start = bodyNext(arrow, end)
+        if execute and bodyKind(start, end) == 10 {
+            start = bodyStart(start, end)
+            let boundary = bodySeek(start, end, 59, true)
+            if bodySeek(start, boundary, 264, false) < boundary {
+                return CaseWindow(label: label, arrow: end, action: end, until: end, next: end, block: false)
+            }
+        }
         if execute and bodyKind(start, end) == 123 {
             let close = bodyClose(start, end)
             if close == end {
@@ -607,7 +779,7 @@ caseWindow: (Integer, Integer, Bool) -> CaseWindow ! {Terminal, Storage} = {
             }
             return CaseWindow(label: label, arrow: arrow, action: bodyNext(start, close), until: close, next: bodyNext(close, end), block: true)
         }
-        var limit = bodySeek(start, end, 59, true)
+        var limit = caseEnd(start, end)
         if not execute and bodyKind(limit, end) != 59 { limit = bodyLabel(limit, end) }
         return CaseWindow(label: label, arrow: arrow, action: bodyStart(start, limit), until: limit, next: limit, block: false)
     }
@@ -616,37 +788,37 @@ caseWindow: (Integer, Integer, Bool) -> CaseWindow ! {Terminal, Storage} = {
 // Project the written expression, never its value. A block contributes
 // only its own return. A nested group is opaque, including its separators.
 caseResult: (Integer, Integer) -> InputSlice ! {Terminal, Storage} = {
-    (first, end) in (Integer, Integer) => {
+    (first, end) => {
         var p = bodyStart(first, end)
-        var stop = end
-        let block = bodyKind(p, end) == 123
-        if block {
-            stop = bodyClose(p, end)
-            if stop == end { return InputSlice(first: end, end: end) }
-            p = bodyStep(p, stop)
+        if p == end { return InputSlice(end, end) }
+        if bodyKind(p, end) != 123 {
+            let limit = caseEnd(p, end)
+            if bodyWord(p, "return") { p = bodyNext(p, limit) }
+            return InputSlice(p, limit)
         }
+        let stop = bodyClose(p, end)
+        if stop == end { return InputSlice(end, end) }
+        p = bodyStep(p, stop)
         while p < stop {
             let limit = statementEnd(p, stop, 59)
-            var start = p
-            if bodyWord(p, "return") { start = bodyNext(p, limit) }
-            if not block or start != p {
-                return InputSlice(first: start, end: limit)
+            if bodyWord(p, "return") {
+                return InputSlice(bodyNext(p, limit), limit)
             }
-            if limit == stop { return InputSlice(first: end, end: end) }
+            if limit == stop { return InputSlice(end, end) }
             p = bodyStep(limit, stop)
         }
-        return InputSlice(first: end, end: end)
+        return InputSlice(end, end)
     }
 }
 
 noSelection: Integer -> MatchWindow ! {} = {
-    end in Integer => { return MatchWindow(colon: end, opening: end, close: end) }
+    end => { return MatchWindow(colon: end, opening: end, close: end) }
 }
 
 // A literal domain can itself begin with braces, including after a
 // union operator. A colon inside a call belongs to its named argument.
 matchWindow: (Integer, Integer) -> MatchWindow ! {Terminal, Storage} = {
-    (first, end) in (Integer, Integer) => {
+    (first, end) => {
         if first >= end or not bodyWord(first, "match") { return noSelection(end) }
         let subject = bodyNext(first, end)
         let colon = bodySeek(subject, end, 58, true)
@@ -672,7 +844,7 @@ matchWindow: (Integer, Integer) -> MatchWindow ! {Terminal, Storage} = {
 // A missing name is represented by end, even on the final field.
 // Commas inside an applied name or literal set are never separators.
 typeChild: (Integer, Integer, Integer) -> TypeChild ! {Terminal, Storage} = {
-    (start, end, form) in (Integer, Integer, Integer) => {
+    (start, end, form) => {
         var first = bodyStart(start, end)
         var name = end
         if form == 4 and bodyKind(first, end) == 256 {
@@ -690,7 +862,7 @@ typeChild: (Integer, Integer, Integer) -> TypeChild ! {Terminal, Storage} = {
 }
 
 unknownWindow: (Integer, Integer) -> TypeWindow ! {} = {
-    (first, last) in (Integer, Integer) => {
+    (first, last) => {
         return TypeWindow(form: 0, first: first, last: last, left: first, right: first, mark: first)
     }
 }
@@ -699,7 +871,7 @@ unknownWindow: (Integer, Integer) -> TypeWindow ! {} = {
 // counted set, union and grouping. A grouping contributes no type node.
 // Every recursive child has a strictly shorter interval than its parent.
 typeWindow: (Integer, Integer, Integer) -> TypeWindow ! {Terminal, Storage} = {
-    (start, end, depth) in (Integer, Integer, Integer) => {
+    (start, end, depth) => {
         let first = bodyStart(start, end)
         let last = bodyBack(first, end)
         if first >= end or depth >= 64 { return unknownWindow(first, last) }
@@ -752,7 +924,7 @@ typeWindow: (Integer, Integer, Integer) -> TypeWindow ! {Terminal, Storage} = {
 // limit finds the first operator at or below that rank for evaluation.
 // An invalid group or missing operand returns -1.
 expressionSplit: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (first, end, limit) in (Integer, Integer, Integer) => {
+    (first, end, limit) => {
         var p = bodyStart(first, end)
         var needed = true
         var dotted = false
@@ -808,7 +980,7 @@ groupOperand: (Infix, Infix, Bool) -> Bool ! {} = {
 ExpressionMove = {reduceLeft, finishValue, readRight, omitRight, rejectTruth}
 
 expressionMove: (Integer, Integer, Integer) -> ExpressionMove ! {} = {
-    (top, incoming, truth) in (Integer, Integer, Integer) => {
+    (top, incoming, truth) => {
         let rank = precedence(incoming)
         if top != 0 and precedence(top) >= rank { return reduceLeft }
         if incoming == 0 { return finishValue }
@@ -824,7 +996,7 @@ expressionMove: (Integer, Integer, Integer) -> ExpressionMove ! {} = {
 // parameter types. Return positions only after the entire label matches.
 // The caller resolves names in its own snapshot and checks uniqueness.
 shortParameters: (Integer, Integer, Integer) -> List(Integer) ! {Terminal, Storage} = {
-    (first, end, arity) in (Integer, Integer, Integer) => {
+    (first, end, arity) => {
         let none: List(Integer) = []
         if arity < 1 or arity > 6 { return none }
         var p = bodyStart(first, end)
@@ -856,20 +1028,20 @@ shortParameters: (Integer, Integer, Integer) -> List(Integer) ! {Terminal, Stora
 // An unbraced case can return an expression directly. Preserve
 // assignments and compound statements for the statement reader.
 expressionCase: (Integer, Integer) -> Bool ! {Terminal, Storage} = {
-    (first, end) in (Integer, Integer) => {
+    (first, end) => {
         let p = bodyStart(first, end)
         if p == end or bodyKind(p, end) == 123 { return false }
         if bodyKind(p, end) == 256 {
             if bodyWord(p, "let") or bodyWord(p, "var") or bodyWord(p, "for") or bodyWord(p, "each") { return false }
             if bodyWord(p, "while") or bodyWord(p, "if") or bodyWord(p, "pass") { return false }
         }
-        return bodySeek(p, end, 59, true) == end and bodySeek(p, end, 61, false) == end
+        return caseEnd(p, end) == end and bodySeek(p, end, 61, false) == end
     }
 }
 
 // Walk a chain of unary operators without one call per sign.
 primaryStart: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (first, end) in (Integer, Integer) => {
+    (first, end) => {
         var p = first
         while p < end and prefixSign(bodyOperator(p, end)) { p = bodyStep(p, end) }
         return p
@@ -881,7 +1053,7 @@ primaryStart: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // arithmetic. Enter nested arguments in a loop. Braced instance
 // bodies belong to the instance reader and remain opaque.
 skippedSyntax: (Integer, Integer) -> Bool ! {Terminal, Storage} = {
-    (first, end) in (Integer, Integer) => {
+    (first, end) => {
         var p = bodyStart(first, end)
         var depth = 0
         var needed = true
@@ -939,7 +1111,7 @@ skippedSyntax: (Integer, Integer) -> Bool ! {Terminal, Storage} = {
 // here can have the same remainder on every host. A negative result
 // declines the calculation. No valid Euclidean remainder is negative.
 smallRemainder: (Integer, Integer) -> Integer ! {} = {
-    (a, b) in (Integer, Integer) => {
+    (a, b) => {
         let limit = 9007199254740991
         if a < 0 - limit or a > limit or b < 0 - limit or b > limit or b == 0 { return -1 }
         return a % b
@@ -950,8 +1122,36 @@ infixText: (Infix, Bool) -> Text ! {} = {
     (op, strict) in (Infix, Bool) => { return operatorText(infixCode(op), strict) }
 }
 
-remainderPrefix: RemainderTarget -> Text ! {} = {
-    targetFormat in RemainderTarget => { return remainderStart(targetFormat) }
+// Place parentheses before a host captures the operand. A skipped
+// right side must stay inside its own evaluation scope.
+lazyOperator: Infix -> Bool ! {} = {
+    op in Infix => op == andAlso or op == orElse
+}
+
+groupSide: (MathTarget, Infix, Infix, Bool) -> Bool ! {} = {
+    (language, inner, outer, right) in (MathTarget, Infix, Infix, Bool) => {
+        if language == cppMath and inner == andAlso and outer == orElse { return true }
+        return groupOperand(inner, outer, right)
+    }
+}
+
+binaryText: (MathTarget, Infix, Bool, Text, Text) -> Text ! {} = {
+    (language, op, natural, left, right) in (MathTarget, Infix, Bool, Text, Text) => {
+        if op == remainder {
+            var dialect: RemainderTarget = rustWord
+            var suffix = ")"
+            if language == rustMath and natural { dialect = rustCount }
+            if language == scriptMath { dialect = scriptWord }
+            if language == cppMath {
+                dialect = cppWord
+                suffix = "})"
+            }
+            let pair = join(left, join(", ", right))
+            return join(remainderStart(dialect), join(pair, suffix))
+        }
+        let sign = infixText(op, language == scriptMath)
+        return join(join(left, " "), join(sign, join(" ", right)))
+    }
 }
 
 // A requested type constrains the inputs before a result is fitted.
@@ -1001,27 +1201,94 @@ operandHint: (OperandRule, OperandHint) -> OperandHint ! {} = {
     }
 }
 
+// Inputs have already been fitted to operandHint. A comparison still
+// needs the original input domain for emission. Only its result is Bool.
+OperandDomain = {wholeDomain, realDomain, gridDomain, listDomain, namedNumbers, otherDomain}
+OperandResult = {truthResult, libraryResult, numericResult, extentResult, needNumeric, needWhole, needGrid}
+
+operandResult: (OperandRule, OperandDomain) -> OperandResult ! {} = {
+    (rule, actual) in (OperandRule, OperandDomain) => {
+        if rule == logicalPair or rule == comparePair { return truthResult }
+        if rule == additivePair { return libraryResult }
+        if rule == gridInput {
+            if actual == gridDomain { return extentResult }
+            return needGrid
+        }
+        if actual == wholeDomain { return numericResult }
+        if actual != realDomain { return needNumeric }
+        if rule == residuePair or rule == integerInputs { return needWhole }
+        return numericResult
+    }
+}
+
+// Named numeric sets use the number entries of the operator library,
+// but do not implicitly become primitive inputs to other operations.
+operatorDomain: OperandDomain -> Text ! {} = {
+    actual in OperandDomain => {
+        if actual == wholeDomain or actual == realDomain or actual == namedNumbers { return "number" }
+        if actual == listDomain { return "list" }
+        return "other"
+    }
+}
+
+binaryProblem: OperandResult -> Text ! {} = {
+    result in OperandResult => {
+        if result == needWhole { return ": `%` takes two whole numbers" }
+        return ": only numbers are multiplied and divided, and this is a "
+    }
+}
+
+builtinProblem: OperandResult -> Text ! {} = {
+    result in OperandResult => {
+        if result == needGrid { return " takes a grid and is given a " }
+        return " takes numbers and is given a "
+    }
+}
+
 callArity: Builtin -> Integer ! {} = {
     op in Builtin => { return builtinArity(op) }
 }
 
-numericSyntax: (MathTarget, Builtin, Bool) -> CallForm ! {} = {
-    (language, op, whole) in (MathTarget, Builtin, Bool) => { return mathForm(language, op, whole) }
+numericText: (MathTarget, Builtin, Bool, List(Text)) -> Text ! {} = {
+    (language, op, whole, args) in (MathTarget, Builtin, Bool, List(Text)) => {
+        let form = mathForm(language, op, whole)
+        var text = form.prefix
+        var first = true
+        for arg in args {
+            if not first { text = join(text, ", ") }
+            text = join(text, arg)
+            first = false
+        }
+        return join(text, form.suffix)
+    }
 }
 
 // Outside the editor's exact integer range the result is unavailable.
 smallQuotient: (Integer, Integer) -> Integer ! {} = {
-    (a, b) in (Integer, Integer) => {
+    (a, b) => {
         let limit = 9007199254740991
         if a < 0 - limit or a > limit or b < 0 - limit or b > limit or b == 0 { return limit + 1 }
         return quotient(a, b)
     }
 }
 
+quotedByte: (ListTarget, Integer, Integer) -> Integer ! {} = {
+    (language, c, i) => literalByte(language, c, i)
+}
+
 sequenceSyntax: (ListTarget, Bool, Bool) -> SequenceForm ! {} = {
     (language, indexed, bytes) in (ListTarget, Bool, Bool) => {
         if bytes { return byteForm(language, indexed) }
         return sequenceForm(language, indexed)
+    }
+}
+
+sequenceText: (ListTarget, Bool, Text, Bool, Text) -> Text ! {} = {
+    (language, bytes, receiver, indexed, index) in (ListTarget, Bool, Text, Bool, Text) => {
+        let form = sequenceSyntax(language, indexed, bytes)
+        let start = join(form.prefix, receiver)
+        if not indexed { return join(start, form.suffix) }
+        return join(start, join(form.middle, join(index, form.suffix)))
     }
 }
 
@@ -1033,14 +1300,42 @@ selectionRuntime: ListTarget -> Text ! {} = {
     language in ListTarget => { return selectionHelper(language) }
 }
 
-rangeSyntax: ListTarget -> SequenceForm ! {} = {
-    language in ListTarget => { return rangeForm(language) }
+rangeHeader: (ListTarget, Text, Text, Text, Text) -> Text ! {} = {
+    (language, item, first, last, step) in (ListTarget, Text, Text, Text, Text) => {
+        let form = rangeForm(language)
+        var stride = step
+        if stride == "" { stride = "1" }
+        let head = join(form.prefix, join(item, form.middle))
+        let bounds = join(first, join(", ", join(last, ", ")))
+        return join(head, join(bounds, join(stride, join(form.suffix, " {"))))
+    }
 }
 
 rangeRuntime: ListTarget -> List(Text) ! {} = {
     language in ListTarget => { return rangeHelper(language) }
 }
 
-controlSyntax: (ListTarget, ControlHead) -> CallForm ! {} = {
-    (language, head) in (ListTarget, ControlHead) => { return controlForm(language, head) }
+whileHeader: (ListTarget, Text) -> Text ! {} = {
+    (language, condition) in (ListTarget, Text) => {
+        let form = controlForm(language, loopTest)
+        return join(form.prefix, join(condition, join(form.suffix, "{")))
+    }
+}
+
+branchHeader: (ListTarget, Bool, Bool, Text) -> Text ! {} = {
+    (language, first, tested, condition) in (ListTarget, Bool, Bool, Text) => {
+        var head: ControlHead = firstTest
+        var prefix = ""
+        var test = condition
+        if not first {
+            prefix = "} "
+            head = nextTest
+        }
+        if not tested {
+            test = ""
+            head = finalBlock
+        }
+        let form = controlForm(language, head)
+        return join(join(prefix, form.prefix), join(test, join(form.suffix, "{")))
+    }
 }

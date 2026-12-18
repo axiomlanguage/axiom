@@ -1,0 +1,37 @@
+import { Terminal } from "axiom:effects"
+import { rowValue, rowSize, readFlag, readNumber, byIndex } from "./list-reads.ax"
+
+// The logical sequence is independent of the frame representation.
+listSums: Integer -> Bool ! {} = {
+    n in Integer => {
+        let xs = [1, n]
+        let ys = [0] + xs + [n]
+        let zs = xs + xs
+        if count(xs + ys) != 6 or count(xs) != 2 or xs(1) != n { return false }
+        if ys(0) != 0 or ys(1) != 1 or ys(2) != n or ys(3) != n { return false }
+        if count(zs) != 4 or zs(2) != 1 { return false }
+        let words = ["first"] + [] + ["last"]
+        let empty: List(Text) = [] + ["a"]
+        if words(1) != "last" or empty(0) != "a" { return false }
+        let many = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15,
+            16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31] + xs
+        return count(many) == 34 and many(31) == 31 and many(33) == n
+    }
+}
+
+main: Integer -> Integer ! {Terminal} = {
+    unused => {
+        if not listSums(7) { return 3 }
+        let rows: List(List(Integer)) = [[11, 19], [], [37, 42]]
+        let flags: List(Bool) = [false, true]
+        let readings: List(Number) = [0.5, 10.25]
+        if rowSize(rows, 1) != 0 or not readFlag(flags, 1) { return 1 }
+        if readNumber(readings, 1) != 10.25 or byIndex(rows(0), 1) != 19 { return 2 }
+        let mode = get(0)
+        if mode == 97 { return rowValue(rows, 2, 1) }
+        if mode == 98 { return rowValue(rows, 1, 0) }
+        if mode == 99 { return rowValue(rows, 2, -1) }
+        if mode == 100 { return rowValue(rows, 3, 0) }
+        return rowValue(rows, 0, 2)
+    }
+}

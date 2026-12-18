@@ -1,0 +1,17 @@
+// What the rules of the search need from where they run: numbered cells
+// and a place for the bytes they write. The program keeps both itself;
+// the `axiom` command supplies its own.
+import { Terminal } from "axiom:effects"
+import { Storage } from "./host.ax"
+
+cell: Integer -> Integer ! {Storage} = {
+    address in Integer => load(address)
+}
+
+setCell: (Integer, Integer) -> Integer ! {Storage} = {
+    (address, value) in (Integer, Integer) => store(address, value)
+}
+
+write: Integer -> Integer ! {Terminal} = {
+    c in Integer => put(c)
+}

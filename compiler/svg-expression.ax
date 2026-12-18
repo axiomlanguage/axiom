@@ -10,7 +10,7 @@ import { valuePath } from "./values-index.ax"
 // Classify the whole symbol without rewriting the scanner's token table.
 // Keep the spelling of names and quoted fields intact.
 svgSign: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (p, end) in (Integer, Integer) => {
+    (p, end) => {
         if p >= end { return 0 }
         let kind = treeKind(p)
         if kind != 226 or p + 3 > end or treeByte(p + 1) != 136 { return kind }
@@ -19,7 +19,7 @@ svgSign: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 svgPrepare: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (start, end) in (Integer, Integer) => {
+    (start, end) => {
         var p = start
         var tokens = 0
         while p < end {
@@ -37,7 +37,7 @@ svgPrepare: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // must consume its entire group. Intersection and subtraction associate
 // left to right and bind before union.
 svgAtom: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (scope, end, depth) in (Integer, Integer, Integer) => {
+    (scope, end, depth) => {
         if depth > 24 { return svgError("Icon composition is nested too deeply") }
         let first = load(1948114)
         if first >= end { return svgError("Expected a shape operand") }
@@ -66,7 +66,7 @@ svgAtom: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 svgIntersection: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (scope, end, depth) in (Integer, Integer, Integer) => {
+    (scope, end, depth) => {
         var left = svgAtom(scope, end, depth)
         var p = load(1948114)
         var sign = svgSign(p, end)
@@ -84,7 +84,7 @@ svgIntersection: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = 
 }
 
 svgUnion: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (scope, end, depth) in (Integer, Integer, Integer) => {
+    (scope, end, depth) => {
         var left = svgIntersection(scope, end, depth)
         var p = load(1948114)
         while svgSign(p, end) == 124 {
@@ -99,7 +99,7 @@ svgUnion: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 svgExpression: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (record, depth) in (Integer, Integer) => {
+    (record, depth) => {
         let start = svgValue(record)
         let end = load(record + 4)
         svgPrepare(start, end)

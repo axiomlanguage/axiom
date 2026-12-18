@@ -9,7 +9,7 @@ import { linuxSymbols } from "./linux-parts.ax"
 import { wByte, wFixed } from "./wasm-bytes.ax"
 
 linuxSectionNames: Integer -> Text ! {} = {
-    unused in Integer => {
+    unused => {
         return ".interp .dynstr .dynsym .hash .rela.dyn .rodata .text .dynamic .got .data .bss .symtab .strtab "
     }
 }
@@ -33,7 +33,7 @@ linuxNames: (Text, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} =
 }
 
 linuxFunctionName: Integer -> Integer ! {Terminal, Storage} = {
-    id in Integer => {
+    id => {
         store(125000 + id, load(190000) - load(124011))
         wByte(65)
         wByte(120)
@@ -50,7 +50,7 @@ linuxFunctionName: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 linuxSymbol: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (name, section, address) in (Integer, Integer, Integer) => {
+    (name, section, address) => {
         wFixed(name)
         if section == 7 { linuxShort(2) } else { linuxShort(1) }
         linuxShort(section)
@@ -60,7 +60,7 @@ linuxSymbol: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 linuxStatics: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         store(124011, load(190000))
         wByte(0)
         linuxNames(linuxSectionNames(0), 1, 13, 124200)
@@ -95,7 +95,7 @@ linuxStatics: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 linuxSection: (Integer, Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (index, kind, flags, offset, size) in (Integer, Integer, Integer, Integer, Integer) => {
+    (index, kind, flags, offset, size) => {
         wFixed(load(124200 + index))
         wFixed(kind)
         linuxLong(flags)
@@ -106,7 +106,7 @@ linuxSection: (Integer, Integer, Integer, Integer, Integer) -> Integer ! {Termin
 }
 
 linuxSectionInfo: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (link, info, alignment, entry) in (Integer, Integer, Integer, Integer) => {
+    (link, info, alignment, entry) => {
         wFixed(link)
         wFixed(info)
         linuxLong(alignment)
@@ -115,7 +115,7 @@ linuxSectionInfo: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, S
 }
 
 linuxSections: Integer -> Integer ! {Terminal, Storage} = {
-    cpu in Integer => {
+    cpu => {
         linuxStatics(0)
         let data = load(124004)
         let variables = data + load(124005)

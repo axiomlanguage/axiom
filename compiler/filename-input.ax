@@ -2,7 +2,7 @@
 // an immutable program, private scratch and a diagnostic sink instead.
 import { Terminal } from "axiom:effects"
 import { Storage } from "./host.ax"
-import { textSpace } from "./pattern-values.ax"
+import { textSpace } from "./filename-match.ax"
 import { unicodeRange } from "./unicode-lookup.ax"
 import { unicodeDigits, unicodeWords } from "./unicode-ranges.ax"
 

@@ -1,0 +1,67 @@
+// Shared by the native renderer and the WebAssembly renderer. A definition
+// is a target even when no destination or function was declared for it.
+Role = {scalar, record, routine, solid, icon, documentation, declaration}
+ResultKind = {text, ui, image, model, workflow, document, architecture, structure}
+defaultKind: Role -> ResultKind ! {} = {
+    scalar => text
+    record => architecture
+    routine => workflow
+    solid => model
+    icon => image
+    documentation => document
+    declaration => structure
+}
+EntryName = {build, render}
+
+// Shared by the solid reader and direct construction. The first
+// positions are the dimensions, followed by placement and appearance.
+SolidForm = {Box, Cylinder, Ball, Cone, Move, Turn, Row, Ring, Mirror, Material, Light}
+solidFields: SolidForm -> List(Text) ! {} = {
+    Box => ["wide", "deep", "high", "round", "x", "y", "z", "material"]
+    Cylinder => ["radius", "high", "round", "along", "x", "y", "z", "material"]
+    Ball => ["radius", "x", "y", "z", "material"]
+    Cone => ["radius", "top", "high", "along", "x", "y", "z", "material"]
+    Move => ["part", "x", "y", "z", "material"]
+    Turn => ["part", "x", "y", "z", "material"]
+    Row => ["part", "count", "x", "y", "z", "material"]
+    Ring => ["part", "count", "about", "material"]
+    Mirror => ["part", "across", "material"]
+    Material => ["colour", "metal", "rough", "glow"]
+    Light => ["x", "y", "z", "colour", "strength"]
+}
+
+// A builder is still selectable when it has a diagnostic. A pinned
+// object never consumes the representative for its role.
+Candidate { position: Integer, kind: Role, pinned: Bool, entry: Bool }
+
+targetOrder: List(Candidate) -> List(Integer) ! {} = {
+    items => {
+        var roots: List(Integer) = []
+        var values: List(Integer) = []
+        var last = -1
+        var haveRecord = false
+        var haveSolid = false
+        var haveRoutine = false
+        for item in items {
+            if item.pinned or item.kind == icon {
+                roots = roots + [item.position]
+            } else if item.kind == scalar {
+                values = values + [item.position]
+            } else if item.kind == record and not item.entry {
+                if not haveRecord { roots = roots + [item.position] }
+                haveRecord = true
+            } else if item.kind == solid and not item.entry {
+                if not haveSolid { roots = roots + [item.position] }
+                haveSolid = true
+            } else if item.kind == routine and not item.entry {
+                if not haveRoutine { roots = roots + [item.position] }
+                haveRoutine = true
+            } else {
+                last = item.position
+            }
+        }
+        if count(roots) > 0 { return roots }
+        if count(values) > 0 or last < 0 { return values }
+        return [last]
+    }
+}

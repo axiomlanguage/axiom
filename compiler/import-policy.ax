@@ -104,21 +104,21 @@ importCode: ImportIssue -> Text ! {} = {
 ImportPart = {clausePart, pathPart, namePart, referencePart}
 ImportNotice { lead: Text, part: ImportPart, tail: Text, showPath: Bool }
 importNotice: ImportIssue -> ImportNotice ! {} = {
-    importOk => { return ImportNotice(lead: "", part: clausePart, tail: "", showPath: false) }
-    inspectExports => { return ImportNotice(lead: "", part: clausePart, tail: "", showPath: false) }
-    wrongScope => { return ImportNotice(lead: "Imports are supported at file level; this import has not been resolved.", part: clausePart, tail: "", showPath: false) }
-    unfinishedImport => { return ImportNotice(lead: "Import is incomplete or unsupported; resolution remains open.", part: clausePart, tail: "", showPath: false) }
-    unsupportedPath => { return ImportNotice(lead: "Use a relative .axiom, .ax, .pseudo, .md, .mdx or .jsx file path; package and URL imports are not supported.", part: pathPart, tail: "", showPath: false) }
-    unavailableFile => { return ImportNotice(lead: "Import file is unavailable in this workspace: ", part: pathPart, tail: "", showPath: true) }
-    draftFile => { return ImportNotice(lead: "Imported Axiom file is in @draft mode; its names cannot be checked: ", part: pathPart, tail: "", showPath: true) }
-    wholeDocumentRequired => { return ImportNotice(lead: "A document or a renderer (.md, .mdx, .jsx) is imported whole: import Name from its path.", part: clausePart, tail: "", showPath: false) }
-    sourceAsDocument => { return ImportNotice(lead: "Only a document or a renderer (.md, .mdx, .jsx) is imported whole, as one name.", part: clausePart, tail: "", showPath: false) }
-    absentExport => { return ImportNotice(lead: "Missing imported name: ", part: namePart, tail: " in ", showPath: true) }
-    localCollision => { return ImportNotice(lead: "Ambiguous import binding: ", part: namePart, tail: "; use a distinct alias.", showPath: false) }
-    draftReference => { return ImportNotice(lead: "Reference cannot be checked while its import is in @draft mode: ", part: referencePart, tail: "", showPath: false) }
-    draftValue => { return ImportNotice(lead: "Value cannot be checked while its constraint uses an @draft import: ", part: referencePart, tail: "", showPath: false) }
-    absentReference => { return ImportNotice(lead: "Missing reference: ", part: referencePart, tail: "", showPath: false) }
-    multipleReferences => { return ImportNotice(lead: "Ambiguous reference: ", part: referencePart, tail: "", showPath: false) }
+    importOk => { return ImportNotice("", clausePart, "", false) }
+    inspectExports => { return ImportNotice("", clausePart, "", false) }
+    wrongScope => { return ImportNotice("Imports are supported at file level; this import has not been resolved.", clausePart, "", false) }
+    unfinishedImport => { return ImportNotice("Import is incomplete or unsupported; resolution remains open.", clausePart, "", false) }
+    unsupportedPath => { return ImportNotice("Use a relative .axiom, .ax, .pseudo, .md, .mdx or .jsx file path; package and URL imports are not supported.", pathPart, "", false) }
+    unavailableFile => { return ImportNotice("Import file is unavailable in this workspace: ", pathPart, "", true) }
+    draftFile => { return ImportNotice("Imported Axiom file is in @draft mode; its names cannot be checked: ", pathPart, "", true) }
+    wholeDocumentRequired => { return ImportNotice("A document or a renderer (.md, .mdx, .jsx) is imported whole: import Name from its path.", clausePart, "", false) }
+    sourceAsDocument => { return ImportNotice("Only a document or a renderer (.md, .mdx, .jsx) is imported whole, as one name.", clausePart, "", false) }
+    absentExport => { return ImportNotice("Missing imported name: ", namePart, " in ", true) }
+    localCollision => { return ImportNotice("Ambiguous import binding: ", namePart, "; use a distinct alias.", false) }
+    draftReference => { return ImportNotice("Reference cannot be checked while its import is in @draft mode: ", referencePart, "", false) }
+    draftValue => { return ImportNotice("Value cannot be checked while its constraint uses an @draft import: ", referencePart, "", false) }
+    absentReference => { return ImportNotice("Missing reference: ", referencePart, "", false) }
+    multipleReferences => { return ImportNotice("Ambiguous reference: ", referencePart, "", false) }
 }
 
 // Suffixes include their dot. An empty suffix ends the table.
@@ -128,13 +128,13 @@ ModuleEnding { suffix: Text, form: ModuleForm, format: Text }
 
 moduleEnding: Integer -> ModuleEnding ! {} = {
     index in Integer => {
-        if index == 0 { return ModuleEnding(suffix: ".axiom", form: scopedSource, format: "") }
-        if index == 1 { return ModuleEnding(suffix: ".ax", form: scopedSource, format: "") }
-        if index == 2 { return ModuleEnding(suffix: ".pseudo", form: sharedSource, format: "") }
-        if index == 3 { return ModuleEnding(suffix: ".md", form: markdownText, format: "markdown") }
-        if index == 4 { return ModuleEnding(suffix: ".mdx", form: mdxText, format: "mdx") }
-        if index == 5 { return ModuleEnding(suffix: ".jsx", form: rendererText, format: "jsx") }
-        return ModuleEnding(suffix: "", form: unrelatedFile, format: "")
+        if index == 0 { return ModuleEnding(".axiom", scopedSource, "") }
+        if index == 1 { return ModuleEnding(".ax", scopedSource, "") }
+        if index == 2 { return ModuleEnding(".pseudo", sharedSource, "") }
+        if index == 3 { return ModuleEnding(".md", markdownText, "markdown") }
+        if index == 4 { return ModuleEnding(".mdx", mdxText, "mdx") }
+        if index == 5 { return ModuleEnding(".jsx", rendererText, "jsx") }
+        return ModuleEnding("", unrelatedFile, "")
     }
 }
 

@@ -16,7 +16,7 @@ import { workspaceName } from "./workspace-paths.ax"
 // Cell 99 holds the exclusive end of the previously scanned token.
 
 sourceBreak: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (first, last) in (Integer, Integer) => {
+    (first, last) => {
         var p = first
         while p < last {
             if sourceByte(p) == 10 or sourceByte(p) == 13 { return 1 }
@@ -27,14 +27,14 @@ sourceBreak: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 endedDeclaration: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         if token(0) == 0 or token(0) == 59 or (load(98) != 0 and token(0) == 125) { return 1 }
         return sourceBreak(load(99), load(2))
     }
 }
 
 reservedBareName: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (start, end) in (Integer, Integer) => {
+    (start, end) => {
         let words = "project component module namespace service config type const value as uses requires provides connect doc todo with at of null String Dist Set Unit "
         var pos = 0
         var i = 0
@@ -56,7 +56,7 @@ reservedBareName: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 declareOpen: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (id, kind, position) in (Integer, Integer, Integer) => {
+    (id, kind, position) => {
         if id == 302 and kind < 0 { return fail(11) }
         let base = signature(id)
         if kind == -13 and reservedBareName(position, load(99)) == 1 { return fail(8) }
@@ -67,7 +67,7 @@ declareOpen: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 unfinished: Integer -> Integer ! {Terminal, Storage} = {
-    base in Integer => {
+    base => {
         let kind = load(base)
         if kind == -13 or kind == -15 or kind == -23 or kind == -25 or kind == -26 { return 1 }
         if kind > 0 and kind <= 6 and load(base + 9) == 0 { return 1 }
@@ -76,7 +76,7 @@ unfinished: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 openLabel: Integer -> Text ! {} = {
-    kind in Integer => {
+    kind => {
         if kind == -13 { return "open type " }
         if kind == -25 { return "open target " }
         if kind == -26 { return "open renderer " }
@@ -88,7 +88,7 @@ openLabel: Integer -> Text ! {} = {
 // Report only after every statement and instruction has been checked.
 // No diagnostic prefix or summary can precede a failure or assembly.
 reportOpen: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         var id = 302
         var total = 0
         while id <= load(5) {
@@ -143,7 +143,7 @@ reportOpen: Integer -> Integer ! {Terminal, Storage} = {
 // Open values are symbolic. This opcode is only valid during checking.
 // It has no machine representation and cannot reach either emitter.
 symbolicValue: Integer -> Integer ! {Terminal, Storage} = {
-    id in Integer => {
+    id => {
         if load(97) != 1 { return fail(32) }
         let ty = load(signature(id) + 1)
         instruction(39, id, ty, 1)
@@ -156,7 +156,7 @@ symbolicValue: Integer -> Integer ! {Terminal, Storage} = {
 // These positions, including EOF, are below two million. The second
 // pass must end at exactly that token.
 attachBody: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (id, marker) in (Integer, Integer) => {
+    (id, marker) => {
         let base = signature(id)
         if marker == 0 or load(base + 9) != 0 { return fail(8) }
         store(base + 9, marker)
@@ -173,7 +173,7 @@ attachBody: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 splitBodyEnd: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         if token(0) == 0 or token(0) == 59 { return fail(13) }
         var depth = 0
         var more = 1
@@ -193,7 +193,7 @@ splitBodyEnd: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 splitDefinition: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         let id = projectReference(0)
         if id < 302 or id >= 8192 or scopeOf(id) != load(98) { return fail(33) }
         let base = signature(id)
@@ -231,7 +231,7 @@ splitDefinition: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 compileSeparate: Integer -> Integer ! {Terminal, Storage} = {
-    base in Integer => {
+    base => {
         let pair = 0 - load(base + 9)
         store(3, quotient(pair, 2000000))
         advance(0)

@@ -1,11 +1,15 @@
 // The bounds are stored in ascending inclusive pairs of four digits.
 // Fixed-width encoding lets both backends search the literal in place.
+rangeDigit: (Integer, Integer) -> Integer ! {} = {
+    (value, c) => value * 42 + c - 48
+}
+
 rangeBound: (Text, Integer) -> Integer ! {} = {
     (data, pos) in (Text, Integer) => {
         var i = 0
         var value = 0
         while i < 4 {
-            value = value * 42 + byteAt(data, pos + i) - 48
+            value = rangeDigit(value, byteAt(data, pos + i))
             i = i + 1
         }
         return value
@@ -38,5 +42,15 @@ unicodeLimit: (Text, Integer) -> Integer ! {} = {
 unicodeRange: (Text, Integer) -> Bool ! {} = {
     (data, scalar) in (Text, Integer) => {
         return unicodeLimit(data, scalar) > 0
+    }
+}
+
+// Even and odd members alternate in stride-two runs. A gap in the
+// mapping retains the original scalar.
+simpleMapping: (Integer, Integer, Integer, Integer) -> Integer ! {} = {
+    (c, first, target, stride) => {
+        let offset = c - first
+        if offset % stride != 0 { return c }
+        return target + offset
     }
 }

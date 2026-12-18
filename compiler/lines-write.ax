@@ -9,7 +9,7 @@ import { treeWord } from "./structure.ax"
 // Write into the gap between the raw input and the stream rows.
 // A zero cursor means failure. No write crosses the lowest row.
 streamPut: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (p, c) in (Integer, Integer) => {
+    (p, c) => {
         if p <= 0 or p >= load(1985150) {
             return 0
         }
@@ -19,7 +19,7 @@ streamPut: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 streamSegment: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (node, dest) in (Integer, Integer) => {
+    (node, dest) => {
         let name = load(node + 6)
         if name > 0 {
             let found = streamChild(load(node), name, 0)
@@ -47,7 +47,7 @@ streamSegment: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // The scanner's stack is free once brackets match. Walk ancestors
 // explicitly so the depth of the source never consumes the call stack.
 streamCursor: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (node, dest) in (Integer, Integer) => {
+    (node, dest) => {
         var p = streamPut(dest, 10)
         p = streamPut(p, 97)
         p = streamPut(p, 116)
@@ -74,7 +74,7 @@ streamCursor: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 streamText: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (node, dest, surface) in (Integer, Integer, Integer) => {
+    (node, dest, surface) => {
         var p = dest
         let first = load(node + 4)
         let last = load(node + 5)
@@ -112,7 +112,7 @@ streamText: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // A braces tree is allocated in depth first order. Show a block's direct
 // children before descending into its first nested section.
 streamSections: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (root, dest) in (Integer, Integer) => {
+    (root, dest) => {
         var p = dest
         var section = root
         while section >= load(1985150) and p > 0 {
@@ -135,7 +135,7 @@ streamSections: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // Cursors may have reopened earlier blocks. Follow links instead of
 // physical row order. The ordinary formatter restores indentation later.
 streamBraces: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (root, dest) in (Integer, Integer) => {
+    (root, dest) => {
         var p = dest
         var parent = root
         var node = load(parent + 1)
@@ -162,7 +162,7 @@ streamBraces: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // A replacement changes byte offsets. No old bracket or protected line
 // marker may survive into the next pass, even in whitespace or comments.
 streamClear: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (first, end) in (Integer, Integer) => {
+    (first, end) => {
         var p = first
         while p < end {
             writeTreeToken(p, 0)
@@ -173,7 +173,7 @@ streamClear: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 streamConvert: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (start, end, source) in (Integer, Integer, Integer) => {
+    (start, end, source) => {
         treeScanStack(start, end, 1975010)
         protectedLines(start, end)
         let root = streamRead(start, end, source)

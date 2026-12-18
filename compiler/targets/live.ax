@@ -1,0 +1,43 @@
+// Emit the disposable macOS host launcher. It only acquires facts
+// and invokes the generator. The acceptance rules live in profile.ax.
+import { Terminal } from "axiom:effects"
+import { Darwin, darwin } from "./profile.ax"
+
+probe: (Darwin, Text) -> Integer ! {Terminal} = {
+    (cpu, variable) in (Darwin, Text) => {
+        out(variable)
+        out("=$(xcrun swiftc -print-target-info -target ")
+        out(cpu.triple)
+        return line(" | /usr/bin/jq -er '.swiftCompilerTag | strings | select(length > 0)')")
+    }
+}
+
+request: (Darwin, Text) -> Integer ! {Terminal} = {
+    (cpu, variable) in (Darwin, Text) => {
+        put(32)
+        out(cpu.triple)
+        out(" \"$")
+        out(variable)
+        return out("\" \"$sdk\" \"$release\"")
+    }
+}
+
+main: Integer -> Integer ! {Terminal} = {
+    unused in Integer => {
+        let intel = darwin(false)
+        let arm = darwin(true)
+        line("#!/bin/bash")
+        line("# Generated from compiler/targets/live.ax. Write stdout to a new object.")
+        line("set -euo pipefail")
+        line("cd \"$(dirname \"$0\")\"")
+        line("release=$(curl --fail --silent --show-error --max-time 30 https://www.swift.org/api/v1/install/releases.json | /usr/bin/jq -er 'map(select(.xcode_release == true)) | max_by(.date) | .name | strings | select(length > 0)')")
+        line("sdk=$(xcrun --sdk macosx --show-sdk-version)")
+        probe(intel, "intel")
+        probe(arm, "arm")
+        line("printf 'Swift %s in Xcode, SDK %s, x86-64 %s, ARM64 %s\\n' \"$release\" \"$sdk\" \"$intel\" \"$arm\" >&2")
+        out("exec ./macho")
+        request(intel, "intel")
+        request(arm, "arm")
+        return line("")
+    }
+}

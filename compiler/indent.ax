@@ -7,7 +7,7 @@ import { indentDraft, indentLex, indentMatch, indentValid, indentWhitespace } fr
 // Reserve the whole line before any write, including a possible escape,
 // marker and newline. A synthetic close precedes any pending blank.
 indentWrite: (Integer, Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (first, end, level, escaped, suffix) in (Integer, Integer, Integer, Integer, Integer) => {
+    (first, end, level, escaped, suffix) => {
         if first == end and suffix == 0 {
             store(1975012, load(1975013))
             return 1
@@ -70,7 +70,7 @@ indentWrite: (Integer, Integer, Integer, Integer, Integer) -> Integer ! {Termina
 // entry instead records the exact line of a matching brace to elide.
 // Raw indentation inside explicit multi-line statements carries no meaning.
 indentLevel: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (current, width, pending, targetForm) in (Integer, Integer, Integer, Integer) => {
+    (current, width, pending, targetForm) => {
         var level = current
         if pending == 1 {
             if level == 255 or width <= load(1975040 + level) {
@@ -93,7 +93,7 @@ indentLevel: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storag
 }
 
 indentBody: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (first, end, sourceForm, targetForm) in (Integer, Integer, Integer, Integer) => {
+    (first, end, sourceForm, targetForm) => {
         var level = 0
         var pending = 0
         var depth = 0
@@ -218,7 +218,7 @@ indentBody: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage
 }
 
 indentRange: (Integer, Integer) -> Integer ! {} = {
-    (first, end) in (Integer, Integer) => {
+    (first, end) => {
         if first < 0 or end < first or end > 2048576 {
             return 0
         }
@@ -233,7 +233,7 @@ indentRange: (Integer, Integer) -> Integer ! {} = {
 // exclusive output end or zero on failure. The caller discards incomplete
 // output on failure. Only the converter's private stack needs scratch space.
 indentConvert: (Integer, Integer, Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (start, stopAt, fromSurface, toSurface, dest, limit) in (Integer, Integer, Integer, Integer, Integer, Integer) => {
+    (start, stopAt, fromSurface, toSurface, dest, limit) => {
         if fromSurface < 1 or fromSurface > 2 or toSurface < 1 or toSurface > 2 {
             return 0
         }

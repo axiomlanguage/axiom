@@ -1,14 +1,15 @@
 import { Terminal } from "axiom:effects"
 import { Storage } from "./host.ax"
 import { compactBinding, compactGap, compactNext, compactParams, compactResult, compactReturn, compactExpression, compactSame, compactSlot, compactTypeEnd } from "./compact-read.ax"
-import { treeByte, treeKind, treeScanStack, treeTo } from "./structure-lex.ax"
+import { treeByte, treeKind, treeScanStack, treeTo, writeTreeToken } from "./structure-lex.ax"
+import { settingWord } from "./workspace-settings.ax"
 import { treeNext } from "./structure.ax"
 import { noteCopy } from "./notation.ax"
 
 // Private output starts above the input and its three sentinels.
 // The cursor follows the twelve parameter cells. Zero is sticky.
 shortCopy: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (first, stopAt) in (Integer, Integer) => {
+    (first, stopAt) => {
         return store(1975022, noteCopy(first, stopAt, load(1975022), 1939997))
     }
 }
@@ -29,7 +30,7 @@ shortText: Text -> Integer ! {Terminal, Storage} = {
 // 0 prints types, 1 names, 2 grouped name lists. A group ends at a
 // different type or the last parameter, never at a matching prefix.
 shortList: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (n, mode, end) in (Integer, Integer, Integer) => {
+    (n, mode, end) => {
         let tuple = n > 1 or mode == 2
         if tuple {
             shortText("(")
@@ -68,8 +69,141 @@ shortList: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
     }
 }
 
+// The scanner's retired stack holds 32 triples (name, depth, mark).
+// A mark points to the editable token of a binding. A legacy var uses
+// zero. The second pass emits one spelling after all updates are known.
+localMark: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (p, kind) => writeTreeToken(p, treeTo(p) * 1000 + kind)
+}
+
+localSign: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (name, end) => {
+        let p = compactNext(name, end)
+        if p >= end { return 0 }
+        if treeKind(p) != 58 or treeByte(p + 1) == 61 { return p }
+        let ty = compactNext(p, end)
+        if ty >= end { return 0 }
+        let after = compactTypeEnd(ty, end)
+        if after == 0 { return 0 }
+        return compactGap(after, end)
+    }
+}
+
+localStatement: (Integer, Integer, Integer, Integer, Bool) -> Integer ! {Terminal, Storage} = {
+    (first, end, depth, top, expand) => {
+        let mutable = settingWord(first, "var") == 1
+        let explicit = mutable or settingWord(first, "let") == 1
+        var name = first
+        if explicit { name = compactNext(first, end) }
+        if name >= end or treeKind(name) != 256 { return top }
+        let sign = localSign(name, end)
+        if sign == 0 or sign >= end { return top }
+        let c = treeKind(sign)
+        let d = treeByte(sign + 1)
+        let update = c == 60 and d == 45
+        let fixed = c == 58 and d == 61
+        if not update and not fixed and (c != 61 or d == 61 or d == 62) { return top }
+        var at = top
+        while at > 1975023 {
+            at = at - 3
+            let prior = load(at)
+            if treeTo(prior) - prior == treeTo(name) - name and compactSame(prior, treeTo(prior), name) {
+                let mark = load(at + 2)
+                if explicit or fixed { return top }
+                if expand {
+                    if not update and mark != 0 { return -1 }
+                    if update {
+                        localMark(sign, 274)
+                        if mark != 0 { localMark(mark, 273) }
+                    }
+                } else {
+                    localMark(mark, 61)
+                    localMark(sign, 271)
+                }
+                return top
+            }
+        }
+        if update {
+            if expand { return -1 }
+            return top
+        }
+        var mark = 0
+        if expand {
+            if explicit and not mutable { return top }
+            if not explicit {
+                mark = name
+                localMark(name, 272)
+                if fixed {
+                    localMark(name, 273)
+                    localMark(sign, 274)
+                }
+            }
+        } else {
+            if not explicit or name != treeTo(first) + 1 or treeByte(name - 1) != 32 { return top }
+            localMark(first, 270)
+            if not mutable { return top }
+            mark = sign
+            localMark(sign, 275)
+        }
+        if top >= 1975119 { return -1 }
+        store(top, name)
+        store(top + 1, depth)
+        store(top + 2, mark)
+        return top + 3
+    }
+}
+
+localBlock: (Integer, Integer, Bool) -> Integer ! {Terminal, Storage} = {
+    (body, end, expand) => {
+        var p = body + 1
+        var start = true
+        var top = 1975023
+        var depth = 0
+        while p < end - 1 {
+            p = treeNext(p, end)
+            if p >= end - 1 { p = end } else {
+                let k = treeKind(p)
+                if start and k == 256 {
+                    top = localStatement(p, end, depth, top, expand)
+                    if top < 0 { return store(1975022, 0) }
+                }
+                if k == 125 {
+                    while top > 1975023 and load(top - 2) == depth { top = top - 3 }
+                    depth = depth - 1
+                }
+                start = k == 10 or k == 59 or k == 123 or k == 125
+                if k == 123 {
+                    depth = depth + 1
+                    p = p + 1
+                } else { p = treeTo(p) }
+            }
+        }
+        p = body
+        var pending = p
+        while p < end {
+            let k = treeKind(p)
+            if k >= 270 and k <= 275 {
+                shortCopy(pending, p)
+                pending = treeTo(p)
+                if k == 270 { pending = pending + 1 }
+                if k == 271 { shortText("<-") }
+                if k == 272 { shortText("let ") }
+                if k == 273 { shortText("var ") }
+                if k == 272 or k == 273 { pending = p }
+                if k == 274 {
+                    shortText("=")
+                    pending = p + 2
+                }
+                if k == 275 { shortText(":=") }
+            }
+            p = p + 1
+        }
+        return shortCopy(pending, end)
+    }
+}
+
 shortDefinition: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (name, colon, end) in (Integer, Integer, Integer) => {
+    (name, colon, end) => {
         let input = compactNext(colon, end)
         let n = compactParams(input, end, 0)
         if n == 0 { return 0 }
@@ -91,14 +225,14 @@ shortDefinition: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = 
         if expression != 0 and load(1975022) - first + last - start <= 100 {
             shortCopy(start, last)
         } else {
-            shortCopy(body, treeTo(body))
+            localBlock(body, treeTo(body), false)
         }
         return treeTo(outer)
     }
 }
 
 longDefinition: (Integer, Integer, Integer, Bool) -> Integer ! {Terminal, Storage} = {
-    (name, group, end, layout) in (Integer, Integer, Integer, Bool) => {
+    (name, group, end, layout) => {
         let arrow = compactNext(group, end)
         if arrow >= end or treeKind(arrow) != 258 { return 0 }
         let n = compactParams(group, end, 2)
@@ -127,7 +261,7 @@ longDefinition: (Integer, Integer, Integer, Bool) -> Integer ! {Terminal, Storag
         if not blockBody and layout {
             shortText("{\n        return ")
         }
-        shortCopy(body, last)
+        if blockBody { localBlock(body, last, true) } else { shortCopy(body, last) }
         if not blockBody and layout {
             shortText("\n    }")
         }
@@ -141,7 +275,7 @@ longDefinition: (Integer, Integer, Integer, Bool) -> Integer ! {Terminal, Storag
 }
 
 compactConvert: (Integer, Integer, Integer, Bool) -> Integer ! {Terminal, Storage} = {
-    (first, end, source, layout) in (Integer, Integer, Integer, Bool) => {
+    (first, end, source, layout) => {
         treeScanStack(first, end, 1975010)
         store(1975022, end + 3)
         var p = first

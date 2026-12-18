@@ -16,7 +16,7 @@ import { unitBase } from "./units.ax"
 // their source after instruction storage has become available. Do not
 // publish any bytes until the complete generator pass has succeeded.
 generationHeader: (Integer, Bool) -> Integer ! {Terminal, Storage, Process, Files} = {
-    (arg, swift) in (Integer, Bool) => {
+    (arg, swift) => {
         let first = unitBase(arg)
         var i = first
         if swift {
@@ -50,7 +50,7 @@ generationHeader: (Integer, Bool) -> Integer ! {Terminal, Storage, Process, File
 // Copy a declaration in a single comment. Never let a line
 // terminator from the source open a new TypeScript statement.
 tsComment: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (first, last) in (Integer, Integer) => {
+    (first, last) => {
         tsWrite("\n// ")
         generationComment(first, last)
         return renderByte(10)
@@ -58,7 +58,7 @@ tsComment: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 generationComment: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (first, last) in (Integer, Integer) => {
+    (first, last) => {
         var p = first
         var space = 0
         while p < last {
@@ -83,7 +83,7 @@ generationComment: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 tsSkipBody: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         expect(123)
         var depth = 1
         while depth > 0 {
@@ -100,7 +100,7 @@ tsSkipBody: Integer -> Integer ! {Terminal, Storage} = {
 // list preserves source order even when an earlier function already
 // mentioned the constant. No initializer expression is run.
 tsConstant: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (id, first) in (Integer, Integer) => {
+    (id, first) => {
         let n = load(87)
         if n < 0 or n >= 8192 { return fail(42) }
         expect(58)
@@ -122,7 +122,7 @@ tsConstant: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 tsConstants: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         var i = 0
         while i < load(87) {
             let id = load(966000 + i)
@@ -149,7 +149,7 @@ tsConstants: Integer -> Integer ! {Terminal, Storage} = {
 // comment ends at its effect set. Headers and definitions must be
 // local, unambiguous and complete. A separate body is not in this pass.
 tsDeclarations: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         store(3, treeEncodingAt(1024, load(25)))
         advance(0)
         var n = 0
@@ -200,7 +200,7 @@ tsDeclarations: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 generateTypescript: Integer -> Integer ! {Terminal, Storage, Process, Files} = {
-    unused in Integer => {
+    unused => {
         store(75, 400000)
         store(78, 0)
         store(80, 0)

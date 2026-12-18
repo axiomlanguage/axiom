@@ -9,7 +9,7 @@ import { treeByte, treeDraft, treeEncoding, treeInput, treeKind, treeScan, treeT
 // loads imports nor evaluates expressions. Balanced groups in types, values
 // and function bodies are skipped in one step through the scanner's table.
 treeNext: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (start, end) in (Integer, Integer) => {
+    (start, end) => {
         var p = start
         while p < end and treeKind(p) == 0 {
             p = p + 1
@@ -19,7 +19,7 @@ treeNext: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 treeBoundary: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (start, end) in (Integer, Integer) => {
+    (start, end) => {
         var p = start
         while p < end {
             let kind = treeKind(p)
@@ -39,11 +39,11 @@ treeBoundary: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // The first six entries introduce scopes. Other entries have their own
 // declaration forms. Quoted names have no special meaning here.
 treeWord: Integer -> Integer ! {Terminal, Storage} = {
-    start in Integer => { return headWord(start) }
+    start => { return headWord(start) }
 }
 
 treeName: Integer -> Integer ! {Terminal, Storage} = {
-    start in Integer => {
+    start => {
         let end = treeTo(start)
         var p = start
         while p < end {
@@ -60,7 +60,7 @@ treeName: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 treePosition: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (start, depth) in (Integer, Integer) => {
+    (start, depth) => {
         decimal(start - 1)
         put(32)
         decimal(depth)
@@ -69,7 +69,7 @@ treePosition: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 treeIsName: Integer -> Integer ! {Terminal, Storage} = {
-    p in Integer => {
+    p => {
         let kind = treeKind(p)
         if kind == 256 or kind == 257 {
             return 1
@@ -81,7 +81,7 @@ treeIsName: Integer -> Integer ! {Terminal, Storage} = {
 // A role precedes an ordinary, unquoted name. A comparison sign
 // cannot open a declaration even when its first byte is '='.
 treeBinding: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (start, second, end) in (Integer, Integer, Integer) => {
+    (start, second, end) => {
         let word = treeWord(start)
         var name = start
         var marker = second
@@ -98,7 +98,7 @@ treeBinding: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 treeTyped: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (start, colon, end) in (Integer, Integer, Integer) => {
+    (start, colon, end) => {
         let first = treeNext(colon + 1, end)
         let part = bindingSlice(first, end, true)
         if part.function {
@@ -111,7 +111,7 @@ treeTyped: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 treeImport: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (start, end) in (Integer, Integer) => {
+    (start, end) => {
         var p = start
         while p < end {
             if treeKind(p) == 257 {
@@ -127,7 +127,7 @@ treeImport: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // Explicit containers and effects keep their ordinary keyword.
 // Type and instance headers use the editor grammar on byte cursors.
 treeHead: (Integer, Integer, Integer, Integer, Bool) -> HeadSlice ! {Terminal, Storage} = {
-    (start, second, end, word, part) in (Integer, Integer, Integer, Integer, Bool) => {
+    (start, second, end, word, part) => {
         if word == 8 and second < end and treeIsName(second) == 1 {
             return shapeHead(second, end, part)
         }
@@ -147,7 +147,7 @@ treeHead: (Integer, Integer, Integer, Integer, Bool) -> HeadSlice ! {Terminal, S
 // The outline needs no file-wide membership index. A bare name can
 // still denote either a set or an implicit part in the full workspace.
 treeShape: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (start, second, end, word) in (Integer, Integer, Integer, Integer) => {
+    (start, second, end, word) => {
         let head = treeHead(start, second, end, word, false)
         if head.kind == 0 {
             out("opaque")
@@ -172,7 +172,7 @@ treeShape: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage}
 // Return the next byte to visit. Enter only a declaration's own block.
 // Even a syntactically plausible declaration is not proof of a contract.
 treeStatement: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (start, end, depth) in (Integer, Integer, Integer) => {
+    (start, end, depth) => {
         let second = treeNext(treeTo(start), end)
         let sign = treeKind(second)
         if treeKind(start) == 64 and treeKind(second) == 256 {
@@ -226,7 +226,7 @@ treeStatement: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 outline: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         let end = treeInput(0)
         let start = treeEncoding(end)
         if treeDraft(start, end) == 1 {

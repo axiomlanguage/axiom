@@ -10,7 +10,7 @@ import { nameEnd } from "./unicode.ax"
 // host effect. Keep one last-use row per such effect. Storage keeps
 // its fixed identity, so it has no data role.
 hostUseSlot: Integer -> Integer ! {} = {
-    id in Integer => {
+    id => {
         if id == 310 { return 202 }
         if id == 338 { return 201 }
         if id == 341 { return 198 }
@@ -19,14 +19,14 @@ hostUseSlot: Integer -> Integer ! {} = {
 }
 
 collectionName: Integer -> Integer ! {} = {
-    id in Integer => {
+    id => {
         if id == 343 or id == 355 { return 1 }
         return 0
     }
 }
 
 projectDataName: Integer -> Integer ! {} = {
-    id in Integer => {
+    id => {
         if hostUseSlot(id) != 0 { return 1 }
         return collectionName(id)
     }
@@ -38,7 +38,7 @@ projectDataName: Integer -> Integer ! {} = {
 // target key above 10000000, a namespace a file number above 20000000.
 // The symbol table has no deletion. A collision always checks the key.
 projectKey: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (row, raw) in (Integer, Integer) => {
+    (row, raw) => {
         if raw < 301 or raw >= 8192 {
             return fail(12)
         }
@@ -47,7 +47,7 @@ projectKey: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 projectSlot: Integer -> Integer ! {Terminal, Storage} = {
-    key in Integer => {
+    key => {
         if key < 301 or key >= 8388608 {
             return fail(12)
         }
@@ -67,13 +67,13 @@ projectSlot: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 projectFind: Integer -> Integer ! {Terminal, Storage} = {
-    key in Integer => {
+    key => {
         return load(projectSlot(key)) % 100000000
     }
 }
 
 projectPublish: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (key, selector) in (Integer, Integer) => {
+    (key, selector) => {
         let p = projectSlot(key)
         if load(p) != 0 {
             return fail(22)
@@ -88,7 +88,7 @@ projectPublish: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // Only a direct definition may satisfy an import. Aliases are never
 // followed transitively. Even an unused import has to resolve.
 projectOwn: Integer -> Integer ! {Terminal, Storage} = {
-    key in Integer => {
+    key => {
         let id = projectFind(key)
         if id == 0 or id >= 8192 or id == 302 {
             return fail(23)
@@ -98,7 +98,7 @@ projectOwn: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 projectSpelling: Integer -> Integer ! {Terminal, Storage} = {
-    p in Integer => {
+    p => {
         let start = p + 1023
         store(2, start)
         if p < 1 or start >= load(25) { return fail(18) }
@@ -109,7 +109,7 @@ projectSpelling: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 projectAlias: Integer -> Integer ! {Terminal, Storage} = {
-    entry in Integer => {
+    entry => {
         let pair = quotient(entry, 4000000000000)
         let owner = 1985200 + quotient(pair, 1024) * 8
         let destination = 1985200 + (pair % 1024) * 8
@@ -139,7 +139,7 @@ projectAlias: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 projectInstall: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         // The mapping arena first receives all destination triples.
         store(203, 2032760)
         var p = 2000010
@@ -157,7 +157,7 @@ projectInstall: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 projectAudit: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         var i = 0
         while i < load(1985119) {
             let entry = load(1975010 + i)
@@ -177,7 +177,7 @@ projectAudit: Integer -> Integer ! {Terminal, Storage} = {
 // cannot capture an imported name. Entry and Storage retain their grammar
 // identities. The standard effect module is initialized independently.
 projectDeclare: Integer -> Integer ! {Terminal, Storage} = {
-    mode in Integer => {
+    mode => {
         let owner = load(90)
         let raw = token(0)
         if load(98) != 0 { return scopeDeclare(raw, mode) }
@@ -217,7 +217,7 @@ projectDeclare: Integer -> Integer ! {Terminal, Storage} = {
 // Only file selectors carry a row ordinal. The row status survives
 // packing, unlike the retired workspace declaration index.
 projectDocument: Integer -> Integer ! {Terminal, Storage} = {
-    selector in Integer => {
+    selector => {
         if selector < 20000000 { return 0 }
         let row = 1985200 + (selector - 20000000) * 8
         if row >= load(1985100) { return fail(2) }
@@ -230,7 +230,7 @@ projectDocument: Integer -> Integer ! {Terminal, Storage} = {
 // their original spelling. A namespace consumes one qualifier here. Any
 // further fields are selected by the normal record reader.
 projectReference: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         let owner = load(90)
         let raw = token(0)
         if raw < 301 { return raw }
@@ -266,16 +266,32 @@ projectReference: Integer -> Integer ! {Terminal, Storage} = {
 // Only a type application selects a built-in collection. Bare names
 // and qualified names select their declared types. This rule applies
 // before lookahead resolves or consumes the first token of a domain.
+localDomain: Integer -> Integer ! {Terminal, Storage} = {
+    slot => {
+        if slot < 0 { return 0 }
+        let tag = load(164 + slot)
+        if tag > -301 or tag < -8193 { return 0 }
+        return 0 - tag
+    }
+}
+
 projectDomain: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         let raw = token(0)
+        let slot = slotOf(raw)
+        let bound = localDomain(slot)
+        if slot >= 0 and bound == 0 { return fail(6) }
+        if bound != 0 {
+            store(1, bound)
+            return bound
+        }
         if collectionName(raw) == 1 and sourceByte(skipSpace(load(3))) == 40 { return raw }
         return projectReference(0)
     }
 }
 
 projectValue: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         let raw = token(0)
         if raw == 337 and sourceByte(skipSpace(load(3))) == 40 { return raw }
         if slotOf(raw) >= 0 {
@@ -286,7 +302,7 @@ projectValue: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 referenceName: Integer -> Integer ! {Terminal, Storage} = {
-    choice in Integer => {
+    choice => {
         projectReference(0)
         return functionName(choice)
     }
@@ -294,7 +310,7 @@ referenceName: Integer -> Integer ! {Terminal, Storage} = {
 // The first word of a body may bind a local that shadows a namespace.
 // A bare namespace there has no value until the next token is a dot.
 projectProbe: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         let raw = token(0)
         if raw < 301 { return raw }
         if sourceByte(skipSpace(load(3))) != 46 {

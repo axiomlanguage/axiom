@@ -9,7 +9,7 @@ import { valueWord } from "./values-domains.ax"
 // 8191 buckets for equivalence classes, 6271 for list membership.
 // End of the last bucket is below the lower arena at 900000.
 optionBucket: Integer -> Integer ! {Terminal, Storage} = {
-    index in Integer => {
+    index => {
         let p = 871000 + 2 * index
         if load(p) != load(108) {
             store(p, load(108))
@@ -22,13 +22,13 @@ optionBucket: Integer -> Integer ! {Terminal, Storage} = {
 // Quoted names and identifiers use the same decoded hash. A source
 // ordinal or a computed display token can name the same class.
 optionClass: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (id, sign) in (Integer, Integer) => {
+    (id, sign) => {
         return optionIntern(load(805000 + id), sign, 3 * id + sign)
     }
 }
 
 optionIntern: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (first, sign, display) in (Integer, Integer, Integer) => {
+    (first, sign, display) => {
         let kind = treeKind(first)
         var family = 0
         var hash = 0
@@ -115,7 +115,7 @@ optionIntern: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // A list keeps its own first occurrence order. A separate link in
 // each node indexes (list, class) for duplicate and membership tests.
 optionList: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         let list = optionAllocate(2)
         store(list, 0)
         store(list + 1, 0)
@@ -124,7 +124,7 @@ optionList: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 optionContains: (Integer, Integer, Bool) -> Bool ! {Terminal, Storage} = {
-    (list, key, append) in (Integer, Integer, Bool) => {
+    (list, key, append) => {
         let bucket = optionBucket(8191 + (list * 131 + key) % 6271)
         var p = load(bucket)
         while p > 0 {
@@ -147,31 +147,5 @@ optionContains: (Integer, Integer, Bool) -> Bool ! {Terminal, Storage} = {
             store(list + 1, node)
         }
         return false
-    }
-}
-
-optionMerge: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (left, right) in (Integer, Integer) => {
-        var p = load(right)
-        while p > 0 {
-            optionContains(left, load(p + 2), true)
-            p = load(p + 3)
-        }
-        return left
-    }
-}
-
-optionFilter: (Integer, Integer, Bool) -> Integer ! {Terminal, Storage} = {
-    (left, right, keep) in (Integer, Integer, Bool) => {
-        let result = optionList(0)
-        var p = load(left)
-        while p > 0 {
-            let key = load(p + 2)
-            if optionContains(right, key, false) == keep {
-                optionContains(result, key, true)
-            }
-            p = load(p + 3)
-        }
-        return result
     }
 }

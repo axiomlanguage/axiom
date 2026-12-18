@@ -17,7 +17,7 @@ import { fail } from "./scan.ax"
 // Save just the bytes emitted since mark. Even an empty rendering
 // has a data span. Both branches start at the same output cursor.
 pageCapture: Integer -> Integer ! {Terminal, Storage} = {
-    mark in Integer => {
+    mark => {
         let end = load(75)
         if mark < 400000 or mark > end or end > 940000 {
             return fail(39)
@@ -37,7 +37,7 @@ pageCapture: Integer -> Integer ! {Terminal, Storage} = {
 // links to other live fields and event data. Text, included structures
 // and pictures have scalar payloads rather than child lists.
 pageClone: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (head, chosen, replacement) in (Integer, Integer, Integer) => {
+    (head, chosen, replacement) => {
         enterSyntax(0)
         var first = 0
         var tail = 0
@@ -73,7 +73,7 @@ pageClone: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // For a selector or a property forwarded to another mapping, preserve
 // the member as well. The called function may inspect the field.
 pageInspects: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (plan, key) in (Integer, Integer) => {
+    (plan, key) => {
         enterSyntax(0)
         var node = plan
         while node != 0 {
@@ -94,7 +94,7 @@ pageInspects: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 pageNeedsMember: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (ty, key, domainId) in (Integer, Integer, Integer) => {
+    (ty, key, domainId) => {
         let dest = load(76)
         if partTemplate(dest, ty) != 0 {
             if wordGroup(dest, key) != 0 or wordGroup(dest, 0 - domainId) != 0 { return 1 }
@@ -109,7 +109,7 @@ pageNeedsMember: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = 
 // Charge the budget before descending. Publish in dependency order,
 // so that a nested pair has a smaller index than its parent.
 pagePair: (Integer, Integer, Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (ty, name, head, margin, row, domainId) in (Integer, Integer, Integer, Integer, Integer, Integer) => {
+    (ty, name, head, margin, row, domainId) => {
         let offSpan = pageFlag(domainId, 0)
         let onSpan = pageFlag(domainId, 1)
         if offSpan == 0 or onSpan == 0 { return fail(38) }
@@ -147,7 +147,7 @@ pagePair: (Integer, Integer, Integer, Integer, Integer, Integer) -> Integer ! {T
 }
 
 pageVariant: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (ty, name, head, margin) in (Integer, Integer, Integer, Integer) => {
+    (ty, name, head, margin) => {
         var row = head
         while row != 0 {
             let key = load(row)

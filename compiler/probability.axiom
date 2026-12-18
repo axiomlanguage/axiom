@@ -1,0 +1,7 @@
+// A finite distribution, checked without drawing a ticket.
+Probability = Number & 0..1
+Dist reading {
+    Outcomes = {stable, changed}
+    stable: Probability = 0.875
+    changed: Probability = 0.125
+}

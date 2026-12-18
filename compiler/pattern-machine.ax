@@ -1,15 +1,15 @@
 import { Terminal } from "axiom:effects"
 import { Storage } from "./host.ax"
-import { patternChoice, patternPeek } from "./filename-pattern.ax"
+import { patternChoice, patternPeek, shapeTextLanguage } from "./filename-pattern.ax"
 import { patternDecode } from "./filename.ax"
-import { textDialect } from "./pattern-values.ax"
+import { textDialect } from "./filename-match.ax"
 import { fail } from "./scan.ax"
 
 // A machine state is an accept (0), a consuming atom (1), a choice (2)
 // or a start/end test (3/4). Edges are raw state numbers. Slot 3 is an
 // epoch used to enqueue a state at most once in an epsilon closure.
 machineNode: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (kind, a, b) in (Integer, Integer, Integer) => {
+    (kind, a, b) => {
         let id = load(189034)
         if id >= 256 { return fail(26) }
         let node = 192000 + 4 * id
@@ -23,7 +23,7 @@ machineNode: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 machineAtom: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (node, next, stack) in (Integer, Integer, Integer) => {
+    (node, next, stack) => {
         // Count traversals too. Nested repeated empty groups can be
         // expensive without allocating any additional machine states.
         if load(189041) <= 0 { return fail(26) }
@@ -40,7 +40,7 @@ machineAtom: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // The last required copy is also the loop body. A star still needs
 // one copy. The document reader estimates this without constructing it.
 patternCopies: (Integer, Integer) -> Integer ! {} = {
-    (least, most) in (Integer, Integer) => {
+    (least, most) => {
         if least < 0 { return 1 }
         if most < 1001 { return most }
         if least == 0 { return 1 }
@@ -49,7 +49,7 @@ patternCopies: (Integer, Integer) -> Integer ! {} = {
 }
 
 machineRepeat: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (node, after, stack) in (Integer, Integer, Integer) => {
+    (node, after, stack) => {
         var least = load(node + 3)
         if least < 0 { return machineAtom(node, after, stack) }
         var n = load(node + 4)
@@ -83,7 +83,7 @@ machineRepeat: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // through each atom. Only a group needs a nested call. Repetition
 // reuses the same syntax slice but each required copy has fresh edges.
 machineSequence: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (first, after, stack) in (Integer, Integer, Integer) => {
+    (first, after, stack) => {
         var p = first
         var at = stack
         while p != 0 {
@@ -102,7 +102,7 @@ machineSequence: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = 
 }
 
 machineAlternatives: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (first, after, stack) in (Integer, Integer, Integer) => {
+    (first, after, stack) => {
         let head = machineSequence(load(first + 1), after, stack)
         var start = head
         var p = load(first + 2)
@@ -115,8 +115,8 @@ machineAlternatives: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage
     }
 }
 
-machinePattern: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (start, end, search) in (Integer, Integer, Integer) => {
+machineFromSource: (Integer, Integer, Integer, Bool) -> Integer ! {Terminal, Storage} = {
+    (start, end, search, sequence) => {
         if load(0) == 0 or start < 1025 or end < start or end >= load(25) { return fail(25) }
         if end - start > 2048 { return fail(26) }
         let size = patternDecode(start, end, 189100, 512, 0)
@@ -125,8 +125,13 @@ machinePattern: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
         store(189025, 189100 + size)
         store(189026, 189700)
         store(189033, 1)
-        if textDialect(size) == 0 { return fail(25) }
-        let root = patternChoice(0)
+        var root = 0
+        if sequence {
+            root = shapeTextLanguage(0)
+        } else {
+            if textDialect(size) == 0 { return fail(25) }
+            root = patternChoice(0)
+        }
         if root == 0 or patternPeek(0) >= 0 { return fail(25) }
         store(189034, 0)
         store(189036, search)

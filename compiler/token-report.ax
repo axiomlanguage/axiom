@@ -11,7 +11,7 @@ import { treeByte, treeInput, treeEncoding, treeIssue } from "./structure-lex.ax
 // width. A matched opener instead carries the closing index plus one.
 // The largest word is below 2^59. Cells 2000010..2010009 hold openers.
 tokenSave: (Integer, Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (p, after, kind, issue, extra) in (Integer, Integer, Integer, Integer, Integer) => {
+    (p, after, kind, issue, extra) => {
         if p < 1 or p >= after or after > 1939997 { return treeIssue(p, 1) }
         if extra < 0 or extra >= 8000000 or issue < 0 or issue >= 8 or kind < 0 or kind >= 8 {
             return treeIssue(p, 1)
@@ -25,7 +25,7 @@ tokenSave: (Integer, Integer, Integer, Integer, Integer) -> Integer ! {Terminal,
 // A wrong close leaves the current stack untouched. An unmatched
 // opening retains its provisional finding until a later match.
 tokenStep: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (p, end) in (Integer, Integer) => {
+    (p, end) => {
         let item = sourceNext(p, end, 0)
         let next = item.after
         if next <= p or next > end { return treeIssue(p, 1) }
@@ -66,7 +66,7 @@ tokenStep: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 tokenSpan: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (start, after) in (Integer, Integer) => {
+    (start, after) => {
         out("{\"start\":")
         decimal(start)
         out(",\"end\":")
@@ -75,7 +75,7 @@ tokenSpan: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 tokenFinding: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (p, start, issue, extra) in (Integer, Integer, Integer, Integer) => {
+    (p, start, issue, extra) => {
         var after = start + 1
         if issue == 4 { after = start + 2 }
         if issue == 5 { after = start + deltaUnits(p, quotient(extra, 4)) }
@@ -94,7 +94,7 @@ tokenFinding: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Stora
 }
 
 tokenItem: (Integer, Integer, Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (p, next, kind, extra, start, after) in (Integer, Integer, Integer, Integer, Integer, Integer) => {
+    (p, next, kind, extra, start, after) => {
         tokenSpan(start, after)
         out(",\"kind\":\"")
         out(sourceKind(kind))
@@ -114,7 +114,7 @@ tokenItem: (Integer, Integer, Integer, Integer, Integer, Integer) -> Integer ! {
 // A bounded number of linear walks over the same index preserves
 // editor ordering without a second copy of either text or tokens.
 tokenSection: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (end, section, prior) in (Integer, Integer, Integer) => {
+    (end, section, prior) => {
         var p = 1
         var units = 0
         var index = 0
@@ -163,7 +163,7 @@ tokenSection: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 tokenIndex: Integer -> Integer ! {Terminal, Storage} = {
-    end in Integer => {
+    end => {
         store(2000008, 0)
         store(2000009, 2000010)
         var p = 1
@@ -175,7 +175,7 @@ tokenIndex: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 tokenRows: Integer -> Integer ! {Terminal, Storage} = {
-    end in Integer => {
+    end => {
         out("{\"tokens\":[")
         tokenSection(end, 0, 0)
         out("],\"comments\":[")
@@ -184,7 +184,7 @@ tokenRows: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 tokenReport: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         let end = treeInput(0)
         treeEncoding(end)
         tokenIndex(end)

@@ -28,7 +28,7 @@ import { identifierWidth } from "./unicode.ax"
 // Zero denotes the special Field template. Neither these descriptors
 // nor the structure (-22) has a machine-level value representation.
 partDomain: Integer -> Integer ! {Terminal, Storage} = {
-    ty in Integer => {
+    ty => {
         if ty < 344 or ty >= 8192 { return 0 }
         let kind = load(signature(ty))
         if kind == -13 or kind == -20 or kind == -6 { return 1 }
@@ -40,7 +40,7 @@ partDomain: Integer -> Integer ! {Terminal, Storage} = {
 // Collection aliases may encode non-signature tags, so recheck the
 // result at the point of use before looking up any type descriptor.
 partReference: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         let ty = projectReference(0)
         if ty >= 344 and ty < 8192 and load(signature(ty)) == -5 {
             return load(signature(ty) + 1)
@@ -50,7 +50,7 @@ partReference: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 partTemplate: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (destination, ty) in (Integer, Integer) => {
+    (destination, ty) => {
         var slot = load(destination + 1)
         while slot != 0 {
             if load(slot) == ty { return load(slot + 1) }
@@ -64,7 +64,7 @@ partTemplate: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // dictionary is the file that declared Destination. A local binding
 // takes precedence. Never search the entire project by spelling.
 destinationKey: Integer -> Integer ! {Terminal, Storage} = {
-    owner in Integer => {
+    owner => {
         let raw = token(0)
         if raw < 301 { return fail(38) }
         if owner != 0 and load(90) != 0 and owner != load(90) {
@@ -81,7 +81,7 @@ destinationKey: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 destinationTemplate: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (base, owner) in (Integer, Integer) => {
+    (base, owner) => {
         var ty = 0
         if namedRole("Field") == 0 {
             ty = destinationKey(owner)
@@ -104,7 +104,7 @@ destinationTemplate: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // Projects retire the structural rows before reading declarations.
 // The next free cell is shared with mapping nodes and selector pairs.
 destinationTriple: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         if load(90) == 0 { return recordSpace(3) }
         let p = load(203)
         if p < 2032760 or p > 2048497 { return fail(2) }
@@ -116,7 +116,7 @@ destinationTriple: Integer -> Integer ! {Terminal, Storage} = {
 // Capture each template once. Resolve its references only after the
 // last group, including forward references within word definitions.
 checkDestination: Integer -> Integer ! {Terminal, Storage} = {
-    base in Integer => {
+    base => {
         let prior = load(76)
         let position = load(2)
         store(76, base)
@@ -144,7 +144,7 @@ checkDestination: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 readDestination: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (base, owner) in (Integer, Integer) => {
+    (base, owner) => {
         store(base, -21)
         expect(123)
         while token(0) != 125 {
@@ -170,7 +170,7 @@ readDestination: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 declareStructure: Integer -> Integer ! {Terminal, Storage} = {
-    ty in Integer => {
+    ty => {
         advance(0)
         let name = renderSpan(0)
         let position = load(signature(ty) + 10)
@@ -217,7 +217,7 @@ declareStructure: Integer -> Integer ! {Terminal, Storage} = {
 // Decode quoted names exactly once. A selector is data and never
 // contributes an import path, a field access or an expression.
 renderName: (Integer, Integer) -> Integer ! {Terminal, Storage, Process, Files} = {
-    (span, arg) in (Integer, Integer) => {
+    (span, arg) => {
         var p = atomStart(span)
         let end = atomEnd(span)
         var i = 0
@@ -235,7 +235,7 @@ renderName: (Integer, Integer) -> Integer ! {Terminal, Storage, Process, Files} 
 // Only --to can narrow selection. A destination imported by the
 // requested file is not owned by that file.
 selectedDestination: Integer -> Integer ! {Terminal, Storage, Process, Files} = {
-    base in Integer => {
+    base => {
         if load(197) == 0 { return 1 }
         if load(base + 11) != load(197) { return 0 }
         var arg = 7
@@ -250,7 +250,7 @@ selectedDestination: Integer -> Integer ! {Terminal, Storage, Process, Files} = 
 // instructions are dead here. Reuse [400000,940000) for a bounded output
 // transaction, leaving all project metadata untouched even on failure.
 renderProject: Integer -> Integer ! {Terminal, Storage, Process, Files} = {
-    unused in Integer => {
+    unused => {
         projectEnter(1985200)
         let named = argumentByte(5, 0) >= 0 and argumentByte(5, 0) != 45
         var root = 0

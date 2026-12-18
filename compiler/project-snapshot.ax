@@ -17,7 +17,7 @@ import { pathEquals, workLimit } from "./workspace-paths.ax"
 // the dependency order and all file keys. Structural location p becomes
 // packed position p + 1023. Imports remain available as original bytes.
 projectIndex: Integer -> Integer ! {Terminal, Storage} = {
-    row in Integer => {
+    row => {
         if row < 1985200 or row >= load(1985100) or row % 8 != 0 {
             return workLimit(0)
         }
@@ -26,7 +26,7 @@ projectIndex: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 projectInterval: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (start, end) in (Integer, Integer) => {
+    (start, end) => {
         let countRanges = load(1985118)
         if countRanges >= 6500 or start < 1 or end <= start or end > 1939997 {
             return workLimit(0)
@@ -37,7 +37,7 @@ projectInterval: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 projectStash: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (row, record) in (Integer, Integer) => {
+    (row, record) => {
         let total = load(1985119)
         let local = load(record)
         let source = load(record + 2)
@@ -56,7 +56,7 @@ projectStash: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // then unshifted type position is strictly increasing in snapshot
 // order. The low thirteen bits store the local occurrence number.
 stashPart: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (file, record) in (Integer, Integer) => {
+    (file, record) => {
         let n = load(1985114)
         let first = load(record + 7)
         let ordinal = 0 - load(record + 2)
@@ -72,7 +72,7 @@ stashPart: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // Read the same immutable evidence while checking and while drawing.
 // No matching row means that the parser must consume a written title.
 partOrdinal: Integer -> Integer ! {Terminal, Storage} = {
-    position in Integer => {
+    position => {
         let file = load(90)
         if file == 0 or load(1985114) == 0 { return 0 }
         let first = position - 1023
@@ -96,7 +96,7 @@ partOrdinal: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 projectSnapshot: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         store(1985114, 0)
         store(1985118, 0)
         store(1985119, 0)
@@ -133,7 +133,7 @@ projectSnapshot: Integer -> Integer ! {Terminal, Storage} = {
 // Skip exactly what the workspace import parser accepted. The scanner
 // cannot grant a new import by reinterpreting a prefix or suffix.
 projectSkip: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         let p = load(2) - 1023
         var i = 0
         while i < load(1985118) {
@@ -149,7 +149,7 @@ projectSkip: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 projectCommand: (Integer, Integer) -> Integer ! {Terminal, Storage, Process, Files} = {
-    (rootArg, platform) in (Integer, Integer) => {
+    (rootArg, platform) => {
         if argumentByte(rootArg, 0) < 0 or argumentByte(rootArg + 1, 0) < 0 or argumentByte(rootArg + 2, 0) != -2 {
             return helpText(2)
         }
@@ -158,7 +158,7 @@ projectCommand: (Integer, Integer) -> Integer ! {Terminal, Storage, Process, Fil
 }
 
 prepareProject: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (end, platform, selected) in (Integer, Integer, Integer) => {
+    (end, platform, selected) => {
         if end < 1 or end > 1939997 {
             return workLimit(0)
         }
@@ -179,7 +179,7 @@ prepareProject: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // The current row stays live across both passes. The diagnostic cursor
 // is reset before each source and before interning every imported name.
 projectEnter: Integer -> Integer ! {Terminal, Storage} = {
-    row in Integer => {
+    row => {
         projectIndex(row)
         store(90, row)
         store(65, row)
@@ -198,7 +198,7 @@ projectEnter: Integer -> Integer ! {Terminal, Storage} = {
 // built-in host effect names keep their fixed bit positions. Any other
 // effect creates a normal, distinct obligation on its callers.
 projectEffects: Integer -> Integer ! {Terminal, Storage} = {
-    row in Integer => {
+    row => {
         projectEnter(row)
         while token(0) != 0 {
             expect(331)
@@ -216,7 +216,7 @@ projectEffects: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 compileProject: Integer -> Integer ! {Terminal, Storage, Process} = {
-    unused in Integer => {
+    unused => {
         projectInstall(0)
         var row = 1985200
         while row < load(1985100) {

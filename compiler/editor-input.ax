@@ -14,7 +14,7 @@ import { workFrom, workReadImport } from "./workspace-imports.ax"
 import { pathEquals, workLimit } from "./workspace-paths.ax"
 
 editorNames: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (first, after) in (Integer, Integer) => {
+    (first, after) => {
         out("[\"")
         var p = first
         while p < after {
@@ -32,7 +32,7 @@ editorNames: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // Positions belong to the original source. Decode the target in its
 // own interval only after measuring this line and both UTF-16 spans.
 editorAnchor: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (first, end, offset, prior) in (Integer, Integer, Integer, Integer) => {
+    (first, end, offset, prior) => {
         let span = sourceAnchor(first, end)
         if span.marker < 0 { return prior }
         if prior != 0 {
@@ -66,7 +66,7 @@ editorAnchor: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Stora
 }
 
 editorAnchors: Integer -> Integer ! {Terminal, Storage} = {
-    end in Integer => {
+    end => {
         out("{\"anchors\":[")
         var first = 1
         var offset = 0
@@ -89,7 +89,7 @@ editorAnchors: Integer -> Integer ! {Terminal, Storage} = {
 // Return a scalar between references. The arena drops this DocSpan
 // before reading the next one. Count each UTF-16 interval exactly once.
 editorReference: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (cursor, end) in (Integer, Integer) => {
+    (cursor, end) => {
         let span = docNext(1, cursor, end)
         let first = span.start
         let after = span.after
@@ -110,14 +110,14 @@ editorReference: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 editorSeparator: Integer -> Bool ! {} = {
-    kind in Integer => { return kind == 10 or kind == 44 or kind == 59 }
+    kind => { return kind == 10 or kind == 44 or kind == 59 }
 }
 
 // A file-level statement ends at the first separator outside a pair.
 // A documentation string is a statement on its own, even on one line
 // with the next declaration. An unmatched opener hides no later lines.
 editorStatement: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (word, end) in (Integer, Integer) => {
+    (word, end) => {
         var p = treeNext(treeTo(word), end)
         if editorSeparator(treeKind(word)) { return p }
         let head = treeWord(word)
@@ -144,7 +144,7 @@ editorStatement: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 sourceReport: Integer -> Integer ! {Terminal, Storage} = {
-    action in Integer => {
+    action => {
         if action == 42 { return line(builtinWords(0)) }
         if action == 41 { return documentReport(0) }
         if action == 55 { return syntaxReport(0) }

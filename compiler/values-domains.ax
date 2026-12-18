@@ -13,7 +13,7 @@ import { valueSame } from "./values-index.ax"
 // Keep the literal codes for true, false, null and by. Both spellings
 // of the text family share code 4. Non-scalar types are not literals.
 valueWord: Integer -> Integer ! {Terminal, Storage} = {
-    start in Integer => {
+    start => {
         let special = settingChoice(start, "true false null by")
         if special != 0 { return special + 6 }
         let ty = domainBuiltin(settingChoice(start, builtinWords(0)))
@@ -24,7 +24,7 @@ valueWord: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 valueDigits: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (start, end) in (Integer, Integer) => {
+    (start, end) => {
         var p = start
         var negative = 0
         if treeByte(p) == 45 or treeByte(p) == 43 {
@@ -71,7 +71,7 @@ valueDigits: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 
 // 1 integral, 2 Boolean, 3 null, 4 quoted text, 5 name, 6 fractional.
 valueScalar: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (start, end) in (Integer, Integer) => {
+    (start, end) => {
         if start >= end {
             return 0
         }
@@ -97,7 +97,7 @@ valueScalar: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 valuePlain: Integer -> Integer ! {Terminal, Storage} = {
-    start in Integer => {
+    start => {
         if treeKind(start) != 257 {
             return 1
         }
@@ -120,7 +120,7 @@ valuePlain: Integer -> Integer ! {Terminal, Storage} = {
 // part. Compare the signed whole parts, then their exact fractional digits
 // with zero padding. The extra sign test distinguishes -0.5 from 0.5.
 valueFraction: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (a, b) in (Integer, Integer) => {
+    (a, b) => {
         let firstNegative = treeByte(a) == 45
         let secondNegative = treeByte(b) == 45
         if load(2048502) != load(2048505) or firstNegative != secondNegative {
@@ -156,7 +156,7 @@ valueFraction: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 valueMember: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (start, end) in (Integer, Integer) => {
+    (start, end) => {
         let member = valueScalar(start, end)
         let kind = load(2048504)
         if member == 0 {
@@ -189,7 +189,7 @@ valueMember: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 valueFinite: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (start, end, ops) in (Integer, Integer, Integer) => {
+    (start, end, ops) => {
         if valueHasStep(ops) == 1 {
             return 0
         }
@@ -234,7 +234,7 @@ valueFinite: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
 
 // Only numeric ranges call this after applying a scale or translation.
 valueBuiltin: Integer -> Integer ! {Terminal, Storage} = {
-    word in Integer => {
+    word => {
         if word == 1 { return domainHolds(integerSet, load(2048504), true) }
         if word == 2 { return domainHolds(naturalSet, load(2048504), load(2048505) >= 0) }
         if word == 3 { return domainHolds(numberSet, load(2048504), true) }

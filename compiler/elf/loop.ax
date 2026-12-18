@@ -1,0 +1,61 @@
+import { Terminal } from "axiom:effects"
+
+// A returned handle must outlive both loops, even on an early return.
+leaveLoops: Text -> Text ! {} = {
+    text => {
+        for i in 1..2 {
+            let prefix = join(text, "-")
+            while i > 0 {
+                return join(prefix, "saved")
+            }
+        }
+        return ""
+    }
+}
+
+// The outer list, the current prefix and earlier grid writes must all
+// survive a nested reset. The test itself allocates, even when false.
+repeat: Integer -> Integer ! {} = {
+    rounds => {
+        let names: List(Text) = [join("a", "b"), "cd"]
+        var written = grid(1, 1, 0)
+        var n = 0
+        while count(join("g", "o")) == 2 and n < rounds {
+            let prefix = join("p", "q")
+            for name in names {
+                let words: List(Text) = [join(prefix, name)]
+                if count(words(0)) != 4 { return 1 }
+                let cells = grid(33, 1, 1)
+                written[0, 0] = written[0, 0] + cells[32, 0]
+            }
+            if prefix != "pq" or names(0) != "ab" { return 2 }
+            n = n + 1
+        }
+        return written[0, 0]
+    }
+}
+
+main: Integer -> Integer ! {Terminal} = {
+    n => {
+        let mode = get(0)
+        let older = join("o", "ld")
+        if mode == 49 {
+            let text = leaveLoops(older)
+            let later = join("n", "ew")
+            if text != "old-saved" or later != "new" { return 1 }
+            if repeat(40000) != 80000 { return 2 }
+        } else {
+            // The assignment on the final path prevents reclamation
+            // of the enclosing iteration, including through the inner loop.
+            var held: List(Text) = [older]
+            for i in 1..31776 {
+                let cells = grid(33, 1, i)
+                if mode == 50 and i == 31775 or mode == 51 and i == 31776 {
+                    for j in 1..1 { held = [join("k", "ept")] }
+                }
+                if mode == 50 and cells[32, 0] == 31775 { return line(held(0)) }
+            }
+        }
+        return line(older)
+    }
+}

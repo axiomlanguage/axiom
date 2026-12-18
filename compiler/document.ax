@@ -14,7 +14,7 @@ import { nameSlot } from "./workspace-issues.ax"
 // editor's descriptors to structural ones, drop only their high bits.
 // Tags checked by a separate language reader require its full result.
 documentReset: Integer -> Bool ! {Terminal, Storage} = {
-    end in Integer => {
+    end => {
         var p = 1
         while p < end {
             let packed = quotient(load(p), 256)
@@ -33,7 +33,7 @@ documentReset: Integer -> Bool ! {Terminal, Storage} = {
 // optional type of the instance. The cursor always moves forward,
 // including on entry to a region or return to its parent.
 documentEnter: (Integer, Integer, Integer, Integer, Integer, Integer) -> Bool ! {Terminal, Storage} = {
-    (scope, name, ordinal, opening, close, owner) in (Integer, Integer, Integer, Integer, Integer, Integer) => {
+    (scope, name, ordinal, opening, close, owner) => {
         let depth = load(2048525)
         if close <= opening or close > load(scope + 4) or depth >= 128 { return false }
         var keyName = name
@@ -82,7 +82,7 @@ documentEnter: (Integer, Integer, Integer, Integer, Integer, Integer) -> Bool ! 
 }
 
 documentItems: (Integer, Integer) -> Bool ! {Terminal, Storage} = {
-    (start, end) in (Integer, Integer) => {
+    (start, end) => {
         store(1985102, 1985200)
         store(2048500, 2000010)
         let root = valueRecord(0, 0, 0, 0, end, 0)
@@ -102,7 +102,7 @@ documentItems: (Integer, Integer) -> Bool ! {Terminal, Storage} = {
 }
 
 documentReport: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         let end = treeInput(0)
         let start = treeEncoding(end)
         if treeDraft(start, end) == 1 {
@@ -128,7 +128,7 @@ documentReport: Integer -> Integer ! {Terminal, Storage} = {
 // One immutable index feeds two ordered projections. Retire every owner
 // and ordinal from the first walk before entering the same scopes again.
 syntaxReport: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         let end = treeInput(0)
         var start = treeEncoding(end)
         if start == 1 and treeDraft(start, end) == 1 { start = start + 6 }

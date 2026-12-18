@@ -1,0 +1,151 @@
+import { Terminal } from "axiom:effects"
+import { residue, guarded, subtract, frozen, rounds } from "./order-sample.ax"
+import { roundCount, roundValue, roundCut, roundPrefix, roundBytes } from "./parallel.ax"
+import { CombinationTerm, combinationCount, combinationRows, combinationTakes } from "./combination-plan.ax"
+import { invariantParity, indexParity, strideParity, combineParity, opposite, Touch, Access, Schedule, schedule, RoundState, emptyRound, observeRound, RoundTarget, RoundPlan, planRounds, RoundOutput, parallelTail } from "./round-access.ax"
+import { Integrity, protect, decodeWord, admitted } from "./reliability.ax"
+
+expressionChecks: Integer -> Integer ! {} = {
+    x => {
+        if residue(-7, -3) != 2 or subtract(5) != 7 { return 1 }
+        if not guarded(0) or not guarded(-3) or guarded(3) { return 2 }
+        if false and residue(1, 0) == 0 { return 3 }
+        if frozen(5) != 9 or frozen(-2) != 0 { return 4 }
+        if rounds(9223372036854775805, 9223372036854775807, 2) != 2 { return 5 }
+        return 0
+    }
+}
+
+strideChecks: Integer -> Integer ! {} = {
+    unused => {
+        let hi = 9223372036854775807
+        let lo = -hi - 1
+        if roundCount(lo, hi, hi) != 3 { return 1 }
+        if roundValue(lo, hi, 2) != hi - 1 { return 2 }
+        if roundCount(lo, hi, 2) != -2 { return 3 }
+        if roundCount(2, 1, 0) != -1 { return 4 }
+        if roundCut(hi, 2147483647, 2147483647) != hi { return 5 }
+        if roundPrefix(lo, hi, 3, 0) != 2 { return 6 }
+        if roundBytes(2147483647, 1, 1) != 2147483647 { return 7 }
+        if roundBytes(268435456, 1, 8) != -1 { return 8 }
+        return 0
+    }
+}
+
+tableChecks: Integer -> Integer ! {} = {
+    unused => {
+        if combinationCount(1, 9223372036854775807) != -1 { return 1 }
+        if combinationCount(2, 511) != 512 or combinationCount(2, 512) != -1 { return 2 }
+        let table = combinationRows(3, 3)
+        if width(table) != 3 or height(table) != 10 { return 3 }
+        if table[0, 5] != 0 or table[1, 5] != 2 or table[2, 5] != 2 { return 4 }
+        for i in 0..2 {
+            if table[i, 6] != 1 or table[i, 9] != 2 { return 5 }
+        }
+        let large = combinationRows(2, 511)
+        if height(large) != 512 or width(large) != 511 { return 6 }
+        for r in 0..511 {
+            for c in 0..510 {
+                if (large[c, r] == 1) != (c + r >= 511) { return 7 }
+            }
+        }
+        let invalid = combinationRows(2, 512)
+        let empty = combinationRows(0, 1)
+        if invalid[0, 0] != -1 or empty[0, 0] != -1 { return 8 }
+        let none: List(Integer) = []
+        let same = CombinationTerm(negated: false, items: none)
+        let avoid = CombinationTerm(negated: true, items: [2])
+        let exact = CombinationTerm(negated: false, items: [0, 0, 1])
+        if not combinationTakes([same, avoid], [1, 1, 1]) { return 9 }
+        if combinationTakes([same, avoid], [2, 2]) { return 10 }
+        if combinationTakes([same, avoid], [1, 0, 1]) { return 11 }
+        if not combinationTakes([exact], [0, 0, 1]) { return 12 }
+        if combinationTakes([exact], [0, 1, 1]) or combinationTakes([exact], [0, 1]) { return 13 }
+        return 0
+    }
+}
+
+accessChecks: Integer -> Integer ! {} = {
+    unused => {
+        let a = invariantParity(0)
+        let b = invariantParity(1)
+        if a != 4 or b != 8 or invariantParity(61) != -1 { return 9 }
+        let high = invariantParity(60)
+        if high != 4611686018427387904 or combineParity(high, high - 1) != 9223372036854775807 { return 10 }
+        let pair = indexParity(43, a, b, false)
+        if pair != 12 or indexParity(45, pair, b, false) != a { return 11 }
+        if combineParity(-1, -1) != -1 or indexParity(42, a, b, false) != -1 { return 12 }
+        if indexParity(42, pair, pair, false) != pair or indexParity(42, -1, 0, false) != 0 { return 13 }
+        if strideParity(pair, 1) != -1 or strideParity(pair, 0) != pair { return 14 }
+        if indexParity(37, pair, 0, false) != -1 or indexParity(37, pair, 0, true) != pair { return 15 }
+        if not opposite(pair, pair + 1) or opposite(pair, b + 1) { return 16 }
+        let column = combineParity(1, combineParity(2, 4))
+        let black = combineParity(column, 2)
+        let white = combineParity(column, 3)
+        if black != 5 or white != 4 or not opposite(black, white) { return 1 }
+        if opposite(2, 3) or opposite(-1, 0) or opposite(4, 9) { return 2 }
+        let write = Access(action: writeCell, column: false, row: true, colour: black)
+        let near = Access(action: readCell, column: false, row: false, colour: white)
+        let far = Access(action: readCell, column: false, row: false, colour: black)
+        if schedule([write, near], 2) != byRow { return 3 }
+        if schedule([near, write], 2) != byRow or schedule([near, far, write], 3) != serial { return 17 }
+        if schedule([write, far], 2) != serial { return 4 }
+        if schedule([write, near], 3) != serial { return 5 }
+        let both = Access(action: writeCell, column: true, row: true, colour: 0)
+        let col = Access(action: writeCell, column: true, row: false, colour: -1)
+        if schedule([both, col], 2) != byColumn { return 6 }
+        if schedule([col, write], 2) != mixedAxes { return 7 }
+        let fold = Access(action: foldMax, column: false, row: false, colour: -1)
+        if schedule([fold], 1) != takeMax or schedule([fold], 2) != exposedFold { return 8 }
+        return outputChecks(write, fold)
+    }
+}
+
+outputChecks: (Access, Access) -> Integer ! {} = {
+    (write, fold) => {
+        let target = RoundTarget(name: "q", state: observeRound(emptyRound(0), write), mentions: 1, writable: true, floating: false)
+        let reduction = RoundTarget(name: "s", state: observeRound(emptyRound(0), fold), mentions: 1, writable: true, floating: true)
+        let plan = planRounds("j", false, [reduction, target])
+        if not plan.concurrent or count(plan.outputs) != 2 { return 18 }
+        let tail = parallelTail(plan.outputs)
+        if count(tail) != 4 or tail(1) != "axiom_each::share(q, true, each_from, each_step, each_count);" { return 19 }
+        if tail(2) != "MPI_Allreduce(MPI_IN_PLACE, &s, 1, MPI_DOUBLE, MPI_MAX, MPI_COMM_WORLD);" { return 20 }
+        let shadow = planRounds("j", true, [target])
+        if shadow.concurrent or count(shadow.outputs) != 0 or shadow.issue != "" { return 21 }
+        return issueChecks(write, fold)
+    }
+}
+
+issueChecks: (Access, Access) -> Integer ! {} = {
+    (write, fold) => {
+        let copy = RoundTarget(name: "q", state: observeRound(emptyRound(0), write), mentions: 2, writable: true, floating: false)
+        let bad = RoundTarget(name: "s", state: observeRound(emptyRound(0), fold), mentions: 2, writable: true, floating: true)
+        let rejected = planRounds("j", false, [copy, bad])
+        if rejected.issue == "" or rejected.concurrent or count(rejected.outputs) != 0 { return 22 }
+        return 0
+    }
+}
+
+integrityChecks: Integer -> Integer ! {} = {
+    unused => {
+        let sign = protect(-9223372036854775808)
+        if sign.check != 199 { return 1 }
+        let fixed = decodeWord(-9223372036854775791, 10)
+        if fixed.data != 17 or fixed.integrity != corrected { return 2 }
+        if admitted(decodeWord(-9223372036854775791, 2)) { return 3 }
+        return 0
+    }
+}
+
+main: Integer -> Integer ! {Terminal} = {
+    unused => {
+        let mode = get(0)
+        if mode == 65 { return rounds(4, 3, 0) }
+        if mode == 66 { return rounds(4, 3, -1) }
+        if mode == 67 { return strideChecks(0) }
+        if mode == 68 { return tableChecks(0) }
+        if mode == 69 { return accessChecks(0) }
+        if mode == 70 { return integrityChecks(0) }
+        return expressionChecks(0)
+    }
+}

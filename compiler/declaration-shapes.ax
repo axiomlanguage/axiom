@@ -3,15 +3,15 @@
 import { Terminal } from "axiom:effects"
 import { Storage } from "./host.ax"
 import { BindingSlice, ContractSlice, HeadSlice } from "./declaration-types.ax"
-import { declKind, declStep, declSkip, declIs, declTouch, declMember, declFace, declSelect, declNext, declAfter } from "./declaration-input.ax"
+import { declTextSet, declKind, declWidth, declByte, declStep, declSkip, declIs, declTouch, declMember, declFace, declSelect, declNext, declAfter, declToken } from "./declaration-input.ax"
 
 builtinWords: Integer -> Text ! {} = {
-    unused in Integer => { return "Text String Bool Number Integer Natural ℕ ℤ ℚ ℝ Dist List Set Unit Snippet Json" }
+    unused => { return "Text String Bool Number Integer Natural ℕ ℤ ℚ ℝ Dist List Set Unit Snippet Json Artifact" }
 }
 
 // Decode a complete non-ASCII sign, never the prefix of a token.
 setSymbol: Integer -> Integer ! {} = {
-    scalar in Integer => {
+    scalar => {
         if scalar == 8746 { return 124 }
         if scalar == 8745 { return 38 }
         if scalar == 8726 { return 92 }
@@ -23,7 +23,7 @@ setSymbol: Integer -> Integer ! {} = {
 // The host supplies ordered token cursors and paired-group skips.
 // End is the only sentinel. It is never dereferenced as a token.
 bindingSlice: (Integer, Integer, Bool) -> BindingSlice ! {Terminal, Storage} = {
-    (first, end, annotated) in (Integer, Integer, Bool) => {
+    (first, end, annotated) => {
         var equalAt = end
         var effectAt = end
         var p = first
@@ -50,7 +50,7 @@ bindingSlice: (Integer, Integer, Bool) -> BindingSlice ! {Terminal, Storage} = {
 // This split is also used by evaluation, lowering and contextual
 // argument checks. Separators inside groups belong to the operand.
 contractSlice: (Integer, Integer) -> ContractSlice ! {Terminal, Storage} = {
-    (first, end) in (Integer, Integer) => {
+    (first, end) => {
         var arrow = end
         var bang = end
         var level = 0
@@ -74,7 +74,7 @@ contractSlice: (Integer, Integer) -> ContractSlice ! {Terminal, Storage} = {
 }
 
 shapeNumber: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (first, end) in (Integer, Integer) => {
+    (first, end) => {
         var p = first
         let k = declKind(p, end)
         if k == 43 or k == 45 { p = declStep(p, end) }
@@ -84,7 +84,7 @@ shapeNumber: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 shapeRange: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (first, end) in (Integer, Integer) => {
+    (first, end) => {
         let low = shapeNumber(first, end)
         if declKind(low, end) != 46 { return first }
         let dot = declStep(low, end)
@@ -97,7 +97,7 @@ shapeRange: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 shapePath: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (first, end) in (Integer, Integer) => {
+    (first, end) => {
         if declKind(first, end) != 256 { return first }
         var p = declStep(first, end)
         while declKind(p, end) == 46 {
@@ -110,11 +110,11 @@ shapePath: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 shapeAtom: Integer -> Bool ! {} = {
-    kind in Integer => { return kind == 256 or kind == 257 or kind == 259 }
+    kind => { return kind == 256 or kind == 257 or kind == 259 }
 }
 
 shapeFinite: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (first, end) in (Integer, Integer) => {
+    (first, end) => {
         var p = declStep(first, end)
         while p < end {
             let k = declKind(p, end)
@@ -136,7 +136,7 @@ shapeFinite: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 shapeLifts: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (first, end) in (Integer, Integer) => {
+    (first, end) => {
         var p = first
         while p < end and declMember(p) {
             let operand = declStep(p, end)
@@ -149,7 +149,7 @@ shapeLifts: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 shapeSuffix: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (first, end) in (Integer, Integer) => {
+    (first, end) => {
         let p = shapeLifts(first, end)
         if declKind(p, end) != 256 or not declIs(p, "by") { return p }
         let operand = declStep(p, end)
@@ -162,8 +162,9 @@ shapeSuffix: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // There is no recursive descent for a prefix, binary operator or
 // parenthesis. A close finishes one operand at the enclosing level.
 // Every iteration consumes a token or returns a verdict.
-shapeSet: (Integer, Integer) -> Bool ! {Terminal, Storage} = {
-    (first, end) in (Integer, Integer) => {
+shapeDomain: (Integer, Integer, Bool) -> Bool ! {Terminal, Storage} = {
+    (first, end, typed) => {
+        var products = grid(64, 1, false)
         var p = first
         var level = 0
         var need = true
@@ -180,13 +181,24 @@ shapeSet: (Integer, Integer) -> Bool ! {Terminal, Storage} = {
                         p = declStep(word, end)
                     }
                     let k = declKind(p, end)
-                    if k == 40 {
-                        if level >= 64 { return false }
+                    // List takes one operand. A comma inside its own
+                    // parentheses must not inherit an outer product.
+                    let list = typed and k == 256 and declIs(p, "List") and declKind(declStep(p, end), end) == 40
+                    if k == 40 or list {
+                        if level >= width(products) { return false }
+                        products[level, 0] = typed and not list
+                        if list { p = declStep(p, end) }
                         level = level + 1
                         p = declStep(p, end)
                     } else {
                         var next = p
-                        if k == 256 { next = shapePath(p, end) }
+                        if k == 256 {
+                            next = shapePath(p, end)
+                            if declIs(p, "Text") and declKind(next, end) == 40 {
+                                next = declSkip(next, end)
+                                if not declTextSet(p, next) { return false }
+                            }
+                        }
                         if k == 123 { next = shapeFinite(p, end) }
                         if k == 8709 or (k == 260 and (declIs(p, "regex") or declIs(p, "language"))) {
                             next = declStep(p, end)
@@ -204,7 +216,8 @@ shapeSet: (Integer, Integer) -> Bool ! {Terminal, Storage} = {
                 if op == 41 and level > 0 {
                     level = level - 1
                 } else {
-                    if op != 124 and op != 38 and op != 92 { return false }
+                    let comma = op == 44 and level > 0 and products[level - 1, 0]
+                    if not comma and op != 124 and op != 38 and op != 92 { return false }
                     need = true
                 }
                 p = declStep(p, end)
@@ -215,7 +228,7 @@ shapeSet: (Integer, Integer) -> Bool ! {Terminal, Storage} = {
 }
 
 shapeEffects: (Integer, Integer) -> Bool ! {Terminal, Storage} = {
-    (first, end) in (Integer, Integer) => {
+    (first, end) => {
         if declKind(first, end) != 123 { return false }
         var p = declStep(first, end)
         if declKind(p, end) == 125 { return declStep(p, end) == end }
@@ -232,16 +245,16 @@ shapeEffects: (Integer, Integer) -> Bool ! {Terminal, Storage} = {
 }
 
 shapeContract: (Integer, Integer) -> Bool ! {Terminal, Storage} = {
-    (first, end) in (Integer, Integer) => {
+    (first, end) => {
         let split = contractSlice(first, end)
-        if split.arrow == end or not shapeSet(first, split.arrow) { return false }
-        if not shapeSet(declStep(split.arrow, end), split.bang) { return false }
+        if split.arrow == end or not shapeDomain(first, split.arrow, true) { return false }
+        if not shapeDomain(declStep(split.arrow, end), split.bang, true) { return false }
         return split.bang == end or shapeEffects(declStep(split.bang, end), end)
     }
 }
 
 shapeQuery: (Integer, Integer) -> Bool ! {Terminal, Storage} = {
-    (first, end) in (Integer, Integer) => {
+    (first, end) => {
         if declKind(first, end) != 256 or (not declIs(first, "matches") and not declIs(first, "find")) { return false }
         let open = declStep(first, end)
         if declKind(open, end) != 40 { return false }
@@ -257,7 +270,7 @@ shapeQuery: (Integer, Integer) -> Bool ! {Terminal, Storage} = {
 }
 
 shapeCombination: (Integer, Integer) -> Bool ! {Terminal, Storage} = {
-    (first, end) in (Integer, Integer) => {
+    (first, end) => {
         if not shapeAtom(declKind(first, end)) { return false }
         var p = declStep(first, end)
         if p == end { return false }
@@ -272,7 +285,7 @@ shapeCombination: (Integer, Integer) -> Bool ! {Terminal, Storage} = {
 }
 
 shapeValue: (Integer, Integer, Bool) -> Bool ! {Terminal, Storage} = {
-    (first, end, annotated) in (Integer, Integer, Bool) => {
+    (first, end, annotated) => {
         if first >= end { return false }
         let kind = declKind(first, end)
         let next = declStep(first, end)
@@ -284,15 +297,301 @@ shapeValue: (Integer, Integer, Bool) -> Bool ! {Terminal, Storage} = {
         }
         if shapeNumber(first, end) == end or shapeQuery(first, end) { return true }
         if annotated { return shapeCombination(first, end) }
-        return shapeSet(first, end)
+        return shapeDomain(first, end, false)
+    }
+}
+
+// Return the first token after an intact case arrow, or end.
+shapeArrow: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (p, end) => {
+        if declToken(p, end) == 264 { return declNext(p, end) }
+        if declToken(p, end) != 61 { return end }
+        let right = declNext(p, end)
+        if declToken(right, end) != 62 or not declTouch(p, right) { return end }
+        return declNext(right, end)
+    }
+}
+
+sameSpelling: (Integer, Integer, Integer) -> Bool ! {Terminal, Storage} = {
+    (a, b, end) => {
+        let size = declWidth(a, end)
+        if size <= 0 or size != declWidth(b, end) { return false }
+        for i in 0..size - 1 {
+            if declByte(a, end, i) != declByte(b, end, i) { return false }
+        }
+        return true
+    }
+}
+
+// Only an absent token gets a default. Malformed tokens return -1.
+coefficient: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (p, end, fallback) => {
+        if p == end { return fallback }
+        let size = declWidth(p, end)
+        if size <= 0 { return -1 }
+        var n = 0
+        for i in 0..size - 1 {
+            let d = declByte(p, end, i) - 48
+            if d < 0 or d > 9 or n > quotient(9223372036854775807 - d, 10) { return -1 }
+            n = 10 * n + d
+        }
+        return n
+    }
+}
+
+AffineRule { valid: Bool, base: Integer, factor: Integer, subtract: Bool }
+
+noAffine: Integer -> AffineRule ! {} = {
+    unused => AffineRule(valid: false, base: 0, factor: 0, subtract: false)
+}
+
+affineRule: (Integer, Integer, Integer) -> AffineRule ! {Terminal, Storage} = {
+    (declared, first, end) => {
+        if declToken(first, end) != 123 { return noAffine(0) }
+        let binder = declStep(first, end)
+        if declToken(binder, end) != 256 { return noAffine(0) }
+        if declSelect(binder, "_ true false") != 0 { return noAffine(0) }
+        let word = declNext(binder, end)
+        if declToken(word, end) != 256 or not declIs(word, "in") { return noAffine(0) }
+        let domain = declNext(word, end)
+        if declToken(domain, end) != 256 { return noAffine(0) }
+        if declKind(declared, end) != 256 or declKind(declStep(declared, end), end) != 258 { return noAffine(0) }
+        if not sameSpelling(declared, domain, end) { return noAffine(0) }
+        var p = shapeArrow(declNext(domain, end), end)
+        var base = end
+        var scale = end
+        var sign = 43
+        if declToken(p, end) == 259 {
+            // Read the entire numeric token even in the byte index.
+            let after = declStep(p, end)
+            let op = declToken(after, end)
+            if op == 43 or op == 45 {
+                base = p
+                sign = op
+                p = declNext(after, end)
+            }
+        }
+        if declToken(p, end) == 259 {
+            scale = p
+            let times = declStep(p, end)
+            if declToken(times, end) != 42 { return noAffine(0) }
+            p = declNext(times, end)
+        }
+        if declToken(p, end) != 256 { return noAffine(0) }
+        if not sameSpelling(binder, p, end) { return noAffine(0) }
+        p = declNext(p, end)
+        if scale == end and declToken(p, end) == 42 {
+            scale = declNext(p, end)
+            if declToken(scale, end) != 259 { return noAffine(0) }
+            p = declStep(scale, end)
+        }
+        if base == end and scale == end { return noAffine(0) }
+        if declToken(p, end) == 10 { p = declStep(p, end) }
+        if declToken(p, end) != 125 or declStep(p, end) != end { return noAffine(0) }
+        let shift = coefficient(base, end, 0)
+        let factor = coefficient(scale, end, 1)
+        if shift < 0 or factor < 0 { return noAffine(0) }
+        return AffineRule(valid: true, base: shift, factor: factor, subtract: sign == 45)
+    }
+}
+
+// Resolve a guard operand in the current header. At most six names
+// precede a test. The header uses this same lookup to reject duplicates.
+guardDomain: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (declared, first, name, end) => {
+        var p = declStep(first, end)
+        var d = declared
+        if declToken(p, end) == 40 {
+            p = declStep(p, end)
+            d = declStep(d, end)
+        }
+        while p < name {
+            if sameSpelling(p, name, end) { return d }
+            let comma = declStep(p, end)
+            if declToken(comma, end) != 44 { return end }
+            p = declStep(comma, end)
+            d = declStep(declStep(d, end), end)
+        }
+        return end
+    }
+}
+
+// Zip the binders with their declared domains and, when present,
+// the repeated annotation. Only plain type names qualify.
+guardStart: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (declared, first, end) => {
+        if declToken(first, end) != 123 { return end }
+        var p = declStep(first, end)
+        var d = declared
+        let tuple = declToken(p, end) == 40
+        if tuple {
+            if declToken(d, end) != 40 { return end }
+            p = declStep(p, end)
+            d = declStep(d, end)
+        }
+        var arity = 0
+        var more = true
+        while more {
+            if arity == 6 or declToken(p, end) != 256 or declToken(d, end) != 256 { return end }
+            if declSelect(p, "_ true false in if not return") != 0 { return end }
+            if guardDomain(declared, first, p, end) != end { return end }
+            arity = arity + 1
+            p = declStep(p, end)
+            d = declStep(d, end)
+            more = tuple and declToken(p, end) == 44
+            if more {
+                if declToken(d, end) != 44 { return end }
+                p = declStep(p, end)
+                d = declStep(d, end)
+            }
+        }
+        if tuple {
+            if arity < 2 or declToken(p, end) != 41 or declToken(d, end) != 41 { return end }
+            p = declStep(p, end)
+            d = declStep(d, end)
+        }
+        if declKind(d, end) != 258 { return end }
+        if declToken(p, end) == 256 and declIs(p, "in") {
+            p = declStep(p, end)
+            var q = declared
+            while q < d {
+                let kind = declToken(q, end)
+                if declToken(p, end) != kind { return end }
+                if kind == 256 and not sameSpelling(p, q, end) { return end }
+                p = declStep(p, end)
+                q = declStep(q, end)
+            }
+        }
+        let block = shapeArrow(p, end)
+        if declToken(block, end) != 123 { return end }
+        return declStep(block, end)
+    }
+}
+
+// Domain and field identify the one lookup left to the scope resolver.
+// An absent result rejects a row. A valid final return consumes both
+// closing braces. No expression is run while walking the branches.
+GuardRow { domain: Integer, field: Integer, result: Integer, after: Integer }
+
+guardRow: (Integer, Integer, Integer, Integer) -> GuardRow ! {Terminal, Storage} = {
+    (declared, first, start, end) => {
+        let invalid = GuardRow(end, end, end, end)
+        var p = start
+        var owner = end
+        var field = end
+        let test = declToken(p, end) == 256 and declIs(p, "if")
+        if test {
+            p = declStep(p, end)
+            let negate = declToken(p, end) == 256 and declIs(p, "not")
+            if negate { p = declStep(p, end) }
+            if declToken(p, end) != 256 { return invalid }
+            let left = guardDomain(declared, first, p, end)
+            if left == end { return invalid }
+            p = declStep(p, end)
+            let op = declToken(p, end)
+            if op == 46 {
+                owner = left
+                field = declStep(p, end)
+                if declToken(field, end) != 256 { return invalid }
+                p = declStep(field, end)
+            } else if op == 60 or op == 62 {
+                if negate or declSelect(left, "Integer Natural") == 0 { return invalid }
+                p = declStep(p, end)
+                if declToken(p, end) != 256 { return invalid }
+                let right = guardDomain(declared, first, p, end)
+                if right == end or not sameSpelling(left, right, end) { return invalid }
+                p = declStep(p, end)
+            } else if not declIs(left, "Bool") { return invalid }
+            if declToken(p, end) != 123 { return invalid }
+            p = declStep(p, end)
+        }
+        if declToken(p, end) != 256 or not declIs(p, "return") { return invalid }
+        let result = declNext(p, end)
+        if declToken(result, end) != 256 or declIs(result, "_") { return invalid }
+        if guardDomain(declared, first, result, end) != end { return invalid }
+        p = declStep(result, end)
+        if declToken(p, end) == 59 { p = declStep(p, end) }
+        if declToken(p, end) != 125 { return invalid }
+        p = declStep(p, end)
+        if test {
+            if p == end { return invalid }
+        } else {
+            if declToken(p, end) != 125 or declStep(p, end) != end { return invalid }
+            p = end
+        }
+        return GuardRow(owner, field, result, p)
+    }
+}
+
+guardedChoice: (Integer, Integer, Integer) -> Bool ! {Terminal, Storage} = {
+    (declared, first, end) => {
+        var p = guardStart(declared, first, end)
+        var rows = 0
+        while p < end and rows < 62 {
+            let row = guardRow(declared, first, p, end)
+            if row.result == end { return false }
+            p = row.after
+            rows = rows + 1
+        }
+        return p == end and rows >= 2
+    }
+}
+
+// A pure body may be a guarded choice, an affine rule or a table.
+// Resolution and totality need the declaring scope and come later.
+shapeBody: (Integer, Integer, BindingSlice) -> Bool ! {Terminal, Storage} = {
+    (declared, end, part) in (Integer, Integer, BindingSlice) => {
+        let first = part.valueStart
+        let bang = part.effect
+        if bang >= part.typeEnd { return false }
+        let effects = declStep(bang, part.typeEnd)
+        if declToken(effects, part.typeEnd) != 123 or declToken(declStep(effects, part.typeEnd), part.typeEnd) != 125 { return false }
+        if declToken(first, end) != 123 { return false }
+        if guardedChoice(declared, first, end) { return true }
+        var p = declStep(first, end)
+        if declToken(p, end) == 256 {
+            let next = declNext(p, end)
+            if next < end and declIs(next, "in") { return affineRule(declared, first, end).valid }
+        }
+        var rows = 0
+        while p < end and rows < 62 {
+            var width = 1
+            let tuple = declToken(p, end) == 40
+            if tuple { p = declNext(p, end) }
+            if declToken(p, end) != 256 { return false }
+            p = declNext(p, end)
+            if tuple {
+                while declToken(p, end) == 44 and width < 6 {
+                    let next = declNext(p, end)
+                    if declToken(next, end) != 256 { return false }
+                    width = width + 1
+                    p = declNext(next, end)
+                }
+                if width == 1 or declToken(p, end) != 41 { return false }
+                p = declNext(p, end)
+            }
+            let result = shapeArrow(p, end)
+            if declToken(result, end) != 256 { return false }
+            rows = rows + 1
+            p = declNext(result, end)
+            let separator = declToken(p, end)
+            if separator != 59 and separator != 10 and separator != 125 { return false }
+            if declToken(p, end) == 59 { p = declNext(p, end) }
+            if declToken(p, end) == 10 { p = declStep(p, end) }
+            if declToken(p, end) == 125 { return declStep(p, end) == end }
+        }
+        return false
     }
 }
 
 shapeVerified: (Integer, Integer, Bool, BindingSlice) -> Bool ! {Terminal, Storage} = {
     (first, end, annotated, part) in (Integer, Integer, Bool, BindingSlice) => {
-        if part.function { return not part.assigned and shapeContract(first, part.typeEnd) }
+        if part.function {
+            if not shapeContract(first, part.typeEnd) { return false }
+            return not part.assigned or shapeBody(first, end, part)
+        }
         if part.assigned != (part.valueStart < end) { return false }
-        if annotated and not shapeSet(first, part.typeEnd) { return false }
+        if annotated and not shapeDomain(first, part.typeEnd, true) { return false }
         return not part.assigned or shapeValue(part.valueStart, end, annotated)
     }
 }
@@ -300,7 +599,7 @@ shapeVerified: (Integer, Integer, Bool, BindingSlice) -> Bool ! {Terminal, Stora
 // The first six words open scopes. The next four head declarations.
 // The remaining words keep their statement roles in the native reader.
 headWord: Integer -> Integer ! {Terminal, Storage} = {
-    p in Integer => {
+    p => {
         return declSelect(p, "project component module namespace service config effect type const value import now target doc todo uses requires provides connect in at")
     }
 }
@@ -308,7 +607,7 @@ headWord: Integer -> Integer ! {Terminal, Storage} = {
 // A type may also be a built-in. Only a fresh name or a quoted name
 // may introduce a new binding. now and target are contextual words.
 headName: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (p, end) in (Integer, Integer) => {
+    (p, end) => {
         let k = declFace(p, end)
         if k == 257 { return 1 }
         if k != 256 { return 0 }
@@ -321,13 +620,13 @@ headName: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 noHead: Integer -> HeadSlice ! {} = {
-    end in Integer => {
+    end => {
         return HeadSlice(kind: 0, first: end, until: end, name: end, opening: end, after: end)
     }
 }
 
 headEnd: (Integer, Integer) -> Bool ! {Terminal, Storage} = {
-    (p, end) in (Integer, Integer) => {
+    (p, end) => {
         if p >= end { return true }
         let k = declFace(p, end)
         return k == 10 or k == 44 or k == 59
@@ -335,7 +634,7 @@ headEnd: (Integer, Integer) -> Bool ! {Terminal, Storage} = {
 }
 
 readHead: (Integer, Integer, Integer, Integer, Bool) -> HeadSlice ! {Terminal, Storage} = {
-    (start, first, end, role, part) in (Integer, Integer, Integer, Integer, Bool) => {
+    (start, first, end, role, part) => {
         let allowed = headName(first, end)
         if allowed == 0 { return noHead(end) }
         let word = declFace(first, end) == 256
@@ -379,7 +678,7 @@ readHead: (Integer, Integer, Integer, Integer, Bool) -> HeadSlice ! {Terminal, S
 }
 
 shapeHead: (Integer, Integer, Bool) -> HeadSlice ! {Terminal, Storage} = {
-    (start, end, part) in (Integer, Integer, Bool) => {
+    (start, end, part) => {
         if start >= end { return noHead(end) }
         let role = headWord(start)
         if role == 12 or role == 13 {
@@ -391,7 +690,7 @@ shapeHead: (Integer, Integer, Bool) -> HeadSlice ! {Terminal, Storage} = {
 }
 
 headLabel: Integer -> Text ! {} = {
-    kind in Integer => {
+    kind => {
         if kind == 1 { return "set" }
         if kind == 3 { return "now" }
         if kind == 4 { return "target" }

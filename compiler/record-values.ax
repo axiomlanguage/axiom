@@ -21,7 +21,7 @@ import { unionType } from "./unions.ax"
 // number supplied in place of an aggregate handle. Text lives as long as
 // the program and can therefore be stored by its literal number.
 recordDefault: Integer -> Integer ! {Terminal, Storage} = {
-    ty in Integer => {
+    ty => {
         if ty >= 10000 or recordType(ty) == 1 {
             return fail(6)
         }
@@ -61,7 +61,7 @@ recordDefault: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 recordDefaults: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (base, first, filled) in (Integer, Integer, Integer) => {
+    (base, first, filled) => {
         var i = 0
         while i < load(base + 2) {
             if quotient(filled, bitFor(i)) % 2 == 0 {
@@ -82,7 +82,7 @@ recordDefaults: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // declaration order. Its handle is typed by the record's own set. No
 // frame address or source-supplied offset is ever exposed to the caller.
 recordPack: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (ty, first) in (Integer, Integer) => {
+    (ty, first) => {
         let width = load(signature(ty) + 3)
         if width > 31 or first + width > load(9) {
             return fail(2)
@@ -98,7 +98,7 @@ recordPack: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 recordLiteral: Integer -> Integer ! {Terminal, Storage} = {
-    ty in Integer => {
+    ty => {
         let first = recordSlots(ty)
         recordPack(ty, first)
         store(9, first)
@@ -109,7 +109,7 @@ recordLiteral: Integer -> Integer ! {Terminal, Storage} = {
 // A nested initializer may be a call returning the required record. Copy
 // exactly its leaves into the anonymous slots of the enclosing record.
 recordUnpack: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (ty, first) in (Integer, Integer) => {
+    (ty, first) => {
         argumentValue(ty)
         let width = load(signature(ty) + 3)
         var i = 0
@@ -127,7 +127,7 @@ recordUnpack: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // A path such as segment.start.x selects one leaf directly. Only a path
 // ending in a complete subrecord needs a new immutable snapshot.
 recordMember: Integer -> Integer ! {Terminal, Storage} = {
-    ty in Integer => {
+    ty => {
         var selected = ty
         var offset = 0
         var more = 1

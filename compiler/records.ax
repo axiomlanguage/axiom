@@ -9,7 +9,7 @@ import { fetchLocal, setLocal } from "./instructions.ax"
 import { recordSpace } from "./named-records.ax"
 import { projectReference } from "./project-symbols.ax"
 import { recordDefault, recordDefaults, recordPack, recordUnpack } from "./record-values.ax"
-import { accept, advance, expect, fail, intern, sourceByte, token } from "./scan.ax"
+import { accept, advance, expect, fail, intern, skipSpace, sourceByte, token } from "./scan.ax"
 import { argumentValue } from "./sequences.ax"
 
 // An immutable record occupies one local slot per scalar leaf. Descriptors
@@ -222,6 +222,29 @@ recordCopy: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
     }
 }
 
+// A parenthesized constructor chooses its notation once. Look past
+// the complete first token, including a quoted key or a text value.
+recordSeparatorKind: Integer -> Integer ! {Terminal, Storage} = {
+    close => {
+        if close == 125 { return 61 }
+        if token(0) != close and sourceByte(skipSpace(load(3))) == 58 { return 58 }
+        return 0
+    }
+}
+
+recordArgument: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (base, separator, position) => {
+        if separator == 0 {
+            if position >= load(base + 2) { return fail(12) }
+            return position
+        }
+        let index = recordIndex(base, recordFieldName(0))
+        if index < 0 { return fail(12) }
+        expect(separator)
+        return index
+    }
+}
+
 // Evaluate initializers in source order. Write to the declared field's
 // slots even when fields were supplied out of order. Each nested constructor
 // has an independent coverage mask, just like an exhaustive finite match.
@@ -238,24 +261,18 @@ recordFields: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
         }
         expect(ty)
         var close = 125
-        var assign = 61
-        if accept(40) == 1 {
-            close = 41
-            assign = 58
-        } else {
-            expect(123)
-        }
+        if accept(40) == 1 { close = 41 }
+        else { expect(123) }
+        let separator = recordSeparatorKind(close)
+        var position = 0
         var filled = 0
         while token(0) != close {
-            let index = recordIndex(base, recordFieldName(0))
-            if index < 0 {
-                return fail(12)
-            }
+            let index = recordArgument(base, separator, position)
+            position = position + 1
             let bit = bitFor(index)
             if quotient(filled, bit) % 2 == 1 {
                 return fail(8)
             }
-            expect(assign)
             let field = load(base + 1) + index * 3
             let fieldSet = recordFieldSet(field)
             let slot = first + load(field) % 32

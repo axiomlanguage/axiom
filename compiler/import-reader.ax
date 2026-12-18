@@ -7,7 +7,7 @@ import { ClauseNames, ClauseLeaf, ClauseFrame } from "./import-types.ax"
 import { clauseKind, clauseWord, clauseNext, clauseBack, clauseClose, clauseBreak, clauseSame, clauseSave, clauseLoad, clauseDecode, clauseByte, clauseDocument, clauseDirectory, clauseBegin, clauseName, clauseEnd, clauseReset } from "./import-input.ax"
 
 noClauseNames: Integer -> ClauseNames ! {} = {
-    p in Integer => {
+    p => {
         return ClauseNames(first: p, after: p, last: p, form: 0, valid: false, single: false)
     }
 }
@@ -15,7 +15,7 @@ noClauseNames: Integer -> ClauseNames ! {} = {
 // A whole document uses the local name as its source span. A namespace
 // keeps the star. In a bare list even from can be an exported name.
 readNames: (Integer, Integer, Bool, Integer, Integer, Bool) -> ClauseNames ! {Terminal, Storage} = {
-    (first, end, bare, scope, key, whole) in (Integer, Integer, Bool, Integer, Integer, Bool) => {
+    (first, end, bare, scope, key, whole) => {
         let sign = clauseKind(first, end)
         if sign == 42 {
             let word = clauseNext(first, end)
@@ -114,7 +114,7 @@ planLeaf: (Integer, Integer, Integer, Integer, ClauseNames, Bool) -> ClauseLeaf 
 // Read the decoded spelling. A child may name subdirectories, but no
 // component can navigate, start another root or introduce a scheme.
 safeSuffix: (Integer, Integer) -> Bool ! {Terminal, Storage} = {
-    (path, size) in (Integer, Integer) => {
+    (path, size) => {
         var part = 0
         var dots = true
         var p = 0
@@ -137,7 +137,7 @@ safeSuffix: (Integer, Integer) -> Bool ! {Terminal, Storage} = {
 
 // 0 unfinished, 1 source or unknown file, 2 document, 3 directory.
 readSpecifier: (Integer, Integer, Integer, Bool) -> Integer ! {Terminal, Storage} = {
-    (scope, path, end, child) in (Integer, Integer, Integer, Bool) => {
+    (scope, path, end, child) => {
         let size = clauseDecode(scope, path, end)
         if size < 0 { return 0 }
         let folder = size > 0 and clauseByte(path, size - 1) == 47
@@ -172,7 +172,7 @@ writeClause: (Integer, ClauseLeaf, ClauseNames, Bool) -> Bool ! {Terminal, Stora
 // Quoted children can only be a list, a namespace or one document name.
 // The enclosing folder owns its trailing slash. A child cannot navigate.
 readQuotedChildren: (Integer, Integer, Integer, Integer) -> Bool ! {Terminal, Storage} = {
-    (scope, first, close, base) in (Integer, Integer, Integer, Integer) => {
+    (scope, first, close, base) => {
         var p = first
         while p < close {
             let path = p
@@ -198,7 +198,7 @@ readQuotedChildren: (Integer, Integer, Integer, Integer) -> Bool ! {Terminal, St
 
 // A separator after a directory suffix belongs to its parent.
 afterChild: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (path, close) in (Integer, Integer) => {
+    (path, close) => {
         let next = clauseNext(path, close)
         if next == close { return close }
         let separator = clauseKind(next, close)
@@ -212,7 +212,7 @@ afterChild: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // Leave the current frame in the loop. A return restores the parent's
 // prefix and skips over the suffix that was already read on entry.
 readNamedChildren: (Integer, Integer, Integer, Integer) -> Bool ! {Terminal, Storage} = {
-    (scope, first, limit, root) in (Integer, Integer, Integer, Integer) => {
+    (scope, first, limit, root) => {
         if first >= limit { return false }
         var p = first
         var close = limit
@@ -262,7 +262,7 @@ readNamedChildren: (Integer, Integer, Integer, Integer) -> Bool ! {Terminal, Sto
 }
 
 readDirectory: (Integer, Integer, Integer, Integer, Bool) -> Bool ! {Terminal, Storage} = {
-    (scope, path, first, limit, front) in (Integer, Integer, Integer, Integer, Bool) => {
+    (scope, path, first, limit, front) => {
         if clauseKind(first, limit) != 123 { return false }
         let close = clauseClose(first, limit)
         if close >= limit or clauseNext(close, limit) != limit { return false }
@@ -275,7 +275,7 @@ readDirectory: (Integer, Integer, Integer, Integer, Bool) -> Bool ! {Terminal, S
 }
 
 groupClause: (Integer, Integer, Integer, Integer, Bool) -> Bool ! {Terminal, Storage} = {
-    (scope, path, first, limit, front) in (Integer, Integer, Integer, Integer, Bool) => {
+    (scope, path, first, limit, front) => {
         if readDirectory(scope, path, first, limit, front) { return true }
         clauseReset(scope, path)
         return false
@@ -283,7 +283,7 @@ groupClause: (Integer, Integer, Integer, Integer, Bool) -> Bool ! {Terminal, Sto
 }
 
 readPathFirst: (Integer, Integer, Integer) -> Bool ! {Terminal, Storage} = {
-    (scope, path, end) in (Integer, Integer, Integer) => {
+    (scope, path, end) => {
         let kind = readSpecifier(scope, path, end, false)
         let keyword = clauseNext(path, end)
         if kind <= 0 or not clauseWord(keyword, end, "import") {
@@ -299,7 +299,7 @@ readPathFirst: (Integer, Integer, Integer) -> Bool ! {Terminal, Storage} = {
 }
 
 readImport: (Integer, Integer, Integer) -> Bool ! {Terminal, Storage} = {
-    (scope, word, end) in (Integer, Integer, Integer) => {
+    (scope, word, end) => {
         let first = clauseNext(word, end)
         if clauseWord(word, end, "from") { return readPathFirst(scope, first, end) }
         // A closed directory trailer overrides a partial flat list.

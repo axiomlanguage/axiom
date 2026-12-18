@@ -1,0 +1,123 @@
+import { Terminal } from "axiom:effects"
+
+Allowed = (1..9 by 2 | {12}) \ {5}
+Words = ({"for", "if"} | {"if", "else"}) \ {"if"}
+Token = Text({"a".."z"} * 1..) & Words
+Swatch = Text("#", {"0".."9", "a".."f", "A".."F"} * {3, 6, 8})
+Full = (1..5 by 2 \ {1, 3, 5}) * 0
+Partial = (1..5 by 2 \ {1, 5}) * 0
+DecimalMatch = ({0.5, 1.5} & (0..2 by 0.5)) * 0
+Huge = 0..1000000000000 by 2 | 0..1000000000000 by 3
+Distinct = {"A", "\u0041", "B"} & {"A", "B", "C"}
+Points = {-7, -1, 0, 1, 2, 2, 3, 5, 8}
+Absent = {1, 2} \ {1, 2}
+Stage = {pending, received, failed}
+Pairs = Allowed * Words
+Choices = power(Stage)
+Edges = {(pending, received), (received, failed), (pending, failed), (pending, received)}
+Routes = ({1, 2} * {"a", "b"}) | ({2, 3} * {"b", "c"})
+Stops = {"c"} | image(Routes, {1})
+Links = {1} * {"a"} | {2} * {"b"}
+
+Outcome = {active, rejected}
+outcome: Stage -> Outcome ! {} = {
+    pending => active
+    received => active
+    failed => rejected
+}
+okay: Outcome -> Bool ! {} = {
+    rejected => false
+    active => true
+}
+Graph = outcome
+
+main: Integer -> Integer ! {Terminal} = {
+    input in Integer => {
+        let regex = join("#", "aB0")
+        if not (regex in Swatch) or "#abcg" in Swatch { return 81 }
+        if not ("#01234567" in Swatch) or "#abcde" in Swatch { return 82 }
+        if 0 in Full or not (0 in Partial) or not (0 in DecimalMatch) { return 83 }
+        if not (3 in Allowed) or 5 in Allowed { return 1 }
+        if 4 in Allowed or 11 + 1 in Allowed and false { return 2 }
+        if not (join("f", "or") in Words) or "if" in Words { return 3 }
+        if "forx" in Words or not ("else" in Words) { return 4 }
+        if not (get(0) - 48 in Allowed) or get(0) != 90 { return 5 }
+        if true or get(0) in Allowed { pass }
+        if get(0) != 65 { return 6 }
+        if -1 in Natural or not (0 in Natural) { return 7 }
+        if false in {true} or not (true in Bool) { return 8 }
+        let value: Stage = failed
+        if value in {pending, received} { return 9 }
+        if not (value in {received, failed}) { return 10 }
+        if not ("for" in Token) or "if" in Token { return 11 }
+        if not (input in Integer) { return 12 }
+        if count(Allowed) != 5 or count(Words) != 2 { return 13 }
+        if count(Stage) != 3 or count(Bool) != 2 { return 14 }
+        if count(Distinct) != 2 or count(Absent) != 0 { return 15 }
+        if count({1, 2} & Integer) != 2 { return 84 }
+        if count(Natural & Points) != 6 { return 85 }
+        if count(Points \ Natural) != 2 { return 86 }
+        if count((Integer by 2) & Points) != 3 { return 87 }
+        if count(Points & (Natural | Integer)) != 8 { return 88 }
+        if count(Points \ Integer) != 0 { return 89 }
+        if count(Points & (Integer \ Natural)) != 2 { return 90 }
+        if count({-9000000000000000000, 9000000000000000000} & Integer) != 2 { return 91 }
+        if count(Huge) != 666666666668 { return 16 }
+        if count(Allowed \ (1..9 | {12})) != 0 { return 17 }
+        if count((Words | {"if"}) & {"for", "if"}) != 2 { return 18 }
+        if count({"A", "\u0041", "B"} \ {"B"}) != 1 { return 19 }
+        if count(0..1000000000000 by 2 | 0..1000000000000 by 3) != count(Huge) { return 20 }
+        if count((Allowed + 1) & 1..10) != 4 { return 21 }
+        let extra = {5, 12}
+        let combined = Allowed | extra
+        let only = combined \ Allowed
+        if not (Allowed < combined) or combined <= Allowed { return 23 }
+        if not (combined > Allowed) or Allowed >= combined { return 24 }
+        if only != {5} or only == extra or count(only) != 1 { return 25 }
+        if not disjoint(Allowed, only) or disjoint(extra, combined) { return 26 }
+        if not (Natural < Integer) or not (Huge <= Natural) { return 27 }
+        if (Allowed & extra) != {12} or 5 in Allowed & extra { return 28 }
+        if Words != {"else", "for"} or not ({} < Words) { return 29 }
+        let done = {received, failed}
+        if {pending} | done != Stage or count(Stage \ done) != 1 { return 30 }
+        if not (value in Stage & done) or not disjoint({pending}, done) { return 31 }
+        if Bool \ {true} != {false} or not ({} < Bool) { return 32 }
+        if domain(Routes) != {1, 2, 3} or range(Routes) != Stops { return 53 }
+        if domain(Routes) != range(inverse(Routes)) { return 54 }
+        if domain(Allowed * {}) != {} or range({} * Words) != {} { return 55 }
+        if symmetricDifference({1, 2}, {2, 3}) != {1, 3} { return 56 }
+        if symmetricDifference(Links, Routes) != Routes \ Links { return 57 }
+        let range = -2..2
+        let proper = range < Integer and range != Natural
+        if not proper or count(range) != 5 { return 33 }
+        if count(Pairs) != 10 or count(Choices) != 8 { return 34 }
+        if not ((3, "for") in Pairs) or (5, "for") in Pairs or (3, "if") in Pairs { return 35 }
+        if not (done in Choices) or not ({} in Choices) { return 36 }
+        let smallPairs = {3} * Words
+        if not (smallPairs < Pairs) or not disjoint(Pairs, {5} * Words) { return 37 }
+        if power(done) >= Choices or disjoint(Choices, power({})) { return 38 }
+        if count(power(Integer) * {}) != 0 or count(power({})) != 1 { return 39 }
+        if count((Allowed * 2) * Bool) != 10 or product(Allowed, Words) != Pairs { return 40 }
+        if count(Edges) != 3 or image(Edges, {pending}) != done { return 41 }
+        if preimage(Edges, {failed}) != {pending, received} { return 42 }
+        if compose(Edges, Edges) != {(pending, failed)} { return 43 }
+        if count(Routes) != 7 or inverse(inverse(Routes)) != Routes { return 44 }
+        if (1, "c") in Routes or not ((2, "c") in Routes) { return 45 }
+        let prices = {("a", 10), ("b", 10), ("c", 10), ("c", 20)}
+        let totals = compose(prices, Routes)
+        if count(totals) != 5 or preimage(totals, {20}) != {2, 3} { return 46 }
+        if image(totals, {3}) != image(prices, image(Routes, {3})) { return 47 }
+        if image(Routes, {9}) != {} or Routes | Routes != Routes { return 48 }
+        if count(Routes \ {(1, "a")}) != 6 { return 49 }
+        if Stops != {"a", "b", "c"} or Stops | {} != Stops { return 50 }
+        if {1, 2} & preimage(Routes, {"c"}) != {2} { return 51 }
+        if Links != {(1, "a"), (2, "b")} or not (Links < Routes) { return 52 }
+        if image(outcome, done) != Outcome or count(Graph) != 3 { return 58 }
+        if preimage(outcome, {active}) != {pending, received} { return 59 }
+        if not ((failed, rejected) in outcome) or outcome(pending) != active { return 60 }
+        if preimage(compose(okay, outcome), {false}) != {failed} { return 61 }
+        let Words = "é!"
+        if count((Words)) != 3 or count(join(Words, "!")) != 4 { return 22 }
+        return 0
+    }
+}

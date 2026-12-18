@@ -10,7 +10,7 @@ import { treeByte } from "./structure-lex.ax"
 // pathname is handed to the host until it has a nonempty relative form.
 // A separate 4095-word buffer at 1944096 holds an entry argument.
 workLimit: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         if workJson(0) == 1 {
             return reportFailure(load(1985102), 0, "workspace-limit", "Workspace limit exceeded, check incomplete", 1)
         }
@@ -24,7 +24,7 @@ workLimit: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 cleanComponent: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (start, end) in (Integer, Integer) => {
+    (start, end) => {
         var p = start
         while p < end {
             let c = treeByte(p)
@@ -40,7 +40,7 @@ cleanComponent: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // Remove the last complete component. Failure is distinct from reaching
 // the root after popping one component.
 pathParent: Integer -> Integer ! {Terminal, Storage} = {
-    size in Integer => {
+    size => {
         if size <= 0 {
             return 0 - 1
         }
@@ -53,7 +53,7 @@ pathParent: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 pathComponent: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (size, start, end, child) in (Integer, Integer, Integer, Integer) => {
+    (size, start, end, child) => {
         let length = end - start
         if length == 0 or (length == 1 and treeByte(start) == 46) {
             if child == 1 {
@@ -96,7 +96,7 @@ pathComponent: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Stor
 // Child names in a directory import have a stricter grammar. The outer
 // prefix is the only place where relative navigation is meaningful.
 pathExtend: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (base, start, end, child) in (Integer, Integer, Integer, Integer) => {
+    (base, start, end, child) => {
         if start >= end or treeByte(start) == 47 or base < 0 {
             return 0 - 1
         }
@@ -118,7 +118,7 @@ pathExtend: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage
 }
 
 pathRelative: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (start, end) in (Integer, Integer) => {
+    (start, end) => {
         if start + 2 <= end and treeByte(start) == 46 {
             if treeByte(start + 1) == 47 {
                 return 1
@@ -150,7 +150,7 @@ pathEquals: (Integer, Integer, Text) -> Integer ! {Terminal, Storage} = {
 // Three consumers read the same suffix table. Only the editor's
 // scope test needs the original case. Import matching folds ASCII.
 pathForm: (Integer, Integer, Bool) -> ModuleForm ! {Terminal, Storage} = {
-    (start, size, exact) in (Integer, Integer, Bool) => {
+    (start, size, exact) => {
         var index = 0
         var rule: ModuleEnding = moduleEnding(index)
         while count(rule.suffix) > 0 {
@@ -174,11 +174,11 @@ pathForm: (Integer, Integer, Bool) -> ModuleForm ! {Terminal, Storage} = {
 }
 
 pathKind: Integer -> Integer ! {Terminal, Storage} = {
-    size in Integer => { return moduleClass(pathForm(1940000, size, false)) }
+    size => { return moduleClass(pathForm(1940000, size, false)) }
 }
 
 pathBase: Integer -> Integer ! {Terminal, Storage} = {
-    row in Integer => {
+    row => {
         let first = load(row)
         let length = load(row + 1)
         var i = 0
@@ -193,7 +193,7 @@ pathBase: Integer -> Integer ! {Terminal, Storage} = {
 // Standard-library keys are distinct from workspace keys. No missing
 // library or relative import from a library falls back to a project file.
 pathLibrary: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (first, end) in (Integer, Integer) => {
+    (first, end) => {
         let length = end - first
         if length <= 0 or length > 4089 {
             return 0 - 1
@@ -217,7 +217,7 @@ pathLibrary: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 libraryLookup: Integer -> Integer ! {Terminal, Storage} = {
-    row in Integer => {
+    row => {
         var i = 1
         while count(libraryKey(i)) > 0 {
             if pathEquals(load(row), load(row + 1), libraryKey(i)) == 1 {
@@ -230,7 +230,7 @@ libraryLookup: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 workspaceName: Integer -> Integer ! {Terminal, Storage} = {
-    row in Integer => {
+    row => {
         if load(row + 2) != 0 {
             out("axiom:")
         }
@@ -247,7 +247,7 @@ workspaceName: Integer -> Integer ! {Terminal, Storage} = {
 // flag, root scope, input start, end, state and one-past-last record.
 // Source bytes and token entries cannot overlap either table.
 workspaceAdd: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (length, standard) in (Integer, Integer) => {
+    (length, standard) => {
         if pathKind(length) == 0 {
             return 0
         }

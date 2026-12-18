@@ -11,7 +11,7 @@ import { settingChoice, settingPrevious, settingWord } from "./workspace-setting
 import { wordShape } from "./word-reader.ax"
 
 settingRole: Integer -> Text ! {} = {
-    role in Integer => {
+    role => {
         if role == 1 {
             return "set"
         }
@@ -32,7 +32,7 @@ settingRole: Integer -> Text ! {} = {
 }
 
 settingCaseName: Integer -> Text ! {} = {
-    rule in Integer => {
+    rule => {
         if rule == 1 {
             return "PascalCase"
         }
@@ -47,7 +47,7 @@ settingCaseName: Integer -> Text ! {} = {
 }
 
 settingName: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (row, name, role) in (Integer, Integer, Integer) => {
+    (row, name, role) => {
         let rule = load(1985123 + role)
         if rule == 0 or treeKind(name) != 256 {
             return 0
@@ -67,7 +67,7 @@ settingName: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // A literal enumeration may contain quoted members and signed numbers.
 // Nested declarations and executable blocks are not enumerations.
 settingPlainSet: Integer -> Integer ! {Terminal, Storage} = {
-    start in Integer => {
+    start => {
         let end = treeTo(start) - 1
         var p = treeNext(start + 1, end)
         while p < end {
@@ -90,7 +90,7 @@ settingPlainSet: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 settingMembers: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (row, start, end) in (Integer, Integer, Integer) => {
+    (row, start, end) => {
         var p = start
         while p < end {
             let kind = treeKind(p)
@@ -121,7 +121,7 @@ settingMembers: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // enumerations. Require both operands to resolve to actual sets. A budget
 // shared by both sides bounds the search even with circular aliases.
 settingDomainPart: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (scope, start, end) in (Integer, Integer, Integer) => {
+    (scope, start, end) => {
         if start >= end or load(1985132) == 0 {
             return 0
         }
@@ -172,7 +172,7 @@ settingDomainPart: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} 
 }
 
 settingDomain: Integer -> Integer ! {Terminal, Storage} = {
-    record in Integer => {
+    record => {
         if load(record + 3) == 0 {
             return 0
         }
@@ -189,7 +189,7 @@ settingDomain: Integer -> Integer ! {Terminal, Storage} = {
 // A child block in an instance denotes a function when the type
 // declares that exact field with annotation Event.
 settingEvent: Integer -> Integer ! {Terminal, Storage} = {
-    record in Integer => {
+    record => {
         let parent = load(record + 1)
         let instance = load(parent + 7)
         if instance <= 0 {
@@ -216,7 +216,7 @@ settingEvent: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 settingDeclaration: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (row, record) in (Integer, Integer) => {
+    (row, record) => {
         let name = load(record)
         if load(record + 7) > 0 {
             return settingName(row, name, 4)
@@ -261,7 +261,7 @@ settingDeclaration: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 checkNames: Integer -> Integer ! {Terminal, Storage} = {
-    row in Integer => {
+    row => {
         let recordEnd = load(row + 7)
         var record = recordNext(load(row + 3), recordEnd)
         while record != recordEnd {

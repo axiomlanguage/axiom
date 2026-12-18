@@ -18,7 +18,7 @@ import { renderSpan } from "./render-text.ax"
 import { accept, advance, expect, fail, token } from "./scan.ax"
 
 pageAtom: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (expected, writing) in (Integer, Integer) => {
+    (expected, writing) => {
         let raw = token(0)
         let base = stateSlot(raw)
         var span = renderSpan(0)
@@ -70,7 +70,7 @@ pageAtom: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 pageOperand: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (expected, minimum, writing) in (Integer, Integer, Integer) => {
+    (expected, minimum, writing) => {
         if accept(40) == 1 {
             let nested = pageExpression(expected, 1, writing)
             expect(41)
@@ -108,7 +108,7 @@ pageOperand: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 pageOperation: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (op, ty) in (Integer, Integer) => {
+    (op, ty) => {
         if op == 256 or op == 257 { return 313 }
         if ty == 313 and (op == 316 or op == 317) { return 313 }
         if ty == 336 and op == 43 { return 336 }
@@ -125,7 +125,7 @@ pageOperation: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 pageExpression: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (expected, minimum, writing) in (Integer, Integer, Integer) => {
+    (expected, minimum, writing) => {
         enterSyntax(0)
         var left = pageOperand(expected, minimum, writing)
         var compared = 0
@@ -161,7 +161,7 @@ pageExpression: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 pageLines: Integer -> Integer ! {Terminal, Storage} = {
-    head in Integer => {
+    head => {
         let mark = load(208)
         dataByte(91)
         var lineRow = head
@@ -182,7 +182,7 @@ pageLines: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 pageAction: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (ty, first, row) in (Integer, Integer, Integer) => {
+    (ty, first, row) => {
         let name = renderSpan(0)
         let key = recordFieldName(0)
         if eventType(partProperty(ty, key, first)) == 0 { return fail(36) }
@@ -224,7 +224,7 @@ pageAction: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 pageHandler: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (ty, raw) in (Integer, Integer) => {
+    (ty, raw) => {
         let field = partField(ty, raw)
         if field == 0 { return 0 }
         return eventType(recordFieldSet(field))

@@ -16,7 +16,7 @@ import { tsComment } from "./typescript.ax"
 // Local binder identities and their native types live in 32 pairs
 // after the spelling tables. Pop a whole lexical scope on each exit.
 tsLocal: Integer -> Integer ! {Terminal, Storage} = {
-    id in Integer => {
+    id => {
         var n = load(78)
         while n > 0 {
             n = n - 1
@@ -30,7 +30,7 @@ tsLocal: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 tsBind: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (id, ty) in (Integer, Integer) => {
+    (id, ty) => {
         let n = load(78)
         if n >= 32 or n < 0 or id < 301 or id >= 8192 or tsLocal(id) != 0 { return fail(42) }
         if load(signature(id)) > 0 or load(signature(id)) == -3 or recordType(id) == 1 or finiteType(id) == 1 { return fail(42) }
@@ -43,7 +43,7 @@ tsBind: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 tsInitialize: Integer -> Integer ! {Terminal, Storage} = {
-    mutable in Integer => {
+    mutable => {
         let id = token(0)
         if mutable == 1 {
             tsWrite("let ")
@@ -69,7 +69,7 @@ tsInitialize: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 tsAssign: Integer -> Integer ! {Terminal, Storage} = {
-    id in Integer => {
+    id => {
         var ty = tsLocal(id)
         if ty == 0 {
             if id < 301 { return fail(42) }
@@ -90,7 +90,7 @@ tsAssign: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 tsLoop: Integer -> Integer ! {Terminal, Storage} = {
-    depth in Integer => {
+    depth => {
         let before = load(78)
         loopHeader(scriptList)
         tsWrite(" {\n")
@@ -102,7 +102,7 @@ tsLoop: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 tsReturn: Integer -> Integer ! {Terminal, Storage} = {
-    depth in Integer => {
+    depth => {
         tsIndent(depth)
         tsWrite("return ")
         tsExpression(load(79), 1)
@@ -114,7 +114,7 @@ tsReturn: Integer -> Integer ! {Terminal, Storage} = {
 // spelling without interning it as a local. A global value called input
 // must still be reachable inside every case, including a forward call.
 tsSubject: Integer -> Integer ! {Terminal, Storage} = {
-    id in Integer => {
+    id => {
         if id != 0 { return tsName(id) }
         let occupied = load(940000)
         if occupied == 3 { return fail(42) }
@@ -124,7 +124,7 @@ tsSubject: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 tsCases: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (depth, id, ty) in (Integer, Integer, Integer) => {
+    (depth, id, ty) => {
         store(80, 1)
         tsIndent(depth)
         tsWrite("switch (")
@@ -188,7 +188,7 @@ tsCases: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 tsSwitch: Integer -> Integer ! {Terminal, Storage} = {
-    depth in Integer => {
+    depth => {
         let id = token(0)
         let ty = tsLocal(id)
         if finiteType(ty) == 0 { return fail(42) }
@@ -201,7 +201,7 @@ tsSwitch: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 tsStep: Integer -> Integer ! {Terminal, Storage} = {
-    depth in Integer => {
+    depth => {
         if accept(309) == 1 { return tsReturn(depth) }
         // A statement match may fall through. Only the outer result
         // match guarantees a return in every arm.
@@ -218,7 +218,7 @@ tsStep: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 tsBlock: Integer -> Integer ! {Terminal, Storage} = {
-    depth in Integer => {
+    depth => {
         enterSyntax(0)
         let outer = load(78)
         expect(123)
@@ -232,7 +232,7 @@ tsBlock: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 tsParameters: Integer -> Integer ! {Terminal, Storage} = {
-    base in Integer => {
+    base => {
         let tuple = accept(40)
         var i = 0
         while i < load(base) {
@@ -263,7 +263,7 @@ tsParameters: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 tsFunction: Integer -> Integer ! {Terminal, Storage} = {
-    id in Integer => {
+    id => {
         let base = signature(id)
         let header = load(948192 + id)
         if header == 0 or load(base + 9) <= 0 { return fail(42) }

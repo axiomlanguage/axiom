@@ -35,7 +35,7 @@ scalarWrap: (Integer, Text) -> Integer ! {Terminal, Storage} = {
 
 // Widen the computed integer, never its intermediate operands.
 scalarExpected: Integer -> Integer ! {Terminal, Storage} = {
-    expected in Integer => {
+    expected => {
         let start = load(75)
         let actual = scalarTyped(1, expected)
         if expected == 344 and actual == 301 {
@@ -48,7 +48,7 @@ scalarExpected: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 scalarCall: Integer -> Integer ! {Terminal, Storage} = {
-    id in Integer => {
+    id => {
         let base = signature(id)
         if id == 329 and load(base) == 0 {
             let form = byteForm(scalarListTarget(0), true)
@@ -106,7 +106,7 @@ scalarCall: Integer -> Integer ! {Terminal, Storage} = {
 // Record a literal's contents before writing its type. The first
 // element can supply the type when a local has no annotation.
 scalarList: Integer -> Integer ! {Terminal, Storage} = {
-    expected in Integer => {
+    expected => {
         var element = 0
         if expected >= 10000 and expected < 20000 { element = listElementType(expected) }
         let start = load(75)
@@ -128,14 +128,14 @@ scalarList: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 scalarListTarget: Integer -> ListTarget ! {Storage} = {
-    unused in Integer => {
+    unused => {
         if load(87) == 1 { return cppList }
         return swiftList
     }
 }
 
 scalarCount: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         expect(40)
         let start = load(75)
         let value = scalarExpression(1)
@@ -150,7 +150,7 @@ scalarCount: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 scalarAtom: Integer -> Integer ! {Terminal, Storage} = {
-    expected in Integer => {
+    expected => {
         let id = token(0)
         if accept(91) == 1 { return scalarList(expected) }
         if accept(40) == 1 {
@@ -236,14 +236,14 @@ scalarAtom: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 scalarOperation: Integer -> Integer ! {Terminal, Storage} = {
-    op in Integer => {
+    op => {
         if op == 37 or (load(87) == 1 and precedence(op) > 3) { return tsWrite(", ") }
         return writeOperator(op, false)
     }
 }
 
 scalarBinary: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (start, left, op, power) in (Integer, Integer, Integer, Integer) => {
+    (start, left, op, power) => {
         if left >= 10000 {
             if left >= 20000 or op != 43 { return fail(48) }
             // A braced initializer sequences C++ operands left to right.
@@ -308,7 +308,7 @@ scalarBinary: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Stora
 }
 
 scalarSelect: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (start, ty) in (Integer, Integer) => {
+    (start, ty) => {
         if ty < 10000 or ty >= 20000 { return fail(48) }
         store(965103, 1)
         let form = sequenceForm(scalarListTarget(0), true)
@@ -327,7 +327,7 @@ scalarSelect: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 scalarTyped: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (minimum, expected) in (Integer, Integer) => {
+    (minimum, expected) => {
         enterSyntax(0)
         let start = load(75)
         var ty = scalarAtom(expected)
@@ -342,5 +342,5 @@ scalarTyped: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 scalarExpression: Integer -> Integer ! {Terminal, Storage} = {
-    minimum in Integer => { return scalarTyped(minimum, 0) }
+    minimum => { return scalarTyped(minimum, 0) }
 }

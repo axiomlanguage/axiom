@@ -1,0 +1,52 @@
+// The native probe stores the length at zero and one byte per cell.
+// The editor binds the same contracts to a borrowed input and a span sink.
+import { Terminal } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { Shade } from "./colour-types.ax"
+
+atByte: Integer -> Integer ! {Storage} = {
+    p in Integer => {
+        if p < 0 or p >= load(0) { return -1 }
+        return load(p + 1)
+    }
+}
+
+spells: (Integer, Integer, Text, Bool) -> Bool ! {Storage} = {
+    (p, end, word, fold) in (Integer, Integer, Text, Bool) => {
+        if p < 0 or end - p < count(word) { return false }
+        var i = 0
+        while i < count(word) {
+            var c = atByte(p + i)
+            if fold and c >= 65 and c <= 90 { c = c + 32 }
+            if c != byteAt(word, i) { return false }
+            i = i + 1
+        }
+        return true
+    }
+}
+
+shadeCode: Shade -> Integer ! {} = {
+    literal => 1
+    variable => 2
+    keyword => 3
+    comment => 4
+    number => 5
+    constant => 6
+    operatorSign => 7
+    field => 8
+    callable => 9
+}
+
+paint: (Integer, Integer, Shade) -> Integer ! {Terminal} = {
+    (start, end, kind) in (Integer, Integer, Shade) => {
+        if end > start {
+            decimal(start)
+            put(32)
+            decimal(end)
+            put(32)
+            decimal(shadeCode(kind))
+            put(10)
+        }
+        return end
+    }
+}

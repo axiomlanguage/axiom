@@ -6,7 +6,7 @@ import { target } from "./scan.ax"
 // AArch64. x19 counts the remaining Axiom frames. External calls preserve
 // it. Long branches to AxTrap keep the short conditional branch local.
 armEntry: Integer -> Integer ! {Terminal, Storage} = {
-    entry in Integer => {
+    entry => {
         line("    stp x29, x30, [sp, #-16]!")
         line("    mov x29, sp")
         line("    str x19, [sp, #-16]!")
@@ -53,7 +53,7 @@ armEntry: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 armFlush: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         line("    mov x0, #0")
         libraryCall(6)
         line("    cbz w0, 1f")
@@ -63,7 +63,7 @@ armFlush: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 armFrame: Integer -> Integer ! {Terminal, Storage} = {
-    arity in Integer => {
+    arity => {
         line("    stp x29, x30, [sp, #-16]!")
         line("    mov x29, sp")
         line("    subs x19, x19, #1")
@@ -84,7 +84,7 @@ armFrame: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 armSave: Integer -> Integer ! {Terminal, Storage} = {
-    slot in Integer => {
+    slot => {
         out("    stur x0, [x29, #-")
         decimal(8 * (slot + 1))
         return line("]")
@@ -92,7 +92,7 @@ armSave: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 armConstant: Integer -> Integer ! {Terminal, Storage} = {
-    n in Integer => {
+    n => {
         out("    movz x0, #")
         decimal(n % 65536)
         put(10)
@@ -112,7 +112,7 @@ armConstant: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 armBinary: Integer -> Integer ! {Terminal, Storage} = {
-    op in Integer => {
+    op => {
         line("    ldr x1, [sp], #16")
         popWord(0)
         if op == 43 {
@@ -165,7 +165,7 @@ armBinary: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 armDivide: Integer -> Integer ! {Terminal, Storage} = {
-    op in Integer => {
+    op => {
         line("    cbnz x1, 1f")
         line("    b AxTrap")
         line("1:")
@@ -192,7 +192,7 @@ armDivide: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 armPrimitive: Integer -> Integer ! {Terminal, Storage} = {
-    id in Integer => {
+    id => {
         if id == 8 {
             return armInput(0)
         }
@@ -287,7 +287,7 @@ armPrimitive: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 armText: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         line("    ldr x2, [x1]")
         line("    add x0, x1, #8")
         line("    mov x1, #1")
@@ -311,7 +311,7 @@ armText: Integer -> Integer ! {Terminal, Storage} = {
 // Validate both indices before reading one byte. No pointer crosses
 // the boundary between this routine and the expression stack.
 armArgument: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         line("    mov x3, x0")
         popWord(0)
         if target(0) == 4 {
@@ -340,7 +340,7 @@ armArgument: Integer -> Integer ! {Terminal, Storage} = {
 }
 // Use the same checked argument range and read-only mode as x86.
 armInput: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         if target(0) == 4 {
             line("    adrp x2, AxArguments@PAGE")
             line("    add x2, x2, AxArguments@PAGEOFF")

@@ -21,7 +21,7 @@ svgError: Text -> Integer ! {Terminal, Storage} = {
 // An application can define a type called Icon or Circle2. Such a type
 // is a normal declaration, not an implicit drawing primitive.
 svgKind: Integer -> Integer ! {Terminal, Storage} = {
-    record in Integer => {
+    record => {
         let ty = load(record + 7)
         if ty <= 0 { return 0 }
         let kind = settingChoice(ty, "Icon Rect2 Circle2 Path2")
@@ -70,7 +70,7 @@ svgField: (Integer, Text) -> Integer ! {Terminal, Storage} = {
 }
 
 svgValue: Integer -> Integer ! {Terminal, Storage} = {
-    field in Integer => {
+    field => {
         if field == 0 or load(field + 3) <= 0 { return svgError("Missing field value") }
         let end = load(field + 4)
         let p = treeNext(load(field + 3) + 1, end)
@@ -84,7 +84,7 @@ svgValue: Integer -> Integer ! {Terminal, Storage} = {
 // The 256 eight-cell nodes below 1948109 hold kind, expanded cost,
 // depth and up to five fields. Operators can only refer backwards.
 svgNode: Integer -> Integer ! {Terminal, Storage} = {
-    id in Integer => {
+    id => {
         if id < 0 or id >= load(1948110) or id >= 256 {
             return svgError("Invalid shape reference")
         }
@@ -93,7 +93,7 @@ svgNode: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 svgNew: Integer -> Integer ! {Terminal, Storage} = {
-    kind in Integer => {
+    kind => {
         let id = load(1948110)
         if id >= 256 { return svgError("Icon exceeds 256 shape nodes") }
         let node = 1946061 + id * 8
@@ -106,7 +106,7 @@ svgNew: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 svgBoolean: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (kind, left, right) in (Integer, Integer, Integer) => {
+    (kind, left, right) => {
         if left == right and kind != 6 { return left }
         let a = svgNode(left)
         let b = svgNode(right)
@@ -127,7 +127,7 @@ svgBoolean: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 svgLeaf: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (owner, kind) in (Integer, Integer) => {
+    (owner, kind) => {
         let id = svgNew(kind)
         let node = svgNode(id)
         if kind == 3 {
@@ -156,7 +156,7 @@ svgLeaf: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 svgDeclaration: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (record, depth) in (Integer, Integer) => {
+    (record, depth) => {
         if depth > 24 { return svgError("Icon composition is nested too deeply") }
         if record < 2000018 or record >= load(2048500) or (record - 2000010) % 8 != 0 {
             return svgError("Expected a unique shape declaration")

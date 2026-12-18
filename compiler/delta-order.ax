@@ -9,7 +9,7 @@ import { valueSame } from "./values-index.ax"
 // assignments precede its parts, even if those parts occur earlier in
 // source. The final step is inclusive and belongs to this subtree.
 deltaAppend: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (meta, first, last) in (Integer, Integer, Integer) => {
+    (meta, first, last) => {
         if first == 0 {
             return 0
         }
@@ -24,7 +24,7 @@ deltaAppend: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 deltaNextStep: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (meta, step) in (Integer, Integer) => {
+    (meta, step) => {
         if load(meta + 3) == step {
             return 0
         }
@@ -33,7 +33,7 @@ deltaNextStep: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 deltaBuild: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (node, present, depth) in (Integer, Integer, Integer) => {
+    (node, present, depth) => {
         let meta = deltaAt(node)
         var stepsDone = true
         var partsDone = true
@@ -77,7 +77,7 @@ deltaBuild: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // Siblings with repeated names use the last occurrence. An unresolved
 // dependency does not hold an otherwise available target.
 deltaDone: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (owner, name) in (Integer, Integer) => {
+    (owner, name) => {
         var part = load(owner + 7)
         var result = 0 - 1
         while part != 0 {
@@ -92,7 +92,7 @@ deltaDone: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 deltaWait: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (owner, node) in (Integer, Integer) => {
+    (owner, node) => {
         var child = load(node + 5)
         while child != 0 {
             if load(child + 7) == -2 and deltaDone(owner, deltaLast(child)) == 0 {
@@ -107,7 +107,7 @@ deltaWait: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // Return one when every unfinished part must wait. Completion always
 // wins over a dependency, including when the parent itself is held.
 deltaOrder: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (owner, held) in (Integer, Integer) => {
+    (owner, held) => {
         var node = load(owner + 7)
         var waiting = 0
         var ready = 0
@@ -130,7 +130,7 @@ deltaOrder: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 deltaGiven: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (part, step) in (Integer, Integer) => {
+    (part, step) => {
         var node = part
         while node != 0 {
             let meta = deltaAt(node)
@@ -148,7 +148,7 @@ deltaGiven: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 deltaRepeated: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (owner, step) in (Integer, Integer) => {
+    (owner, step) => {
         var prior = load(owner + 4)
         while prior != step and prior != 0 {
             if load(deltaAt(prior) + 2) == owner and valueSame(load(prior), load(step)) == 1 and deltaSameTokens(prior, step) == 1 {

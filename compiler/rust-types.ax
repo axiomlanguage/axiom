@@ -15,7 +15,7 @@ import { tsDefault } from "./ts-types.ax"
 // A single array in source order serves the variants, ALL, as_str and
 // FromStr. The checker stores members in the opposite order.
 rsMembers: Integer -> Integer ! {Terminal, Storage} = {
-    ty in Integer => {
+    ty => {
         if ty >= 30000 {
             let p = rsLabels(ty)
             for i in 1..load(p) {
@@ -44,7 +44,7 @@ rsMembers: Integer -> Integer ! {Terminal, Storage} = {
 // its slices for an exact comparison after hashing. Charge a probe
 // against the same work budget as a rotation, even for equal hashes.
 rsSameName: (Integer, Integer, Integer, Integer) -> Bool ! {Terminal, Storage} = {
-    (first, last, other, end) in (Integer, Integer, Integer, Integer) => {
+    (first, last, other, end) => {
         if last - first != end - other { return false }
         var i = 0
         while first + i < last {
@@ -56,7 +56,7 @@ rsSameName: (Integer, Integer, Integer, Integer) -> Bool ! {Terminal, Storage} =
 }
 
 rsDeclare: Integer -> Integer ! {Terminal, Storage} = {
-    ty in Integer => {
+    ty => {
         let start = load(75)
         rsType(ty)
         let end = load(75)
@@ -75,7 +75,7 @@ rsDeclare: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 rsEnum: Integer -> Integer ! {Terminal, Storage} = {
-    ty in Integer => {
+    ty => {
         let size = rsMembers(ty)
         let payload = rsPayload(ty)
         if payload == 0 {
@@ -159,7 +159,7 @@ rsEnum: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 rsDefault: Integer -> Integer ! {Terminal, Storage} = {
-    field in Integer => {
+    field => {
         let ty = recordFieldSet(field)
         if load(field + 1) >= 0 { return fail(49) }
         if ty == 336 { return rsString(partDefault(field)) }
@@ -180,7 +180,7 @@ rsDefault: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 rsStruct: Integer -> Integer ! {Terminal, Storage} = {
-    ty in Integer => {
+    ty => {
         let base = signature(ty)
         let first = load(base + 1)
         let n = load(base + 2)
@@ -244,7 +244,7 @@ rsStruct: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 rsTypes: Integer -> Integer ! {Terminal, Storage, Process} = {
-    unused in Integer => {
+    unused => {
         for cell in 1176000..1192380 { store(cell, 0) }
         var i = 1
         while i <= load(1200000) {

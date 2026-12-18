@@ -3,9 +3,12 @@ import { Storage } from "./host.ax"
 import { signature } from "./contracts.ax"
 import { enterSyntax, exitSyntax } from "./diagnostics.ax"
 import { branchFalse, constantWord, copyTop, fresh, goToLabel, instruction, labelHere } from "./instructions.ax"
-import { countDomainStart } from "./lists.ax"
+import { comparisonSign, countDomainStart } from "./sets.ax"
+import { machineFromSource } from "./pattern-machine.ax"
 import { patternBranch } from "./pattern-code.ax"
 import { patternLiteral, patternPrepare, patternText, patternType } from "./pattern-types.ax"
+import { productStar } from "./set-parse.ax"
+import { pairLiteral, shape, shapeCall } from "./sets.ax"
 import { projectDomain } from "./project-symbols.ax"
 import { accept, advance, expect, fail, sameBytes, skipSpace, sourceByte, token } from "./scan.ax"
 import { namedSet } from "./sets.ax"
@@ -17,7 +20,7 @@ import { defineUnion } from "./unions.ax"
 // leaf by its exact body and a compound by its operator and children.
 // The list rooted at 95 is separate from anonymous numeric sets.
 patternIntern: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (span, op, left, right) in (Integer, Integer, Integer, Integer) => {
+    (span, op, left, right) => {
         var id = load(95)
         while id != 0 {
             let p = signature(id)
@@ -59,8 +62,12 @@ patternIntern: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Stor
     }
 }
 
+textSequenceStart: Integer -> Bool ! {Terminal, Storage} = {
+    unused => token(0) == 336 and sourceByte(skipSpace(load(3))) == 40
+}
+
 quotedSet: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         if token(0) == 123 and sourceByte(skipSpace(load(3))) == 34 { return 1 }
         return 0
     }
@@ -70,7 +77,7 @@ quotedSet: Integer -> Integer ! {Terminal, Storage} = {
 // across constants. Fold siblings in pairs with at most eight levels
 // of recursion. patternIntern checks the total expression weight.
 textChoices: Integer -> Integer ! {Terminal, Storage} = {
-    levels in Integer => {
+    levels => {
         if levels == 0 {
             if token(0) != 264 { return fail(6) }
             let literal = patternIntern(0, 34, registerText(0), 0)
@@ -86,8 +93,8 @@ textChoices: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 patternStart: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
-        if quotedSet(0) == 1 { return 1 }
+    unused => {
+        if quotedSet(0) == 1 or textSequenceStart(0) { return 1 }
         if token(0) == 359 and sourceByte(load(3)) == 34 { return 1 }
         if token(0) < 301 { return 0 }
         let id = projectDomain(0)
@@ -97,21 +104,98 @@ patternStart: Integer -> Integer ! {Terminal, Storage} = {
     }
 }
 
+// A bare range on the left is unambiguous in a binding or inside
+// parentheses. For a loop, the start expression must stop at the dots.
+rangeRelation: Bool -> Integer ! {Terminal, Storage} = {
+    grouped in Bool => {
+        if token(0) == 45 or token(0) == 43 { advance(0) }
+        if token(0) == 263 or token(0) == 265 or token(0) == 266 { advance(0) }
+        if token(0) != 262 { return 0 }
+        if grouped { return 1 }
+        advance(0)
+        if token(0) == 45 or token(0) == 43 { advance(0) }
+        if token(0) == 263 or token(0) == 265 or token(0) == 266 { advance(0) }
+        if accept(334) == 1 {
+            if token(0) == 263 or token(0) == 265 or token(0) == 266 { advance(0) }
+        }
+        let op = token(0)
+        if comparisonSign(op) or op == 124 or op == 38 or op == 92 { return 1 }
+        return 0
+    }
+}
+
+// Inspect one formula, leaving ordinary choice declarations and tagged
+// unions to their existing readers. A set of pairs may start either side.
+structuralFormula: Integer -> Integer ! {Terminal, Storage} = {
+    initial => {
+        var depth = initial
+        var second = false
+        var empty = false
+        while token(0) != 0 {
+            let id = token(0)
+            if productStar(0) or pairLiteral(0) or shapeCall(id) != 0 { return 1 }
+            if id > 344 and id < 8192 and load(signature(id)) == -5 and shape(load(signature(id) + 1)) != 0 { return 1 }
+            if id == 123 {
+                if sourceByte(skipSpace(load(3))) == 125 {
+                    if second { return 1 }
+                    empty = true
+                }
+                depth = depth + 1
+            }
+            if id == 40 { depth = depth + 1 }
+            if id == 41 or id == 125 {
+                if depth == 0 { return 0 }
+                depth = depth - 1
+            }
+            advance(0)
+            if depth == 0 {
+                if productStar(0) { return 1 }
+                let op = token(0)
+                if op != 124 and op != 38 and op != 92 and op != 43 and op != 45 and op != 42 and op != 262 and op != 334 { return 0 }
+                advance(0)
+                second = true
+                if empty { return 1 }
+            }
+        }
+        return 0
+    }
+}
+
 // An opening parenthesis may also start a numeric set. Probe the first
 // atom and restore the cursor including the spelling of a qualified name.
 domainProbe: Integer -> Integer ! {Terminal, Storage} = {
-    counting in Integer => {
+    counting => {
         let raw = token(0)
         let start = load(2)
         let end = load(3)
         let number = load(4)
         let original = load(91)
         let previousEnd = load(99)
+        var depth = 0
         while accept(40) == 1 {
+            depth = depth + 1
             if token(0) == 0 { return fail(6) }
         }
         var found = 0
-        if counting == 1 { found = countDomainStart(0) }
+        if counting == 6 {
+            found = structuralFormula(depth)
+        } else if counting >= 2 {
+            let first = token(0)
+            if first == 123 { found = 1 }
+            if first >= 301 { found = countDomainStart(0) }
+            if first == 262 or first == 263 or first == 265 or first == 266 or first == 45 or first == 43 {
+                found = rangeRelation(depth > 0 or counting == 3)
+            }
+            // A comparison inside parentheses is an ordinary Boolean
+            // expression. A parenthesized domain may be the left side.
+            while found == 1 and depth > 0 {
+                if token(0) == 0 or comparisonSign(token(0)) { found = 0 } else {
+                    if token(0) == 40 { depth = depth + 1 }
+                    if token(0) == 41 { depth = depth - 1 }
+                    if depth > 0 { advance(0) }
+                }
+            }
+        } else if counting == 1 { found = countDomainStart(0) }
         else { found = patternStart(0) }
         store(1, raw)
         store(2, start)
@@ -124,12 +208,24 @@ domainProbe: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 patternPrimary: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         if accept(40) == 1 {
             enterSyntax(0)
             let ty = patternAlternatives(patternShared(patternPrimary(0)))
             expect(41)
             return exitSyntax(ty)
+        }
+        if textSequenceStart(0) {
+            advance(0)
+            let start = load(2)
+            while token(0) != 41 {
+                if token(0) == 0 or load(3) - start > 2048 { return fail(6) }
+                advance(0)
+            }
+            let end = load(3)
+            machineFromSource(start, end, 0, true)
+            advance(0)
+            return patternIntern(start * 2000000 + end, 0, 1, 0)
         }
         if token(0) == 359 and sourceByte(load(3)) == 34 {
             return patternIntern(patternLiteral(0), 0, 0, 0)
@@ -146,7 +242,7 @@ patternPrimary: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 patternShared: Integer -> Integer ! {Terminal, Storage} = {
-    first in Integer => {
+    first => {
         var ty = first
         while token(0) == 38 or token(0) == 92 {
             let op = token(0)
@@ -158,7 +254,7 @@ patternShared: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 patternAlternatives: Integer -> Integer ! {Terminal, Storage} = {
-    first in Integer => {
+    first => {
         var ty = first
         while accept(124) == 1 {
             let right = patternShared(patternPrimary(0))
@@ -169,7 +265,7 @@ patternAlternatives: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 patternDeclaration: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (id, first) in (Integer, Integer) => {
+    (id, first) => {
         var left = patternShared(first)
         if accept(124) == 1 {
             // A union with a separate payload type still carries a tag.
@@ -191,7 +287,7 @@ patternDeclaration: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // Both outgoing edges keep the original text. A difference exchanges
 // the second operand's success and failure destinations.
 patternTest: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (ty, yes, no) in (Integer, Integer, Integer) => {
+    (ty, yes, no) => {
         let base = signature(ty)
         let op = load(base + 4)
         if op == 0 {
@@ -220,7 +316,7 @@ patternTest: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 patternAccepts: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (ty, base) in (Integer, Integer) => {
+    (ty, base) => {
         let p = signature(ty)
         let op = load(p + 4)
         if op == 0 { return patternText(ty, base) }

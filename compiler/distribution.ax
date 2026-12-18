@@ -15,7 +15,7 @@ import { settingChoice, settingPrevious, settingWord } from "./workspace-setting
 // live. One table entry is an optional declared name position times
 // 2000000 plus an optional weight row position. Both are source offsets.
 distBlock: Integer -> Integer ! {Terminal, Storage} = {
-    record in Integer => {
+    record => {
         if record <= 0 {
             return 0
         }
@@ -41,7 +41,7 @@ distBlock: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 distClear: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         var pos = 1940000
         while pos < 1948191 {
             store(pos, 0)
@@ -52,7 +52,7 @@ distClear: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 distSlot: Integer -> Integer ! {Terminal, Storage} = {
-    name in Integer => {
+    name => {
         var hash = 0
         var p = name
         while p < treeTo(name) {
@@ -74,7 +74,7 @@ distSlot: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 distIdentifier: Integer -> Integer ! {Terminal, Storage} = {
-    name in Integer => {
+    name => {
         if treeKind(name) != 256 or settingChoice(name, "true false null") != 0 {
             return 0
         }
@@ -83,7 +83,7 @@ distIdentifier: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 distExpected: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (name, end) in (Integer, Integer) => {
+    (name, end) => {
         let equals = treeNext(treeTo(name), end)
         if equals >= end or treeKind(equals) != 61 { return 0 }
         let open = treeNext(equals + 1, end)
@@ -107,7 +107,7 @@ distExpected: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 distEntry: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (name, end) in (Integer, Integer) => {
+    (name, end) => {
         if distIdentifier(name) == 0 { return 0 }
         let colon = treeNext(treeTo(name), end)
         if colon >= end or treeKind(colon) != 58 { return 0 }
@@ -125,7 +125,7 @@ distEntry: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // digits. Neither a rounded machine number nor a sum that wraps
 // across the signed boundary can pass as a probability.
 distWeight: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (start, end) in (Integer, Integer) => {
+    (start, end) => {
         if digit(treeByte(start)) == 0 { return 0 - 1 }
         let places = decimalPlaces(start, end)
         if places < 0 or places > 18 or scaledDigits(start, end, 18) == 0 {
@@ -156,7 +156,7 @@ distError: (Integer, Integer, Text) -> Integer ! {Terminal, Storage} = {
 }
 
 distCoverage: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (row, name) in (Integer, Integer) => {
+    (row, name) => {
         var errors = 0
         var slot = 1940000
         while slot < 1948191 {
@@ -176,7 +176,7 @@ distCoverage: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 distNext: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (start, end) in (Integer, Integer) => {
+    (start, end) => {
         var p = treeNext(start, end)
         while p < end and (treeKind(p) == 10 or treeKind(p) == 59 or treeKind(p) == 44) {
             p = treeNext(p + 1, end)
@@ -189,7 +189,7 @@ distNext: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // declaration cannot leave partial bindings. Then check every weight
 // row, so it is legal to declare the outcome names after the weights.
 checkDistribution: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (record, row) in (Integer, Integer) => {
+    (record, row) => {
         let open = distBlock(record)
         if open == 0 { return 0 }
         let close = treeTo(open) - 1

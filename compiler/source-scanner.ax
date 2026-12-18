@@ -4,20 +4,123 @@
 import { Terminal } from "axiom:effects"
 import { Storage } from "./host.ax"
 import { docByte, docMatch, docNameWidth, docSpace, docWidth } from "./doc-input.ax"
+import { rangeDigit, simpleMapping } from "./unicode-lookup.ax"
+import { unicodeLetters, unicodeDigits, unicodeNumbers, unicodeWords, unicodeAlphabetic, unicodeUppercase, unicodeLowercase, unicodeLowerMap } from "./unicode-ranges.ax"
+import { drawingElements } from "./snippet-svg.ax"
 import { DocSpan, docNext, docPath } from "./doc-scanner.ax"
 
 SourceToken { kind: Integer, after: Integer, body: Integer, limit: Integer, problem: Integer }
 
+sourceLanguage: (Integer, Integer) -> Bool ! {Terminal, Storage} = {
+    (first, end) => {
+        if first >= end { return false }
+        var p = first
+        while p < end {
+            let c = docByte(p)
+            if c < 97 or c > 122 {
+                if p == first or (c != 95 and (c < 48 or c > 57)) { return false }
+            }
+            p = p + 1
+        }
+        return true
+    }
+}
+
+sourceDrawing: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (start, end) => {
+        if end - start > 65536 { return -14 }
+        if start == end { return 1 }
+        let next = drawingElements(start, end, 0, 0)
+        if next <= 0 { return next }
+        if next != end { return -12 }
+        return 1
+    }
+}
+
+drawingMessage: Integer -> Text ! {} = {
+    code => {
+        if code == 0 { return "SVG nesting exceeds 64 elements." }
+        if code == -1 { return "Invalid attribute name." }
+        if code == -2 { return "An event attribute would run code." }
+        if code == -3 { return "An attribute links elsewhere." }
+        if code == -4 { return "An attribute has no value." }
+        if code == -5 { return "An attribute value is not in quotes." }
+        if code == -6 { return "An attribute value is not closed." }
+        if code == -7 { return "An attribute loads something outside the drawing." }
+        if code == -8 { return "Text stands outside of any element that holds text." }
+        if code == -9 { return "A comment is not closed." }
+        if code == -10 { return "A tag is not closed." }
+        if code == -11 { return "There is no element of this name in the drawing language." }
+        if code == -12 { return "A tag closes the wrong element or has no opening tag." }
+        if code == -13 { return "An element is not closed." }
+        return "An SVG text exceeds 65536 bytes."
+    }
+}
+
 sourceReference: (Integer, Integer, Integer) -> DocSpan ! {Terminal, Storage} = {
-    (first, cursor, end) in (Integer, Integer, Integer) => {
+    (first, cursor, end) => {
         return docNext(first, cursor, end)
     }
 }
 
-// The transport supplies scalar codes and Unicode categories. A
-// category of 1 is a letter and 2 is a number. ASCII needs no table.
+// The native compiler searches the compact strings directly. The editor
+// materializes the same inclusive runs once and borrows them for lookup.
+ScalarRun { first: Integer, last: Integer, target: Integer, stride: Integer }
+
+scalarRuns: (Text, Bool) -> List(ScalarRun) ! {} = {
+    (data, mapping) => {
+        var runs: List(ScalarRun) = []
+        var width = 2
+        if mapping { width = 4 }
+        var fields = grid(4, 1, 0)
+        fields[3, 0] = 1
+        var p = 0
+        while p + width * 4 <= count(data) {
+            var i = 0
+            while i < width {
+                var n = 0
+                for j in 0..3 { n = rangeDigit(n, byteAt(data, p + j)) }
+                fields[i, 0] = n
+                p = p + 4
+                i = i + 1
+            }
+            runs = runs + [ScalarRun(first: fields[0, 0], last: fields[1, 0], target: fields[2, 0], stride: fields[3, 0])]
+        }
+        return runs
+    }
+}
+
+SourceIndex {
+    digits: List(ScalarRun)
+    letters: List(ScalarRun)
+    numbers: List(ScalarRun)
+    words: List(ScalarRun)
+    alphabetic: List(ScalarRun)
+    upper: List(ScalarRun)
+    lower: List(ScalarRun)
+    mapping: List(ScalarRun)
+}
+
+sourceIndex: Integer -> SourceIndex ! {} = {
+    unused => SourceIndex(
+        digits: scalarRuns(unicodeDigits(0), false),
+        letters: scalarRuns(unicodeLetters(0), false),
+        numbers: scalarRuns(unicodeNumbers(0), false),
+        words: scalarRuns(unicodeWords(0), false),
+        alphabetic: scalarRuns(unicodeAlphabetic(0), false),
+        upper: scalarRuns(unicodeUppercase(0), false),
+        lower: scalarRuns(unicodeLowercase(0), false),
+        mapping: scalarRuns(unicodeLowerMap(0), true)
+    )
+}
+
+sourceMapped: (ScalarRun, Integer) -> Integer ! {} = {
+    (row, c) => simpleMapping(c, row.first, row.target, row.stride)
+}
+
+// A category of 1 is a letter and 2 is a number. ASCII needs no table.
 sourceName: (Integer, Integer, Integer) -> Integer ! {} = {
-    (c, category, continued) in (Integer, Integer, Integer) => {
+    (c, category, continued) => {
         if c < 128 {
             if c == 95 or (c >= 65 and c <= 90) or (c >= 97 and c <= 122) { return 1 }
             if continued == 1 and c >= 48 and c <= 57 { return 1 }
@@ -29,7 +132,7 @@ sourceName: (Integer, Integer, Integer) -> Integer ! {} = {
 }
 
 sourceSpace: Integer -> Integer ! {} = {
-    c in Integer => {
+    c => {
         if c == 32 or (c >= 9 and c <= 13) { return 1 }
         if c == 160 or c == 5760 or (c >= 8192 and c <= 8202) { return 1 }
         if c == 8232 or c == 8233 or c == 8239 or c == 8287 or c == 12288 or c == 65279 { return 1 }
@@ -40,7 +143,7 @@ sourceSpace: Integer -> Integer ! {} = {
 // Neutral, push, matched pop, unexpected close. Only a successful
 // match can remove the top. An empty stack supplies -1.
 sourceBracket: (Integer, Integer) -> Integer ! {} = {
-    (top, current) in (Integer, Integer) => {
+    (top, current) => {
         if current == 40 or current == 91 or current == 123 { return 1 }
         if current != 41 and current != 93 and current != 125 { return 0 }
         if current == 41 and top == 40 { return 2 }
@@ -53,7 +156,7 @@ sourceBracket: (Integer, Integer) -> Integer ! {} = {
 // Spaces, comments, identifiers, numbers, line breaks, strings,
 // tagged strings and symbols have distinct wire names.
 sourceKind: Integer -> Text ! {} = {
-    kind in Integer => {
+    kind => {
         if kind == 2 { return "id" }
         if kind == 3 { return "number" }
         if kind == 4 { return "newline" }
@@ -64,7 +167,7 @@ sourceKind: Integer -> Text ! {} = {
 }
 
 sourceCode: Integer -> Text ! {} = {
-    problem in Integer => {
+    problem => {
         if problem == 4 { return "open-comment" }
         if problem == 5 { return "open-string" }
         if problem == 6 { return "unexpected-close" }
@@ -73,7 +176,7 @@ sourceCode: Integer -> Text ! {} = {
 }
 
 sourceMessage: Integer -> Text ! {} = {
-    problem in Integer => {
+    problem => {
         if problem == 4 { return "Comment is not closed yet." }
         if problem == 5 { return "Text block is not closed yet." }
         if problem == 6 { return "Unexpected closing bracket: " }
@@ -82,14 +185,14 @@ sourceMessage: Integer -> Text ! {} = {
 }
 
 sourceSeverity: Integer -> Text ! {} = {
-    problem in Integer => {
+    problem => {
         if problem == 6 { return "error" }
         return "information"
     }
 }
 
 sourcePlain: (Integer, Integer) -> SourceToken ! {} = {
-    (kind, after) in (Integer, Integer) => {
+    (kind, after) => {
         return SourceToken(kind: kind, after: after, body: 0, limit: 0, problem: 0)
     }
 }
@@ -97,7 +200,7 @@ sourcePlain: (Integer, Integer) -> SourceToken ! {} = {
 // Both delimiter tests require ASCII. A continuation byte cannot
 // terminate a comment or begin a quote.
 sourceComment: (Integer, Integer) -> SourceToken ! {Terminal, Storage} = {
-    (first, end) in (Integer, Integer) => {
+    (first, end) => {
         var p = first + 2
         if docByte(first + 1) == 47 {
             while p < end and docByte(p) != 10 { p = p + 1 }
@@ -117,7 +220,7 @@ EscapeMode = {jsonText, singleValue, singlePath, singleAnchor, singleConfig, fol
 SourcePiece { limit: Integer, after: Integer, code: Integer }
 
 sourceUnit: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (first, end) in (Integer, Integer) => {
+    (first, end) => {
         if first < 0 or end - first < 4 { return -1 }
         var value = 0
         for p in first..first + 3 {
@@ -166,26 +269,26 @@ shortEscape: (Integer, EscapeMode) -> Integer ! {} = {
 // data. A consumer requiring a Unicode scalar rejects them separately.
 sourceEscape: (Integer, Integer, EscapeMode) -> SourcePiece ! {Terminal, Storage} = {
     (p, end, mode) in (Integer, Integer, EscapeMode) => {
-        let invalid = SourcePiece(limit: p, after: -1, code: -1)
+        let invalid = SourcePiece(p, -1, -1)
         if p < 0 or p >= end { return invalid }
         if end - p >= 2 {
             let c = docByte(p + 1)
             let simple = shortEscape(c, mode)
-            if simple >= 0 { return SourcePiece(limit: p, after: p + 2, code: simple) }
+            if simple >= 0 { return SourcePiece(p, p + 2, simple) }
             if mode == jsonText and c == 117 {
                 let high = sourceUnit(p + 2, end)
                 if high < 0 { return invalid }
                 if high >= 55296 and high <= 56319 and end - p >= 12 and docByte(p + 6) == 92 and docByte(p + 7) == 117 {
                     let low = sourceUnit(p + 8, end)
                     if low >= 56320 and low <= 57343 {
-                        return SourcePiece(limit: p, after: p + 12, code: pairScalar(high, low))
+                        return SourcePiece(p, p + 12, pairScalar(high, low))
                     }
                 }
-                return SourcePiece(limit: p, after: p + 6, code: high)
+                return SourcePiece(p, p + 6, high)
             }
         }
         if mode == jsonText or mode == singleConfig { return invalid }
-        return SourcePiece(limit: p, after: p + 1, code: 92)
+        return SourcePiece(p, p + 1, 92)
     }
 }
 
@@ -198,16 +301,16 @@ sourcePiece: (Integer, Integer, EscapeMode) -> SourcePiece ! {Terminal, Storage}
             let c = docByte(p)
             if c == 92 { return sourceEscape(p, end, mode) }
             if mode == jsonText and (c < 32 or c == 34) {
-                return SourcePiece(limit: p, after: -1, code: -1)
+                return SourcePiece(p, -1, -1)
             }
             p = p + 1
         }
-        return SourcePiece(limit: end, after: end, code: -1)
+        return SourcePiece(end, end, -1)
     }
 }
 
 sourceTriple: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (p, end, quote) in (Integer, Integer, Integer) => {
+    (p, end, quote) => {
         if end - p < 3 { return 0 }
         if docByte(p + 1) == quote and docByte(p + 2) == quote { return 1 }
         return 0
@@ -215,7 +318,7 @@ sourceTriple: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 sourceQuote: (Integer, Integer, Integer) -> SourceToken ! {Terminal, Storage} = {
-    (first, end, kind) in (Integer, Integer, Integer) => {
+    (first, end, kind) => {
         let quote = docByte(first)
         let width = 1 + 2 * sourceTriple(first, end, quote)
         let body = first + width
@@ -236,7 +339,7 @@ sourceQuote: (Integer, Integer, Integer) -> SourceToken ! {Terminal, Storage} = 
 }
 
 sourceTag: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (first, after) in (Integer, Integer) => {
+    (first, after) => {
         let size = after - first
         if size == 3 and docMatch(first, after, "doc", 0) == 1 { return 0 }
         if size == 4 and docMatch(first, after, "todo", 0) == 1 { return 0 }
@@ -247,7 +350,7 @@ sourceTag: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 sourceDigits: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (first, end) in (Integer, Integer) => {
+    (first, end) => {
         var p = first
         while p < end {
             let c = docByte(p)
@@ -259,7 +362,7 @@ sourceDigits: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 sourceMantissa: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (first, end) in (Integer, Integer) => {
+    (first, end) => {
         let p = sourceDigits(first, end)
         if end - p < 2 or docByte(p) != 46 { return p }
         let last = sourceDigits(p + 1, end)
@@ -269,7 +372,7 @@ sourceMantissa: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 sourceExponent: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (p, end) in (Integer, Integer) => {
+    (p, end) => {
         if p >= end or (docByte(p) != 101 and docByte(p) != 69) { return p }
         var first = p + 1
         if first < end and (docByte(first) == 43 or docByte(first) == 45) { first = first + 1 }
@@ -279,8 +382,144 @@ sourceExponent: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
     }
 }
 
+// The coefficient stays in the source. Offsets include any intervening
+// point, while digits counts only the significant decimal digits.
+DecimalSpan { first: Integer, last: Integer, dot: Integer, digits: Integer, power: Integer, after: Integer }
+
+invalidDecimal: Integer -> DecimalSpan ! {} = {
+    unused => DecimalSpan(first: 0, last: 0, dot: 0, digits: 0, power: 0, after: -1)
+}
+
+sourceDecimal: (Integer, Integer, Bool) -> DecimalSpan ! {Terminal, Storage} = {
+    (start, end, coordinate) => {
+        if start < 0 or start >= end { return invalidDecimal(0) }
+        let whole = sourceDigits(start, end)
+        if not coordinate and whole == start { return invalidDecimal(0) }
+        var limit = whole
+        var dot = 0
+        var fraction = 0
+        if whole < end and docByte(whole) == 46 {
+            dot = whole
+            limit = sourceDigits(whole + 1, end)
+            fraction = limit - whole - 1
+            if fraction == 0 and not coordinate { return invalidDecimal(0) }
+        }
+        if whole == start and fraction == 0 { return invalidDecimal(0) }
+        var after = limit
+        var power = 0
+        if after < end and (docByte(after) == 69 or docByte(after) == 101) {
+            after = after + 1
+            if after == end { return invalidDecimal(0) }
+            let sign = docByte(after)
+            if sign == 43 or sign == 45 { after = after + 1 }
+            let stopAt = sourceDigits(after, end)
+            if after == stopAt { return invalidDecimal(0) }
+            while after < stopAt {
+                if power > 9007199254740991 or (coordinate and power > 1000000) { return invalidDecimal(0) }
+                power = power * 10 + docByte(after) - 48
+                after = after + 1
+            }
+            if sign == 45 { power = 0 - power }
+        }
+        power = power - fraction
+        if power < -9007199254740991 or power > 9007199254740991 { return invalidDecimal(0) }
+        var first = 0
+        var last = 0
+        var size = 0
+        var digits = 0
+        var p = start
+        while p < limit {
+            let c = docByte(p)
+            if c != 46 and (size != 0 or c != 48) {
+                if size == 0 { first = p }
+                size = size + 1
+                if c != 48 {
+                    last = p
+                    digits = size
+                }
+            }
+            p = p + 1
+        }
+        power = power + size - digits
+        if digits == 0 { power = 0 }
+        if coordinate and digits > 0 {
+            let high = power + digits - 1
+            if high > 6 or high < -324 { return invalidDecimal(0) }
+            if high == 6 and (digits != 1 or docByte(first) != 49) { return invalidDecimal(0) }
+        }
+        return DecimalSpan(first: first, last: last, dot: dot, digits: digits, power: power, after: after)
+    }
+}
+
+dimensionFits: DecimalSpan -> Bool ! {} = {
+    value => value.after >= 0 and value.digits <= 64 and (value.digits == 0 or value.power + value.digits - 1 >= -323)
+}
+
+svgArity: Integer -> Integer ! {} = {
+    byte => {
+        var c = byte
+        if c >= 97 and c <= 122 { c = c - 32 }
+        if c == 72 or c == 86 { return 1 }
+        if c == 77 or c == 76 or c == 84 { return 2 }
+        if c == 83 or c == 81 { return 4 }
+        if c == 67 { return 6 }
+        if c == 90 { return 0 }
+        return -1
+    }
+}
+
+// A negative arity marks the start. A successful step either consumes
+// a complete token or reaches the end after a complete command.
+PathStep { first: Integer, after: Integer, arity: Integer, used: Integer, issue: Text }
+
+badPath: Text -> PathStep ! {} = {
+    message => PathStep(first: 0, after: 0, arity: -1, used: 0, issue: message)
+}
+
+pathSpace: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (start, end) => {
+        var p = start
+        while p < end {
+            let c = docByte(p)
+            if c != 32 and c != 9 and c != 10 and c != 12 and c != 13 { return p }
+            p = p + 1
+        }
+        return p
+    }
+}
+
+pathStep: (Integer, Integer, Integer, Integer) -> PathStep ! {Terminal, Storage} = {
+    (start, end, arity, used) => {
+        var p = pathSpace(start, end)
+        let complete = arity == 0 or (arity > 0 and used > 0 and used % arity == 0)
+        if p == end {
+            if not complete { return badPath("Incomplete path") }
+            return PathStep(first: end, after: end, arity: arity, used: used, issue: "")
+        }
+        let comma = docByte(p) == 44
+        if comma {
+            p = pathSpace(p + 1, end)
+            if used == 0 or p == end or docByte(p) == 44 { return badPath("Unexpected comma in path") }
+        }
+        let c = docByte(p)
+        if (c >= 65 and c <= 90) or (c >= 97 and c <= 122) {
+            if arity < 0 and c != 77 and c != 109 { return badPath("Path must begin with M or m") }
+            if comma or (arity >= 0 and not complete) { return badPath("Incomplete path command") }
+            let next = svgArity(c)
+            if next < 0 { return badPath("Unsupported path command") }
+            return PathStep(first: p, after: p + 1, arity: next, used: 0, issue: "")
+        }
+        if arity <= 0 { return badPath("Missing path command") }
+        let first = p
+        if c == 45 or c == 43 { p = p + 1 }
+        let value = sourceDecimal(p, end, true)
+        if value.after < 0 { return badPath("Invalid path coordinate") }
+        return PathStep(first: first, after: value.after, arity: arity, used: used + 1, issue: "")
+    }
+}
+
 sourcePair: (Integer, Integer) -> Integer ! {} = {
-    (c, next) in (Integer, Integer) => {
+    (c, next) => {
         if next == 61 {
             if c == 61 { return 256 }
             if c == 33 { return 257 }
@@ -299,7 +538,7 @@ sourcePair: (Integer, Integer) -> Integer ! {} = {
 // stores the tag and the quoted part separately. Its arrow is one
 // token. All other consumers take the complete editor token.
 sourceNext: (Integer, Integer, Integer) -> SourceToken ! {Terminal, Storage} = {
-    (first, end, split) in (Integer, Integer, Integer) => {
+    (first, end, split) => {
         if first < 0 or first >= end { return sourcePlain(0, end) }
         let c = docByte(first)
         if c == 10 { return sourcePlain(4, first + 1) }
@@ -341,7 +580,7 @@ sourceNext: (Integer, Integer, Integer) -> SourceToken ! {Terminal, Storage} = {
 AnchorSlice { marker: Integer, left: Integer, right: Integer }
 
 anchorSpace: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (first, end) in (Integer, Integer) => {
+    (first, end) => {
         var p = first
         while p < end {
             // Unicode White_Space includes NEL and excludes BOM.
@@ -360,7 +599,7 @@ anchorSpace: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 anchorPrefix: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (first, end) in (Integer, Integer) => {
+    (first, end) => {
         var p = anchorSpace(first, end)
         if p >= end { return end }
         let c = docByte(p)
@@ -377,7 +616,7 @@ anchorPrefix: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 anchorClose: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (left, end) in (Integer, Integer) => {
+    (left, end) => {
         if left >= end { return -1 }
         let quote = docByte(left)
         if quote != 34 and quote != 39 { return -1 }
@@ -401,7 +640,7 @@ anchorClose: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 sourceAnchor: (Integer, Integer) -> AnchorSlice ! {Terminal, Storage} = {
-    (first, end) in (Integer, Integer) => {
+    (first, end) => {
         let absent = AnchorSlice(marker: -1, left: -1, right: -1)
         let marker = anchorPrefix(first, end)
         if marker >= end or docByte(marker) != 64 { return absent }
@@ -419,7 +658,7 @@ sourceAnchor: (Integer, Integer) -> AnchorSlice ! {Terminal, Storage} = {
 // The host supplies the decoded interval. A hash in a file name
 // belongs to the file. Only the final hash introduces a path.
 anchorSplit: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (first, end) in (Integer, Integer) => {
+    (first, end) => {
         var p = end - 1
         while p > first and docByte(p) != 35 { p = p - 1 }
         if p <= first or p + 1 >= end or docPath(p + 1, end) != end { return -1 }
@@ -431,7 +670,7 @@ anchorSplit: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // Parsing ends the header at any CR. A formatter only treats a CR
 // followed by LF as a line ending. No lookup can cross the file end.
 sourceDraft: (Integer, Integer, Bool) -> Integer ! {Terminal, Storage} = {
-    (first, end, formatting) in (Integer, Integer, Bool) => {
+    (first, end, formatting) => {
         if end - first < 6 or docMatch(first, end, "@draft", 0) == 0 { return 0 }
         var p = first + 6
         while p < end and (docByte(p) == 32 or docByte(p) == 9) {
@@ -447,7 +686,7 @@ sourceDraft: (Integer, Integer, Bool) -> Integer ! {Terminal, Storage} = {
 // A quote or slash may start a protected interval. Return a scalar
 // so a native caller can release the scanner record immediately.
 sourceProtected: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (first, end) in (Integer, Integer) => {
+    (first, end) => {
         let item = sourceNext(first, end, 1)
         if item.problem != 0 { return 0 - item.problem }
         return item.after
@@ -458,7 +697,7 @@ sourceProtected: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // a separate resumption point. Only a line comment can shed trailing
 // horizontal whitespace. A kind of zero ends the comparison.
 sourceSignature: (Integer, Integer) -> SourceToken ! {Terminal, Storage} = {
-    (first, end) in (Integer, Integer) => {
+    (first, end) => {
         var p = first
         var step = 1
         while p < end and step > 0 {
@@ -480,7 +719,7 @@ sourceSignature: (Integer, Integer) -> SourceToken ! {Terminal, Storage} = {
 // For notation, only visible tokens have neighbours. Stop on an
 // incomplete comment so the caller can still report the problem.
 sourceVisible: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (start, end) in (Integer, Integer) => {
+    (start, end) => {
         var p = start
         while p < end {
             let c = docByte(p)
@@ -509,7 +748,7 @@ sourceNamed: (Bool, Integer, Integer) -> Bool ! {Terminal, Storage} = {
 }
 
 sourceSign: Integer -> Bool ! {} = {
-    c in Integer => {
+    c => {
         return c == 33 or c == 37 or c == 38 or c == 42 or c == 43 or (c >= 45 and c <= 47) or (c >= 60 and c <= 62) or c == 92 or c == 124
     }
 }
@@ -517,7 +756,7 @@ sourceSign: Integer -> Bool ! {} = {
 // A leading + or - belongs to its operand after an opening delimiter
 // or a keyword that introduces an expression.
 sourceOperand: (Integer, Integer) -> Bool ! {Terminal, Storage} = {
-    (p, last) in (Integer, Integer) => {
+    (p, last) => {
         if p < 0 { return false }
         let c = docByte(p)
         if c == 41 or c == 93 or c == 125 or c == 34 or c == 39 or (c >= 48 and c <= 57) { return true }
@@ -537,7 +776,7 @@ sourceOperand: (Integer, Integer) -> Bool ! {Terminal, Storage} = {
 }
 
 sourceSymbol: (Integer, Integer, Integer, Integer, Integer, Integer) -> Bool ! {Terminal, Storage} = {
-    (p, last, previous, before, next, end) in (Integer, Integer, Integer, Integer, Integer, Integer) => {
+    (p, last, previous, before, next, end) => {
         let c = docByte(p)
         if c == 46 { return last == p + 2 }
         if not sourceSign(c) { return false }
@@ -552,7 +791,7 @@ sourceSymbol: (Integer, Integer, Integer, Integer, Integer, Integer) -> Bool ! {
 // A word belongs to its syntactic position. An open range can
 // omit an operand. Other operator names need both neighbours.
 sourceWordRole: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (previous, before, next, end) in (Integer, Integer, Integer, Integer) => {
+    (previous, before, next, end) => {
         let dot = previous >= 0 and before == previous + 1 and docByte(previous) == 46
         if sourceNamed(dot, next, end) { return -1 }
         if next >= end { return 3 }
@@ -568,7 +807,7 @@ sourceWordRole: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Sto
 // A packed pair uses high byte first. Ranges can be open on either
 // side. Arrows and effects can start a clause without a left operand.
 sourceAlias: (Integer, Integer) -> Bool ! {} = {
-    (role, code) in (Integer, Integer) => {
+    (role, code) => {
         if code <= 0 or code > 65535 { return false }
         if role == 1 { return true }
         if role < 3 { return false }
@@ -579,7 +818,7 @@ sourceAlias: (Integer, Integer) -> Bool ! {} = {
 
 // A range is one neighbour even when the parser needs two tokens.
 sourceDots: (Integer, Integer) -> Bool ! {Terminal, Storage} = {
-    (p, end) in (Integer, Integer) => {
+    (p, end) => {
         return p >= 0 and end - p >= 2 and docByte(p) == 46 and docByte(p + 1) == 46
     }
 }
@@ -607,7 +846,7 @@ sourceContext: (Integer, Integer, Integer, SourceToken, Integer, Integer) -> Wor
 Spelling { first: Integer, last: Integer, next: Integer, role: Integer, problem: Integer }
 
 sourceSpelling: (Integer, Integer, Integer, Integer) -> Spelling ! {Terminal, Storage} = {
-    (p, end, previous, before) in (Integer, Integer, Integer, Integer) => {
+    (p, end, previous, before) => {
         let item = sourceNext(p, end, 0)
         var last = item.after
         if sourceDots(p, end) { last = p + 2 }
@@ -622,7 +861,7 @@ sourceSpelling: (Integer, Integer, Integer, Integer) -> Spelling ! {Terminal, St
 }
 
 sourceTouches: Integer -> Bool ! {Terminal, Storage} = {
-    p in Integer => { return docByte(p) == 34 or docNameWidth(p, 1) > 0 }
+    p => { return docByte(p) == 34 or docNameWidth(p, 1) > 0 }
 }
 
 // Each byte belongs to at most one replacement. The untouched gap
@@ -646,7 +885,7 @@ sourceRewrite: (Spelling, Integer, Integer, Bool, Bool, Bool) -> Rewrite ! {Term
             }
             if last < end and sourceTouches(last) { trailing = 1 }
         } else {
-            if dots {
+            if dots and item.role != 2 {
                 if p > cursor and docByte(p - 1) == 32 { first = p - 1 }
                 if last < end and docByte(last) == 32 and (last + 1 == end or docByte(last + 1) != 32) { after = last + 1 }
             }

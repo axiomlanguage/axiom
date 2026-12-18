@@ -13,7 +13,7 @@ import { unionType } from "./unions.ax"
 // Scan the decimal shape first. Preserve the original digits through
 // emission so bootstrap arithmetic cannot round the value a second time.
 fractionalEnd: Integer -> Integer ! {Terminal, Storage} = {
-    first in Integer => {
+    first => {
         var p = first
         while digit(sourceByte(p)) == 1 {
             p = p + 1
@@ -49,7 +49,7 @@ fractionalEnd: Integer -> Integer ! {Terminal, Storage} = {
 // Decimal constants and field defaults use a signed pair of source
 // offsets until lowered. The source limit keeps both below 2000000.
 decimalSource: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         let negative = accept(45)
         let code = load(2) * 2000000 + load(3)
         if token(0) != 263 and token(0) != 265 and token(0) != 266 {
@@ -64,7 +64,7 @@ decimalSource: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 constantValue: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (ty, n) in (Integer, Integer) => {
+    (ty, n) => {
         if unionType(ty) == 1 {
             if n < 0 { return unionMemberValue(ty, n) }
             if n < load(signature(ty) + 2) or n >= load(signature(ty) + 1) {
@@ -90,7 +90,7 @@ constantValue: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 floatBinary: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (left, right, op) in (Integer, Integer, Integer) => {
+    (left, right, op) => {
         var convert = 0
         if left != 344 {
             numeric(left)
@@ -112,7 +112,7 @@ floatBinary: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 mathCall: Integer -> Integer ! {Terminal, Storage} = {
-    id in Integer => {
+    id => {
         let ty = expression(1)
         if id >= 350 {
             expect(44)
@@ -133,7 +133,7 @@ mathCall: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 negativeWord: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         if accept(265) == 1 {
             signedWord(-9223372036854775807 - 1)
             return 301
@@ -150,7 +150,7 @@ negativeWord: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 integerMath: Integer -> Integer ! {Terminal, Storage} = {
-    op in Integer => {
+    op => {
         if op == 350 or op == 351 {
             if armCode(0) == 1 {
                 line("    ldr x1, [sp], #16")
@@ -195,7 +195,7 @@ integerMath: Integer -> Integer ! {Terminal, Storage} = {
     }
 }
 mathPair: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (id, ty, other) in (Integer, Integer, Integer) => {
+    (id, ty, other) => {
         if ty == 344 or other == 344 {
             return floatBinary(ty, other, id)
         }

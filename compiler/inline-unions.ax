@@ -3,7 +3,7 @@ import { Storage } from "./host.ax"
 import { contextualMember, memberIndex } from "./cases.ax"
 import { builtinOperation, signature, slotOf } from "./contracts.ax"
 import { constantValue } from "./numbers.ax"
-import { patternStart } from "./pattern-sets.ax"
+import { patternStart, textSequenceStart } from "./pattern-sets.ax"
 import { patternType } from "./pattern-types.ax"
 import { projectDomain, projectValue } from "./project-symbols.ax"
 import { accept, advance, expect, fail, skipSpace, sourceByte, token } from "./scan.ax"
@@ -15,7 +15,7 @@ import { addVariant, unionHead, unionIndex, unionLabels, unionType, variantDomai
 // stopping at an expression or the first different representation.
 // A group made solely of numeric or regular sets keeps its set semantics.
 variantTail: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (numericFamily, textFamily) in (Integer, Integer) => {
+    (numericFamily, textFamily) => {
         if numericFamily == 0 and textFamily == 0 { return 1 }
         while accept(124) == 1 {
             if token(0) == 40 { return 0 }
@@ -36,6 +36,12 @@ variantTail: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
                     }
                     if token(0) != 125 { return 0 }
                 }
+                if textSequenceStart(0) {
+                    while token(0) != 41 {
+                        if token(0) == 0 { return 0 }
+                        advance(0)
+                    }
+                }
                 if token(0) == 359 and sourceByte(load(3)) == 34 {
                     advance(0)
                 }
@@ -47,7 +53,7 @@ variantTail: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 variantAhead: Integer -> Integer ! {Terminal, Storage} = {
-    first in Integer => {
+    first => {
         if token(0) != 124 { return 0 }
         let start = load(2)
         let after = load(3)
@@ -69,7 +75,7 @@ variantAhead: Integer -> Integer ! {Terminal, Storage} = {
 // file, so its last word stores a marker and the original label group.
 // Reuse is exact on ordered payload types and on the whole group.
 inlineFamily: Integer -> Integer ! {Terminal, Storage} = {
-    ty in Integer => {
+    ty => {
         if unionType(ty) == 0 { return 0 }
         let key = load(signature(ty) + 11)
         if key < 10000000 { return 0 }
@@ -78,7 +84,7 @@ inlineFamily: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 labelIndex: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (ty, owner, n) in (Integer, Integer, Integer) => {
+    (ty, owner, n) => {
         if owner == ty { return n }
         if owner == 0 or owner != inlineFamily(ty) or unionType(owner) == 0 {
             return fail(6)
@@ -91,7 +97,7 @@ labelIndex: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 reuseLabels: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (ty, owner) in (Integer, Integer) => {
+    (ty, owner) => {
         let first = load(signature(owner) + 2)
         let countLabels = load(signature(owner) + 1) - first
         let base = signature(ty)
@@ -112,7 +118,7 @@ reuseLabels: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 inlineUnion: Integer -> Integer ! {Terminal, Storage} = {
-    first in Integer => {
+    first => {
         expect(124)
         let id = load(5) + 1
         if id >= 8192 { return fail(2) }
@@ -158,7 +164,7 @@ inlineUnion: Integer -> Integer ! {Terminal, Storage} = {
 // Only a literal member can move to another union sharing its names.
 // An already constructed pair keeps its original type and case order.
 inlineChoice: Integer -> Integer ! {Terminal, Storage} = {
-    required in Integer => {
+    required => {
         let owner = inlineFamily(required)
         if token(0) < 301 or slotOf(token(0)) >= 0 { return 0 }
         if builtinOperation(token(0)) == 1 and sourceByte(skipSpace(load(3))) != 40 {

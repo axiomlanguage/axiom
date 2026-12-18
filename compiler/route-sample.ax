@@ -1,0 +1,132 @@
+import { Infix, Builtin, ListTarget, MathTarget } from "./expression-order.ax"
+import { groupSide, lazyOperator, binaryText, numericText, sequenceText, rangeHeader, branchHeader, whileHeader } from "./body-reader.ax"
+import { OperandDomain, OperandResult, operandResult, operatorDomain, OperandHint, OperandRule, operandHint, infixRule, builtinRule, productDigits, productOrdinal, productSize, caseImage, completeTable, tableOrdinal, chooseTuple, tupleLabels, composeRows, selectProduct, routeStatus } from "./body-reader.ax"
+import { missingRow, multipleRows, unknownRow } from "./body-types.ax"
+
+import { wDepth, wForward } from "./wasm-control.ax"
+
+// Walk the enclosing blocks one at a time as an independent check.
+// A stale selector must never affect a forward transfer.
+branchChecks: Integer -> Integer ! {} = {
+    limit in Integer => {
+        for total in 1..limit {
+            for current in 0..total {
+                for target in 1..total {
+                    let depth = wDepth(current, target, total)
+                    let forward = wForward(current, target)
+                    if depth < 0 or depth > total - current { return 70 }
+                    var selector = 0
+                    if depth == total - current { selector = target }
+                    if forward != (selector == 0) { return 71 }
+                    var label = current
+                    for i in 1..depth { label = label + 1 }
+                    if label == total {
+                        if selector != target { return 72 }
+                    } else {
+                        if label + 1 != target { return 73 }
+                    }
+                }
+            }
+        }
+        if wDepth(62324, 62324, 62324) != 0 or wForward(62324, 62324) { return 74 }
+        if wDepth(0, 62324, 62324) != 62323 or not wForward(0, 62324) { return 75 }
+        return 0
+    }
+}
+
+main: Integer -> Integer ! {} = {
+    unused => {
+        if not groupSide(cppMath, andAlso, orElse, false) or groupSide(rustMath, andAlso, orElse, false) { return 81 }
+        if not groupSide(scriptMath, equal, equal, false) or not groupSide(rustMath, subtraction, subtraction, true) { return 82 }
+        if not lazyOperator(andAlso) or not lazyOperator(orElse) or lazyOperator(equal) { return 83 }
+        if binaryText(scriptMath, equal, false, "x", "y") != "x === y" { return 84 }
+        if binaryText(rustMath, remainder, true, "x", "y") != "u64::rem_euclid(x, y)" { return 85 }
+        if numericText(scriptMath, Min, true, ["x", "y"]) != "Math.min(x, y)" { return 86 }
+        if sequenceText(scriptList, false, "f()", false, "unused") != "(f()).length" { return 87 }
+        if sequenceText(cppList, false, "f()", true, "i()") != "AxiomListRead{f()}.at(i())" { return 88 }
+        if rangeHeader(rustList, "i", "lo", "hi", "") != "for i in __ax_range(lo, hi, 1) {" { return 89 }
+        if whileHeader(scriptList, "test") != "while (test) {" { return 90 }
+        if branchHeader(cppList, false, true, "test") != "} else if (test) {" { return 91 }
+        if branchHeader(rustList, false, false, "unused") != "} else {" { return 92 }
+        let states = ["cold", "hot"]
+        let modes = ["low", "high"]
+        if not completeTable([states], [["hot"], ["cold"]]) { return 50 }
+        if not completeTable([states, modes], [["hot", "low"], ["cold", "low"], ["cold", "high"], ["hot", "high"]]) { return 51 }
+        if completeTable([states], [["cold"]]) or completeTable([states], [["hot"], ["hot"]]) { return 52 }
+        if completeTable([states], [["hot"], ["low"]]) or completeTable([states], [["hot"], modes]) { return 53 }
+        if completeTable([["x", "x"]], [["x"], ["x"]]) { return 54 }
+        if completeTable([states, states, states, states, states, states], [states]) { return 55 }
+        let axes = [states, ["hot", "cold"]]
+        let rows: List(List(Text)) = [["hot", "cold"], ["cold", "cold"], ["cold", "hot"], ["hot", "hot"]]
+        let names = tupleLabels(axes)
+        if count(names) != 4 { return 56 }
+        for i in 0..3 {
+            if tableOrdinal(axes, names(i)) != i { return 62 }
+        }
+        if count(tupleLabels([states, ["hot", "hot"]])) != 0 { return 63 }
+        if tableOrdinal(axes, ["hot", "hot"]) != 2 { return 57 }
+        if chooseTuple(axes, rows, ["cold", "hot"]) != 2 { return 58 }
+        if chooseTuple(axes, rows, ["cold", "other"]) != -1 { return 59 }
+        if chooseTuple(axes, [rows(0), rows(1), rows(2), rows(2)], rows(0)) != -1 { return 60 }
+        if count(tupleLabels([states])) != 0 or count(tupleLabels([states, states, states, states, states, states])) != 0 { return 61 }
+        let widths = [2, 31]
+        if productSize(widths) != 62 or productSize([2, 32]) != 0 { return 1 }
+        for i in 0..61 {
+            let digits = productDigits(widths, i)
+            if productOrdinal(widths, digits) != i { return 2 }
+        }
+        if count(productDigits(widths, 62)) != 0 { return 3 }
+        if productOrdinal(widths, [0, 31]) != -1 { return 4 }
+        if selectProduct(3, 1, [2, 0, 1]) != 2 { return 5 }
+        if selectProduct(3, 1, [1, 2, 2]) != -1 { return 6 }
+        if selectProduct(3, 1, [1, 2]) != -1 { return 7 }
+        if routeStatus(false, false, false) != missingRow { return 8 }
+        if routeStatus(false, false, true) != unknownRow { return 9 }
+        if routeStatus(true, true, true) != multipleRows { return 10 }
+        if operandHint(infixRule(divide), integerInput) != numberInput { return 11 }
+        if operandHint(infixRule(remainder), naturalInput) != naturalInput { return 12 }
+        if operandHint(infixRule(addition), numberInput) != declaredInput { return 13 }
+        if operandHint(infixRule(less), boolInput) != inferInput { return 14 }
+        if operandHint(infixRule(andAlso), inferInput) != boolInput { return 29 }
+        if operandHint(builtinRule(Min), declaredInput) != inferInput { return 30 }
+        if operandHint(builtinRule(Quotient), numberInput) != integerInput { return 31 }
+        if operandHint(builtinRule(Width), integerInput) != inferInput { return 32 }
+        if operandHint(builtinRule(Sqrt), naturalInput) != numberInput { return 33 }
+        if operandResult(infixRule(less), otherDomain) != truthResult { return 34 }
+        if operandResult(infixRule(addition), otherDomain) != libraryResult { return 35 }
+        if operandResult(infixRule(remainder), realDomain) != needWhole { return 36 }
+        if operandResult(infixRule(remainder), wholeDomain) != numericResult { return 37 }
+        if operandResult(infixRule(remainder), gridDomain) != needNumeric { return 38 }
+        if operandResult(infixRule(multiplication), realDomain) != numericResult { return 39 }
+        if operandResult(builtinRule(Width), wholeDomain) != needGrid { return 40 }
+        if operandResult(builtinRule(Height), gridDomain) != extentResult { return 41 }
+        if operandResult(builtinRule(Quotient), realDomain) != needWhole { return 42 }
+        if operandResult(builtinRule(Min), otherDomain) != needNumeric { return 43 }
+        if operandResult(builtinRule(Sqrt), realDomain) != numericResult { return 44 }
+        if operatorDomain(namedNumbers) != "number" or operatorDomain(listDomain) != "list" { return 45 }
+        if operandResult(infixRule(multiplication), namedNumbers) != needNumeric { return 46 }
+        let results = ["none", "name", "none"]
+        let groups = caseImage(3, [2, 0, 1], results)
+        if count(groups) != 2 { return 15 }
+        let same = groups(0)
+        let other = groups(1)
+        if count(same) != 2 or same(0) != 0 or same(1) != 2 { return 16 }
+        if count(other) != 1 or other(0) != 1 { return 17 }
+        if count(caseImage(3, [0, 1, 1], results)) != 0 { return 18 }
+        if count(caseImage(3, [0, 1], results)) != 0 { return 19 }
+        if count(caseImage(2, [0, 1], results)) != 0 { return 20 }
+        let domain = [10, 20, 30]
+        let keys = [20, 30, 10]
+        let paths = composeRows([10, 20, 30, 10], domain, keys)
+        if count(paths) != 4 or paths(0) != 2 or paths(1) != 0 or paths(2) != 1 or paths(3) != 2 { return 21 }
+        if count(composeRows([10], domain, [10, 20, 20])) != 0 { return 22 }
+        if count(composeRows([10], domain, [10, 20])) != 0 { return 23 }
+        if count(composeRows([10], domain, [10, 20, 31])) != 0 { return 24 }
+        if count(composeRows([10, 40], domain, keys)) != 0 { return 25 }
+        if count(composeRows([10], keys, keys)) != 0 { return 26 }
+        if count(composeRows([10], [10, 10], [10, 10])) != 0 { return 27 }
+        let single = composeRows([0], [0], [0])
+        if count(single) != 1 or single(0) != 0 { return 28 }
+        return branchChecks(64)
+    }
+}

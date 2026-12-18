@@ -1,0 +1,122 @@
+// Format one finite IEEE binary64 bit pattern as %.17g. Only integer
+// operations are used. Scratch holds base 10^9 limbs and decimal digits.
+import { Terminal } from "axiom:effects"
+effect Storage
+
+main: Integer -> Integer ! {Terminal, Storage} = {
+    bits in Integer => {
+        let unit = 4503599627370496
+        var mantissa = bits % unit
+        var exponent = quotient(bits - mantissa, unit) % 2048
+        if exponent == 2047 { return stop(70) }
+        if bits < 0 { put(45) }
+        if exponent == 0 {
+            if mantissa == 0 { return put(48) }
+            exponent = 1
+        } else {
+            mantissa = mantissa + unit
+        }
+
+        // m * 2^-k = m * 5^k * 10^-k. Multiply up to 29 twos or
+        // 12 fives at a time. No intermediate exceeds 10^18.
+        var power = exponent - 1075
+        var shift = 0
+        var factor = 2
+        if power < 0 {
+            factor = 5
+            shift = 0 - power
+            power = shift
+        }
+        let radix = 1000000000
+        store(0, mantissa % radix)
+        store(1, quotient(mantissa, radix))
+        var size = 2
+        while power > 0 {
+            var scale = 1
+            while power > 0 and scale <= quotient(536870912, factor) {
+                scale = scale * factor
+                power = power - 1
+            }
+            var i = 0
+            var carry = 0
+            while i < size {
+                let value = load(i) * scale + carry
+                store(i, value % radix)
+                carry = quotient(value, radix)
+                i = i + 1
+            }
+            if carry > 0 {
+                store(size, carry)
+                size = size + 1
+            }
+        }
+
+        // The longest exact expansion has fewer than 800 digits.
+        var length = 0
+        for index in 0..(size - 1) {
+            var part = load(index)
+            for unused in 1..9 {
+                store(100 + length, part % 10)
+                part = quotient(part, 10)
+                length = length + 1
+            }
+        }
+        while load(99 + length) == 0 { length = length - 1 }
+        var last = 100
+        var first = 99 + length
+        var place = length - shift - 1
+        if length > 17 {
+            last = first - 16
+            let discarded = load(last - 1)
+            var roundUp = discarded > 5
+            if discarded == 5 {
+                roundUp = load(last) % 2 == 1
+                var probe = last - 2
+                while probe >= 100 and not roundUp {
+                    roundUp = load(probe) != 0
+                    probe = probe - 1
+                }
+            }
+            if roundUp {
+                var p = last
+                while p <= first and load(p) == 9 {
+                    store(p, 0)
+                    p = p + 1
+                }
+                if p > first {
+                    first = p
+                    place = place + 1
+                    store(p, 1)
+                } else {
+                    store(p, load(p) + 1)
+                }
+            }
+        }
+        while last < first and load(last) == 0 { last = last + 1 }
+        let scientific = place < -4 or place >= 17
+        var point = first - place
+        if scientific { point = first }
+        var cursor = max(first, point)
+        while cursor >= min(last, point) {
+            if cursor == point - 1 { put(46) }
+            if cursor > first or cursor < last {
+                put(48)
+            } else {
+                put(48 + load(cursor))
+            }
+            cursor = cursor - 1
+        }
+        if scientific {
+            put(101)
+            if place < 0 {
+                put(45)
+                place = 0 - place
+            } else {
+                put(43)
+            }
+            if place < 10 { put(48) }
+            decimal(place)
+        }
+        return 0
+    }
+}

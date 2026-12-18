@@ -11,7 +11,7 @@ import { scopeSearch } from "./scopes.ax"
 import { nameEnd } from "./unicode.ax"
 
 productRadix: Integer -> Integer ! {Terminal, Storage} = {
-    ty in Integer => {
+    ty => {
         if ty == 313 { return 2 }
         if finiteType(ty) == 0 or load(signature(ty) + 4) != 0 { return 0 }
         return load(signature(ty) + 1)
@@ -20,7 +20,7 @@ productRadix: Integer -> Integer ! {Terminal, Storage} = {
 
 // A visible binding takes priority over a contextual label.
 productLabel: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (raw, ty) in (Integer, Integer) => {
+    (raw, ty) => {
         if raw == 0 { return 0 }
         if ty == 313 and (raw == 314 or raw == 315) { return 1 }
         if ty == 313 { return 0 }
@@ -38,7 +38,7 @@ productLabel: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // With base zero only recognize the next arm's syntax. A dot rules out
 // a binder. Resolve qualified names once, during checked case reading.
 productTuple: Integer -> Integer ! {Terminal, Storage} = {
-    base in Integer => {
+    base => {
         if token(0) != 40 { return 0 }
         var p = skipSpace(load(3))
         var i = 0
@@ -74,13 +74,13 @@ productTuple: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 productBoundary: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         return productTuple(0)
     }
 }
 
 productRoute: Integer -> Integer ! {Terminal, Storage} = {
-    base in Integer => {
+    base => {
         if load(base) < 2 or load(base) > 6 { return 0 }
         return productTuple(base)
     }
@@ -89,7 +89,7 @@ productRoute: Integer -> Integer ! {Terminal, Storage} = {
 // The source projections reuse this pass over a verified row.
 // Only the native compiler supplies a branch destination.
 readProduct: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (base, next) in (Integer, Integer) => {
+    (base, next) => {
         var index = 0
         expect(40)
         var i = 0
@@ -118,7 +118,7 @@ readProduct: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 
 // Undo productIndex in reverse. Recursion is bounded by the six inputs.
 writeProduct: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (base, arity, index) in (Integer, Integer, Integer) => {
+    (base, arity, index) => {
         let ty = load(base + 2 + arity)
         let radix = productRadix(ty)
         if arity > 1 {
@@ -130,7 +130,7 @@ writeProduct: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 productFailure: (Integer, Integer, Integer, Bool) -> Integer ! {Terminal, Storage} = {
-    (base, index, position, repeated) in (Integer, Integer, Integer, Bool) => {
+    (base, index, position, repeated) => {
         caseDiagnostic(position, repeated)
         put(40)
         writeProduct(base, load(base), index)
@@ -142,7 +142,7 @@ productFailure: (Integer, Integer, Integer, Bool) -> Integer ! {Terminal, Storag
 // Each index is a mixed-radix prefix in argument order. Even the full
 // product fits in 62 bits of coverage. Only a complete match can return.
 productCases: Integer -> Integer ! {Terminal, Storage} = {
-    base in Integer => {
+    base => {
         let arity = load(base)
         if arity < 2 or arity > 6 or load(9) != 0 { return fail(9) }
         var size = 1

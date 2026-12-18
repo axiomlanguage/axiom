@@ -17,14 +17,14 @@ import { tsAppend, tsIndex, tsList, tsNumber, tsRecord } from "./ts-values.ax"
 // copying. A binary gives its precedence 1..5. Other shapes are name 6,
 // literal 7, field or selected item 8, list literal 9, and call or other expression 10.
 tsTerm: (Integer, Integer) -> Integer ! {Storage} = {
-    (ty, shape) in (Integer, Integer) => {
+    (ty, shape) => {
         store(81, shape)
         return ty
     }
 }
 
 tsOwned: Integer -> Integer ! {Terminal, Storage} = {
-    expected in Integer => {
+    expected => {
         let start = load(75)
         let ty = tsExpression(expected, 1)
         if ty >= 20000 and (load(81) == 6 or load(81) == 8) {
@@ -37,7 +37,7 @@ tsOwned: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 tsBuiltin: Integer -> Integer ! {Terminal, Storage} = {
-    id in Integer => {
+    id => {
         advance(0)
         expect(40)
         if id == 354 {
@@ -73,7 +73,7 @@ tsBuiltin: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 tsCall: Integer -> Integer ! {Terminal, Storage} = {
-    id in Integer => {
+    id => {
         let base = signature(id)
         if id == 330 and load(base) == 0 {
             let form = mathForm(scriptMath, numericBuiltin(id), true)
@@ -110,7 +110,7 @@ tsCall: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 tsWord: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (id, expected) in (Integer, Integer) => {
+    (id, expected) => {
         if id < 301 or id >= 8192 { return fail(42) }
         let local = tsLocal(id)
         if countCall(id, local) and sourceByte(skipSpace(load(3))) == 40 {
@@ -174,7 +174,7 @@ tsWord: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 tsAtom: Integer -> Integer ! {Terminal, Storage} = {
-    expected in Integer => {
+    expected => {
         let id = token(0)
         if accept(40) == 1 {
             let inner = tsExpression(expected, 1)
@@ -220,7 +220,7 @@ tsAtom: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 tsPrimary: Integer -> Integer ! {Terminal, Storage} = {
-    expected in Integer => {
+    expected => {
         let start = load(75)
         var ty = tsAtom(expected)
         while token(0) == 46 or token(0) == 91 or token(0) == 40 {
@@ -252,7 +252,7 @@ tsPrimary: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 writeOperator: (Integer, Bool) -> Integer ! {Terminal, Storage} = {
-    (op, strict) in (Integer, Bool) => {
+    (op, strict) => {
         if precedence(op) == 0 { return fail(42) }
         renderByte(32)
         tsWrite(operatorText(op, strict))
@@ -263,7 +263,7 @@ writeOperator: (Integer, Bool) -> Integer ! {Terminal, Storage} = {
 // For a binary operator, keep a looser child in parentheses. A right
 // child at the same level also needs them, as the operators fold left.
 tsBinary: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (start, left, op, level) in (Integer, Integer, Integer, Integer) => {
+    (start, left, op, level) => {
         if op == 43 and left >= 10000 and left < 20000 {
             return tsAppend(start, left)
         }
@@ -293,7 +293,7 @@ tsBinary: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} 
 }
 
 tsExpression: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (expected, minimum) in (Integer, Integer) => {
+    (expected, minimum) => {
         enterSyntax(0)
         let start = load(75)
         var ty = tsPrimary(expected)

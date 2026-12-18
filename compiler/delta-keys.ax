@@ -1,8 +1,7 @@
 import { Terminal } from "axiom:effects"
 import { Storage } from "./host.ax"
 import { deltaNext } from "./delta-terms.ax"
-import { sourceMantissa, sourceExponent, EscapeMode, sourceEscape } from "./source-scanner.ax"
-import { digit } from "./scan.ax"
+import { sourceDecimal, EscapeMode, sourceEscape } from "./source-scanner.ax"
 import { treeByte, treeKind, treeTo } from "./structure-lex.ax"
 
 // Normalize a signed decimal without constructing a floating-point
@@ -18,66 +17,13 @@ deltaNumber: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
             }
             first = deltaNext(first + 1, end)
         }
-        if first >= end or digit(treeByte(first)) == 0 {
-            return 0
-        }
-        let limit = sourceMantissa(first, end)
-        let after = sourceExponent(limit, end)
-        if deltaNext(after, end) != end {
-            return 0
-        }
-        var power = 0
-        if after > limit {
-            var i = limit + 1
-            let sign = treeByte(i)
-            if sign == 43 or sign == 45 {
-                i = i + 1
-            }
-            while i < after {
-                if power > 900719925474099 {
-                    return 0
-                }
-                power = power * 10 + treeByte(i) - 48
-                i = i + 1
-            }
-            if sign == 45 {
-                power = 0 - power
-            }
-        }
-        var fraction = 0
-        var leading = 0
-        var size = 0
-        var significant = 0
-        var p = first
-        while p < limit {
-            if treeByte(p) == 46 {
-                fraction = 1
-            } else {
-                power = power - fraction
-                if leading != 0 or treeByte(p) != 48 {
-                    if leading == 0 {
-                        leading = p
-                    }
-                    size = size + 1
-                    if treeByte(p) != 48 {
-                        significant = size
-                    }
-                }
-            }
-            p = p + 1
-        }
-        if power < -9007199254740991 or power > 9007199254740991 {
-            return 0
-        }
-        power = power + size - significant
-        if significant == 0 {
-            negative = 0
-            power = 0
-        }
+        let value = sourceDecimal(first, end, false)
+        if value.after < 0 or deltaNext(value.after, end) != end { return 0 }
+        if value.digits == 0 { negative = 0 }
         store(dest, negative)
-        store(dest + 1, leading)
-        store(dest + 2, significant)
-        store(dest + 3, power)
+        store(dest + 1, value.first)
+        store(dest + 2, value.digits)
+        store(dest + 3, value.power)
         return 1
     }
 }

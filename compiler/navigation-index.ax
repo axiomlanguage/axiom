@@ -7,7 +7,7 @@ import { optionAllocate, optionAppend, optionDeclaration } from "./navigation-op
 import { NameLink } from "./resolution-types.ax"
 
 navFail: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         if load(109) >= 2 {
             put(93)
         }
@@ -22,7 +22,7 @@ navFail: Integer -> Integer ! {Terminal, Storage} = {
 // Each unsigned decimal word ends at a space or LF. The next digit
 // cannot overflow the machine before the bounds check.
 navNat: Integer -> Integer ! {Terminal, Storage} = {
-    maximum in Integer => {
+    maximum => {
         var c = get(0)
         if c < 48 or c > 57 { return navFail(0) }
         var n = 0
@@ -39,7 +39,7 @@ navNat: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 navId: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         let n = navNat(2147483647)
         if n == 0 { return navFail(0) }
         return n
@@ -60,7 +60,7 @@ navFile: Bool -> Integer ! {Terminal, Storage} = {
 }
 
 navDepth: Integer -> Integer ! {Terminal, Storage} = {
-    scope in Integer => {
+    scope => {
         if scope <= 1 { return 0 }
         if scope < 70000 { return 1 }
         return load(scope + 9)
@@ -68,7 +68,7 @@ navDepth: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 navParent: Integer -> Integer ! {Terminal, Storage} = {
-    scope in Integer => {
+    scope => {
         if scope < 70000 or load(scope) == 1 { return 0 }
         return load(scope)
     }
@@ -79,7 +79,7 @@ navParent: Integer -> Integer ! {Terminal, Storage} = {
 // their count. Four describe imports. The last holds lexical depth.
 // A group root uses parent 1, distinct from every real parent.
 navSlot: (Integer, Integer, Bool) -> Integer ! {Terminal, Storage} = {
-    (scope, spelling, create) in (Integer, Integer, Bool) => {
+    (scope, spelling, create) => {
         if scope <= 0 or spelling <= 0 { return navFail(0) }
         var bucket = (scope * 131 + spelling) % 65521
         var probes = 0
@@ -105,7 +105,7 @@ navSlot: (Integer, Integer, Bool) -> Integer ! {Terminal, Storage} = {
 // A key can be a prefix without a declaration. Names below it may
 // still be visible to lexical lookup from inside that region.
 navCount: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (owner, key) in (Integer, Integer) => {
+    (owner, key) => {
         let slot = navSlot(owner, load(key), false)
         if slot == 0 { return 0 }
         return load(slot + 4)
@@ -113,7 +113,7 @@ navCount: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 navTarget: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (source, target) in (Integer, Integer) => {
+    (source, target) => {
         if target == 0 { return 0 }
         if load(target) == 5 or load(target + 1) == load(source + 1) { return target }
         return 0
@@ -121,7 +121,7 @@ navTarget: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 navBinding: (Integer, Integer) -> NameLink ! {Terminal, Storage} = {
-    (owner, key) in (Integer, Integer) => {
+    (owner, key) => {
         let slot = navSlot(owner, load(key), false)
         if slot == 0 {
             return NameLink(imports: 0, draft: false, whole: false, status: 0, target: 0, requested: 0)
@@ -140,7 +140,7 @@ navBinding: (Integer, Integer) -> NameLink ! {Terminal, Storage} = {
 }
 
 navDocuments: Integer -> Integer ! {Terminal, Storage} = {
-    total in Integer => {
+    total => {
         store(101, total)
         store(102, 0)
         store(103, 900000)
@@ -170,7 +170,7 @@ navDocuments: Integer -> Integer ! {Terminal, Storage} = {
 // Scratch holds one path. The original-name cell of an import slot can supply
 // the original spelling of a named import in place of the first ID.
 navPath: Integer -> Integer ! {Terminal, Storage} = {
-    limit in Integer => {
+    limit => {
         let end = 800000 + navNat(limit)
         var p = 800000
         while p < end {
@@ -182,7 +182,7 @@ navPath: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 navDescend: (Integer, Integer, Bool) -> Integer ! {Terminal, Storage} = {
-    (owner, end, create) in (Integer, Integer, Bool) => {
+    (owner, end, create) => {
         var cursor = owner
         var p = 800000
         while p < end {
@@ -198,7 +198,7 @@ navDescend: (Integer, Integer, Bool) -> Integer ! {Terminal, Storage} = {
 // The three-cell list is append-only. Returning every ambiguous leaf
 // never needs a second walk through unrelated declarations.
 navAppend: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (slot, id) in (Integer, Integer) => {
+    (slot, id) => {
         let next = load(103)
         if next < 900000 or next + 3 > load(105) or slot < 70000 { return navFail(0) }
         store(next, id)
@@ -218,7 +218,7 @@ navAppend: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 navDeclarations: Integer -> Integer ! {Terminal, Storage} = {
-    total in Integer => {
+    total => {
         store(107, total)
         if load(106) >= 2 and total > 0 {
             optionAllocate(4 * total)
@@ -246,7 +246,7 @@ navDeclarations: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 navImports: Integer -> Integer ! {Terminal, Storage} = {
-    total in Integer => {
+    total => {
         var i = 0
         while i < total {
             let source = navFile(false)
@@ -276,7 +276,7 @@ navImports: Integer -> Integer ! {Terminal, Storage} = {
 // Choose all owners using the original declarations. A member added
 // through a continuation must never make another folder eligible.
 navFolderOwner: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (file, spelling, candidate) in (Integer, Integer, Integer) => {
+    (file, spelling, candidate) => {
         if candidate == 0 or candidate == file { return 0 }
         if load(candidate) != 2 and load(candidate) != 5 { return 0 }
         if load(file + 1) != load(candidate + 1) { return 0 }
@@ -290,7 +290,7 @@ navFolderOwner: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // the folder declaration. Its name prefixes the path at the next
 // level. A projected declaration keeps its original ordinal.
 navContinue: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (slot, id) in (Integer, Integer) => {
+    (slot, id) => {
         var owner = slot
         var first = 805000
         while owner >= 70000 {
@@ -321,7 +321,7 @@ navContinue: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 navFolders: Integer -> Integer ! {Terminal, Storage} = {
-    total in Integer => {
+    total => {
         if total == 0 { return 0 }
         var i = 0
         while i < total {

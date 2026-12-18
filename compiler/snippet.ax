@@ -1,6 +1,7 @@
 import { Terminal } from "axiom:effects"
 import { Storage } from "./host.ax"
-import { digit, wordByte } from "./scan.ax"
+import { sourceLanguage } from "./source-scanner.ax"
+import { wordByte } from "./scan.ax"
 import { snippetJson } from "./snippet-json.ax"
 import { snippetSvg } from "./snippet-svg.ax"
 import { treeByte, treeKind, treeTo } from "./structure-lex.ax"
@@ -64,21 +65,13 @@ snippetLanguage: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
         let width = snippetWidth(quote)
         let first = quote + width
         let last = treeTo(quote) - width
-        if first == last { return 0 }
-        var p = first
-        while p < last {
-            let c = treeByte(p)
-            if c < 97 or c > 122 {
-                if p == first or (digit(c) == 0 and c != 95) { return 0 }
-            }
-            p = p + 1
-        }
+        if not sourceLanguage(first, last) { return 0 }
         let kind = load(2048504)
         if kind == 4 { return 1 }
         if kind != 7 and kind != 8 { return -1 }
         let tag = load(2048503)
         if treeTo(tag) - tag != last - first { return -1 }
-        p = first
+        var p = first
         while p < last {
             if treeByte(p) != treeByte(tag + p - first) { return -1 }
             p = p + 1

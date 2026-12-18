@@ -87,9 +87,9 @@ CallForm {
     suffix: Text
 }
 quotientForm: MathTarget -> CallForm ! {} = {
-    scriptMath => CallForm(prefix: "((a: number, b: number) => { if (!Number.isSafeInteger(a) || !Number.isSafeInteger(b) || b === 0) throw new RangeError(\"Invalid integer quotient\"); return Math.trunc(a / b) || 0; })(", suffix: ")")
-    cppMath => CallForm(prefix: "([](std::pair<std::int64_t, std::int64_t> xy) -> std::int64_t { const auto [a, b] = xy; if (b == 0) throw std::domain_error(\"Division by zero\"); if (a == INT64_MIN && b == -1) throw std::overflow_error(\"Integer division overflow\"); return a / b; })({", suffix: "})")
-    rustMath => CallForm(prefix: "i64::checked_div(", suffix: ").expect(\"Invalid integer quotient\")")
+    scriptMath => CallForm("((a: number, b: number) => { if (!Number.isSafeInteger(a) || !Number.isSafeInteger(b) || b === 0) throw new RangeError(\"Invalid integer quotient\"); return Math.trunc(a / b) || 0; })(", ")")
+    cppMath => CallForm("([](std::pair<std::int64_t, std::int64_t> xy) -> std::int64_t { const auto [a, b] = xy; if (b == 0) throw std::domain_error(\"Division by zero\"); if (a == INT64_MIN && b == -1) throw std::overflow_error(\"Integer division overflow\"); return a / b; })({", "})")
+    rustMath => CallForm("i64::checked_div(", ").expect(\"Invalid integer quotient\")")
 }
 
 // A local list called count is still a list. A scalar counter may
@@ -104,19 +104,63 @@ countCall: (Integer, Integer) -> Bool ! {} = {
 ListTarget = {scriptList, rustList, cppList, swiftList}
 SequenceForm { prefix: Text, middle: Text, suffix: Text }
 
+// One UTF-8 byte contributes at most six bytes inside a source literal.
+// A negative result ends the spelling. No target can absorb a digit
+// from the following byte into an octal or Unicode escape.
+literalByte: (ListTarget, Integer, Integer) -> Integer ! {} = {
+    (language, c, i) => {
+        if i < 0 or i >= 6 or c < 0 or c > 255 { return -1 }
+        let cpp = language == cppList
+        let control = c < 32 or c == 127
+        let octal = cpp and (control or c >= 128)
+        let short = c == 9 or c == 10 or c == 13
+        let slash = c == 34 or c == 92 or (cpp and c == 63)
+        if i == 0 {
+            if control or octal or slash { return 92 }
+            return c
+        }
+        if short or slash {
+            if i != 1 { return -1 }
+            if c == 9 { return 116 }
+            if c == 10 { return 110 }
+            if c == 13 { return 114 }
+            return c
+        }
+        if octal {
+            if i == 1 { return 48 + quotient(c, 64) }
+            if i == 2 { return 48 + quotient(c, 8) % 8 }
+            if i == 3 { return 48 + c % 8 }
+            return -1
+        }
+        if not control { return -1 }
+        if i == 1 { return 117 }
+        let digits = "0123456789abcdef"
+        if language == scriptList {
+            if i < 4 { return 48 }
+            if i == 4 { return byteAt(digits, quotient(c, 16)) }
+            return byteAt(digits, c % 16)
+        }
+        if i == 2 { return 123 }
+        if i == 3 and c >= 16 { return byteAt(digits, quotient(c, 16)) }
+        if i == 3 or (i == 4 and c >= 16) { return byteAt(digits, c % 16) }
+        if i == 4 or (i == 5 and c >= 16) { return 125 }
+        return -1
+    }
+}
+
 ControlHead = {firstTest, nextTest, finalBlock, loopTest}
 
 controlForm: (ListTarget, ControlHead) -> CallForm ! {} = {
     (language, head) in (ListTarget, ControlHead) => {
-        if head == finalBlock { return CallForm(prefix: "else ", suffix: "") }
+        if head == finalBlock { return CallForm("else ", "") }
         if language == scriptList or language == cppList {
-            if head == loopTest { return CallForm(prefix: "while (", suffix: ") ") }
-            if head == nextTest { return CallForm(prefix: "else if (", suffix: ") ") }
-            return CallForm(prefix: "if (", suffix: ") ")
+            if head == loopTest { return CallForm("while (", ") ") }
+            if head == nextTest { return CallForm("else if (", ") ") }
+            return CallForm("if (", ") ")
         }
-        if head == loopTest { return CallForm(prefix: "while ", suffix: " ") }
-        if head == nextTest { return CallForm(prefix: "else if ", suffix: " ") }
-        return CallForm(prefix: "if ", suffix: " ")
+        if head == loopTest { return CallForm("while ", " ") }
+        if head == nextTest { return CallForm("else if ", " ") }
+        return CallForm("if ", " ")
     }
 }
 
@@ -124,10 +168,10 @@ controlForm: (ListTarget, ControlHead) -> CallForm ! {} = {
 // list-initialization sequences the operands from left to right.
 rangeForm: ListTarget -> SequenceForm ! {} = {
     language in ListTarget => {
-        if language == scriptList { return SequenceForm(prefix: "for (const ", middle: " of $range(", suffix: "))") }
-        if language == rustList { return SequenceForm(prefix: "for ", middle: " in __ax_range(", suffix: ")") }
-        if language == swiftList { return SequenceForm(prefix: "for ", middle: " in __axRange(", suffix: ")") }
-        return SequenceForm(prefix: "for ([[maybe_unused]] const auto ", middle: " : AxiomRange{", suffix: "})")
+        if language == scriptList { return SequenceForm("for (const ", " of $range(", "))") }
+        if language == rustList { return SequenceForm("for ", " in __ax_range(", ")") }
+        if language == swiftList { return SequenceForm("for ", " in __axRange(", ")") }
+        return SequenceForm("for ([[maybe_unused]] const auto ", " : AxiomRange{", "})")
     }
 }
 
@@ -195,21 +239,21 @@ rangeHelper: ListTarget -> List(Text) ! {} = {
 sequenceForm: (ListTarget, Bool) -> SequenceForm ! {} = {
     (language, indexed) in (ListTarget, Bool) => {
         if language == scriptList {
-            if not indexed { return SequenceForm(prefix: "(", middle: "", suffix: ").length") }
-            return SequenceForm(prefix: "$listAt(", middle: ", ", suffix: ")")
+            if not indexed { return SequenceForm("(", "", ").length") }
+            return SequenceForm("$listAt(", ", ", ")")
         }
         if language == swiftList {
-            if not indexed { return SequenceForm(prefix: "Swift.Int64((", middle: "", suffix: ").count)") }
-            return SequenceForm(prefix: "(", middle: ")[Swift.Int(", suffix: ")]")
+            if not indexed { return SequenceForm("Swift.Int64((", "", ").count)") }
+            return SequenceForm("(", ")[Swift.Int(", ")]")
         }
         if language == rustList {
             if not indexed {
-                return SequenceForm(prefix: "i64::try_from((", middle: "", suffix: ").len()).expect(\"List length overflow\")")
+                return SequenceForm("i64::try_from((", "", ").len()).expect(\"List length overflow\")")
             }
-            return SequenceForm(prefix: "(", middle: ").get(usize::try_from(", suffix: ").expect(\"Invalid list index\")).expect(\"Invalid list index\")")
+            return SequenceForm("(", ").get(usize::try_from(", ").expect(\"Invalid list index\")).expect(\"Invalid list index\")")
         }
-        if not indexed { return SequenceForm(prefix: "static_cast<std::int64_t>((", middle: "", suffix: ").size())") }
-        return SequenceForm(prefix: "AxiomListRead{", middle: "}.at(", suffix: ")")
+        if not indexed { return SequenceForm("static_cast<std::int64_t>((", "", ").size())") }
+        return SequenceForm("AxiomListRead{", "}.at(", ")")
     }
 }
 
@@ -218,21 +262,21 @@ sequenceForm: (ListTarget, Bool) -> SequenceForm ! {} = {
 byteForm: (ListTarget, Bool) -> SequenceForm ! {} = {
     (language, indexed) in (ListTarget, Bool) => {
         if language == scriptList {
-            if indexed { return SequenceForm(prefix: "$listAt(new TextEncoder().encode(", middle: "), ", suffix: ")") }
-            return SequenceForm(prefix: "new TextEncoder().encode(", middle: "", suffix: ").length")
+            if indexed { return SequenceForm("$listAt(new TextEncoder().encode(", "), ", ")") }
+            return SequenceForm("new TextEncoder().encode(", "", ").length")
         }
         if language == swiftList {
-            if indexed { return SequenceForm(prefix: "__axByte(", middle: ", ", suffix: ")") }
-            return SequenceForm(prefix: "Swift.Int64((", middle: "", suffix: ").utf8.count)")
+            if indexed { return SequenceForm("__axByte(", ", ", ")") }
+            return SequenceForm("Swift.Int64((", "", ").utf8.count)")
         }
         if language == rustList {
             if indexed {
-                return SequenceForm(prefix: "i64::from(*(", middle: ").as_bytes().get(usize::try_from(", suffix: ").expect(\"Invalid byte index\")).expect(\"Invalid byte index\"))")
+                return SequenceForm("i64::from(*(", ").as_bytes().get(usize::try_from(", ").expect(\"Invalid byte index\")).expect(\"Invalid byte index\"))")
             }
-            return SequenceForm(prefix: "i64::try_from((", middle: "", suffix: ").len()).expect(\"Text length overflow\")")
+            return SequenceForm("i64::try_from((", "", ").len()).expect(\"Text length overflow\")")
         }
         if not indexed { return sequenceForm(cppList, false) }
-        return SequenceForm(prefix: "static_cast<std::int64_t>(static_cast<unsigned char>(AxiomListRead{", middle: "}.at(", suffix: ")))")
+        return SequenceForm("static_cast<std::int64_t>(static_cast<unsigned char>(AxiomListRead{", "}.at(", ")))")
     }
 }
 
@@ -255,105 +299,34 @@ gridRuntime: ListTarget -> List(Text) ! {} = {
     language in ListTarget => {
         if language == scriptList {
             return [
-                "\n",
-                "export interface Grid<T> { width: number; height: number; cells: T[] }\n",
-                "\n",
-                "function $size(width: number, height: number): number {\n",
-                "  if (!Number.isSafeInteger(width) || width < 1 || !Number.isSafeInteger(height) || height < 1 ||\n",
-                "      width > Math.floor(0xffffffff / height)) throw new RangeError(\"Invalid grid size\");\n",
-                "  return width * height;\n",
-                "}\n",
-                "\n",
-                "function gridOf<T>(width: number, height: number, value: T): Grid<T> {\n",
-                "  return { width, height, cells: Array.from({ length: $size(width, height) }, () => value) };\n",
-                "}\n",
-                "\n",
-                "function gridCopy<T>(g: Grid<T>): Grid<T> {\n",
-                "  if ($size(g.width, g.height) !== g.cells.length) throw new RangeError(\"Invalid grid storage\");\n",
-                "  return { width: g.width, height: g.height, cells: g.cells.slice() };\n",
-                "}\n",
-                "\n",
-                "function $cell<T>(g: Grid<T>, column: number, row: number): number {\n",
-                "  if ($size(g.width, g.height) !== g.cells.length ||\n",
-                "      !Number.isSafeInteger(column) || column < 0 || column >= g.width ||\n",
-                "      !Number.isSafeInteger(row) || row < 0 || row >= g.height) throw new RangeError(\"Invalid grid index\");\n",
-                "  const i = row * g.width + column;\n",
-                "  if (g.cells[i] === undefined) throw new RangeError(\"Missing grid cell\");\n",
-                "  return i;\n",
-                "}\n",
-                "\n",
-                "function $read<T>(g: Grid<T>, column: number, row: number): T {\n",
-                "  return g.cells[$cell(g, column, row)]!;\n",
-                "}\n"
+                "\nexport interface Grid<T> { width: number; height: number; cells: T[] }\n\n",
+                "function $size(width: number, height: number): number {\n  if (!Number.isSafeInteger(width) || width < 1 || !Number.isSafeInteger(height) || height < 1 ||\n      width > Math.floor(0xffffffff / height)) throw new RangeError(\"Invalid grid size\");\n  return width * height;\n}\n\n",
+                "function gridOf<T>(width: number, height: number, value: T): Grid<T> {\n  return { width, height, cells: Array.from({ length: $size(width, height) }, () => value) };\n}\n\n",
+                "function gridCopy<T>(g: Grid<T>): Grid<T> {\n  if ($size(g.width, g.height) !== g.cells.length) throw new RangeError(\"Invalid grid storage\");\n  return { width: g.width, height: g.height, cells: g.cells.slice() };\n}\n\n",
+                "function $cell<T>(g: Grid<T>, column: number, row: number): number {\n  if ($size(g.width, g.height) !== g.cells.length ||\n      !Number.isSafeInteger(column) || column < 0 || column >= g.width ||\n      !Number.isSafeInteger(row) || row < 0 || row >= g.height) throw new RangeError(\"Invalid grid index\");\n  const i = row * g.width + column;\n  if (g.cells[i] === undefined) throw new RangeError(\"Missing grid cell\");\n  return i;\n}\n\n",
+                "function $read<T>(g: Grid<T>, column: number, row: number): T {\n  return g.cells[$cell(g, column, row)]!;\n}\n"
             ]
         }
         if language == rustList {
             return [
-                "\n#[derive(Debug, Clone, PartialEq)]\n",
-                "pub struct Grid<T> {\n",
-                "    pub width: i64,\n",
-                "    pub height: i64,\n",
-                "    pub cells: Vec<T>,\n",
-                "}\n\n",
+                "\n#[derive(Debug, Clone, PartialEq)]\npub struct Grid<T> {\n    pub width: i64,\n    pub height: i64,\n    pub cells: Vec<T>,\n}\n\n",
                 "impl<T: Clone> Grid<T> {\n",
-                "    fn size(width: i64, height: i64) -> usize {\n",
-                "        assert!(width > 0 && height > 0, \"Invalid grid size\");\n",
-                "        let size = width.checked_mul(height).expect(\"Grid size overflow\");\n",
-                "        usize::try_from(size).expect(\"Grid size overflow\")\n",
-                "    }\n",
-                "    pub fn new(width: i64, height: i64, value: T) -> Self {\n",
-                "        let cells = vec![value; Self::size(width, height)];\n",
-                "        Self { width, height, cells }\n    }\n",
-                "    fn bounded(width: i64, height: i64, value: T) -> Self {\n",
-                "        assert!(Self::size(width, height) <= 1048576, \"Grid cell limit exceeded\");\n",
-                "        Self::new(width, height, value)\n    }\n",
-                "    fn index(&self, column: i64, row: i64) -> usize {\n",
-                "        assert_eq!(Self::size(self.width, self.height), self.cells.len());\n",
-                "        assert!((0..self.width).contains(&column) && (0..self.height).contains(&row), \"Invalid grid index\");\n",
-                "        (row * self.width + column) as usize\n",
-                "    }\n",
-                "    pub fn at(&self, column: i64, row: i64) -> T {\n",
-                "        self.cells[self.index(column, row)].clone()\n",
-                "    }\n",
-                "    pub fn put(&mut self, column: i64, row: i64, value: T) {\n",
-                "        let i = self.index(column, row);\n",
-                "        self.cells[i] = value;\n",
-                "    }\n",
-                "}\n"
+                "    fn size(width: i64, height: i64) -> usize {\n        assert!(width > 0 && height > 0, \"Invalid grid size\");\n        let size = width.checked_mul(height).expect(\"Grid size overflow\");\n        usize::try_from(size).expect(\"Grid size overflow\")\n    }\n",
+                "    pub fn new(width: i64, height: i64, value: T) -> Self {\n        let cells = vec![value; Self::size(width, height)];\n        Self { width, height, cells }\n    }\n",
+                "    fn bounded(width: i64, height: i64, value: T) -> Self {\n        assert!(Self::size(width, height) <= 1048576, \"Grid cell limit exceeded\");\n        Self::new(width, height, value)\n    }\n",
+                "    fn index(&self, column: i64, row: i64) -> usize {\n        assert_eq!(Self::size(self.width, self.height), self.cells.len());\n        assert!((0..self.width).contains(&column) && (0..self.height).contains(&row), \"Invalid grid index\");\n        (row * self.width + column) as usize\n    }\n",
+                "    pub fn at(&self, column: i64, row: i64) -> T {\n        self.cells[self.index(column, row)].clone()\n    }\n",
+                "    pub fn put(&mut self, column: i64, row: i64, value: T) {\n        let i = self.index(column, row);\n        self.cells[i] = value;\n    }\n}\n"
             ]
         }
         if language == cppList {
             return [
-                "\n",
-                "template <typename T>\n",
-                "struct Grid {\n",
-                "  std::int64_t width = 0;\n",
-                "  std::int64_t height = 0;\n",
-                "  // Keep adjacent Bool cells independently writable during an each loop.\n",
-                "  using Cell = std::conditional_t<std::is_same_v<T, bool>, unsigned char, T>;\n",
-                "  std::vector<Cell> cells;\n",
-                "\n",
-                "  static std::size_t size(std::int64_t w, std::int64_t h) {\n",
-                "    if (w <= 0 || h <= 0 || w > INT64_MAX / h || static_cast<std::uint64_t>(w * h) > SIZE_MAX)\n",
-                "      throw std::length_error(\"Invalid grid size\");\n",
-                "    return static_cast<std::size_t>(w * h);\n",
-                "  }\n",
-                "  Grid() = default;\n",
-                "  Grid(std::int64_t w, std::int64_t h, T value)\n",
-                "      : width(w), height(h), cells(size(w, h), static_cast<Cell>(value)) {}\n",
-                "  std::size_t index(std::int64_t column, std::int64_t row) const {\n",
-                "    if (size(width, height) != cells.size() || column < 0 || column >= width || row < 0 || row >= height)\n",
-                "      throw std::out_of_range(\"Invalid grid index\");\n",
-                "    return static_cast<std::size_t>(row * width + column);\n",
-                "  }\n",
-                "  T at(std::int64_t column, std::int64_t row) const {\n",
-                "    return static_cast<T>(cells[index(column, row)]);\n",
-                "  }\n",
-                "  void put(std::int64_t column, std::int64_t row, T value) {\n",
-                "    cells[index(column, row)] = static_cast<Cell>(std::move(value));\n",
-                "  }\n",
-                "  friend bool operator==(const Grid&, const Grid&) = default;\n",
-                "};\n"
+                "\ntemplate <typename T>\nstruct Grid {\n  std::int64_t width = 0;\n  std::int64_t height = 0;\n  // Keep adjacent Bool cells independently writable during an each loop.\n  using Cell = std::conditional_t<std::is_same_v<T, bool>, unsigned char, T>;\n  std::vector<Cell> cells;\n\n",
+                "  static std::size_t size(std::int64_t w, std::int64_t h) {\n    if (w <= 0 || h <= 0 || w > INT64_MAX / h || static_cast<std::uint64_t>(w * h) > SIZE_MAX)\n      throw std::length_error(\"Invalid grid size\");\n    return static_cast<std::size_t>(w * h);\n  }\n  Grid() = default;\n  Grid(std::int64_t w, std::int64_t h, T value)\n      : width(w), height(h), cells(size(w, h), static_cast<Cell>(value)) {}\n",
+                "  std::size_t index(std::int64_t column, std::int64_t row) const {\n    if (size(width, height) != cells.size() || column < 0 || column >= width || row < 0 || row >= height)\n      throw std::out_of_range(\"Invalid grid index\");\n    return static_cast<std::size_t>(row * width + column);\n  }\n",
+                "  T at(std::int64_t column, std::int64_t row) const {\n    return static_cast<T>(cells[index(column, row)]);\n  }\n",
+                "  void put(std::int64_t column, std::int64_t row, T value) {\n    cells[index(column, row)] = static_cast<Cell>(std::move(value));\n  }\n",
+                "  friend bool operator==(const Grid&, const Grid&) = default;\n};\n"
             ]
         }
         return []
@@ -428,12 +401,12 @@ mathPrefix: (MathTarget, Builtin, Bool) -> Text ! {} = {
 mathForm: (MathTarget, Builtin, Bool) -> CallForm ! {} = {
     (language, op, whole) in (MathTarget, Builtin, Bool) => {
         if op == Quotient { return quotientForm(language) }
-        if op == Width { return CallForm(prefix: "(", suffix: ").width") }
-        if op == Height { return CallForm(prefix: "(", suffix: ").height") }
+        if op == Width { return CallForm("(", ").width") }
+        if op == Height { return CallForm("(", ").height") }
         let beginning = mathPrefix(language, op, whole)
         if op == Round and language != scriptMath {
-            return CallForm(prefix: beginning, suffix: " + 0.5)")
+            return CallForm(beginning, " + 0.5)")
         }
-        return CallForm(prefix: beginning, suffix: ")")
+        return CallForm(beginning, ")")
     }
 }

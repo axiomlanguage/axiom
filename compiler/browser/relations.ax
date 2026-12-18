@@ -1,0 +1,17 @@
+import { Terminal } from "axiom:effects"
+
+// Change "East" to "West" in the last pair to merge the two destinations.
+Routes = {("Home", "Park"), ("Home", "Lake")}
+Next = {("Park", "West"), ("Lake", "East")}
+Trips = compose(Next, Routes)
+
+main(input: Integer) -> Integer ! {Terminal} = {
+    stops = image(Trips, {"Home"})
+    origins = preimage(Trips, {"West"})
+
+    out("Destinations after two rides: ")
+    decimal(count(stops))
+    put(10)
+    if "Home" in origins { line("Home reaches West.") }
+    return 0
+}

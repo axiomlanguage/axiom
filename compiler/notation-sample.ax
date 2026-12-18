@@ -1,0 +1,14 @@
+import { Move, mapPosition } from "../src/notation-map.axiom"
+
+main: Integer -> Integer ! {} = {
+    unused => {
+        let moves: List(Move) = [
+            Move(fromStart: 1, fromEnd: 3, toStart: 2, toEnd: 10),
+            Move(fromStart: 5, fromEnd: 8, toStart: 12, toEnd: 13)
+        ]
+        if mapPosition(moves, 0, false) != 0 or mapPosition(moves, 1, false) != 2 { return 1 }
+        if mapPosition(moves, 4, false) != 11 or mapPosition(moves, 7, false) != 13 { return 2 }
+        if mapPosition(moves, 8, true) != 3 or mapPosition(moves, 14, true) != 9 { return 3 }
+        return 0
+    }
+}

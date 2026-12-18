@@ -18,7 +18,7 @@ import { generationHeader } from "./typescript.ax"
 
 // The Swift and C++ projections share verification, traversal and scopes.
 scalarBinder: Integer -> Integer ! {Terminal, Storage} = {
-    id in Integer => {
+    id => {
         if load(87) == 1 { return cppBinder(id) }
         let reserved = "_ Swift Self self super nil __axByte __axRange __axRemainder __axFinite class enum protocol extension actor struct init deinit func import operator precedencegroup private fileprivate internal package public open static subscript typealias associatedtype inout break case catch continue default defer do else fallthrough for guard if in repeat return switch where while as Any false is let throw throws rethrows true try var await async some any "
         return generatedBinder(id, reserved, 48)
@@ -26,7 +26,7 @@ scalarBinder: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 scalarType: Integer -> Integer ! {Terminal, Storage} = {
-    ty in Integer => {
+    ty => {
         if ty >= 10000 and ty < 20000 {
             enterSyntax(0)
             store(86, 1)
@@ -47,7 +47,7 @@ scalarType: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 scalarStatement: Integer -> Integer ! {Terminal, Storage} = {
-    depth in Integer => {
+    depth => {
         let id = token(0)
         tsIndent(depth)
         advance(0)
@@ -104,7 +104,7 @@ scalarStatement: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 scalarBlock: Integer -> Integer ! {Terminal, Storage} = {
-    depth in Integer => {
+    depth => {
         enterSyntax(0)
         let outer = load(78)
         expect(123)
@@ -124,11 +124,11 @@ scalarBlock: Integer -> Integer ! {Terminal, Storage} = {
 // Reuse the verified instruction area. Five cells per name hold the
 // body span, the remaining call span and the longest path so far.
 scalarRow: Integer -> Integer ! {} = {
-    id in Integer => { return 1000000 + 5 * id }
+    id => { return 1000000 + 5 * id }
 }
 
 scalarParameters: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (base, n) in (Integer, Integer) => {
+    (base, n) => {
         let tuple = accept(40)
         var i = 0
         while i < n {
@@ -171,7 +171,7 @@ scalarParameters: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // Keep the checked member order. The ordinal is the raw value in
 // Swift and the underlying value of a scoped enumeration in C++.
 scalarChoices: Integer -> Integer ! {Terminal, Storage} = {
-    ty in Integer => {
+    ty => {
         let row = scalarRow(ty)
         store(row, load(75))
         tsWrite(scalarText("\npublic enum ", "\nenum class "))
@@ -194,7 +194,7 @@ scalarChoices: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 scalarFunction: Integer -> Integer ! {Terminal, Storage} = {
-    id in Integer => {
+    id => {
         let base = signature(id)
         let n = load(base)
         if n < 1 or n > 6 or load(base + 2) != 0 or load(base + 9) <= 0 { return fail(48) }
@@ -255,7 +255,7 @@ scalarFunction: Integer -> Integer ! {Terminal, Storage} = {
 // or finished (its positive depth). The parent link replaces recursion.
 // Retry a pending edge just once, after finishing the callee.
 scalarVisit: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (root, offset) in (Integer, Integer) => {
+    (root, offset) => {
         if load(948192 + root) > 0 { return offset }
         var id = root
         var written = offset
@@ -291,7 +291,7 @@ scalarVisit: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 scalarPrint: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (first, past) in (Integer, Integer) => {
+    (first, past) => {
         var p = first
         while p < past {
             put(load(p))
@@ -302,7 +302,7 @@ scalarPrint: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 scalarHelpers: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         if load(965106) == 1 {
             for part in rangeHelper(swiftList) { tsWrite(part) }
         }
@@ -326,7 +326,7 @@ scalarHelpers: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 scalarSpans: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (start, size) in (Integer, Integer) => {
+    (start, size) => {
         for i in 0..size - 1 {
             let row = load(start + i)
             scalarPrint(load(row), load(row + 1))
@@ -337,7 +337,7 @@ scalarSpans: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 
 // Only top-level named choices and the verified function chain.
 generateScalars: Integer -> Integer ! {Terminal, Storage, Process, Files} = {
-    cpp in Integer => {
+    cpp => {
         store(87, cpp)
         store(75, 400000)
         store(82, 0)

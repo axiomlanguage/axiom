@@ -1,0 +1,501 @@
+// Node kinds: raw expression, quoted text, block text, list, set.
+// All positions count UTF-8 bytes. Only ASCII bytes need rewriting.
+import { Storage } from "./host.ax"
+import { Terminal } from "axiom:effects"
+import { nixKind, nixAfter, nixAt, nixByte, nixText } from "./nix-input.ax"
+
+// Candidates already match either the entire requested path or the
+// top-level scope. Keep the path flag separate from an empty name.
+instanceIssue: (Text, Text, Bool, List(Text)) -> List(Text) ! {} = {
+    (file, path, named, candidates) in (Text, Text, Bool, List(Text)) => {
+        var parts: List(Text) = []
+        let size = count(candidates)
+        if size == 1 { return parts }
+        if named {
+            if size == 0 { return [path, " names no instance of ", file] }
+            return [path, " names more than one instance of ", file]
+        }
+        if size == 0 { return [file, " has no instance at its top to generate"] }
+        parts = [file, " has more than one instance at its top; name one of: "]
+        for i in 0..size - 1 {
+            if i > 0 { parts = parts + [", "] }
+            parts = parts + [candidates(i)]
+        }
+        return parts
+    }
+}
+
+BraceRegion { start: Integer, stop: Integer }
+ChildWindow { opening: Integer, stop: Integer, first: Integer, after: Integer }
+
+// Sorted starts within one exact scope. Openings advance together.
+// Ends may move backwards, so search the remaining suffix for each
+// upper bound. Equal starts stay in input order on both sides.
+childWindows: (List(BraceRegion), List(Integer)) -> List(ChildWindow) ! {} = {
+    (regions, starts) in (List(BraceRegion), List(Integer)) => {
+        var windows: List(ChildWindow) = []
+        let size = count(starts)
+        var first = 0
+        for region in regions {
+            while first < size and starts(first) < region.start { first = first + 1 }
+            var low = first
+            var high = size
+            while low < high {
+                let middle = low + quotient(high - low, 2)
+                if starts(middle) <= region.stop { low = middle + 1 }
+                else { high = middle }
+            }
+            windows = windows + [ChildWindow(opening: region.start, stop: region.stop, first: first, after: low)]
+        }
+        return windows
+    }
+}
+
+// A declaration may start inside the window and cross the closing brace.
+insideWindow: (Integer, Integer) -> Bool ! {} = {
+    (ending, stop) => ending <= stop
+}
+
+// The adapter interns names once per instance. Zero denotes under.
+// The first split entries are the instance, the remaining ones its set.
+FieldForm = {inheritForm, literalForm, expressionForm}
+FieldInput { symbol: Integer, assigned: Bool, form: FieldForm }
+FieldChoice { source: Integer, raw: Bool }
+FieldPlan { choices: List(FieldChoice), placement: Integer, valid: Bool }
+
+fieldPlan: (List(FieldInput), Integer) -> FieldPlan ! {} = {
+    (fields, split) in (List(FieldInput), Integer) => {
+        var result: List(FieldChoice) = []
+        let size = count(fields)
+        let invalid = FieldPlan(choices: result, placement: -1, valid: false)
+        if split < 0 or split > size or size >= 1048576 { return invalid }
+        var declared = grid(size + 1, 1, -1)
+        var written = grid(size + 1, 1, false)
+        var placement = -1
+        var first = true
+        var i = split
+        while i < size {
+            let field = fields(i)
+            let key = field.symbol
+            if key < 0 or key > size { return invalid }
+            if declared[key, 0] < 0 { declared[key, 0] = i }
+            i = i + 1
+        }
+        i = 0
+        while i < size {
+            let field = fields(i)
+            let key = field.symbol
+            if key < 0 or key > size { return invalid }
+            if key == 0 {
+                if i < split and first {
+                    first = false
+                    if field.assigned { placement = i }
+                }
+            } else if i < split or not written[key, 0] {
+                if i < split { written[key, 0] = true }
+                if field.assigned {
+                    var form = field.form
+                    let source = declared[key, 0]
+                    if i < split and form == inheritForm and source >= 0 {
+                        form = fields(source).form
+                    }
+                    result = result + [FieldChoice(source: i, raw: form == expressionForm)]
+                }
+            }
+            i = i + 1
+        }
+        if placement < 0 { placement = declared[0, 0] }
+        return FieldPlan(choices: result, placement: placement, valid: true)
+    }
+}
+
+// Token facts enter in source order. A step replaces its last size
+// completed children with one value. No ancestor scans a child twice.
+ValueToken { kind: Text, spelling: Text, decoded: Text, readable: Bool, word: Bool }
+ValueForm = {rawValue, quotedValue, blockValue, listValue, setValue}
+ValueStep { form: ValueForm, key: Text, body: Text, size: Integer }
+ValuePlan { steps: List(ValueStep), issue: Text }
+
+badValue: Text -> ValuePlan ! {} = {
+    message => {
+        let none: List(ValueStep) = []
+        return ValuePlan(steps: none, issue: message)
+    }
+}
+
+unsupportedValue: Integer -> ValuePlan ! {} = {
+    unused => badValue("only a text, a number, a name, true, false, null or a list is written")
+}
+
+// Accept ASCII and the UTF-8 spelling of U+2192.
+pointerWord: Text -> Bool ! {} = {
+    text => text == "->" or (count(text) == 3 and byteAt(text, 0) == 226 and byteAt(text, 1) == 134 and byteAt(text, 2) == 146)
+}
+
+blockString: Text -> Bool ! {} = {
+    text => {
+        if count(text) < 3 { return false }
+        let c = byteAt(text, 0)
+        return (c == 34 or c == 39) and byteAt(text, 1) == c and byteAt(text, 2) == c
+    }
+}
+
+valuePlan: (List(ValueToken), Bool) -> ValuePlan ! {} = {
+    (tokens, rawText) => {
+        var steps: List(ValueStep) = []
+        // Opening token, key index, child count, and required closer.
+        var frames = grid(4, 65, 0)
+        var depth = 0
+        var after = false
+        var i = 0
+        let end = count(tokens)
+        while i < end {
+            let word = tokens(i).spelling
+            let parent = depth - 1
+            var close = 0
+            if depth > 0 { close = frames[3, parent] }
+            if (close == 41 and word == ")") or (close == 93 and word == "]") {
+                let field = frames[1, parent]
+                var key = ""
+                if field >= 0 { key = tokens(field).spelling }
+                var form = listValue
+                if close == 41 { form = setValue }
+                steps = steps + [ValueStep(form: form, key: key, body: "", size: frames[2, parent])]
+                depth = parent
+                after = true
+                i = i + 1
+            } else if after {
+                if depth == 0 or word != "," { return unsupportedValue(0) }
+                after = false
+                i = i + 1
+            } else {
+                if depth > 64 { return badValue("the field value nests too deep") }
+                var field = -1
+                var key = ""
+                if close == 41 {
+                    if i + 1 >= end or tokens(i).kind != "id" or tokens(i + 1).spelling != ":" {
+                        let name = tokens(frames[0, parent]).spelling
+                        return badValue(join(join("a field of ", name), " is not `name: value`"))
+                    }
+                    field = i
+                    key = word
+                    i = i + 2
+                    if i >= end { return unsupportedValue(0) }
+                }
+                let item = tokens(i)
+                let text = item.spelling
+                let record = item.word and i + 1 < end and tokens(i + 1).spelling == "("
+                if text == "[" or record {
+                    frames[0, depth] = i
+                    frames[1, depth] = field
+                    frames[2, depth] = 0
+                    frames[3, depth] = 93
+                    if record {
+                        frames[3, depth] = 41
+                        i = i + 1
+                    }
+                    depth = depth + 1
+                } else {
+                    var form = rawValue
+                    var body = text
+                    if item.kind == "string" {
+                        if not item.readable { return badValue("its text does not read") }
+                        body = item.decoded
+                        if not rawText {
+                            form = quotedValue
+                            if blockString(text) { form = blockValue }
+                        }
+                    } else if text == "-" or text == "+" {
+                        i = i + 1
+                        if i >= end or tokens(i).kind != "number" { return unsupportedValue(0) }
+                        body = tokens(i).spelling
+                        if text == "-" { body = join("-", body) }
+                    } else if pointerWord(text) {
+                        return badValue("a pointer to another value is not followed yet")
+                    } else if item.kind != "number" and text != "true" and text != "false" and text != "null" {
+                        if item.kind != "id" { return unsupportedValue(0) }
+                        form = quotedValue
+                    }
+                    steps = steps + [ValueStep(form: form, key: key, body: body, size: 0)]
+                    after = true
+                }
+                i = i + 1
+            }
+            if after and depth > 0 { frames[2, depth - 1] = frames[2, depth - 1] + 1 }
+        }
+        if depth != 0 or not after { return unsupportedValue(0) }
+        return ValuePlan(steps: steps, issue: "")
+    }
+}
+
+indent: Integer -> Integer ! {Terminal} = {
+    depth => {
+        var n = depth
+        while n > 0 {
+            nixText("  ")
+            n = n - 1
+        }
+        return 0
+    }
+}
+
+lower: Integer -> Bool ! {} = {
+    c => c >= 97 and c <= 122
+}
+
+digit: Integer -> Bool ! {} = {
+    c => c >= 48 and c <= 57
+}
+
+// Validate the whole spelling before changing the first separator.
+camel: Integer -> Integer ! {Storage, Terminal} = {
+    i => {
+        var p = 0
+        var snake = lower(nixAt(i, true, 0))
+        var gap = false
+        while snake and nixAt(i, true, p) >= 0 {
+            let c = nixAt(i, true, p)
+            snake = lower(c) or digit(c) or (c == 95 and not gap)
+            gap = c == 95
+            p = p + 1
+        }
+        snake = snake and not gap
+        p = 0
+        gap = false
+        while nixAt(i, true, p) >= 0 {
+            let c = nixAt(i, true, p)
+            if snake and c == 95 { gap = true }
+            else {
+                if gap and lower(c) { nixByte(c - 32) } else { nixByte(c) }
+                gap = false
+            }
+            p = p + 1
+        }
+        return 0
+    }
+}
+
+sameKey: (Integer, Text) -> Bool ! {Storage} = {
+    (i, word) => {
+        var p = 0
+        while p < count(word) {
+            if nixAt(i, true, p) != byteAt(word, p) { return false }
+            p = p + 1
+        }
+        return nixAt(i, true, p) < 0
+    }
+}
+
+plainKey: Integer -> Bool ! {Storage} = {
+    i => {
+        var p = 0
+        while nixAt(i, true, p) >= 0 {
+            let c = nixAt(i, true, p)
+            let letter = lower(c) or (c >= 65 and c <= 90) or c == 95
+            if not letter and (p == 0 or not (digit(c) or c == 45 or c == 39)) { return false }
+            p = p + 1
+        }
+        if p == 0 { return false }
+        let keywords = ["if", "then", "else", "assert", "with", "let", "in", "rec", "inherit", "or"]
+        for word in keywords {
+            if sameKey(i, word) { return false }
+        }
+        return true
+    }
+}
+
+// Measuring and writing use exactly the same escapes. An unescaped
+// dollar remains literal unless it starts an interpolation.
+quoted: (Integer, Bool, Bool) -> Integer ! {Storage, Terminal} = {
+    (i, key, emit) => {
+        var size = 2
+        var p = 0
+        if emit { nixByte(34) }
+        while nixAt(i, key, p) >= 0 {
+            var c = nixAt(i, key, p)
+            if c == 34 or c == 92 or c == 10 or c == 13 or c == 9 or (c == 36 and nixAt(i, key, p + 1) == 123) {
+                if emit { nixByte(92) }
+                size = size + 1
+                if c == 10 { c = 110 } else if c == 13 { c = 114 } else if c == 9 { c = 116 }
+            }
+            if emit { nixByte(c) }
+            p = p + 1
+        }
+        if emit { nixByte(34) }
+        return size + p
+    }
+}
+
+attribute: Integer -> Integer ! {Storage, Terminal} = {
+    i => {
+        if not plainKey(i) { return quoted(i, true, true) }
+        var p = 0
+        while nixAt(i, true, p) >= 0 {
+            nixByte(nixAt(i, true, p))
+            p = p + 1
+        }
+        return p
+    }
+}
+
+block: (Integer, Integer) -> Integer ! {Storage, Terminal} = {
+    (i, depth) => {
+        nixText("''\n")
+        var p = 0
+        var start = true
+        while nixAt(i, false, p) >= 0 {
+            let c = nixAt(i, false, p)
+            if start and c != 10 { indent(depth + 1) }
+            start = c == 10
+            if c == 39 and nixAt(i, false, p + 1) == 39 {
+                nixText("'''")
+                p = p + 1
+            } else if c == 39 and nixAt(i, false, p + 1) == 36 and nixAt(i, false, p + 2) == 123 {
+                nixText("''\\'")
+            } else {
+                if c == 36 and nixAt(i, false, p + 1) == 123 { nixText("''") }
+                nixByte(c)
+            }
+            p = p + 1
+        }
+        nixByte(10)
+        indent(depth)
+        return nixText("''")
+    }
+}
+
+RawForm { width: Integer, wrap: Bool }
+
+rawForm: Integer -> RawForm ! {Storage} = {
+    i => {
+        var p = 0
+        var wide = false
+        var space = false
+        while nixAt(i, false, p) >= 0 {
+            let c = nixAt(i, false, p)
+            if c == 10 { wide = true }
+            if c == 32 or c == 9 or c == 10 or c == 13 { space = true }
+            p = p + 1
+        }
+        let first = nixAt(i, false, 0)
+        let literal = first == 34 or (first == 39 and nixAt(i, false, 1) == 39)
+        let wrap = first == 45 or (space and not literal)
+        if wrap { p = p + 2 }
+        if wide { p = 73 }
+        return RawForm(width: p, wrap: wrap)
+    }
+}
+
+raw: (Integer, Integer, Bool) -> Integer ! {Storage, Terminal} = {
+    (i, depth, item) => {
+        let wrap = item and rawForm(i).wrap
+        if wrap { nixByte(40) }
+        var p = 0
+        var start = false
+        while nixAt(i, false, p) >= 0 {
+            let c = nixAt(i, false, p)
+            if start and c != 10 {
+                var closing = false
+                if c == 39 and nixAt(i, false, p + 1) == 39 {
+                    let after = nixAt(i, false, p + 2)
+                    closing = after < 0 or after == 10
+                }
+                if closing { indent(depth) } else { indent(depth + 1) }
+            }
+            nixByte(c)
+            start = c == 10
+            p = p + 1
+        }
+        if wrap { nixByte(41) }
+        return 0
+    }
+}
+
+compact: (Integer, Integer) -> Bool ! {Storage, Terminal} = {
+    (first, end) => {
+        var size = 0
+        var i = first
+        while i < end {
+            let kind = nixKind(i)
+            if kind == 0 { size = size + rawForm(i).width }
+            else if kind == 1 { size = size + quoted(i, false, false) }
+            else { return false }
+            size = size + 1
+            if size > 72 { return false }
+            i = i + 1
+        }
+        return true
+    }
+}
+
+writeNode: (Integer, Integer, Integer, Bool) -> Bool ! {Storage, Terminal} = {
+    (i, limit, depth, item) => {
+        if i < 0 or i >= limit or depth > 256 { return false }
+        let end = nixAfter(i)
+        if end <= i or end > limit { return false }
+        let kind = nixKind(i)
+        if kind < 0 or kind > 4 { return false }
+        if kind < 3 {
+            if end != i + 1 { return false }
+            if kind == 0 { raw(i, depth, item) }
+            else if kind == 1 { quoted(i, false, true) }
+            else { block(i, depth) }
+            return true
+        }
+        let list = kind == 3
+        if list { nixByte(91) } else { nixByte(123) }
+        var child = i + 1
+        let short = list and compact(child, end)
+        if short or child == end { nixByte(32) } else { nixByte(10) }
+        while child < end {
+            if not short { indent(depth + 1) }
+            let next = nixAfter(child)
+            if next <= child or next > end { return false }
+            if not list {
+                attribute(child)
+                while nixKind(child) == 4 and child + 1 < next and nixAfter(child + 1) == next {
+                    child = child + 1
+                    nixByte(46)
+                    attribute(child)
+                }
+                nixText(" = ")
+            }
+            if not writeNode(child, next, depth + 1, list) { return false }
+            if not list { nixByte(59) }
+            if short { nixByte(32) } else { nixByte(10) }
+            child = next
+        }
+        if not short and i + 1 < end { indent(depth) }
+        if list { nixByte(93) } else { nixByte(125) }
+        return true
+    }
+}
+
+// A source name belongs to the first comment, including line breaks.
+headerName: Text -> Integer ! {Terminal} = {
+    name => {
+        var p = 0
+        while p < count(name) {
+            let c = byteAt(name, p)
+            if c == 10 { nixText("\\n") }
+            else if c == 13 { nixText("\\r") }
+            else { nixByte(c) }
+            p = p + 1
+        }
+        return 0
+    }
+}
+
+moduleText: (Text, Text, Integer) -> Bool ! {Storage, Terminal} = {
+    (file, name, size) => {
+        if size <= 0 or nixAfter(0) != size { return false }
+        nixText("# Generated by `axiom gen --to nix` from ")
+        headerName(file)
+        nixText(", instance ")
+        headerName(name)
+        nixText(".\n# Edit the Axiom file and generate again; a change made here is lost.\n{ config, lib, pkgs, ... }:\n")
+        if not writeNode(0, size, 0, false) { return false }
+        nixByte(10)
+        return true
+    }
+}
