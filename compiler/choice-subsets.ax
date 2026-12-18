@@ -12,21 +12,21 @@ import { fail } from "./scan.ax"
 // has +4 = 2, +5 = named owner, +6 = membership mask. Word +7 links
 // subsets of that owner from newest to oldest. No label is redeclared.
 choiceSubset: Integer -> Integer ! {Terminal, Storage} = {
-    ty in Integer => {
+    ty => {
         if finiteType(ty) == 1 and load(signature(ty) + 4) == 2 { return 1 }
         return 0
     }
 }
 
 choiceRoot: Integer -> Integer ! {Terminal, Storage} = {
-    ty in Integer => {
+    ty => {
         if choiceSubset(ty) == 1 { return load(signature(ty) + 5) }
         return ty
     }
 }
 
 choiceMask: Integer -> Integer ! {Terminal, Storage} = {
-    ty in Integer => {
+    ty => {
         if finiteType(ty) == 0 { return fail(6) }
         let base = signature(ty)
         if load(base + 4) == 2 { return load(base + 6) }
@@ -37,7 +37,7 @@ choiceMask: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 choiceAccepts: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (ty, owner, ordinal) in (Integer, Integer, Integer) => {
+    (ty, owner, ordinal) => {
         if finiteType(ty) == 0 or choiceRoot(ty) != owner or ordinal < 0 or ordinal >= 62 { return 0 }
         return quotient(choiceMask(ty), bitFor(ordinal)) % 2
     }
@@ -46,7 +46,7 @@ choiceAccepts: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // A variable can only widen. Narrowing needs a statically known
 // ordinal, checked separately for literals and constants.
 choiceFits: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (given, required) in (Integer, Integer) => {
+    (given, required) => {
         if choiceRoot(given) != choiceRoot(required) { return fail(6) }
         var allowed = choiceMask(required)
         var used = choiceMask(given)
@@ -62,7 +62,7 @@ choiceFits: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // A repeated annotation resolves to exactly the same ID, including
 // in input binders, list elements and match annotations.
 choiceRestriction: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (owner, mask) in (Integer, Integer) => {
+    (owner, mask) => {
         let full = choiceMask(owner)
         if mask == full { return owner }
         let base = signature(owner)
@@ -96,7 +96,7 @@ choiceRestriction: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // an otherwise unbound first label. A namespace, hidden dependency or
 // imported constant does not. Two aliases of one type count once.
 importedChoice: Integer -> Integer ! {Terminal, Storage} = {
-    raw in Integer => {
+    raw => {
         if load(90) == 0 { return 0 }
         let file = projectIndex(load(90))
         let position = load(2)

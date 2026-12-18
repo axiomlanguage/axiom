@@ -9,6 +9,8 @@ import { syntaxDeclaration } from "./structure-report.ax"
 import { documentEnter } from "./document.ax"
 import { documentImports } from "./document-imports.ax"
 import { documentDeclaration, documentIssue, documentReference, documentTokens } from "./document-items.ax"
+import { patternDecode } from "./filename.ax"
+import { compileFilename } from "./filename-match.ax"
 import { knownPart, partNumber } from "./instances.ax"
 import { docStep } from "./workspace-docs.ax"
 import { pathEquals } from "./workspace-paths.ax"
@@ -23,7 +25,7 @@ import { settingChoice, settingWord } from "./workspace-settings.ax"
 // Unclosed tagged literals in editor buffers use 261. Ordinary signs
 // use their Unicode codes. No other sign can take the place of '='.
 declKind: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (p, end) in (Integer, Integer) => {
+    (p, end) => {
         if p <= 0 or p >= end { return 0 }
         let item = sourceNext(p, end, 0)
         if item.kind == 2 { return 256 }
@@ -40,7 +42,7 @@ declKind: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 declStep: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (p, end) in (Integer, Integer) => {
+    (p, end) => {
         if p <= 0 or p >= end { return end }
         let item = sourceNext(p, end, 0)
         return moduleNext(item.after, end)
@@ -48,7 +50,7 @@ declStep: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 declSkip: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (p, end) in (Integer, Integer) => {
+    (p, end) => {
         if p <= 0 or p >= end { return end }
         let k = treeKind(p)
         if k == 40 or k == 91 or k == 123 {
@@ -59,25 +61,57 @@ declSkip: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
     }
 }
 
+// During indexing the filename rule is rebuilt after all files.
+// Keep the previous marker so a Text term cannot install a rule.
+declTextSet: (Integer, Integer) -> Bool ! {Terminal, Storage} = {
+    (first, end) => {
+        let open = declStep(first, end)
+        if open >= end or treeTo(open) > end or treeTo(open) <= open { return false }
+        let prior = load(1985144)
+        let size = patternDecode(open, treeTo(open), 1993500, 2048, 0)
+        let valid = compileFilename(size, 2)
+        store(1985144, prior)
+        return valid == 1
+    }
+}
+
 declIs: (Integer, Text) -> Bool ! {Terminal, Storage} = {
     (p, text) in (Integer, Text) => {
         return settingWord(p, text) == 1
     }
 }
 
+// A numeric spelling can span several entries in the byte index.
+// The shared reader asks once for its length, then reads each byte.
+declWidth: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (p, end) => {
+        if p < 1 or p >= end { return 0 }
+        let item = sourceNext(p, end, 0)
+        if item.kind != 2 and item.kind != 3 { return 0 }
+        return item.after - p
+    }
+}
+
+declByte: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (p, end, offset) => {
+        if p < 1 or p >= end or offset < 0 or offset >= end - p { return -1 }
+        return treeByte(p + offset)
+    }
+}
+
 declTouch: (Integer, Integer) -> Bool ! {Terminal, Storage} = {
-    (p, next) in (Integer, Integer) => {
+    (p, next) => {
         return treeTo(p) == next
     }
 }
 
 // Keep the accepted member operations identical to valueActions.
 memberSign: Integer -> Bool ! {} = {
-    op in Integer => { return op == 42 or op == 43 or op == 45 }
+    op => { return op == 42 or op == 43 or op == 45 }
 }
 
 declMember: Integer -> Bool ! {Terminal, Storage} = {
-    p in Integer => {
+    p => {
         return memberSign(treeKind(p))
     }
 }
@@ -85,7 +119,7 @@ declMember: Integer -> Bool ! {Terminal, Storage} = {
 // A structure header keeps line endings. A quoted name must have
 // content after trimming Unicode whitespace. Read the spelling raw.
 headerQuoted: Integer -> Bool ! {Terminal, Storage} = {
-    p in Integer => {
+    p => {
         let tokenEnd = treeTo(p)
         let item = sourceQuote(p, tokenEnd, 5)
         if item.problem != 0 or (treeByte(p) == 34 and item.body != p + 1) { return false }
@@ -103,7 +137,7 @@ headerQuoted: Integer -> Bool ! {Terminal, Storage} = {
 }
 
 declFace: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (p, end) in (Integer, Integer) => {
+    (p, end) => {
         if p < 1 or p >= end { return 0 }
         let k = treeKind(p)
         if k == 257 and not headerQuoted(p) { return 0 }
@@ -124,7 +158,7 @@ declSelect: (Integer, Text) -> Integer ! {Terminal, Storage} = {
 // Single tokens advance without discarding a following newline.
 // A block jump must stop inside the caller's interval.
 declNext: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (p, end) in (Integer, Integer) => {
+    (p, end) => {
         if p < 1 or p >= end { return end }
         let k = treeKind(p)
         if k == 123 or k == 40 or k == 91 { return treeNext(p + 1, end) }
@@ -133,7 +167,7 @@ declNext: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 declAfter: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (p, end) in (Integer, Integer) => {
+    (p, end) => {
         if p < 1 or p >= end or treeKind(p) != 123 { return p }
         let after = treeTo(p)
         if after <= p + 1 or after > end { return p }
@@ -145,19 +179,20 @@ declAfter: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // including a complete decimal or tagged literal. Preserve line ends
 // here even though declKind skips them inside a type.
 declToken: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (p, end) in (Integer, Integer) => {
+    (p, end) => {
         if p < 1 or p >= end { return 0 }
         let k = treeKind(p)
         if k >= 48 and k <= 57 { return 259 }
         if k == 260 { return 257 }
         if k == 261 { return 260 }
+        if k == 61 and treeTo(p) == p + 2 and treeByte(p + 1) == 62 { return 264 }
         if k < 256 and k != 40 and k != 91 and k != 123 and treeTo(p) != p + 1 { return 0 }
         return k
     }
 }
 
 declClose: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (p, end) in (Integer, Integer) => {
+    (p, end) => {
         if p < 1 or p >= end { return end }
         let after = treeTo(p)
         if after <= p + 1 or after > end { return end }
@@ -166,7 +201,7 @@ declClose: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 declLine: (Integer, Bool) -> Bool ! {Terminal, Storage} = {
-    (p, ending) in (Integer, Bool) => {
+    (p, ending) => {
         if ending { return p == load(2048524) or treeKind(p) == 10 }
         var i = p - 1
         while i > 0 and treeKind(i) == 0 { i = i - 1 }
@@ -175,7 +210,7 @@ declLine: (Integer, Bool) -> Bool ! {Terminal, Storage} = {
 }
 
 declUpper: Integer -> Bool ! {Terminal, Storage} = {
-    p in Integer => {
+    p => {
         let c = treeByte(p)
         return c >= 65 and c <= 90
     }
@@ -190,7 +225,7 @@ declTag: (Integer, Text) -> Bool ! {Terminal, Storage} = {
 }
 
 declFrame: Integer -> WalkScope ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         let depth = load(2048525)
         return WalkScope(limit: load(load(2048501) + 4), depth: depth, local: load(1975138 + depth) != 0)
     }
@@ -198,20 +233,20 @@ declFrame: Integer -> WalkScope ! {Terminal, Storage} = {
 
 // Owner -2 means a function, -1 a plain block, otherwise a type start.
 declEnter: (Integer, Integer, Integer, Integer, Integer) -> Bool ! {Terminal, Storage} = {
-    (name, ordinal, opening, close, owner) in (Integer, Integer, Integer, Integer, Integer) => {
+    (name, ordinal, opening, close, owner) => {
         return documentEnter(load(2048501), name, ordinal, opening, close, owner)
     }
 }
 
 declLeave: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         store(2048501, load(load(2048501) + 1))
         return store(2048525, load(2048525) - 1)
     }
 }
 
 declKnown: Integer -> Bool ! {Terminal, Storage} = {
-    p in Integer => {
+    p => {
         return knownPart(load(2048501), p)
     }
 }
@@ -242,7 +277,7 @@ declUse: (Integer, Integer, Text) -> Integer ! {Terminal, Storage} = {
 }
 
 declDoc: Integer -> Integer ! {Terminal, Storage} = {
-    p in Integer => {
+    p => {
         if load(2048528) != 0 { return 0 }
         let item = sourceNext(p, treeTo(p), 0)
         var cursor = item.body
@@ -254,7 +289,7 @@ declDoc: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 declImport: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (first, last) in (Integer, Integer) => {
+    (first, last) => {
         if load(2048528) != 0 { return 1 }
         if documentImports(first, last) == 0 { return -1 }
         return 1
@@ -274,7 +309,7 @@ declNotice: (Integer, Integer, Text, Text, Text) -> Integer ! {Terminal, Storage
 
 // Rendering a replacement using the original spellings is a host operation.
 declAngle: (Integer, Integer, Integer, Bool) -> Bool ! {Terminal, Storage} = {
-    (first, open, after, complete) in (Integer, Integer, Integer, Bool) => {
+    (first, open, after, complete) => {
         return load(2048528) != 0
     }
 }

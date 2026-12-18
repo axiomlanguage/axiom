@@ -17,7 +17,7 @@ import { setNumericType } from "./set-parse.ax"
 import { nameEnd } from "./unicode.ax"
 
 stateSlot: Integer -> Integer ! {Terminal, Storage} = {
-    raw in Integer => {
+    raw => {
         if raw < 301 or raw >= 8192 or load(90) == 0 { return 0 }
         let id = projectFind(projectKey(load(90), raw))
         if id <= 364 or id >= 8192 { return 0 }
@@ -30,7 +30,7 @@ stateSlot: Integer -> Integer ! {Terminal, Storage} = {
 // 1 text, 2 flag or other finite choice, 3 truth, 4 number, 5 integer.
 // A set of opaque snippets has no representation in the page state.
 stateKind: Integer -> Integer ! {Terminal, Storage} = {
-    ty in Integer => {
+    ty => {
         if textType(ty) == 1 { return 1 }
         if finiteType(ty) == 1 and ty != load(200) { return 2 }
         if truthSet(ty) == 1 { return 3 }
@@ -43,7 +43,7 @@ stateKind: Integer -> Integer ! {Terminal, Storage} = {
 // A signed source pair is required for Number. Accumulate nonpositive
 // digits so the most negative word remains representable.
 stateWhole: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (span, expected) in (Integer, Integer) => {
+    (span, expected) => {
         var absolute = span
         if absolute < 0 { absolute = 0 - span }
         var p = quotient(absolute, 2000000)
@@ -63,7 +63,7 @@ stateWhole: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 stateAccepts: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (base, expected, building) in (Integer, Integer, Integer) => {
+    (base, expected, building) => {
         let ty = load(base + 1)
         let kind = stateKind(ty)
         if kind == 0 { return 0 }
@@ -84,7 +84,7 @@ stateAccepts: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 stateText: Integer -> Integer ! {Terminal, Storage} = {
-    ordinal in Integer => {
+    ordinal => {
         var item = load(27)
         while item != 0 {
             if load(item + 3) == ordinal {
@@ -97,13 +97,13 @@ stateText: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 stateValue: Integer -> Integer ! {Terminal, Storage} = {
-    base in Integer => {
+    base => {
         return scalarSpan(load(base + 1), load(base + 2))
     }
 }
 
 scalarSpan: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (ty, value) in (Integer, Integer) => {
+    (ty, value) => {
         let kind = stateKind(ty)
         if kind == 1 { return stateText(value) }
         if kind == 2 { return selectedSpan(ty, value) }
@@ -131,7 +131,7 @@ scalarSpan: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // Render in two modes. Literal mode inserts the current data. A live
 // template uses the same spans, replacing the data with one reference.
 stateMarker: Integer -> Integer ! {Terminal, Storage} = {
-    which in Integer => {
+    which => {
         dataByte(238)
         dataByte(128)
         return dataByte(128 + which)
@@ -139,7 +139,7 @@ stateMarker: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 stateRead: Integer -> Integer ! {Terminal, Storage} = {
-    base in Integer => {
+    base => {
         if load(2048524) == 0 { return stateValue(base) }
         let start = load(208)
         stateMarker(0)
@@ -152,7 +152,7 @@ stateRead: Integer -> Integer ! {Terminal, Storage} = {
 // Use the source spelling to find a binding. The bytes of an inserted
 // value go straight to the data buffer. They cannot add a substitution.
 stateInterpolate: Integer -> Integer ! {Terminal, Storage} = {
-    span in Integer => {
+    span => {
         if span <= 0 or load(90) == 0 { return span }
         let mark = sourceByte(quotient(span, 2000000))
         if mark != 34 and mark != 39 { return span }

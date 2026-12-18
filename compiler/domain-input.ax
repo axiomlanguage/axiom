@@ -8,6 +8,7 @@ import { optionAction } from "./navigation-arithmetic.ax"
 import { optionDomain } from "./navigation-values.ax"
 import { treeKind, treeTo } from "./structure-lex.ax"
 import { referenceBuiltin } from "./workspace-issues.ax"
+import { settingWord } from "./workspace-settings.ax"
 import { valueWord } from "./values-domains.ax"
 import { NameKind } from "./resolution-types.ax"
 import { resolveName } from "./resolution.ax"
@@ -81,6 +82,10 @@ domainForeign: Integer -> Integer ! {Terminal, Storage} = {
 domainAlias: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
     (scope, depth, first, end) in (Integer, Integer, Integer, Integer) => {
         let name = load(805000 + load(first) % 65521)
+        if end > first + 1 and domainKind(first + 1) == 40 {
+            if settingWord(name, "Text") == 1 { return -2 }
+            return 0
+        }
         if end == first + 1 and referenceBuiltin(name, treeTo(name)) { return optionBuiltin(name) }
         var p = first
         var dest = 800000

@@ -20,7 +20,7 @@ import { privateLabel, unionCases, unionType } from "./unions.ax"
 // equal spellings across named finite sets in one declaration scope.
 // Neither link is part of a program value. It holds only the ordinal.
 finiteType: Integer -> Integer ! {Terminal, Storage} = {
-    ty in Integer => {
+    ty => {
         if ty > 344 and ty < 8192 and load(signature(ty)) == -1 { return 1 }
         return 0
     }
@@ -29,7 +29,7 @@ finiteType: Integer -> Integer ! {Terminal, Storage} = {
 // Only the current block or file can extend its own binding. A name
 // in an outer block can be shadowed. An import cannot be redeclared.
 choiceBinding: Integer -> Integer ! {Terminal, Storage} = {
-    raw in Integer => {
+    raw => {
         if raw < 301 or raw >= 8192 { return 0 }
         if load(98) != 0 { return scopeFind(load(98), raw) }
         if load(90) == 0 { return raw }
@@ -40,7 +40,7 @@ choiceBinding: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 declareChoice: Integer -> Integer ! {Terminal, Storage} = {
-    ty in Integer => {
+    ty => {
         // A label with a built-in spelling gets a private member ID.
         // Qualified members already receive distinct IDs in scopeDeclare.
         let raw = token(0)
@@ -77,7 +77,7 @@ declareChoice: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 manyChoices: Integer -> Integer ! {Terminal, Storage} = {
-    id in Integer => {
+    id => {
         if id < 301 or id >= 8192 { return 0 }
         let base = signature(id)
         if load(base) == -4 and load(base + 5) != 0 { return 1 }
@@ -87,7 +87,7 @@ manyChoices: Integer -> Integer ! {Terminal, Storage} = {
 
 // No first-match fallback. Each owner occurs at most once in a chain.
 choiceMember: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (head, ty) in (Integer, Integer) => {
+    (head, ty) => {
         var id = head
         while id != 0 {
             if id < 301 or id > load(5) { return fail(6) }
@@ -106,7 +106,7 @@ choiceMember: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // A type imported on its own carries its complete set of labels.
 // Resolve only otherwise unbound spellings, never a failed qualifier.
 contextualMember: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (ty, raw) in (Integer, Integer) => {
+    (ty, raw) => {
         if builtinOperation(raw) == 1 and unionType(ty) == 1 {
             let owner = inlineFamily(ty)
             if owner != 0 { return privateLabel(owner, raw) }
@@ -132,7 +132,7 @@ contextualMember: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // binding always wins. Only a bare, unresolved spelling may use the
 // expected set. A zero spelling disables this for a qualified reference.
 resolveMember: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (ty, raw, head) in (Integer, Integer, Integer) => {
+    (ty, raw, head) => {
         if head < 301 or head > load(5) { return 0 }
         if raw == head and load(signature(head)) == 0 { return contextualMember(ty, raw) }
         return choiceMember(head, ty)
@@ -140,7 +140,7 @@ resolveMember: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 referenceMember: Integer -> Integer ! {Terminal, Storage} = {
-    ty in Integer => {
+    ty => {
         let position = load(2)
         let raw = token(0)
         let head = projectReference(0)
@@ -150,7 +150,7 @@ referenceMember: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 choiceName: Integer -> Integer ! {Terminal, Storage} = {
-    ty in Integer => {
+    ty => {
         let member = referenceMember(ty)
         if member != 0 {
             store(1, member)
@@ -162,7 +162,7 @@ choiceName: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 choiceValue: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (head, ty) in (Integer, Integer) => {
+    (head, ty) => {
         if finiteType(ty) == 0 { return fail(6) }
         let id = choiceMember(head, ty)
         if id == 0 { return fail(6) }
@@ -174,7 +174,7 @@ choiceValue: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // Compile disjoint choices over finite sets. A bit per member records
 // coverage. Nested matches have their own mask and subject slot.
 routed: Integer -> Integer ! {Terminal, Storage} = {
-    base in Integer => {
+    base => {
         if load(base) != 1 {
             return 0
         }
@@ -209,7 +209,7 @@ routed: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 memberIndex: Integer -> Integer ! {Terminal, Storage} = {
-    ty in Integer => {
+    ty => {
         if truthSet(ty) == 1 {
             var n = 0
             if accept(314) == 1 {
@@ -233,7 +233,7 @@ memberIndex: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 caseBody: Integer -> Integer ! {Terminal, Storage} = {
-    outer in Integer => {
+    outer => {
         if token(0) == 123 {
             return block(0)
         }
@@ -251,7 +251,7 @@ caseBody: Integer -> Integer ! {Terminal, Storage} = {
 // Every accepted row belongs to the domain. At a mismatch the first
 // unequal bit therefore identifies a required input with no row.
 missingIndex: (Integer, Integer) -> Integer ! {} = {
-    (expected, covered) in (Integer, Integer) => {
+    (expected, covered) => {
         var want = expected
         var have = covered
         var i = 0
@@ -266,7 +266,7 @@ missingIndex: (Integer, Integer) -> Integer ! {} = {
 }
 
 caseDiagnostic: (Integer, Bool) -> Integer ! {Terminal, Storage} = {
-    (position, repeated) in (Integer, Bool) => {
+    (position, repeated) => {
         if load(19) == 0 { return fail(17) }
         store(2, position)
         diagnosticLocation(0)
@@ -276,7 +276,7 @@ caseDiagnostic: (Integer, Bool) -> Integer ! {Terminal, Storage} = {
 }
 
 writeCase: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (ty, index) in (Integer, Integer) => {
+    (ty, index) => {
         if truthSet(ty) == 1 {
             if index == 0 { return out("false") }
             return out("true")
@@ -298,7 +298,7 @@ writeCase: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 caseFailure: (Integer, Integer, Integer, Bool) -> Integer ! {Terminal, Storage} = {
-    (ty, index, position, repeated) in (Integer, Integer, Integer, Bool) => {
+    (ty, index, position, repeated) => {
         caseDiagnostic(position, repeated)
         writeCase(ty, index)
         put(10)
@@ -307,7 +307,7 @@ caseFailure: (Integer, Integer, Integer, Bool) -> Integer ! {Terminal, Storage} 
 }
 
 cases: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (ty, slot, outer) in (Integer, Integer, Integer) => {
+    (ty, slot, outer) => {
         if unionType(ty) == 1 {
             return unionCases(ty, slot, outer, 0, 0)
         }
@@ -364,7 +364,7 @@ cases: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 matchValue: Integer -> Integer ! {Terminal, Storage} = {
-    outer in Integer => {
+    outer => {
         enterSyntax(0)
         let head = projectValue(0)
         var ty = 0
@@ -393,7 +393,7 @@ matchValue: Integer -> Integer ! {Terminal, Storage} = {
 // must identify one owner without an expected domain.
 // A fresh anonymous set consumes one otherwise unreachable symbol number.
 inlineSet: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         let raw = token(0)
         var first = projectReference(0)
         if raw == first and first >= 344 and load(signature(first)) == 0 {
@@ -447,7 +447,7 @@ inlineSet: Integer -> Integer ! {Terminal, Storage} = {
 // A call validates its result before returning it. This does not establish
 // the law for inputs on which the function has never been run.
 truthSet: Integer -> Integer ! {} = {
-    ty in Integer => {
+    ty => {
         if ty == 313 or ty == 8192 or ty == 8193 {
             return 1
         }
@@ -456,7 +456,7 @@ truthSet: Integer -> Integer ! {} = {
 }
 
 truthValue: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (ty, n) in (Integer, Integer) => {
+    (ty, n) => {
         if ty != 313 and ty != 8192 + n {
             return fail(6)
         }

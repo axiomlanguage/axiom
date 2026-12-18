@@ -46,6 +46,8 @@ packLibrary: Integer -> Integer ! {Terminal} = {
     arg => {
         var bytes = grid(8192, 1, 0)
         var last = grid(65536, 1, -1)
+        var older = grid(4096, 1, -1)
+        var indexed = 0
         var i = 0
         var end = 0
         var c = get(0)
@@ -60,13 +62,41 @@ packLibrary: Integer -> Integer ! {Terminal} = {
             var distance = 0
             if i + 5 <= end {
                 var hash = 0
-                for k in 0..3 { hash = (hash * 131 + bytes[(i + k) % 8192, 0]) % 65536 }
-                let prior = last[hash, 0]
-                last[hash, 0] = i
-                distance = i - prior
-                if prior >= 0 and distance <= 4096 {
-                    while i + length < end and bytes[(i + length) % 8192, 0] < 128 and bytes[(i + length) % 8192, 0] == bytes[(prior + length) % 8192, 0] {
-                        length = length + 1
+                while indexed <= i {
+                    hash = 0
+                    for k in 0..3 { hash = (hash * 131 + bytes[(indexed + k) % 8192, 0]) % 65536 }
+                    if indexed < i {
+                        older[indexed % 4096, 0] = last[hash, 0]
+                        last[hash, 0] = indexed
+                    }
+                    indexed = indexed + 1
+                }
+                indexed = i
+                for look in 0..1 {
+                    let start = i + look
+                    if look == 1 {
+                        hash = 0
+                        for k in 0..3 { hash = (hash * 131 + bytes[(start + k) % 8192, 0]) % 65536 }
+                    }
+                    var best = 0
+                    var prior = last[hash, 0]
+                    var tries = 0
+                    while prior >= 0 and start - prior <= 4096 and tries < 32 and start + best < end {
+                        var n = 0
+                        while start + n < end and bytes[(start + n) % 8192, 0] < 128 and bytes[(start + n) % 8192, 0] == bytes[(prior + n) % 8192, 0] {
+                            n = n + 1
+                        }
+                        if n > best {
+                            best = n
+                            if look == 0 { distance = start - prior }
+                        }
+                        prior = older[prior % 4096, 0]
+                        tries = tries + 1
+                    }
+                    if look == 0 {
+                        length = best
+                    } else {
+                        if best > length + 1 { length = 0 }
                     }
                 }
             }
@@ -99,8 +129,7 @@ writeTable: Integer -> Integer ! {Terminal, Process, Files} = {
         while argumentByte(arg, 0) != -2 {
             out("        if index == ")
             decimal(arg)
-            line(" {")
-            out("            return \"")
+            out(" { return \"")
             if contents == 1 {
                 fileInput(arg)
                 if rawTable(arg) {
@@ -119,8 +148,7 @@ writeTable: Integer -> Integer ! {Terminal, Process, Files} = {
                     i = i + 1
                 }
             }
-            line("\"")
-            line("        }")
+            line("\" }")
             arg = arg + 1
         }
         line("        return \"\"")

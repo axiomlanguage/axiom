@@ -6,7 +6,7 @@ import { pairCode } from "./scan.ax"
 // The converter may run before a file is indexed. It never borrows the
 // workspace token table, assumes sentinel bytes, or emits a diagnostic.
 indentValid: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (start, end) in (Integer, Integer) => {
+    (start, end) => {
         var p = start
         while p < end {
             let c = load(p)
@@ -46,7 +46,7 @@ indentValid: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 indentWhitespace: Integer -> Integer ! {} = {
-    c in Integer => {
+    c => {
         if c == 32 or c == 9 {
             return 1
         }
@@ -55,7 +55,7 @@ indentWhitespace: Integer -> Integer ! {} = {
 }
 
 indentDraft: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (start, end) in (Integer, Integer) => {
+    (start, end) => {
         var p = start
         while p - start < 6 {
             if p == end or load(p) != byteAt("@draft", p - start) {
@@ -76,7 +76,7 @@ indentDraft: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // Scan a whole protected span at once. A newline inside it disables
 // layout at every continuation, including the line containing the end.
 indentQuote: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (start, end) in (Integer, Integer) => {
+    (start, end) => {
         let c = load(start)
         var width = 1
         if start + 2 < end and load(start + 1) == c and load(start + 2) == c {
@@ -111,7 +111,7 @@ indentQuote: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 indentComment: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (start, end) in (Integer, Integer) => {
+    (start, end) => {
         var p = start + 2
         if load(start + 1) == 47 {
             while p < end and load(p) != 10 {
@@ -138,7 +138,7 @@ indentComment: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // to zero, and the marker before the last token. Stack entries contain
 // expected closing bytes. Only live entries in the current scan are read.
 indentLex: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (start, end, initial) in (Integer, Integer, Integer) => {
+    (start, end, initial) => {
         var p = start
         while p < end and indentWhitespace(load(p)) == 1 {
             p = p + 1
@@ -240,7 +240,7 @@ indentLex: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // statement in braces. So does a body made only of blanks. Look ahead
 // only for an eligible head, before writing anything for that head.
 indentMatch: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (first, end) in (Integer, Integer) => {
+    (first, end) => {
         var p = first
         var depth = 1
         var content = 0

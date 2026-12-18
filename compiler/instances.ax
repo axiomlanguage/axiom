@@ -19,7 +19,7 @@ import { settingWord } from "./workspace-settings.ax"
 // where every internal name is ineligible. The closing bracket consumes
 // any pending line start. Cell 2048575 follows the explicit module keys.
 indexHeads: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (root, start, end) in (Integer, Integer, Integer) => {
+    (root, start, end) => {
         store(2048575, root)
         var state = 1
         var p = treeNext(start, end)
@@ -48,7 +48,7 @@ indexHeads: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 knownPart: (Integer, Integer) -> Bool ! {Terminal, Storage} = {
-    (parent, name) in (Integer, Integer) => {
+    (parent, name) => {
         if load(parent + 7) <= 0 or treeKind(name) != 256 { return false }
         let root = load(2048575)
         return load(nameSlot(root, name, root)) == root
@@ -56,7 +56,7 @@ knownPart: (Integer, Integer) -> Bool ! {Terminal, Storage} = {
 }
 
 partNumber: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (parent, name) in (Integer, Integer) => {
+    (parent, name) => {
         let root = load(2048575)
         let at = nameSlot(parent, name, root)
         var ordinal = 1
@@ -70,7 +70,7 @@ partNumber: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 nominalSet: Integer -> Integer ! {Terminal, Storage} = {
-    model in Integer => {
+    model => {
         if model > 0 and load(model + 7) == 0 and load(model + 2) < 0 {
             return 1
         }
@@ -81,7 +81,7 @@ nominalSet: Integer -> Integer ! {Terminal, Storage} = {
 // The type ends at the instance name except for implicit now,
 // where the name precedes the type and the opening brace follows it.
 instanceModel: Integer -> Integer ! {Terminal, Storage} = {
-    subject in Integer => {
+    subject => {
         let start = load(subject + 7)
         if start <= 0 {
             return 0
@@ -91,7 +91,7 @@ instanceModel: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 valueInstance: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (record, field) in (Integer, Integer) => {
+    (record, field) => {
         let end = load(record + 4)
         var start = treeNext(load(record + 3) + 1, end)
         if start < end and treeKind(start) == 258 {
@@ -126,7 +126,7 @@ valueInstance: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // A value with no annotation still gives a type a field name. Methods,
 // nested sets, imports, unnamed parts and instances cannot supply one.
 declaresField: Integer -> Bool ! {Terminal, Storage} = {
-    record in Integer => {
+    record => {
         return record > 0 and load(record + 7) == 0 and load(record) > 0 and (load(record + 2) > 0 or load(record + 3) > 0)
     }
 }
@@ -135,7 +135,7 @@ declaresField: Integer -> Bool ! {Terminal, Storage} = {
 // matching declaration can be classified without visiting its siblings.
 // Mixed duplicates and standalone readers use the original child list.
 instanceField: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (parent, model, name) in (Integer, Integer, Integer) => {
+    (parent, model, name) => {
         if nominalSet(model) == 0 or name <= 0 or valuePlain(name) == 0 { return 0 }
         if load(parent) != 0 and valueLookup(load(parent + 1), load(parent)) != parent {
             return 0

@@ -1,9 +1,11 @@
 // Native implementation of the documentation reader's input contracts.
 // The indices supplied by docNext refer to the validated source interval.
-// The editor supplies the same five operations on an immutable string.
+// The editor supplies the same operations on an immutable string.
 import { Terminal } from "axiom:effects"
 import { Storage } from "./host.ax"
 import { sourceByte } from "./scan.ax"
+import { sourceCharacter } from "./tagged.ax"
+import { textSpace } from "./filename-match.ax"
 import { treeByte } from "./structure-lex.ax"
 import { identifierWidth, scalarWidth, spaceWidth, scalarAt } from "./unicode.ax"
 import { unicodeRange } from "./unicode-lookup.ax"
@@ -11,6 +13,14 @@ import { unicodeWords } from "./unicode-ranges.ax"
 
 docByte: Integer -> Integer ! {Terminal, Storage} = {
     p in Integer => { return sourceByte(p) }
+}
+
+docBlank: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (p, end) => {
+        let value = sourceCharacter(p, end)
+        if textSpace(quotient(value, 2000000)) == 0 { return 0 }
+        return value % 2000000 - p
+    }
 }
 
 docWidth: Integer -> Integer ! {Terminal, Storage} = {
@@ -39,7 +49,7 @@ docMatch: (Integer, Integer, Text, Integer) -> Integer ! {Terminal, Storage} = {
         if p < 0 or p > end or count(text) > end - p { return 0 }
         var i = 0
         while i < count(text) {
-            var c = treeByte(p + i)
+            var c = sourceByte(p + i)
             var other = byteAt(text, i)
             if fold == 1 {
                 if c >= 65 and c <= 90 { c = c + 32 }

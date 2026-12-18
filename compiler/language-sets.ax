@@ -1,44 +1,38 @@
 import { Terminal } from "axiom:effects"
 import { Storage } from "./host.ax"
+import { sourceLanguage } from "./source-scanner.ax"
 import { signature } from "./contracts.ax"
 import { constantWord } from "./instructions.ax"
-import { advance, digit, fail, sameBytes, sourceByte, token } from "./scan.ax"
+import { advance, fail, sameBytes, token } from "./scan.ax"
 import { taggedLiteral, taggedName, taggedType, taggedWidth } from "./tagged.ax"
 
 // A language descriptor is an anonymous type. It holds the half-open
 // source interval of its name. A declaration or alias refers to this
 // same ID even if another file introduces the first literal of that tag.
 languageType: Integer -> Integer ! {Terminal, Storage} = {
-    ty in Integer => {
+    ty => {
         if ty > 344 and ty < 8192 and load(signature(ty)) == -14 { return 1 }
         return 0
     }
 }
 
 opaqueType: Integer -> Integer ! {Terminal, Storage} = {
-    ty in Integer => {
+    ty => {
         if taggedType(ty) == 1 { return 1 }
         return languageType(ty)
     }
 }
 
 languageSpelling: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (start, end) in (Integer, Integer) => {
-        if start < 1024 or end > load(25) or start >= end { return 0 }
-        var p = start
-        while p < end {
-            let c = sourceByte(p)
-            if c < 97 or c > 122 {
-                if p == start or (digit(c) == 0 and c != 95) { return 0 }
-            }
-            p = p + 1
-        }
+    (start, end) => {
+        if start < 1024 or end > load(25) { return 0 }
+        if not sourceLanguage(start, end) { return 0 }
         return 1
     }
 }
 
 languageSame: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (ty, start, end) in (Integer, Integer, Integer) => {
+    (ty, start, end) => {
         if languageType(ty) == 0 { return 0 }
         let base = signature(ty)
         let first = load(base + 1)
@@ -51,7 +45,7 @@ languageSame: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // existing descriptors avoids reserving a spelling in a module, even
 // for a tag that doubles as a name of an ordinary Axiom function.
 languageIntern: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (start, end) in (Integer, Integer) => {
+    (start, end) => {
         let high = load(5)
         if high < 363 or high >= 8192 { return fail(2) }
         var id = 364
@@ -70,7 +64,7 @@ languageIntern: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 languageDomain: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         if token(0) != 268 { return fail(6) }
         let quote = load(4)
         let width = taggedWidth(quote)
@@ -87,7 +81,7 @@ languageDomain: Integer -> Integer ! {Terminal, Storage} = {
 // Preserve Json's stronger syntax guarantee. A valid snippet tag that
 // is not a language name still belongs to the general Snippet set.
 languageOf: Integer -> Integer ! {Terminal, Storage} = {
-    id in Integer => {
+    id => {
         if id <= 344 or id >= 8192 { return fail(6) }
         let base = signature(id)
         if load(base) != -12 { return fail(6) }
@@ -103,7 +97,7 @@ languageOf: Integer -> Integer ! {Terminal, Storage} = {
 // has no statically known tag. A language named "json" also admits plain
 // strings, so only a checked Json can be widened in this direction.
 languageFits: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (given, required) in (Integer, Integer) => {
+    (given, required) => {
         if opaqueType(given) == 0 { return 0 }
         if given == required or required == 363 { return 1 }
         if given != 362 or languageType(required) == 0 { return 0 }
@@ -116,7 +110,7 @@ languageFits: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // a plain quoted literal admitted in a language context. It belongs
 // to every language, without acquiring a JSON validation guarantee.
 languageConstant: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (required, id) in (Integer, Integer) => {
+    (required, id) => {
         if id <= 344 or id >= 8192 { return 0 }
         let base = signature(id)
         if load(base) != -12 { return 0 }
@@ -130,7 +124,7 @@ languageConstant: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 languageOperand: Integer -> Integer ! {Terminal, Storage} = {
-    required in Integer => {
+    required => {
         if token(0) != 264 or languageType(required) == 0 { return fail(6) }
         constantWord(taggedLiteral(required))
         return required

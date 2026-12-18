@@ -2,15 +2,16 @@ import { Terminal } from "axiom:effects"
 import { Storage } from "./host.ax"
 import { choiceValue, finiteType, manyChoices, resolveMember, truthSet } from "./cases.ax"
 import { choiceAccepts, choiceRoot, choiceSubset } from "./choice-subsets.ax"
-import { allow, builtinOperation, domain, fits, numeric, signature, slotOf } from "./contracts.ax"
+import { allow, builtinOperation, domain, fits, numeric, reserve, signature, slotOf } from "./contracts.ax"
 import { enterSyntax, exitSyntax } from "./diagnostics.ax"
-import { branchFalse, combine, constantWord, copyTop, dropTop, fetchLocal, fresh, goToLabel, instruction, labelHere } from "./instructions.ax"
+import { branchFalse, combine, constantWord, copyTop, dropTop, fetchLocal, fresh, goToLabel, instruction, labelHere, setLocal } from "./instructions.ax"
 import { countCall, precedence, skipRight } from "./expression-order.ax"
 import { opaqueType } from "./language-sets.ax"
 import { countList, readList } from "./lists.ax"
+import { namedRole } from "./named-records.ax"
 import { matrixCall, matrixCell } from "./matrices.ax"
 import { floatBinary, mathCall, negativeWord } from "./numbers.ax"
-import { patternTest } from "./pattern-sets.ax"
+import { domainProbe, patternTest } from "./pattern-sets.ax"
 import { patternQuery, queryResult } from "./pattern-code.ax"
 import { textType } from "./pattern-types.ax"
 import { projectValue } from "./project-symbols.ax"
@@ -20,13 +21,13 @@ import { accept, advance, expect, fail, skipSpace, sourceByte, target, token } f
 import { appendRight, argumentValue, sequenceElement } from "./sequences.ax"
 import { setBranch } from "./set-code.ax"
 import { setFromType, setNumericType } from "./set-parse.ax"
-import { readConstant } from "./sets.ax"
+import { factorAt, domainRelation, isEmptyLiteral, readConstant, relationSide, shape } from "./sets.ax"
 import { taggedOperand } from "./tagged.ax"
 import { registerText } from "./text.ax"
 import { unionType } from "./unions.ax"
 
 boolean: Integer -> Integer ! {Terminal, Storage} = {
-    ty in Integer => {
+    ty => {
         if truthSet(ty) == 0 {
             return fail(6)
         }
@@ -35,7 +36,7 @@ boolean: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 textCall: Integer -> Integer ! {Terminal, Storage} = {
-    id in Integer => {
+    id => {
         fits(expression(1), 336)
         if id == 329 {
             expect(44)
@@ -51,7 +52,7 @@ textCall: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 intrinsic: Integer -> Integer ! {Terminal, Storage} = {
-    id in Integer => {
+    id => {
         if id >= 327 {
             if id <= 329 {
                 return textCall(id)
@@ -94,7 +95,7 @@ intrinsic: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 callFunction: Integer -> Integer ! {Terminal, Storage} = {
-    id in Integer => {
+    id => {
         expect(40)
         if builtinOperation(id) == 1 { return intrinsic(id) }
         if id == 357 or id == 364 {
@@ -180,14 +181,14 @@ callFunction: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 primary: Integer -> Integer ! {Terminal, Storage} = {
-    required in Integer => {
+    required => {
         enterSyntax(0)
         return exitSyntax(postfix(operand(required)))
     }
 }
 
 postfix: Integer -> Integer ! {Terminal, Storage} = {
-    initial in Integer => {
+    initial => {
         var ty = initial
         while token(0) == 46 or token(0) == 40 or token(0) == 91 {
             if token(0) == 91 {
@@ -215,10 +216,58 @@ postfix: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 operand: Integer -> Integer ! {Terminal, Storage} = {
-    required in Integer => {
+    required => {
+        let raw = token(0)
+        if raw > 344 and load(signature(raw)) == 0 and slotOf(raw) < 0 and namedRole("disjoint") == 1 and sourceByte(skipSpace(load(3))) == 40 {
+            if projectValue(0) == raw { return domainRelation(1) }
+        }
+        if (raw == 40 or raw == 123 or raw >= 301 or raw == 262 or raw == 263 or raw == 265 or raw == 266 or raw == 45) and domainProbe(2) == 1 { return domainRelation(0) }
         let id = projectValue(0)
         if accept(40) == 1 {
             let nested = expectedExpression(required, 1)
+            if accept(44) == 1 {
+                let second = expression(1)
+                expect(41)
+                expect(303)
+                let pair = relationSide(0)
+                if isEmptyLiteral(pair) {
+                    dropTop(0)
+                    dropTop(0)
+                    constantWord(0)
+                    return 313
+                }
+                if shape(pair) == -32 {
+                    let x = reserve(-1, 0, nested)
+                    let y = reserve(-1, 0, second)
+                    setLocal(y)
+                    setLocal(x)
+                    let hit = fresh(0)
+                    let end = fresh(0)
+                    testRows(pair, x, hit)
+                    constantWord(0)
+                    setLocal(y)
+                    goToLabel(end)
+                    labelHere(hit)
+                    constantWord(1)
+                    setLocal(y)
+                    labelHere(end)
+                    fetchLocal(y)
+                    store(9, x)
+                    return 313
+                }
+                if shape(pair) != -30 { return fail(6) }
+                let miss = fresh(0)
+                let done = fresh(0)
+                memberOf(second, load(signature(pair) + 2))
+                branchFalse(miss)
+                memberOf(nested, load(signature(pair) + 1))
+                goToLabel(done)
+                labelHere(miss)
+                dropTop(0)
+                constantWord(0)
+                labelHere(done)
+                return 313
+            }
             expect(41)
             return nested
         }
@@ -325,7 +374,7 @@ operand: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 logical: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (op, level) in (Integer, Integer) => {
+    (op, level) => {
         let done = fresh(0)
         copyTop(0)
         if skipRight(op, true) {
@@ -342,8 +391,36 @@ logical: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 
 // The right operand is a domain, never a second runtime value.
 membership: Integer -> Integer ! {Terminal, Storage} = {
-    given in Integer => {
-        let ty = domain(0)
+    given => {
+        return memberOf(given, relationSide(0))
+    }
+}
+
+testRows: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (pair, slot, hit) => {
+        if shape(pair) == -32 {
+            testRows(factorAt(pair, 1), slot, hit)
+            return testRows(factorAt(pair, 2), slot, hit)
+        }
+        let next = fresh(0)
+        fetchLocal(slot)
+        memberOf(load(164 + slot), factorAt(pair, 1))
+        branchFalse(next)
+        fetchLocal(slot + 1)
+        memberOf(load(165 + slot), factorAt(pair, 2))
+        branchFalse(next)
+        goToLabel(hit)
+        return labelHere(next)
+    }
+}
+
+memberOf: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (given, ty) => {
+        if isEmptyLiteral(ty) {
+            dropTop(0)
+            constantWord(0)
+            return 313
+        }
         if ty == 336 and textType(given) == 1 or ty == 313 and truthSet(given) == 1 {
             dropTop(0)
             constantWord(1)
@@ -383,7 +460,7 @@ membership: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 operation: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (left, op, level) in (Integer, Integer, Integer) => {
+    (left, op, level) => {
         if level <= 2 {
             boolean(left)
             return logical(op, level)
@@ -438,13 +515,13 @@ operation: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 expression: Integer -> Integer ! {Terminal, Storage} = {
-    minimum in Integer => {
+    minimum => {
         return expectedExpression(0, minimum)
     }
 }
 
 expectedExpression: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (required, minimum) in (Integer, Integer) => {
+    (required, minimum) => {
         if minimum <= 3 and required == 0 {
             return expressionTail(primary(0 - 1), minimum)
         }
@@ -453,7 +530,7 @@ expectedExpression: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 expressionTail: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (initial, minimum) in (Integer, Integer) => {
+    (initial, minimum) => {
         var ty = initial
         while precedence(token(0)) >= minimum or (minimum <= 3 and token(0) == 303) {
             let op = token(0)

@@ -17,7 +17,7 @@ import { unionType } from "./unions.ax"
 // instruction storage. Nodes grow upwards, and both check the same gap.
 // A negative span describes decoded data, not another source string.
 dataByte: Integer -> Integer ! {Terminal, Storage} = {
-    c in Integer => {
+    c => {
         let pos = 1551999 - load(208)
         if pos < load(77) or pos < 940000 or c < 1 or c > 255 { return fail(39) }
         store(pos, c)
@@ -26,14 +26,14 @@ dataByte: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 dataSpan: Integer -> Integer ! {Terminal, Storage} = {
-    start in Integer => {
+    start => {
         if start < 0 or start > load(208) { return fail(39) }
         return 0 - (start * 2000000 + load(208) + 1)
     }
 }
 
 dataAppend: Integer -> Integer ! {Terminal, Storage} = {
-    span in Integer => {
+    span => {
         var p = atomStart(span)
         let last = atomEnd(span)
         while p < last {
@@ -46,7 +46,7 @@ dataAppend: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 numberDigits: Integer -> Integer ! {Terminal, Storage} = {
-    n in Integer => {
+    n => {
         let q = quotient(n, 10)
         if q != 0 {
             numberDigits(q)
@@ -58,7 +58,7 @@ numberDigits: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 numberSpan: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (ty, n) in (Integer, Integer) => {
+    (ty, n) => {
         let start = load(208)
         if n < 0 {
             dataByte(45)
@@ -74,7 +74,7 @@ numberSpan: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 fieldNumber: Integer -> Integer ! {Terminal, Storage} = {
-    ty in Integer => {
+    ty => {
         if ty == 344 or setNumericType(ty) == 1 { return 1 }
         return 0
     }
@@ -83,7 +83,7 @@ fieldNumber: Integer -> Integer ! {Terminal, Storage} = {
 // A text literal is admissible only with one text domain. Do not
 // choose an arbitrary payload when more than one would fit.
 fieldText: Integer -> Integer ! {Terminal, Storage} = {
-    ty in Integer => {
+    ty => {
         if textType(ty) == 1 { return ty }
         if unionType(ty) == 0 { return 0 }
         var found = 0
@@ -104,7 +104,7 @@ fieldText: Integer -> Integer ! {Terminal, Storage} = {
 // Choose the sole numeric representation. The declaration checker
 // validates the actual value before the rendering pass borrows its cells.
 numericField: Integer -> Integer ! {Terminal, Storage} = {
-    ty in Integer => {
+    ty => {
         if fieldNumber(ty) == 1 { return ty }
         if unionType(ty) == 0 { return 0 }
         let base = signature(ty)
@@ -125,7 +125,7 @@ numericField: Integer -> Integer ! {Terminal, Storage} = {
 // First pass checks the set. The rendering pass sees the very same
 // immutable source after the temporary numeric set tree was retired.
 partLiteral: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (ty, building) in (Integer, Integer) => {
+    (ty, building) => {
         let span = renderSpan(0)
         if token(0) == 264 or token(0) == 270 {
             let expected = fieldText(ty)
@@ -158,7 +158,7 @@ partLiteral: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 ownsChildren: Integer -> Integer ! {Terminal, Storage} = {
-    start in Integer => {
+    start => {
         let file = load(90)
         if file == 0 { return 0 }
         var record = load(file + 3) + 8

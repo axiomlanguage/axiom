@@ -1,0 +1,29 @@
+// Select a syntax with the first byte. The rest is the text to mark.
+// Each output line contains start, exclusive end and colour code.
+import { Terminal } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { Syntax } from "./colour-types.ax"
+import { colourScan } from "./colour-scanner.ax"
+
+main: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        let mode = get(0)
+        if mode < 48 or mode > 53 { return 2 }
+        var size = 0
+        var c = get(0)
+        while c >= 0 {
+            if size >= 1048575 { return 2 }
+            size = size + 1
+            store(size, c)
+            c = get(0)
+        }
+        store(0, size)
+        if mode == 48 { colourScan(markup, size) }
+        if mode == 49 { colourScan(style, size) }
+        if mode == 50 { colourScan(expression, size) }
+        if mode == 51 { colourScan(data, size) }
+        if mode == 52 { colourScan(maths, size) }
+        if mode == 53 { colourScan(template, size) }
+        return 0
+    }
+}

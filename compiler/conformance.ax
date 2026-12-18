@@ -1,0 +1,52 @@
+import { Terminal } from "axiom:effects"
+
+// Each record ends in NUL so output may contain actual line breaks.
+// Keys and input bytes are ASCII. An input of -1 means an empty stream.
+expect: (Text, Integer, Integer, Text) -> Integer ! {Terminal} = {
+    (program, input, status, output) in (Text, Integer, Integer, Text) => {
+        out(program)
+        put(124)
+        if input >= 0 { put(input) }
+        put(124)
+        decimal(status)
+        put(124)
+        out(output)
+        return put(0)
+    }
+}
+
+traps: (Text, Integer, Integer) -> Integer ! {Terminal} = {
+    (program, first, last) in (Text, Integer, Integer) => {
+        for key in first..last { expect(program, key, 70, "") }
+        return 0
+    }
+}
+
+main: Integer -> Integer ! {Terminal} = {
+    unused => {
+        expect("names", -1, 0, "")
+        expect("artifact", -1, 0, "")
+        expect("notation", -1, 0, "")
+        expect("planning", -1, 0, "")
+        traps("planning", 65, 66)
+        for key in 67..70 { expect("planning", key, 0, "") }
+        expect("progression", -1, 0, "")
+        expect("frame", -1, 5, "")
+        expect("frame", 65, 70, "")
+        expect("selection", 97, 42, "")
+        traps("selection", 98, 101)
+        expect("arithmetic", -1, 0, "-9223372036854775808 9223372036854775807 9223372036854775807 2 2 -2")
+        traps("arithmetic", 65, 77)
+        expect("arena", -1, 16, "🐝\n2")
+        traps("arena", 65, 69)
+        expect("arena", 70, 3, "")
+        let stores = ["storage", "extended"]
+        for program in stores {
+            expect(program, -1, 22, "")
+            expect(program, -1, 22, "")
+            traps(program, 65, 69)
+        }
+        expect("workspace-io", -1, 8, "")
+        return 0
+    }
+}

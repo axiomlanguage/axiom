@@ -1,7 +1,6 @@
 import { Terminal } from "axiom:effects"
 import { Storage } from "./host.ax"
-import { compileFilename, matchesFile } from "./filename-match.ax"
-import { textDialect } from "./pattern-values.ax"
+import { compileFilename, matchesFile, textDialect } from "./filename-match.ax"
 import { sourceByte } from "./scan.ax"
 import { treeByte, treeKind, treeTo } from "./structure-lex.ax"
 import { treeNext } from "./structure.ax"
@@ -14,7 +13,7 @@ import { workOpen } from "./workspace.ax"
 // has already passed the UTF-8 scanner. A raw filename from the caller
 // can still have unsupported bytes. Such a name remains open.
 patternDecode: (Integer, Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (start, end, dest, capacity, quoted) in (Integer, Integer, Integer, Integer, Integer) => {
+    (start, end, dest, capacity, quoted) => {
         var p = start
         var n = 0
         while p < end {
@@ -63,7 +62,7 @@ patternDecode: (Integer, Integer, Integer, Integer, Integer) -> Integer ! {Termi
 }
 
 patternRead: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (start, end, whole) in (Integer, Integer, Integer) => {
+    (start, end, whole) => {
         if start >= end or treeKind(start) != 257 or treeNext(treeTo(start), end) != end {
             return 0
         }
@@ -83,10 +82,10 @@ patternRead: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
     }
 }
 
-// A regex set constrains the entire basename. The older quoted form
+// A text set constrains the entire basename. The older quoted form
 // matches any substring unless its own anchors say otherwise.
 fileRule: Integer -> Integer ! {Terminal, Storage} = {
-    record in Integer => {
+    record => {
         if load(record + 3) == 0 {
             return 0
         }
@@ -108,6 +107,11 @@ fileRule: Integer -> Integer ! {Terminal, Storage} = {
             end = load(original + 4)
             p = treeNext(load(original + 3) + 1, end)
         }
+        if settingWord(p, "Text") == 1 {
+            let open = treeNext(treeTo(p), end)
+            if open >= end or treeKind(open) != 40 or treeNext(treeTo(open), end) != end { return 0 }
+            return compileFilename(patternDecode(open, treeTo(open), 1993500, 2048, 0), 2)
+        }
         if settingWord(p, "regex") == 0 {
             return 0
         }
@@ -116,7 +120,7 @@ fileRule: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 fileSetting: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (row, record) in (Integer, Integer) => {
+    (row, record) => {
         store(1985144, 0)
         store(1985133, record)
         if fileRule(record) == 0 {
@@ -129,7 +133,7 @@ fileSetting: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 checkFileName: Integer -> Integer ! {Terminal, Storage} = {
-    row in Integer => {
+    row => {
         if load(1985144) == 0 {
             return 0
         }

@@ -20,7 +20,7 @@ import { workspaceInputOp } from "./workspace-io.ax"
 // Region [400000, 1552000) contains triples (operation, first, second).
 // All modes stop before the packed source archive.
 fresh: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         let id = load(6) + 1
         store(6, id)
         return id
@@ -28,7 +28,7 @@ fresh: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 adjust: Integer -> Integer ! {Terminal, Storage} = {
-    delta in Integer => {
+    delta => {
         let size = load(7) + delta
         if size < 0 {
             return fail(5)
@@ -41,7 +41,7 @@ adjust: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 instruction: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (op, a, b, change) in (Integer, Integer, Integer, Integer) => {
+    (op, a, b, change) => {
         adjust(change)
         let at = load(8)
         if at < 400000 or at > 1551997 {
@@ -55,25 +55,25 @@ instruction: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storag
 }
 
 constantWord: Integer -> Integer ! {Terminal, Storage} = {
-    n in Integer => {
+    n => {
         return instruction(1, n, 0, 1)
     }
 }
 
 combine: Integer -> Integer ! {Terminal, Storage} = {
-    op in Integer => {
+    op => {
         return instruction(2, op, 0, -1)
     }
 }
 
 branchFalse: Integer -> Integer ! {Terminal, Storage} = {
-    label in Integer => {
+    label => {
         return instruction(3, label, 0, -1)
     }
 }
 
 labelHere: Integer -> Integer ! {Terminal, Storage} = {
-    label in Integer => {
+    label => {
         return instruction(4, label, 0, 0)
     }
 }
@@ -108,37 +108,37 @@ closeLoop: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 goToLabel: Integer -> Integer ! {Terminal, Storage} = {
-    label in Integer => {
+    label => {
         return instruction(5, label, 0, 0)
     }
 }
 
 fetchLocal: Integer -> Integer ! {Terminal, Storage} = {
-    slot in Integer => {
+    slot => {
         return instruction(6, slot, 0, 1)
     }
 }
 
 setLocal: Integer -> Integer ! {Terminal, Storage} = {
-    slot in Integer => {
+    slot => {
         return instruction(7, slot, 0, -1)
     }
 }
 
 copyTop: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         return instruction(8, 0, 0, 1)
     }
 }
 
 dropTop: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         return instruction(9, 0, 0, -1)
     }
 }
 
 rejectValue: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         return instruction(10, 0, 0, 0)
     }
 }
@@ -146,7 +146,7 @@ rejectValue: Integer -> Integer ! {Terminal, Storage} = {
 // Count (0), assemble (1), emit raw bytes (2) and hash (3) all read
 // the same UTF-8 stream. Ordinary bytes never need re-encoding.
 bytesIn: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (start, last, writing) in (Integer, Integer, Integer) => {
+    (start, last, writing) => {
         if start == -1 {
             let data = classTable(last)
             if count(data) == 0 { return fail(26) }
@@ -192,7 +192,7 @@ bytesIn: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 emitInstruction: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (op, a, b) in (Integer, Integer, Integer) => {
+    (op, a, b) => {
         if op == 1 {
             return literal(a)
         }
@@ -266,7 +266,7 @@ emitInstruction: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = 
 }
 
 assemble: (Integer, Bool) -> Integer ! {Terminal, Storage} = {
-    (entry, hosted) in (Integer, Bool) => {
+    (entry, hosted) => {
         emitTexts(0)
         if load(29) == 1 {
             arenaHeader(0)

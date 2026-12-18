@@ -1,0 +1,28 @@
+import { Terminal } from "axiom:effects"
+import { gridPlus } from "./number-grid.ax"
+
+// Main and n+1 live callers leave one frame for gridPlus at n = 509.
+// The second call needs the first to have returned its depth budget.
+descend: Integer -> Integer ! {} = {
+    n in Integer => {
+        let cells = grid(1, 1, n)
+        let values: List(Integer) = [n, n + 1]
+        let label = join("fr", "ame")
+        if n == 0 {
+            if gridPlus(2, 1, 5) != 3 { return 1 }
+            if gridPlus(4, 1, 5) != 0 { return 2 }
+        } else {
+            let result = descend(n - 1)
+            if result != 5 { return result }
+        }
+        if cells[0, 0] != n or values(1) != n + 1 or label != "frame" { return 3 }
+        return 5
+    }
+}
+
+main: Integer -> Integer ! {Terminal} = {
+    unused => {
+        if get(0) == 65 { return descend(510) }
+        return descend(509)
+    }
+}

@@ -9,13 +9,13 @@ import { treeNext } from "./structure.ax"
 // The text and JSON forms use the same resolved names and token
 // boundaries. Only the JSON representation escapes the source bytes.
 deltaJson: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         return load(2048520)
     }
 }
 
 deltaByte: Integer -> Integer ! {Terminal, Storage} = {
-    c in Integer => {
+    c => {
         if deltaJson(0) == 1 {
             if c == 34 or c == 92 {
                 put(92)
@@ -40,7 +40,7 @@ deltaByte: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 deltaWrite: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (start, end) in (Integer, Integer) => {
+    (start, end) => {
         var p = start
         while p < end {
             deltaByte(treeByte(p))
@@ -51,7 +51,7 @@ deltaWrite: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 deltaName: Integer -> Integer ! {Terminal, Storage} = {
-    p in Integer => {
+    p => {
         if treeKind(p) == 257 {
             return deltaWrite(p + 1, treeTo(p) - 1)
         }
@@ -60,7 +60,7 @@ deltaName: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 deltaText: Integer -> Integer ! {Terminal, Storage} = {
-    step in Integer => {
+    step => {
         let end = load(step + 4)
         var p = load(deltaAt(step) + 1)
         var first = 1
@@ -78,7 +78,7 @@ deltaText: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 deltaJoined: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (start, end) in (Integer, Integer) => {
+    (start, end) => {
         var p = start
         while p < end {
             let next = treeTo(p)
@@ -90,7 +90,7 @@ deltaJoined: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 deltaSpaces: Integer -> Integer ! {Terminal, Storage} = {
-    n in Integer => {
+    n => {
         var i = 0
         while i < n {
             put(32)
@@ -101,7 +101,7 @@ deltaSpaces: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 deltaLocation: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (record, offset) in (Integer, Integer) => {
+    (record, offset) => {
         out(",\"start\":")
         decimal(offset)
         out(",\"end\":")
@@ -112,7 +112,7 @@ deltaLocation: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 deltaPath: Integer -> Integer ! {Terminal, Storage} = {
-    node in Integer => {
+    node => {
         var p = node
         var depth = 0
         while p != 2000010 {
@@ -147,7 +147,7 @@ deltaPath: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 deltaHeading: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (node, depth) in (Integer, Integer) => {
+    (node, depth) => {
         let meta = deltaAt(node)
         let state = load(meta + 5)
         if deltaJson(0) == 1 {
@@ -176,7 +176,7 @@ deltaHeading: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 deltaAfter: Integer -> Integer ! {Terminal, Storage} = {
-    node in Integer => {
+    node => {
         var child = load(node + 5)
         var seen = 0
         while child != 0 {
@@ -211,7 +211,7 @@ deltaAfter: Integer -> Integer ! {Terminal, Storage} = {
 // Mode 0 is a target step, 1 an uncovered step, 2 an extra
 // assignment and 3 the first display of a repeated assignment.
 deltaStep: (Integer, Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (step, depth, mode, part, comma) in (Integer, Integer, Integer, Integer, Integer) => {
+    (step, depth, mode, part, comma) => {
         let meta = deltaAt(step)
         let prior = load(meta + 6)
         let reached = load(meta + 5)

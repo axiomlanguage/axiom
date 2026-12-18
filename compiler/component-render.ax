@@ -18,7 +18,7 @@ import { advance, fail } from "./scan.ax"
 // original source. Children are forwarded as rows and text as decoded
 // data. No value is interpreted as fresh Axiom or as a template.
 componentFunction: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (ty, destination) in (Integer, Integer) => {
+    (ty, destination) => {
         var id = 364
         var found = 0
         var rank = 0
@@ -49,7 +49,7 @@ componentFunction: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 hasTemplate: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (destination, ty) in (Integer, Integer) => {
+    (destination, ty) => {
         var current = ty
         var depth = 0
         while depth < 48 {
@@ -64,7 +64,7 @@ hasTemplate: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 projected: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (ty, name, head, key) in (Integer, Integer, Integer, Integer) => {
+    (ty, name, head, key) => {
         if key == 1 { return name }
         let field = partField(ty, key)
         if field == 0 { return fail(43) }
@@ -82,7 +82,7 @@ projected: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage}
 }
 
 componentText: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (ty, name, head, node) in (Integer, Integer, Integer, Integer) => {
+    (ty, name, head, node) => {
         let span = load(node + 4)
         var step = load(node + 6)
         if step == 0 { return span }
@@ -113,7 +113,7 @@ componentText: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Stor
 }
 
 componentValue: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (ty, name, head, node) in (Integer, Integer, Integer, Integer) => {
+    (ty, name, head, node) => {
         let op = load(node + 3)
         if op == 0 { return dataSpan(load(208)) }
         if op == 1 { return componentText(ty, name, head, node) }
@@ -134,7 +134,7 @@ componentValue: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Sto
 }
 
 forwardChildren: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (head, tail) in (Integer, Integer) => {
+    (head, tail) => {
         var row = head
         var last = tail
         while row != 0 {
@@ -153,7 +153,7 @@ forwardChildren: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 componentTest: (Integer, Integer, Integer, Integer) -> Bool ! {Terminal, Storage} = {
-    (ty, name, head, node) in (Integer, Integer, Integer, Integer) => {
+    (ty, name, head, node) => {
         let op = load(node + 3)
         let expected = load(node + 4)
         if op == 0 {
@@ -181,7 +181,7 @@ componentTest: (Integer, Integer, Integer, Integer) -> Bool ! {Terminal, Storage
 }
 
 componentRows: (Integer, Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (ty, name, head, plan, tail) in (Integer, Integer, Integer, Integer, Integer) => {
+    (ty, name, head, plan, tail) => {
         enterSyntax(0)
         var node = plan
         var last = tail
@@ -231,7 +231,7 @@ componentRows: (Integer, Integer, Integer, Integer, Integer) -> Integer ! {Termi
 }
 
 componentList: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (ty, name, head, root) in (Integer, Integer, Integer, Integer) => {
+    (ty, name, head, root) => {
         let dummy = partNode(0)
         componentRows(ty, name, head, load(root + 5), dummy)
         return load(dummy + 3)
@@ -239,7 +239,7 @@ componentList: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Stor
 }
 
 renderComponent: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (ty, name, head, margin) in (Integer, Integer, Integer, Integer) => {
+    (ty, name, head, margin) => {
         let base = componentFunction(ty, load(76))
         if base == 0 {
             // An embedded part can be written by the sole direct
@@ -271,7 +271,7 @@ renderComponent: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, St
 // An imported structure such as a stylesheet has its own destination.
 // It cannot choose or overwrite the parent document's destination.
 renderIncluded: Integer -> Integer ! {Terminal, Storage} = {
-    id in Integer => {
+    id => {
         let base = signature(id)
         if load(base) != -22 or load(base + 4) != 0 { return fail(43) }
         let ty = load(base + 1)
@@ -304,7 +304,7 @@ renderIncluded: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 renderChild: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (row, margin) in (Integer, Integer) => {
+    (row, margin) => {
         let kind = 0 - load(row)
         if kind == 4 { return renderEscaped(load(row + 1)) }
         if kind == 5 { return renderIncluded(load(row + 2)) }

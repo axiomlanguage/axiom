@@ -12,7 +12,7 @@ import { taggedWidth } from "./tagged.ax"
 import { advance, expect, fail, sourceByte, token } from "./scan.ax"
 
 readRequires: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (base, owner) in (Integer, Integer) => {
+    (base, owner) => {
         let marker = destinationKey(owner)
         if load(90) == 0 or partDomain(marker) == 0 or load(signature(marker)) != -13 { return fail(38) }
         advance(0)
@@ -48,7 +48,7 @@ readRequires: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 supportBlock: Integer -> Integer ! {Terminal, Storage} = {
-    span in Integer => {
+    span => {
         if span < 0 { return 0 }
         if taggedWidth(quotient(span, 2000000)) == 3 { return 1 }
         return 0
@@ -59,7 +59,7 @@ supportBlock: Integer -> Integer ! {Terminal, Storage} = {
 // A negative item marks the frame's unique insertion during validation.
 // A negative type independently marks use during the render pass.
 checkRequires: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (base, finished) in (Integer, Integer) => {
+    (base, finished) => {
         var edge = load(base + 9)
         while edge != 0 {
             let key = load(edge + 1)
@@ -78,7 +78,7 @@ checkRequires: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 useTemplate: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (base, ty) in (Integer, Integer) => {
+    (base, ty) => {
         var edge = load(base + 9)
         while edge != 0 {
             if load(edge) == ty {
@@ -93,7 +93,7 @@ useTemplate: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // Preserve all foreign spelling, including dollar signs. Only the
 // ordinary indentation and line ending rules apply to this literal.
 supportLiteral: Integer -> Integer ! {Terminal, Storage} = {
-    span in Integer => {
+    span => {
         let bounds = renderBlock(quotient(span, 2000000) + 3, span % 2000000 - 3)
         let last = quotient(bounds, 2000000) % 2000000
         let skip = bounds % 2000000
@@ -111,7 +111,7 @@ supportLiteral: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 frameSupport: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (base, first, last, writing) in (Integer, Integer, Integer, Integer) => {
+    (base, first, last, writing) => {
         if load(base + 9) == 0 { return 0 }
         let item = sharedItem(first, last)
         if item == 0 or supportBlock(load(item + 1)) == 0 { return 0 }

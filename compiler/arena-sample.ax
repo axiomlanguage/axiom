@@ -1,0 +1,32 @@
+import { Terminal } from "axiom:effects"
+
+step: Integer -> Integer ! {} = {
+    n => {
+        let values = [n, n+1]
+        return values(1)
+    }
+}
+main: Integer -> Integer ! {Terminal} = {
+    x => {
+        let key = get(0)
+        if key == 70 {
+            var original = grid(2, 2, 3)
+            let cells: List(Grid(Integer)) = [original]
+            original[0, 0] = 7
+            var copy = cells(0)
+            copy[0, 0] = 9
+            return cells(0)[0, 0]
+        }
+        let list = [7, 9]
+        if key == 65 { return list(-1) }
+        if key == 66 { return list(2) }
+        if key == 67 { return byteAt("é", 2) }
+        if key == 68 { return byteAt("", 0) }
+        if key == 69 { return byteAt("ab", -1) }
+        var n = 0
+        while n < 40000 { n = step(n) }
+        line("🐝")
+        decimal(count("é"))
+        return list(0) + list(1)
+    }
+}

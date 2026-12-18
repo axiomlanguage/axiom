@@ -1,0 +1,27 @@
+import { Candidate, Role, targetOrder } from "./artifact-policy.ax"
+
+// The result uses declaration positions, even for a filtered input.
+main: Integer -> Integer ! {} = {
+    unused => {
+        let value = Candidate(2, scalar, false, false)
+        let last = Candidate(5, documentation, false, false)
+        let builder = Candidate(7, routine, false, true)
+        let rest = targetOrder([last, builder])
+        if count(rest) != 1 or rest(0) != 7 { return 1 }
+        let numbers = targetOrder([value, last, builder])
+        if count(numbers) != 1 or numbers(0) != 2 { return 2 }
+        let roots = targetOrder([
+                value, last, builder,
+                Candidate(11, record, true, false),
+                Candidate(14, record, false, false),
+                Candidate(17, record, false, false),
+                Candidate(19, icon, false, false),
+                Candidate(23, solid, false, false),
+                Candidate(29, routine, false, false)
+            ])
+        if count(roots) != 5 { return 3 }
+        if roots(0) != 11 or roots(1) != 14 or roots(2) != 19 { return 4 }
+        if roots(3) != 23 or roots(4) != 29 { return 5 }
+        return 0
+    }
+}

@@ -8,7 +8,7 @@ import { digit, sourceByte, target } from "./scan.ax"
 // Integer. Move bits across the stack boundary and convert signed integers
 // only at explicit promotion points. x86-64 floor and ceil use SSE4.1.
 floatDigits: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (start, end) in (Integer, Integer) => {
+    (start, end) => {
         var p = start
         while p < end and digit(sourceByte(p)) == 1 {
             p = p + 1
@@ -21,7 +21,7 @@ floatDigits: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // then optionally an exponent. The sign of a literal is a separate op.
 // Check both before publishing code and at the assembler boundary.
 floatSpelling: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (start, end) in (Integer, Integer) => {
+    (start, end) => {
         if start < 1024 or start >= end or end > load(25) {
             return 0
         }
@@ -55,7 +55,7 @@ floatSpelling: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 floatLabel: Integer -> Integer ! {Terminal, Storage} = {
-    id in Integer => {
+    id => {
         out("AxFloat")
         return decimal(id)
     }
@@ -64,7 +64,7 @@ floatLabel: Integer -> Integer ! {Terminal, Storage} = {
 // Clang reads leading zeroes as an octal prefix in some assembler tokens.
 // Leave exactly one zero before the point when the whole part is zero.
 floatData: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (op, start, end) in (Integer, Integer, Integer) => {
+    (op, start, end) => {
         let id = fresh(0)
         if target(0) >= 3 {
             line(".section __TEXT,__const")
@@ -104,7 +104,7 @@ floatData: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 floatAddress: Integer -> Integer ! {Terminal, Storage} = {
-    id in Integer => {
+    id => {
         if armCode(0) == 1 {
             out("    adrp x0, ")
             floatLabel(id)
@@ -128,7 +128,7 @@ floatAddress: Integer -> Integer ! {Terminal, Storage} = {
 // Finite numbers have an exponent other than 2047. Check the result bits
 // before putting them on the stack, including after sqrt and division.
 floatResult: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         if armCode(0) == 1 {
             line("    fmov x0, d0")
             line("    ubfx x1, x0, #52, #11")
@@ -149,7 +149,7 @@ floatResult: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 floatPrint: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         let id = floatData(28, 0, 0)
         if armCode(0) == 1 {
             // Darwin already has the unnamed argument in its stack slot.
@@ -178,7 +178,7 @@ floatPrint: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 floatCompare: Integer -> Integer ! {Terminal, Storage} = {
-    op in Integer => {
+    op => {
         if armCode(0) == 1 {
             line("    fcmp d0, d1")
             if op == 60 {
@@ -226,7 +226,7 @@ floatCompare: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 floatMathArm: Integer -> Integer ! {Terminal, Storage} = {
-    op in Integer => {
+    op => {
         if op == 43 { return line("    fadd d0, d0, d1") }
         if op == 45 { return line("    fsub d0, d0, d1") }
         if op == 42 { return line("    fmul d0, d0, d1") }
@@ -238,7 +238,7 @@ floatMathArm: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 floatMathX86: Integer -> Integer ! {Terminal, Storage} = {
-    op in Integer => {
+    op => {
         if op == 43 { return line("    addsd %xmm1, %xmm0") }
         if op == 45 { return line("    subsd %xmm1, %xmm0") }
         if op == 42 { return line("    mulsd %xmm1, %xmm0") }
@@ -267,7 +267,7 @@ floatMathX86: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 floatPair: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (op, mask) in (Integer, Integer) => {
+    (op, mask) => {
         if mask < 0 or mask > 3 {
             return stop(70)
         }
@@ -299,7 +299,7 @@ floatPair: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 floatLeft: Integer -> Integer ! {Terminal, Storage} = {
-    promote in Integer => {
+    promote => {
         popWord(0)
         if armCode(0) == 1 {
             if promote == 1 {
@@ -315,7 +315,7 @@ floatLeft: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 floatUnaryArm: Integer -> Integer ! {Terminal, Storage} = {
-    op in Integer => {
+    op => {
         if op == 45 { return line("    fneg d0, d0") }
         if op == 345 { return line("    fsqrt d0, d0") }
         if op == 346 { return line("    frintm d0, d0") }
@@ -331,7 +331,7 @@ floatUnaryArm: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 floatUnaryX86: Integer -> Integer ! {Terminal, Storage} = {
-    op in Integer => {
+    op => {
         if op == 345 { return line("    sqrtsd %xmm0, %xmm0") }
         if op == 346 { return line("    roundsd $1, %xmm0, %xmm0") }
         if op == 347 { return line("    roundsd $2, %xmm0, %xmm0") }
@@ -355,7 +355,7 @@ floatUnaryX86: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 floatOp: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (op, a, b) in (Integer, Integer, Integer) => {
+    (op, a, b) => {
         if op == 24 {
             floatLeft(1)
             return floatResult(0)

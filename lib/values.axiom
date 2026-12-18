@@ -7,38 +7,38 @@
 // A colour is written as `#rgb`, `#rrggbb` or `#rrggbbaa`, or by a name.
 // A named colour is the colour of that name where it is shown: the browser's
 // `red`, SwiftUI's `Color.red`. A colour by its digits is the same everywhere.
-Hex = regex"#([0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})"
+Hex = Text("#", {"0".."9", "a".."f", "A".."F"} * {3, 6, 8})
 ColorName = {black, white, gray, red, orange, yellow, green, teal, cyan, blue, indigo, purple, pink, brown, transparent}
 Color = Hex | ColorName
 
 // An address on the web, and one to write to.
-Url = regex"https?://[^\s]+"
-Email = regex"[^@\s]+@[^@\s]+\.[^@\s]+"
+Url = Text("http", "s" * 0..1, "://", 0..1114111 \ {9..13, 32, 133, 160, 5760, 8192..8202, 8232, 8233, 8239, 8287, 12288} * 1..)
+Email = Text(0..1114111 \ {"@", 9..13, 32, 133, 160, 5760, 8192..8202, 8232, 8233, 8239, 8287, 12288} * 1.., "@", 0..1114111 \ {"@", 9..13, 32, 133, 160, 5760, 8192..8202, 8232, 8233, 8239, 8287, 12288} * 1.., ".", 0..1114111 \ {"@", 9..13, 32, 133, 160, 5760, 8192..8202, 8232, 8233, 8239, 8287, 12288} * 1..)
 
 // A share of a whole, in whole percent.
 Percent = 0..100
 
 // A length with its unit: `12px`, `1.5rem`, `50%`.
-Length = regex"[0-9]+(\.[0-9]+)?(px|pt|em|rem|%)"
+Length = Text({"0".."9"} * 1.., [".", {"0".."9"} * 1..] * 0..1, "px" | "pt" | "em" | "rem" | "%")
 
 // A span of time with its unit: `250ms`, `2s`, `5min`, `1h`.
-Duration = regex"[0-9]+(\.[0-9]+)?(ms|s|min|h)"
+Duration = Text({"0".."9"} * 1.., [".", {"0".."9"} * 1..] * 0..1, "ms" | "s" | "min" | "h")
 
 // A path fits on one line. Validation checks the syntax without reading the file.
-Path = regex"[^\n]+"
+Path = Text(0..1114111 \ {10} * 1..)
 
 // A size in bytes, with a unit or without: `512`, `200M`, `2G`, `1.5GiB`.
-Bytes = regex"[0-9]+(\.[0-9]+)?(B|K|M|G|T|KB|MB|GB|TB|KiB|MiB|GiB|TiB)?"
+Bytes = Text({"0".."9"} * 1.., [".", {"0".."9"} * 1..] * 0..1, ["B" | [{"K", "M", "G", "T"}, ["i" * 0..1, "B"] * 0..1]] * 0..1)
 
 // The mode of a file, in octal: `644`, `0400`.
-FileMode = regex"[0-7]{3,4}"
+FileMode = Text({"0".."7"} * 3..4)
 
 // A version as SemVer writes it: `0.6.0`, `1.2.0-beta.3`, `2.0.0+build.5`.
 // A tag of a release is `v` and a version: `v0.6.0`.
-Version = regex"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?"
+Version = Text([["0" | [{"1".."9"}, {"0".."9"} * 0..]], "."] * 2, "0" | [{"1".."9"}, {"0".."9"} * 0..], ["-", {"0".."9", "A".."Z", "a".."z", ".", "-"} * 1..] * 0..1, ["+", {"0".."9", "A".."Z", "a".."z", ".", "-"} * 1..] * 0..1)
 
 // A commit of git by its hash, whole or cut short: `1b2fca9`.
-Revision = regex"[0-9a-f]{7,64}"
+Revision = Text({"0".."9", "a".."f"} * 7..64)
 
 // How far a task is: it is `waiting`, then `running`, and at the end `done`,
 // `failed` or `skipped`. The tasks of axiom:terminal are drawn with it.

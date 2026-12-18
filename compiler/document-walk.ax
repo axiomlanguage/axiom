@@ -11,7 +11,7 @@ import { declFace, declIs, declTouch, declSelect, declNext, declToken, declClose
 // A newline inside a grouped import keeps the import context. A name
 // before as is the source of the alias and adds no local part spelling.
 knownStep: (Integer, Integer, Bool, Bool, Bool) -> Integer ! {} = {
-    (state, k, importing, beforeAs, capital) in (Integer, Integer, Bool, Bool, Bool) => {
+    (state, k, importing, beforeAs, capital) => {
         var depth = state - state % 8
         let active = state % 4 - state % 2
         let first = depth == 0 and state % 2 == 1
@@ -32,19 +32,19 @@ knownStep: (Integer, Integer, Bool, Bool, Bool) -> Integer ! {} = {
 }
 
 noFields: Integer -> WrittenFields ! {} = {
-    end in Integer => {
+    end => {
         return WrittenFields(annotated: false, first: end, typeEnd: end, assigned: false, valueStart: end, stopAt: end)
     }
 }
 
 walkSeparator: (Integer, Bool) -> Bool ! {} = {
-    (k, commas) in (Integer, Bool) => {
+    (k, commas) => {
         return k == 10 or k == 59 or (commas and k == 44)
     }
 }
 
 walkStop: (Integer, Integer, Bool) -> Integer ! {Terminal, Storage} = {
-    (first, end, commas) in (Integer, Integer, Bool) => {
+    (first, end, commas) => {
         var p = first
         while p < end {
             let k = declToken(p, end)
@@ -62,7 +62,7 @@ walkStop: (Integer, Integer, Bool) -> Integer ! {Terminal, Storage} = {
 // The caller knows that first names a word or a quoted type. Keep the
 // final identifier, so a trailing dot and whitespace stay out of the span.
 walkPath: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (first, end) in (Integer, Integer) => {
+    (first, end) => {
         var last = first
         var dot = declNext(first, end)
         while declToken(dot, end) == 46 {
@@ -78,7 +78,7 @@ walkPath: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // Newlines are tokens in a query even when they are not significant in
 // a type annotation. A partial query leaves its name visible.
 walkQuery: (Integer, Integer) -> Bool ! {Terminal, Storage} = {
-    (opening, end) in (Integer, Integer) => {
+    (opening, end) => {
         let close = declClose(opening, end)
         if close == end { return false }
         let valueAt = declNext(opening, close)
@@ -91,7 +91,7 @@ walkQuery: (Integer, Integer) -> Bool ! {Terminal, Storage} = {
 }
 
 walkCollect: (Integer, Integer, Bool) -> Integer ! {Terminal, Storage} = {
-    (first, end, literals) in (Integer, Integer, Bool) => {
+    (first, end, literals) => {
         var p = first
         var number = false
         while p < end {
@@ -128,13 +128,13 @@ walkCollect: (Integer, Integer, Bool) -> Integer ! {Terminal, Storage} = {
 }
 
 walkDocumentation: (Integer, Integer) -> Bool ! {Terminal, Storage} = {
-    (p, end) in (Integer, Integer) => {
+    (p, end) => {
         return p < end and (declToken(p, end) == 257 or declTag(p, "markdown"))
     }
 }
 
 walkDocs: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (first, end) in (Integer, Integer) => {
+    (first, end) => {
         var p = first
         while p < end {
             let next = declNext(p, end)
@@ -146,7 +146,7 @@ walkDocs: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 walkIn: (Integer, Integer, Bool) -> Integer ! {Terminal, Storage} = {
-    (start, end, strict) in (Integer, Integer, Bool) => {
+    (start, end, strict) => {
         var p = declNext(start, end)
         let last = walkStop(p, end, false)
         var plain = p < last
@@ -173,7 +173,7 @@ walkIn: (Integer, Integer, Bool) -> Integer ! {Terminal, Storage} = {
 // Only literal angle tokens adjacent to an ASCII capitalized name start
 // a diagnostic. The sink formats the suggested edit using original text.
 walkAngles: (Integer, Integer) -> Bool ! {Terminal, Storage} = {
-    (first, end) in (Integer, Integer) => {
+    (first, end) => {
         var p = first
         while p < end {
             let open = declNext(p, end)
@@ -198,7 +198,7 @@ walkAngles: (Integer, Integer) -> Bool ! {Terminal, Storage} = {
 }
 
 walkBinding: (Integer, Integer, Integer, Bool) -> Integer ! {Terminal, Storage} = {
-    (name, marker, last, strict) in (Integer, Integer, Integer, Bool) => {
+    (name, marker, last, strict) => {
         let first = declNext(marker, last)
         let typed = declToken(marker, last) == 58
         let part = bindingSlice(first, last, typed)
@@ -245,7 +245,7 @@ walkOpen: (Integer, Integer, Integer, Integer, Integer, WalkScope) -> Integer ! 
 // Accept only literals and identifier paths, separated by whitespace.
 // A plain named part still goes through shapeHead.
 labelPartsEnd: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (first, end) in (Integer, Integer) => {
+    (first, end) => {
         var p = first
         var count = 0
         var literal = false
@@ -383,13 +383,13 @@ walkFunction: (Integer, Integer, WalkScope, Bool) -> Integer ! {Terminal, Storag
 }
 
 walkParameter: Integer -> Integer ! {Terminal, Storage} = {
-    p in Integer => {
+    p => {
         return declWrite(p, "parameter", noFields(p), p, false)
     }
 }
 
 retiredShow: (Integer, Integer, Bool) -> Integer ! {Terminal, Storage} = {
-    (first, last, rule) in (Integer, Integer, Bool) => {
+    (first, last, rule) => {
         if rule {
             return declNotice(first, last, "retired-show", "`show Type = Name` is retired and draws nothing: a function on the type draws it, found by its contract (`draw: Type -> Shape ! {}`, with a destination of the file that writes `Shape` or a component of a `.jsx` file as `Shape`).", "warning")
         }
@@ -521,7 +521,7 @@ walkStatement: (Integer, WalkScope, Bool) -> Integer ! {Terminal, Storage} = {
 // Retire the temporary records allocated for each statement upon its
 // scalar return. The next statement only sees the committed scope.
 walkStep: (Integer, Integer, Bool) -> Integer ! {Terminal, Storage} = {
-    (p, end, strict) in (Integer, Integer, Bool) => {
+    (p, end, strict) => {
         let scope = declFrame(0)
         if p > scope.limit or scope.limit > end { return -1 }
         if p == scope.limit {
@@ -536,7 +536,7 @@ walkStep: (Integer, Integer, Bool) -> Integer ! {Terminal, Storage} = {
 }
 
 walkDocument: (Integer, Integer, Bool) -> Bool ! {Terminal, Storage} = {
-    (start, end, strict) in (Integer, Integer, Bool) => {
+    (start, end, strict) => {
         var p = start
         while p < end {
             let next = walkStep(p, end, strict)

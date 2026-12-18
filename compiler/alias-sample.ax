@@ -1,0 +1,103 @@
+// Direct targets are one-based. The input stores a zero for terminals.
+// Check the table and cut order independently of the predecessor queue.
+import { Terminal } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { graphGet, graphPut } from "./dependency-input.ax"
+import { planAliases, planUnions, nextUnionExit } from "./dependency-plan.ax"
+
+// A tail enters a direct cycle. A pair of repeated edges reaches a
+// compound cycle. A self-edge opens a third component. The last alias
+// stops at a nominal type, which has no expansion edges.
+mixedAliases: Integer -> Bool ! {Storage} = {
+    unused => {
+        let targets: List(Integer) = [2, 3, 2, 0, 4, 0, 0, 7]
+        let offsets: List(Integer) = [0, 1, 2, 3, 5, 6, 7, 7, 8]
+        let edges: List(Integer) = [1, 2, 1, 4, 4, 3, 5, 6]
+        let size = count(targets)
+        let start = 1 + 7 * size
+        store(0, size)
+        for i in 0..size - 1 { graphPut(i, 6, targets(i)) }
+        for i in 0..size { store(start + i, offsets(i)) }
+        for i in 0..count(edges) - 1 { store(start + size + 1 + i, edges(i)) }
+        let cuts: List(Integer) = [0, 1, 3, 5]
+        let roots: List(Integer) = [0, 1, 1, 3, 3, 5, 6, 6]
+        if planAliases(0) != count(cuts) { return false }
+        for i in 0..count(cuts) - 1 {
+            if graphGet(i, 2) != cuts(i) { return false }
+        }
+        for i in 0..size - 1 {
+            if graphGet(i, 4) != roots(i) or graphGet(i, 6) != targets(i) { return false }
+        }
+        return true
+    }
+}
+
+// Vertex 0 enters the pair (1, 2) through 2. Preserve both literal
+// exits at 1, the reference to the closed cycle (3, 4), and the last
+// literal at 2. Neither the self edge nor the back edge may escape.
+mixedUnions: Integer -> Bool ! {Storage} = {
+    unused => {
+        let offsets: List(Integer) = [0, 2, 5, 9, 10, 11, 11]
+        let edges: List(Integer) = [2, 5, 2, 5, 5, 1, 3, 2, 5, 4, 3]
+        let size = count(offsets) - 1
+        let start = 1 + 7 * size
+        store(0, size)
+        for i in 1..start - 1 { store(i, 0) }
+        for i in 0..size { store(start + i, offsets(i)) }
+        for i in 0..count(edges) - 1 { store(start + size + 1 + i, edges(i)) }
+        if not planUnions(0) or graphGet(1, 1) != 2 { return false }
+        if nextUnionExit(1) != -1 or nextUnionExit(3) != -1 { return false }
+        let owners: List(Integer) = [1, 1, 2, 2]
+        let positions: List(Integer) = [1, 2, 1, 3]
+        for i in 0..count(owners) - 1 {
+            if nextUnionExit(2) != owners(i) or graphGet(2, 2) != positions(i) + 1 { return false }
+        }
+        if nextUnionExit(2) != -1 or nextUnionExit(2) != -1 { return false }
+        return nextUnionExit(0) == 0 and nextUnionExit(0) == 0 and nextUnionExit(0) == -1
+    }
+}
+
+main: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        let size = get(0)
+        if size < 0 or size > 255 { return 2 }
+        store(0, size)
+        let offsets = 1 + 7 * size
+        var edges = 0
+        for i in 0..size - 1 {
+            let target = get(0)
+            if target < 0 { return 2 }
+            graphPut(i, 6, target)
+            store(offsets + i, edges)
+            if target > 0 {
+                store(offsets + size + 1 + edges, target - 1)
+                edges = edges + 1
+            }
+        }
+        store(offsets + size, edges)
+        let cuts = planAliases(0)
+        if cuts < 0 { return 3 }
+        var opened = 0
+        for i in 0..size - 1 {
+            let state = graphGet(i, 3)
+            if state == 2 {
+                if opened >= cuts or graphGet(opened, 2) != i { return 4 }
+                opened = opened + 1
+            }
+            var v = i
+            var left = size
+            while graphGet(v, 6) != 0 and graphGet(v, 3) != 2 {
+                if left == 0 { return 5 }
+                v = graphGet(v, 6) - 1
+                left = left - 1
+            }
+            if graphGet(i, 4) != v { return 6 }
+            put(state)
+        }
+        if opened != cuts { return 7 }
+        // The empty graph leaves a fresh workspace for the mixed fixture.
+        if size == 0 and not mixedAliases(0) { return 8 }
+        if size == 0 and not mixedUnions(0) { return 9 }
+        return 0
+    }
+}

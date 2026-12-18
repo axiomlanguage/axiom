@@ -16,7 +16,7 @@ import { moduleClass } from "./import-policy.ax"
 import { cleanComponent, pathBase, pathEquals, pathExtend, pathRelative, pathForm } from "./workspace-paths.ax"
 
 clauseKind: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (p, end) in (Integer, Integer) => {
+    (p, end) => {
         if p <= 0 or p >= end { return 0 }
         let k = treeKind(p)
         if k < 256 and k != 123 and treeTo(p) != p + 1 { return 0 }
@@ -31,7 +31,7 @@ clauseWord: (Integer, Integer, Text) -> Bool ! {Terminal, Storage} = {
 }
 
 clauseNext: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (p, end) in (Integer, Integer) => {
+    (p, end) => {
         if p <= 0 or p >= end { return end }
         if treeKind(p) == 123 { return moduleNext(p + 1, end) }
         return moduleNext(treeTo(p), end)
@@ -39,7 +39,7 @@ clauseNext: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 clauseBack: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (first, limit) in (Integer, Integer) => {
+    (first, limit) => {
         var p = limit
         while p > first {
             p = p - 1
@@ -50,7 +50,7 @@ clauseBack: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 clauseClose: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (first, end) in (Integer, Integer) => {
+    (first, end) => {
         if first >= end { return end }
         let after = treeTo(first)
         if after <= first + 1 or after > end { return end }
@@ -59,13 +59,13 @@ clauseClose: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 clauseBreak: (Integer, Integer) -> Bool ! {Terminal, Storage} = {
-    (path, next) in (Integer, Integer) => {
+    (path, next) => {
         return treeNext(treeTo(path), next) < next
     }
 }
 
 clauseSame: (Integer, Integer) -> Bool ! {Terminal, Storage} = {
-    (a, b) in (Integer, Integer) => {
+    (a, b) => {
         return valueSame(a, b) == 1
     }
 }
@@ -82,34 +82,34 @@ clauseSave: (Integer, ClauseFrame) -> Integer ! {Terminal, Storage} = {
 }
 
 clauseLoad: Integer -> ClauseFrame ! {Terminal, Storage} = {
-    depth in Integer => {
+    depth => {
         let at = 1975267 + (depth - 1) * 3
         return ClauseFrame(close: load(at), base: load(at + 1), path: load(at + 2))
     }
 }
 
 clauseDecode: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (scope, path, end) in (Integer, Integer, Integer) => {
+    (scope, path, end) => {
         if workQuoted(scope, path, end) == 0 { return -1 }
         return treeTo(path) - path - 2
     }
 }
 
 clauseByte: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (path, index) in (Integer, Integer) => {
+    (path, index) => {
         if index < 0 or index >= treeTo(path) - path - 2 { return -1 }
         return treeByte(path + 1 + index)
     }
 }
 
 clauseDocument: Integer -> Bool ! {Terminal, Storage} = {
-    path in Integer => {
+    path => {
         return moduleClass(pathForm(path + 1, treeTo(path) - path - 2, false)) == 2
     }
 }
 
 clauseDirectory: (Integer, Integer, Integer, Bool, Bool) -> Integer ! {Terminal, Storage} = {
-    (scope, path, base, nested, front) in (Integer, Integer, Integer, Bool, Bool) => {
+    (scope, path, base, nested, front) => {
         let start = path + 1
         let end = treeTo(path) - 1
         if nested { return workChild(scope, base, start, end - 1) }
@@ -142,7 +142,7 @@ clauseBegin: (Integer, ClauseLeaf, ClauseNames) -> Integer ! {Terminal, Storage}
 }
 
 clauseName: (Integer, Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (scope, key, original, local, role) in (Integer, Integer, Integer, Integer, Integer) => {
+    (scope, key, original, local, role) => {
         if scope == -4 { return documentBinding(original, local, role) }
         var source = original
         if role == 3 or role == 4 { source = 0 }
@@ -155,14 +155,14 @@ clauseName: (Integer, Integer, Integer, Integer, Integer) -> Integer ! {Terminal
 }
 
 clauseEnd: Integer -> Integer ! {Terminal, Storage} = {
-    scope in Integer => {
+    scope => {
         if scope == -4 { out("]}]") }
         return 0
     }
 }
 
 clauseReset: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (scope, path) in (Integer, Integer) => {
+    (scope, path) => {
         // Validation ran before any published item in this adapter.
         return 0
     }

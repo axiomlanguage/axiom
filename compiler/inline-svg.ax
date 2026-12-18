@@ -14,7 +14,7 @@ import { svgError } from "./svg-shapes.ax"
 // The byte 1 marks a use of the local ID namespace. Validated paths,
 // decimal coordinates and fill strings cannot contain that byte.
 pictureScale: Integer -> Integer ! {} = {
-    pos in Integer => {
+    pos => {
         var scale = 1
         var n = pos % 7
         while n > 0 {
@@ -26,7 +26,7 @@ pictureScale: Integer -> Integer ! {} = {
 }
 
 svgByte: Integer -> Integer ! {Terminal, Storage} = {
-    c in Integer => {
+    c => {
         if load(2048563) == 0 { return put(c) }
         let pos = load(2048561)
         let atCell = load(2048560) + quotient(pos, 7)
@@ -60,7 +60,7 @@ svgLine: Text -> Integer ! {Terminal, Storage} = {
 }
 
 svgDigitsOut: Integer -> Integer ! {Terminal, Storage} = {
-    n in Integer => {
+    n => {
         if n >= 10 {
             svgDigitsOut(quotient(n, 10))
         }
@@ -69,7 +69,7 @@ svgDigitsOut: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 svgId: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (kind, id) in (Integer, Integer) => {
+    (kind, id) => {
         if load(2048563) == 1 {
             svgByte(1)
         }
@@ -79,7 +79,7 @@ svgId: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 savePicture: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (row, kind, writing) in (Integer, Integer, Integer) => {
+    (row, kind, writing) => {
         let i = load(2048562)
         if i < 0 or i >= 62 { return svgError("More than 62 icons in one project") }
         let start = load(2048561)
@@ -95,7 +95,7 @@ savePicture: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 picturePrefix: Integer -> Integer ! {Terminal, Storage} = {
-    serial in Integer => {
+    serial => {
         if serial > 9 {
             picturePrefix(quotient(serial, 10))
         }
@@ -106,7 +106,7 @@ picturePrefix: Integer -> Integer ! {Terminal, Storage} = {
 // A live template and the initial document are separate renderings.
 // No materialized image changes when the occurrence table is reset.
 resetPictures: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         var i = 0
         while i < load(2048562) {
             store(signature(load(pictureRow(i) + 6)) + 9, 0)
@@ -120,7 +120,7 @@ resetPictures: Integer -> Integer ! {Terminal, Storage} = {
 // with that spelling share a counter so imports and repeated instances
 // never leave duplicate XML IDs. The source scanner excludes dashes.
 pictureOccurrence: Integer -> Integer ! {Terminal, Storage} = {
-    row in Integer => {
+    row => {
         let key = load(signature(load(row + 6)) + 3)
         var i = 0
         while i < load(2048562) {
@@ -139,7 +139,7 @@ pictureOccurrence: Integer -> Integer ! {Terminal, Storage} = {
 // Fields keep the name span of the actual declaration. The same spelling
 // in a different file has another span even when exported under an alias.
 renderPicture: Integer -> Integer ! {Terminal, Storage} = {
-    value in Integer => {
+    value => {
         var i = 0
         while i < load(2048562) {
             let row = pictureRow(i)

@@ -1,0 +1,84 @@
+// Byte positions are absolute. Line windows use two independent slots.
+// Slots after the line windows hold a newline flag, table cell count and trailing spaces.
+import { Terminal } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { unicodeRange } from "./unicode-lookup.ax"
+import { unicodeAlphabetic, unicodeNumbers } from "./unicode-ranges.ax"
+
+mdAt: Integer -> Integer ! {Storage} = {
+    p in Integer => {
+        if p < 0 or p >= 262144 { return -1 }
+        return load(p)
+    }
+}
+
+mdChange: (Integer, Integer) -> Integer ! {Storage} = {
+    (p, c) in (Integer, Integer) => store(p, c)
+}
+
+mdStart: Integer -> Integer ! {Storage} = {
+    row in Integer => load(262144 + row)
+}
+
+mdEnd: Integer -> Integer ! {Storage} = {
+    row in Integer => load(524288 + row)
+}
+
+mdWindow: (Integer, Integer, Integer) -> Integer ! {Storage} = {
+    (row, start, end) in (Integer, Integer, Integer) => {
+        store(262144 + row, start)
+        return store(524288 + row, end)
+    }
+}
+
+mdAlpha: Integer -> Bool ! {} = {
+    cp in Integer => unicodeRange(unicodeAlphabetic(0), cp) or unicodeRange(unicodeNumbers(0), cp)
+}
+
+// -1 drops one pending newline. -2 flushes the stream.
+mdSend: Integer -> Integer ! {Terminal, Storage} = {
+    c in Integer => {
+        if c != -1 and load(786432) == 1 { put(10) }
+        if c == 32 {
+            store(786432, 0)
+            return store(786434, load(786434) + 1)
+        }
+        var pending = load(786434)
+        while pending > 0 {
+            put(32)
+            pending = pending - 1
+        }
+        store(786434, 0)
+        if c == 10 { return store(786432, 1) }
+        store(786432, 0)
+        if c >= 0 { put(c) }
+        return 0
+    }
+}
+
+mdText: Text -> Integer ! {Terminal, Storage} = {
+    value in Text => {
+        var i = 0
+        while i < count(value) {
+            mdSend(byteAt(value, i))
+            i = i + 1
+        }
+        return 0
+    }
+}
+
+mdReserve: Integer -> Bool ! {Storage} = {
+    cells in Integer => {
+        if cells < 0 or cells > 262144 - load(786433) { return false }
+        store(786433, load(786433) + cells)
+        return true
+    }
+}
+
+mdTrimSpaces: Integer -> Integer ! {Storage} = {
+    unused => {
+        let n = load(786434)
+        store(786434, 0)
+        return n
+    }
+}

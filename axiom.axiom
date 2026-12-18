@@ -6,7 +6,7 @@ Case = {PascalCase, camelCase, snake_case, UPPER_CASE}
 
 // The names a file of the language may have: letters, digits, dots and
 // hyphens, ending in one of its extensions.
-AxiomFile = regex"[A-Za-z0-9][A-Za-z0-9.-]*\.(axiom|ax|pseudo)"
+AxiomFile = Text({"A".."Z", "a".."z", "0".."9"}, {"A".."Z", "a".."z", "0".."9", ".", "-"} * 0.., ".", "axiom" | "ax" | "pseudo")
 
 Axiom {
     doc "The stored form is the one with braces; the stream form is a view of it."

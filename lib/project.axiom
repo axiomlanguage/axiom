@@ -10,7 +10,7 @@ Lifecycle = {present, planned, retiring}
 
 // A license as SPDX names it: `MIT`, `MIT OR Apache-2.0`.
 // The checker holds the shape of the name, not the list of SPDX.
-License = regex"[A-Za-z0-9.+-]+( (AND|OR|WITH) [A-Za-z0-9.+-]+)*"
+License = Text({"A".."Z", "a".."z", "0".."9", ".", "+", "-"} * 1.., [" ", "AND" | "OR" | "WITH", " ", {"A".."Z", "a".."z", "0".."9", ".", "+", "-"} * 1..] * 0..)
 
 // Declare one ClientServer for each client target a project ships.
 // The bundled server runs locally without a remote account or connection.

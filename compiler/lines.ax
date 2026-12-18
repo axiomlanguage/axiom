@@ -14,7 +14,7 @@ import { settingQuote } from "./workspace-words.ax"
 // The synthetic root is at 1939986. Blank lines are attached to the next
 // statement, so a cursor safely discards trailing separator lines.
 streamNode: (Integer, Integer, Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (parent, first, end, name, kind, blank) in (Integer, Integer, Integer, Integer, Integer, Integer) => {
+    (parent, first, end, name, kind, blank) => {
         let node = load(1985150) - 11
         if node < load(1985151) {
             return 0
@@ -47,7 +47,7 @@ streamNode: (Integer, Integer, Integer, Integer, Integer, Integer) -> Integer ! 
 }
 
 streamStart: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (p, end) in (Integer, Integer) => {
+    (p, end) => {
         var i = p
         while i < end and (treeByte(i) == 32 or treeByte(i) == 9) {
             i = i + 1
@@ -57,7 +57,7 @@ streamStart: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 streamNamePart: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (p, end) in (Integer, Integer) => {
+    (p, end) => {
         if p >= end {
             return 0
         }
@@ -75,7 +75,7 @@ streamNamePart: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 streamName: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (first, end) in (Integer, Integer) => {
+    (first, end) => {
         var p = treeNext(first, end)
         var name = 0
         var parts = 0
@@ -102,7 +102,7 @@ streamName: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 streamMatch: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (a, b) in (Integer, Integer) => {
+    (a, b) => {
         if a == 0 or b == 0 {
             return 0
         }
@@ -117,7 +117,7 @@ streamMatch: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // Resolve only children already encountered. Repeated cursors append to
 // the same block. Bound sibling searches even on a stream of long paths.
 streamChild: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (parent, name, position) in (Integer, Integer, Integer) => {
+    (parent, name, position) => {
         var node = load(parent + 1)
         var found = 0
         while node > 0 {
@@ -145,7 +145,7 @@ streamChild: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 streamResolve: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (start, end) in (Integer, Integer) => {
+    (start, end) => {
         var p = streamStart(start, end)
         var parent = 1939986
         while p < end {
@@ -193,7 +193,7 @@ streamResolve: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // A structural block needs the exact trailing space and brace and its
 // own closing line. A noncanonical group stays a complete statement.
 streamBlock: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (first, p, end) in (Integer, Integer, Integer) => {
+    (first, p, end) => {
         if p <= first + 1 or treeByte(p - 1) != 32 or treeByte(p - 2) == 32 or treeByte(p - 2) == 9 or treeByte(p + 1) != 10 {
             return 0
         }
@@ -215,7 +215,7 @@ streamBlock: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // Return the first unread byte. The caller reads the new cursor and the
 // pending blank from private cells. The input has balanced brackets.
 streamItem: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (first, end, source) in (Integer, Integer, Integer) => {
+    (first, end, source) => {
         var p = first
         var level = 0
         var plain = 1
@@ -295,7 +295,7 @@ streamItem: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 streamRead: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (first, end, source) in (Integer, Integer, Integer) => {
+    (first, end, source) => {
         store(1985150, 1939997)
         store(1985151, end + 3)
         store(1985152, 16000000)

@@ -13,13 +13,13 @@ import { sourceByte } from "./scan.ax"
 import { wByte, wFixed } from "./wasm-bytes.ax"
 
 linuxAlign: (Integer, Integer) -> Integer ! {} = {
-    (size, alignment) in (Integer, Integer) => {
+    (size, alignment) => {
         return size + (alignment - size % alignment) % alignment
     }
 }
 
 linuxPad: Integer -> Integer ! {Terminal, Storage} = {
-    end in Integer => {
+    end => {
         let start = load(190000)
         if start > end { return linuxError(20) }
         if load(190001) == 1 {
@@ -34,14 +34,14 @@ linuxPad: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 linuxShort: Integer -> Integer ! {Terminal, Storage} = {
-    n in Integer => {
+    n => {
         wByte(n % 256)
         return wByte(quotient(n, 256))
     }
 }
 
 linuxLong: Integer -> Integer ! {Terminal, Storage} = {
-    n in Integer => {
+    n => {
         wFixed(n)
         return wFixed(0)
     }
@@ -59,7 +59,7 @@ linuxName: Text -> Integer ! {Terminal, Storage} = {
 }
 
 linuxSegment: (Integer, Integer, Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (kind, flags, start, size, memory, align) in (Integer, Integer, Integer, Integer, Integer, Integer) => {
+    (kind, flags, start, size, memory, align) => {
         if size < 0 or memory < size or start % align != 0 { return linuxError(21) }
         wFixed(kind)
         wFixed(flags)
@@ -73,14 +73,14 @@ linuxSegment: (Integer, Integer, Integer, Integer, Integer, Integer) -> Integer 
 }
 
 linuxLoader: Integer -> Text ! {} = {
-    cpu in Integer => {
+    cpu => {
         if cpu == 1 { return "/lib64/ld-linux-x86-64.so.2" }
         return "/lib/ld-linux-aarch64.so.1"
     }
 }
 
 linuxHeader: Integer -> Integer ! {Terminal, Storage} = {
-    cpu in Integer => {
+    cpu => {
         let loader = linuxLoader(cpu)
         let code = load(124002)
         let data = load(124004)
@@ -117,7 +117,7 @@ linuxHeader: Integer -> Integer ! {Terminal, Storage} = {
 // Dynamic symbols are all undefined. The system loader fills each
 // pointer at startup, including the addresses of stdin and stdout.
 linuxImports: Integer -> Integer ! {Terminal, Storage} = {
-    cpu in Integer => {
+    cpu => {
         linuxPad(640)
         wByte(0)
         linuxName("libc.so.6")
@@ -158,14 +158,14 @@ linuxImports: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 linuxTag: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (key, value) in (Integer, Integer) => {
+    (key, value) => {
         linuxLong(key)
         return linuxLong(value)
     }
 }
 
 linuxData: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         let start = load(124004)
         linuxPad(start)
         linuxTag(1, 1)
@@ -193,7 +193,7 @@ linuxData: Integer -> Integer ! {Terminal, Storage} = {
 // Each literal index selects one aligned length and exact source bytes.
 // Decimal source spans follow the last record, in instruction order.
 linuxLiterals: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         let first = 2624
         var next = 8 * load(26)
         var i = 0
@@ -232,7 +232,7 @@ linuxLiterals: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 linuxStorage: Integer -> Integer ! {Terminal, Storage} = {
-    start in Integer => {
+    start => {
         store(112031, start)
         store(112032, start + 16)
         store(112033, start + 56)
@@ -264,7 +264,7 @@ linuxStorage: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 linuxMeasure: Integer -> Integer ! {Terminal, Storage} = {
-    cpu in Integer => {
+    cpu => {
         var page = 4096
         if cpu == 2 { page = 65536 }
         store(124005, page)
@@ -301,7 +301,7 @@ linuxMeasure: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 emitLinux: Integer -> Integer ! {Terminal, Storage} = {
-    cpu in Integer => {
+    cpu => {
         store(190001, 0)
         store(124000, 0)
         store(124014, 0)
