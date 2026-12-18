@@ -1,0 +1,63 @@
+// Run the same operations and invalid indices in the two direct images
+// and in the assembled program. Only values read at runtime choose a trap.
+import { Terminal, Process, Files } from "axiom:effects"
+effect Storage
+effect ExtendedStorage
+
+six: (Integer, Integer, Integer, Integer, Integer, Integer) -> Integer ! {} = {
+    (a, b, c, d, e, f) in (Integer, Integer, Integer, Integer, Integer, Integer) => {
+        return a + 10 * b + 100 * c + 1000 * d + 10000 * e + 100000 * f
+    }
+}
+
+factorial: Integer -> Integer ! {} = {
+    n in Integer => {
+        if n < 2 { return 1 }
+        return n * factorial(n - 1)
+    }
+}
+
+main: Integer -> Integer ! {Terminal, Process, Files, Storage, ExtendedStorage} = {
+    unused in Integer => {
+        let request = get(0)
+        let i = request - 48
+        let left: List(Integer) = [1, 2]
+        let both = left + [3, 4]
+        let text = join("Grü", "ße")
+        var points = grid(2, 2, 0)
+        let before = points
+        points[1, 1] = 99
+        if i == 1 { return load(2097151 + i) }
+        if i == 2 { return store(1 - i, 123) }
+        if i == 3 { return left(i) }
+        if i == 4 { return points[0, i] }
+        if i == 5 { return byteAt(text, i + 2) }
+        if i == 6 { return 9223372036854775807 + i }
+        if i == 7 { return quotient(i, i - 7) }
+        if i == 8 { return decimal(sqrt(0 - i)) }
+        if i == 9 { return stop(23) }
+        if i == 10 {
+            store(2097151, 120)
+            if workspaceInput(1, 2097151, 1) != 1 { return 18 }
+            put(get(0))
+            fileInput(2)
+            return put(get(0))
+        }
+        if i == 11 { return fileInput(1) }
+        if i != 0 { return 17 }
+        store(2097151, 321)
+        if load(2097151) != 321 or before[1, 1] != 0 or points[1, 1] != 99 { return 1 }
+        if count(both) != 4 or both(2) != 3 or both(0) != 1 { return 2 }
+        if text != "Grüße" or byteAt(text, 3) != 188 or count(text) != 7 { return 3 }
+        if six(1, 2, 3, 4, 5, 6) != 654321 or factorial(10) != 3628800 { return 4 }
+        if 1.25e1 - 0.5 != 12 or 1 + -1.25 != -0.25 or -8 * 0.25 != -2 { return 5 }
+        if floor(-2.25) != -3 or round(-2.5) != -2 or ceil(2.5) != 3 { return 6 }
+        if max(0.25, -2) != 0.25 or min(-10.5, 1.0) != -10.5 { return 7 }
+        if 9.5 / 0.5 != 19 or abs(-10.75) != 10.75 or sqrt(49) != 7 { return 8 }
+        if argumentByte(1, 0) != 120 or argumentByte(1, 1) != -1 { return 9 }
+        line(text)
+        decimal(1 / 3)
+        put(10)
+        return 0
+    }
+}

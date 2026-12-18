@@ -1,0 +1,6 @@
+rows(images, columns: Integer) -> Integer ! {} = {
+    if images <= 0 or columns <= 0 { return 0 }
+    return quotient(images - 1, columns) + 1
+}
+
+main(input: Integer) -> Integer ! {} = rows(43, 6)

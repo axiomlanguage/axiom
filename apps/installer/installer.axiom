@@ -1,0 +1,400 @@
+// The installer of Axiom for the Mac: a window written in Axiom and drawn
+// by axiom:swiftui, as Canvas is.
+
+// numbered rows between hairlines, small monospaced words, the command as a
+// chip and one light button.
+//
+//     apps/installer/build.sh
+import { Row, Column, Spacer, Divider, Box, Title, Label, Button, Switch, Spinner, Symbol } from "axiom:ui"
+import { Window, Pages, Page, Steps, Step, Process, Flag } from "axiom:ui"
+
+step: Text = "Welcome"
+skill: Flag = on
+vscode: Flag = on
+said: Text = ""
+status: Text = "running"
+window: Flag = on
+
+Window Installer {
+    scheme = dark
+    fill = "#0b0c0f"
+    width = 780
+    height = 540
+    open = window
+    Row Body {
+        gap = none
+        Steps Progress {
+            selected = step
+            title = "axiom setup"
+            Step "Welcome"
+            Step "Command"
+            Step "Agent skill"
+            Step "VS Code"
+            Step "Review"
+            Step "Install"
+        }
+        Pages Wizard {
+            selected = step
+            Page "Welcome" {
+                padding = xl
+                gap = lg
+                Box Mark {
+                    fill = accent
+                    radius = lg
+                    size = xl
+                    Symbol "curlybraces" { size = lg }
+                }
+                Column Head {
+                    gap = xs
+                    Title "Install Axiom." { size = xl }
+                    Label "Specs, contracts and plans, written as sets and checked as you write them. This takes a minute." { muted = on }
+                }
+                Spacer Free
+                Row Foot {
+                    Spacer Middle
+                    Button Continue {
+                        size = lg
+                        press {
+                            step = "Command"
+                        }
+                    }
+                }
+            }
+            Page "Command" {
+                padding = xl
+                gap = lg
+                Column Head {
+                    gap = xs
+                    Title "The command." { size = lg }
+                    Label "The local editor starts now and at login." { muted = on }
+                    Label "http://axiom.localhost:4872/" { family = mono }
+                }
+                Box Card {
+                    fill = surface
+                    radius = lg
+                    padding = md
+                    size = fill
+                    Row Part {
+                        gap = md
+                        Symbol "terminal" { size = md }
+                        Column What {
+                            gap = none
+                            Label "axiom command" { size = lg }
+                            Label "~/.local/bin/axiom" {
+                                family = mono
+                                size = sm
+                                muted = on
+                            }
+                        }
+                        Spacer Rest
+                        Label "always" {
+                            family = mono
+                            size = sm
+                            muted = on
+                        }
+                    }
+                }
+                Spacer Free
+                Row Foot {
+                    Button Back {
+                        variant = soft
+                        size = lg
+                        press {
+                            step = "Welcome"
+                        }
+                    }
+                    Spacer Middle
+                    Button Continue {
+                        size = lg
+                        press {
+                            step = "Agent skill"
+                        }
+                    }
+                }
+            }
+            Page "Agent skill" {
+                padding = xl
+                gap = lg
+                Column Head {
+                    gap = xs
+                    Title "Agent skill." { size = lg }
+                    Label "Claude Code, Codex and Cursor learn to read and write Axiom." { muted = on }
+                }
+                Box Card {
+                    fill = surface
+                    radius = lg
+                    padding = md
+                    size = fill
+                    Row Part {
+                        gap = md
+                        Symbol "sparkles" { size = md }
+                        Column What {
+                            gap = none
+                            Label "Agent skill" { size = lg }
+                            Label "~/.agents/skills/axiom" {
+                                family = mono
+                                size = sm
+                                muted = on
+                            }
+                        }
+                        Spacer Rest
+                        Switch "Agent skill" {
+                            checked = skill
+                            label = off
+                        }
+                    }
+                }
+                Spacer Free
+                Row Foot {
+                    Button Back {
+                        variant = soft
+                        size = lg
+                        press {
+                            step = "Command"
+                        }
+                    }
+                    Spacer Middle
+                    Button Continue {
+                        size = lg
+                        press {
+                            step = "VS Code"
+                        }
+                    }
+                }
+            }
+            Page "VS Code" {
+                padding = xl
+                gap = lg
+                Column Head {
+                    gap = xs
+                    Title "VS Code." { size = lg }
+                    Label "Highlighting, checks and the preview of .axiom files; left out where VS Code is not found." { muted = on }
+                }
+                Box Card {
+                    fill = surface
+                    radius = lg
+                    padding = md
+                    size = fill
+                    Row Part {
+                        gap = md
+                        Symbol "chevron.left.forwardslash.chevron.right" { size = md }
+                        Column What {
+                            gap = none
+                            Label "VS Code extension" { size = lg }
+                            Label "code --install-extension" {
+                                family = mono
+                                size = sm
+                                muted = on
+                            }
+                        }
+                        Spacer Rest
+                        Switch "VS Code extension" {
+                            checked = vscode
+                            label = off
+                        }
+                    }
+                }
+                Spacer Free
+                Row Foot {
+                    Button Back {
+                        variant = soft
+                        size = lg
+                        press {
+                            step = "Agent skill"
+                        }
+                    }
+                    Spacer Middle
+                    Button Continue {
+                        size = lg
+                        press {
+                            step = "Review"
+                        }
+                    }
+                }
+            }
+            Page "Review" {
+                padding = xl
+                gap = lg
+                Column Head {
+                    gap = xs
+                    Title "Ready." { size = lg }
+                    Label "Axiom is installed with these parts." { muted = on }
+                }
+                Box Card {
+                    fill = surface
+                    radius = lg
+                    size = fill
+                    Column Parts {
+                        gap = none
+                        Row Command {
+                            padding = md
+                            Label "axiom command"
+                            Spacer Rest
+                            Label "always" {
+                                family = mono
+                                size = sm
+                                muted = on
+                            }
+                        }
+                        Divider Between
+                        Row Skill {
+                            padding = md
+                            Label "Agent skill"
+                            Spacer Rest
+                            Label "$skill" {
+                                family = mono
+                                size = sm
+                                muted = on
+                            }
+                        }
+                        Divider Then
+                        Row Extension {
+                            padding = md
+                            Label "VS Code extension"
+                            Spacer Rest
+                            Label "$vscode" {
+                                family = mono
+                                size = sm
+                                muted = on
+                            }
+                        }
+                    }
+                }
+                Box Command {
+                    fill = surface
+                    radius = full
+                    padding = sm
+                    Label "› axiom setup --skill $skill --extension $vscode" {
+                        family = mono
+                        size = sm
+                        muted = on
+                    }
+                }
+                Spacer Free
+                Row Foot {
+                    Button Back {
+                        variant = soft
+                        size = lg
+                        press {
+                            step = "VS Code"
+                        }
+                    }
+                    Spacer Middle
+                    Button Install {
+                        size = lg
+                        press {
+                            step = "Install"
+                        }
+                    }
+                }
+            }
+            Page "Install" {
+                padding = xl
+                gap = lg
+                Process Setup {
+                    command = "axiom"
+                    arguments = "setup --yes --skill $skill --extension $vscode --command ~/.local/bin"
+                    said = said
+                    status = status
+                }
+                Pages Result {
+                    selected = status
+                    Page running {
+                        gap = lg
+                        Column Head {
+                            gap = xs
+                            Title "Installing…" { size = lg }
+                            Label "The command first, then the parts you chose." { muted = on }
+                        }
+                        Box Log {
+                            fill = surface
+                            radius = lg
+                            padding = md
+                            size = fill
+                            Row Lines {
+                                Label "$said" {
+                                    family = mono
+                                    size = sm
+                                    muted = on
+                                }
+                                Spacer Rest
+                            }
+                        }
+                        Spacer Free
+                        Row Foot {
+                            Spinner Turning { size = sm }
+                            Label "working" {
+                                family = mono
+                                size = sm
+                                muted = on
+                            }
+                        }
+                    }
+                    Page done {
+                        gap = lg
+                        Column Head {
+                            gap = xs
+                            Title "Installed." { size = xl }
+                            Label "See the local editor status below. Run axiom in a new terminal." { muted = on }
+                        }
+                        Box Log {
+                            fill = surface
+                            radius = lg
+                            padding = md
+                            size = fill
+                            Row Lines {
+                                Label "$said" {
+                                    family = mono
+                                    size = sm
+                                    muted = on
+                                }
+                                Spacer Rest
+                            }
+                        }
+                        Spacer Free
+                        Row Foot {
+                            Box Next {
+                                fill = surface
+                                radius = full
+                                padding = sm
+                                Label "› axiom --help" {
+                                    family = mono
+                                    size = sm
+                                }
+                            }
+                            Spacer Middle
+                            Button Close {
+                                size = lg
+                                press {
+                                    window = off
+                                }
+                            }
+                        }
+                    }
+                    Page failed {
+                        gap = lg
+                        Column Head {
+                            gap = xs
+                            Title "Not installed." { size = lg }
+                            Label "A part did not go in; the log says which." { tone = bad }
+                        }
+                        Box Log {
+                            fill = surface
+                            radius = lg
+                            padding = md
+                            size = fill
+                            Row Lines {
+                                Label "$said" {
+                                    family = mono
+                                    size = sm
+                                    muted = on
+                                }
+                                Spacer Rest
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,15 @@
+Ticket = {single, group, day}
+Zone = {local, outer}
+
+main: Integer -> Integer ! {} = {
+    n => fare(group, outer)
+}
+
+fare: (Ticket, Zone) -> Integer ! {} = {
+    (single, local) => 3
+    (single, outer) => 5
+    (group, local) => 8
+    (group, outer) => 12
+    (day, local) => 14
+    (day, outer) => 21
+}

@@ -1,0 +1,37 @@
+// Live allocation at the last payload word. The two geometric sums
+// use 31 * (2^15 - 1) and 2^14 - 1 words, leaving exactly 31 words.
+import { Terminal } from "axiom:effects"
+
+temporary: List(Integer) -> Integer ! {} = {
+    input in List(Integer) => {
+        let copied = input + []
+        return copied(0) + copied(30)
+    }
+}
+
+main: Integer -> Integer ! {Terminal} = {
+    unused in Integer => {
+        let base: List(Integer) = [
+            1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16,
+            17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31
+        ]
+        var large = base
+        for i in 1..14 { large = large + large }
+        var rest: List(Integer) = [42]
+        for i in 1..13 { rest = rest + rest }
+        if temporary(base) != 32 { return 1 }
+        let last = base + []
+        let empty: List(Integer) = []
+        let mode = get(0)
+        if mode == 65 { let extra: List(Integer) = [1] }
+        if mode == 66 { let extra = empty + base }
+        if mode == 67 { return large(count(large)) }
+        if mode == 68 { return last(-1) }
+        if mode == 69 { return empty(0) }
+        if count(large) != 507904 or count(rest) != 8192 { return 2 }
+        if count(empty) != 0 or count(last) != 31 { return 3 }
+        if large(507903) != 31 or rest(8191) != 42 { return 4 }
+        if last(30) != 31 or last(0) != 1 or base(30) != 31 { return 5 }
+        return 0
+    }
+}

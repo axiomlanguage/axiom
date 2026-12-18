@@ -1,0 +1,171 @@
+// This file owns the page, the command profiles and the download names.
+// Assembly, binary output and execution need an entry point.
+Workbench
+Examples
+Example {
+    file: Text
+    target: Text = "cpp"
+}
+Project {
+    entry: Text
+    initial: Text
+    target: Text
+    argument: Text
+}
+Outputs
+Family {
+    operation: Text
+    format: Text
+}
+Target {
+    profile: Text
+    file: Text
+}
+
+Workbench "Axiom Compiler" {
+    Examples source {
+        Example "Fare" { file = "fares.ax" }
+        Example "Area" { file = "area.ax" }
+        Example "CLI identifier" { file = "identifier.ax" }
+        Example "UTF-16 pairs" { file = "pair.ax" }
+        Example "Fibonacci" { file = "fibonacci.ax" }
+        Example "Relations" {
+            file = "relations.ax"
+            target = "wasm32"
+        }
+        Example "Binary search" { file = "search.ax" }
+        Example "Rhythm" { file = "rhythm.ax" }
+        Example "UTF-8" { file = "utf8.ax" }
+        Example "Ticket validation" {
+            file = "ticket.ax"
+            target = "wasm32"
+        }
+        Example "Square" { file = "square.ax" }
+        Example "Cyclic index" { file = "remainder.ax" }
+        Example "Image grid" {
+            file = "rows.ax"
+            target = "typescript"
+        }
+        Example "Temperature map" {
+            file = "temperature.ax"
+            target = "wasm32"
+        }
+        Example "Loop memory" {
+            file = "iterations.ax"
+            target = "wasm32"
+        }
+        Project "Axiom compiler" {
+            entry = "statements.ax"
+            initial = "command.ax"
+            target = "wasm32"
+            argument = "--help"
+        }
+        Example "Hello world" {
+            file = "hallo.ax"
+            target = "wasm32"
+        }
+    }
+    Outputs export {
+        Family "Source code" {
+            operation = "gen"
+            format = "text"
+            Target "C++" { profile = "cpp", file = "main.cpp" }
+            Target "Swift" { profile = "swift", file = "main.swift" }
+            Target "Rust" { profile = "rust", file = "main.rs" }
+            Target "TypeScript" { profile = "typescript", file = "main.ts" }
+        }
+        Family "Assembly" {
+            operation = "compile"
+            format = "text"
+            Target "ARM64 · Linux" { profile = "aarch64-linux", file = "arm64-linux.s" }
+            Target "x86-64 · Linux" { profile = "x86_64-linux", file = "x86_64-linux.s" }
+            Target "ARM64 · macOS" { profile = "arm64-macos", file = "arm64-macos.s" }
+            Target "x86-64 · macOS" { profile = "x86_64-macos", file = "x86_64-macos.s" }
+        }
+        Family "Binaries" {
+            operation = "compile"
+            format = "bytes"
+            Target "WebAssembly" { profile = "wasm32", file = "main.wasm" }
+            Target "ELF · ARM64" { profile = "aarch64-linux-elf", file = "main-arm64.elf" }
+            Target "ELF · x86-64" { profile = "x86_64-linux-elf", file = "main-x86_64.elf" }
+        }
+    }
+}
+
+Destination
+Destination Html {
+    Workbench = """
+    <!doctype html>
+    <html lang="en">
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; font-src data:; img-src data:; script-src 'sha256-@@DIGEST@@' 'wasm-unsafe-eval' blob:; worker-src blob:; base-uri 'none'; form-action 'none'">
+    <title>$name</title>
+    <style>@@STYLE@@</style>
+    <header>
+      <img width="36" height="36" src="@@MARK@@" alt="">
+      <h1>Axiom <span>Compiler</span></h1>
+      <button id="run" data-stop="Stop" title="Run as WebAssembly (⌘/Ctrl + Enter)" aria-keyshortcuts="Meta+Enter Control+Enter">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 3L17 10L5 17Z" fill="currentColor"/></svg>
+        <span>Run</span>
+      </button>
+    </header>
+    <main>
+      $children
+    </main>
+    <footer>
+      <div class="row">
+        <strong>Console</strong>
+        <span id="exit" role="status">WebAssembly · main(0)</span>
+      </div>
+      <pre id="console" aria-live="polite">Select Run to execute the program in this browser.</pre>
+    </footer>
+    <script type="application/json" id="data">@@DATA@@</script>
+    <script>@@CLIENT@@</script>
+    </html>
+    """
+    Examples = """
+    <section aria-label="Axiom">
+      <div class="row">
+        <strong id="single">main.ax</strong>
+        <label class="pick" id="files" hidden>
+          <select id="unit" aria-label="Compiler file"></select>
+        </label>
+        <label class="pick" id="examples">
+          <select id="example" aria-label="Example">$children</select>
+        </label>
+        <button id="reset" data-file="Reset file" title="Reset example" aria-label="Reset example" disabled>
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 3v5h5M3 8a7 7 0 1 1 1 6"/></svg>
+        </button>
+      </div>
+      <div class="editor">
+        <pre id="lines" aria-hidden="true"></pre>
+        <pre id="paint" aria-hidden="true"></pre>
+        <textarea id="input" aria-label="Axiom source code" autocomplete="off" autocapitalize="off" spellcheck="false" wrap="off"></textarea>
+      </div>
+      <div class="status"><span id="position"></span><span id="surface">Axiom · compact</span></div>
+    </section>
+    """
+    Example = '<option value="$file" data-target="$target">$name</option>'
+    Project = '<option value="compiler" data-target="$target" data-entry="$entry" data-initial="$initial" data-argument="$argument">$name</option>'
+    Outputs = """
+    <section aria-label="Output">
+      <div class="row">
+        <label class="pick">
+          <select id="target" aria-label="Target language or platform">$children</select>
+        </label>
+        <span id="file"></span>
+        <button id="copy" aria-label="Copy code" title="Copy code" disabled>
+          <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="6.5" y="6.5" width="10" height="11" rx="1.5"/><path d="M3 13H2.5V3A1 1 0 0 1 3.5 2h9v1"/></svg>
+        </button>
+        <button id="save" aria-label="Download" title="Download" disabled>
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2v10m-4-4 4 4 4-4M3 13v4h14v-4"/></svg>
+        </button>
+      </div>
+      <pre id="output" aria-label="Compiler output" tabindex="0"></pre>
+      <div class="status"><span role="status" id="state"></span><span id="size"></span></div>
+    </section>
+    """
+    Family = '<optgroup label="$name" data-op="$operation" data-format="$format">$children</optgroup>'
+    Target = '<option value="$profile" data-file="$file">$name</option>'
+}
