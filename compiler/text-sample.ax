@@ -1,0 +1,34 @@
+// A label must begin with a letter, contain only lowercase letters and
+// digits, and exclude the reserved names. Validate the complete text
+// assembled at runtime before passing it to the display function.
+import { Terminal } from "axiom:effects"
+import { Hex, Version } from "axiom:values"
+
+Label = Text({"a".."z"}, {"a".."z", "0".."9"} * 0..) \ {"new", "draft"}
+Badge {
+    label: Label
+    version: Version
+    color: Hex = "#2685d7"
+}
+
+showBadge: Badge -> Integer ! {Terminal} = {
+    badge => {
+        out(badge.label)
+        put(32)
+        out(badge.version)
+        put(32)
+        line(badge.color)
+        if find(badge.version, regex"-[a-z]+") {
+            return line("Preview")
+        }
+        return line("Stable")
+    }
+}
+
+main: Integer -> Integer ! {Terminal} = {
+    unused => {
+        let name = join("axiom", "2")
+        let version = join("1.2.3", "-rc.1")
+        return showBadge(Badge(label: name, version: version))
+    }
+}

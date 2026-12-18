@@ -13,7 +13,7 @@ import { x86Text } from "./x86.ax"
 // Valid UTF-8 has one spelling per scalar. Advance both physical
 // cursors separately, including across six- and twelve-byte escapes.
 sameLiteral: (Integer, Integer, Integer, Integer) -> Bool ! {Terminal, Storage} = {
-    (a, end, b, limit) in (Integer, Integer, Integer, Integer) => {
+    (a, end, b, limit) => {
         var p = a
         var q = b
         while p < end and q < limit {
@@ -32,16 +32,14 @@ sameLiteral: (Integer, Integer, Integer, Integer) -> Bool ! {Terminal, Storage} 
 // Hash and compare decoded bytes so equivalent escapes have one value.
 // No spelling entry is removed during a compilation.
 textIdentity: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (first, last) in (Integer, Integer) => {
+    (first, last) => {
         var hash = bytesIn(first + 1, last - 1, 3)
         var probes = 0
         while probes < 16381 {
             let slot = 200000 + hash * 3
             let candidate = load(slot)
             if candidate == 0 {
-                let id = load(5) + 1
-                if id >= 8192 { return fail(2) }
-                store(5, id)
+                let id = linkText(first + 1, last - 1)
                 store(slot, first)
                 store(slot + 1, first - last)
                 store(slot + 2, id)
@@ -60,9 +58,20 @@ textIdentity: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
     }
 }
 
-// Descriptors share the ordinary immutable text pool on every target.
-linkText: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (base, start, end) in (Integer, Integer, Integer) => {
+// Each pair of descriptors owns a twelve-cell row. Only the first
+// half reserves an ID. The tail locates the second half even after
+// a declaration has reserved another row.
+linkText: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (start, end) => {
+        if load(26) >= 8191 { return fail(2) }
+        var base = load(28) + 5
+        if load(26) % 2 == 0 {
+            let id = load(5) + 1
+            if id >= 8192 { return fail(2) }
+            store(5, id)
+            base = signature(id)
+        }
+        store(base + 4, 0)
         store(base, -7)
         store(base + 1, start)
         store(base + 2, end)
@@ -82,48 +91,45 @@ linkText: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // A negative start never comes from the scanner. The descriptor has
 // no spelling, so a user literal cannot select or shadow the table.
 registerClass: Integer -> Integer ! {Terminal, Storage} = {
-    kind in Integer => {
+    kind => {
         if kind != 1 and kind != 2 { return fail(26) }
         var item = load(27)
         while item != 0 {
             if load(item + 1) == -1 and load(item + 2) == kind { return load(item + 3) }
             item = load(item + 4)
         }
-        let id = load(5) + 1
-        if id >= 8192 { return fail(2) }
-        store(5, id)
-        return linkText(signature(id), -1, kind)
+        return linkText(-1, kind)
     }
 }
 
 // The literal's immutable table number is its identity for the whole run.
 registerText: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         let first = load(2)
         let last = load(3)
-        let base = signature(textIdentity(first, last))
-        if load(base) == 0 {
-            linkText(base, first + 1, last - 1)
-        }
+        let id = textIdentity(first, last)
         expect(264)
-        return load(base + 3)
+        return id
     }
 }
 
 verifyTexts: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         if load(26) < 0 or load(26) >= 8192 or load(5) >= 8192 {
             return unsafeCode(0)
         }
         var base = load(27)
         var i = 0
+        var prior = 0
         while base != 0 {
-            if base < signature(344) or base > signature(load(5)) or i >= load(26) {
+            if base < signature(344) or base > signature(load(5)) + 5 or i >= load(26) {
                 return unsafeCode(0)
             }
-            if (base - 250000) % 12 != 0 {
+            if (base - 250000) % 12 != 5 * (i % 2) {
                 return unsafeCode(0)
             }
+            if base <= prior or (i % 2 == 1 and base != prior + 5) { return unsafeCode(0) }
+            prior = base
             if load(base) != -7 or load(base + 3) != i {
                 return unsafeCode(0)
             }
@@ -139,7 +145,7 @@ verifyTexts: Integer -> Integer ! {Terminal, Storage} = {
             base = load(base + 4)
             i = i + 1
         }
-        if i != load(26) {
+        if i != load(26) or prior != load(28) {
             return unsafeCode(0)
         }
         return 0
@@ -149,7 +155,7 @@ verifyTexts: Integer -> Integer ! {Terminal, Storage} = {
 // The assembler resolves all offsets within a single read-only section.
 // Neither source bytes nor names are ever copied into assembler syntax.
 emitTexts: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         if target(0) >= 3 {
             line(".section __TEXT,__const")
         } else {
@@ -186,7 +192,7 @@ emitTexts: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 armResolveText: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         textLimit(2)
         put(10)
         line("    cmp x0, x2")
@@ -210,7 +216,7 @@ armResolveText: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 armLookup: Integer -> Integer ! {Terminal, Storage} = {
-    op in Integer => {
+    op => {
         if op == 18 {
             line("    ldr x3, [sp], #16")
         }
@@ -236,7 +242,7 @@ armLookup: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 x86ResolveText: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         out("    cmpq $")
         textLimit(-1)
         line(", %rax")
@@ -253,7 +259,7 @@ x86ResolveText: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 x86Lookup: Integer -> Integer ! {Terminal, Storage} = {
-    op in Integer => {
+    op => {
         if op == 18 {
             line("    movq (%rsp), %rcx")
             discard(0)
@@ -277,7 +283,7 @@ x86Lookup: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 emitTextOperation: Integer -> Integer ! {Terminal, Storage} = {
-    op in Integer => {
+    op => {
         if armCode(0) == 1 {
             armLookup(op)
         } else {

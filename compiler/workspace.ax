@@ -27,13 +27,13 @@ import { libraryLookup, pathEquals, pathExtend, pathKind, pathLibrary, workLimit
 // bracket stack at 1975010 is reused after each file. The declaration
 // index starts at 2000010 and can extend into unused input storage.
 workOpen: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         return store(1985103, load(1985103) + 1)
     }
 }
 
 workLocation: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (row, pos) in (Integer, Integer) => {
+    (row, pos) => {
         workspaceName(row)
         put(58)
         decimal(reportByte(row, pos))
@@ -42,7 +42,7 @@ workLocation: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 workspaceOne: Integer -> Integer ! {Terminal, Storage, Process, Files} = {
-    arg in Integer => {
+    arg => {
         return workspaceEntry(arg, 0)
     }
 }
@@ -50,7 +50,7 @@ workspaceOne: Integer -> Integer ! {Terminal, Storage, Process, Files} = {
 // Only a separately selected destination may also name a library.
 // Apply the same canonical key check as an explicit source import.
 workspaceEntry: (Integer, Integer) -> Integer ! {Terminal, Storage, Process, Files} = {
-    (arg, standard) in (Integer, Integer) => {
+    (arg, standard) => {
         var size = 0
         var c = argumentByte(arg, 0)
         while c >= 0 {
@@ -84,7 +84,7 @@ workspaceEntry: (Integer, Integer) -> Integer ! {Terminal, Storage, Process, Fil
 }
 
 workspaceEntries: Integer -> Integer ! {Terminal, Storage, Process, Files} = {
-    initial in Integer => {
+    initial => {
         var arg = initial
         while argumentByte(arg, 0) != -2 {
             workspaceOne(arg)
@@ -134,7 +134,7 @@ expandLibrary: (Text, Integer, Bool) -> Integer ! {Terminal, Storage} = {
 }
 
 workspaceLibrary: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (index, first) in (Integer, Integer) => {
+    (index, first) => {
         let end = expandLibrary(libraryBytes(index), first, libraryKey(index) == "operators.axiom")
         if end == 0 { return workLimit(0) }
         store(end, 0)
@@ -147,7 +147,7 @@ workspaceLibrary: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // State 1 is queued, 2 indexed, 3 draft, 4 opaque document, 5 missing.
 // One canonical key is queued once, even for a circular import.
 workspaceSource: (Integer, Integer) -> Integer ! {Terminal, Storage, Files, Process} = {
-    (row, first) in (Integer, Integer) => {
+    (row, first) => {
         store(1985102, row)
         store(row + 4, first)
         if first > 1939997 {
@@ -174,7 +174,7 @@ workspaceSource: (Integer, Integer) -> Integer ! {Terminal, Storage, Files, Proc
 }
 
 workspaceRead: (Integer, Integer) -> Integer ! {Terminal, Storage, Files, Process} = {
-    (row, first) in (Integer, Integer) => {
+    (row, first) => {
         if load(row + 6) == 2 or load(row + 6) == 3 or load(row + 6) == 5 {
             return first
         }
@@ -240,7 +240,7 @@ workspaceRead: (Integer, Integer) -> Integer ! {Terminal, Storage, Files, Proces
 }
 
 workspaceRecords: Integer -> Integer ! {Terminal, Storage} = {
-    row in Integer => {
+    row => {
         let recordEnd = load(row + 7)
         var record = recordNext(load(row + 3), recordEnd)
         while record != recordEnd {
@@ -339,7 +339,7 @@ workspaceRecords: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 workReport: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         var row = 1985200
         var read = 0
         var opaque = 0
@@ -414,7 +414,7 @@ workReport: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 workspace: Integer -> Integer ! {Terminal, Storage, Process, Files} = {
-    unused in Integer => {
+    unused => {
         store(2048500, 2000010)
         store(2048507, 0 - 1)
         store(1985100, 1985200)

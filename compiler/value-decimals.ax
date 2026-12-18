@@ -10,7 +10,7 @@ import { valueDigits } from "./values-domains.ax"
 // cannot fit the common scale stays open. Cell 2048508 holds the end of
 // the selected literal. Cell 2048509 holds the last scaled integer.
 decimalPlaces: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (start, end) in (Integer, Integer) => {
+    (start, end) => {
         if valueDigits(start, end) == 0 {
             return 0 - 1
         }
@@ -38,7 +38,7 @@ decimalPlaces: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 scaledDigits: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (start, end, scale) in (Integer, Integer, Integer) => {
+    (start, end, scale) => {
         if scale < 0 or scale > 18 {
             return 0
         }
@@ -84,7 +84,7 @@ scaledDigits: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // count. A negative scale denotes an absent bound, never a number. All
 // coefficients are in [-9223372036854775807, 9223372036854775807].
 valueDecimal: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (start, end, dest) in (Integer, Integer, Integer) => {
+    (start, end, dest) => {
         if start >= end {
             return 0
         }
@@ -99,7 +99,7 @@ valueDecimal: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 valueReduced: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (dest, coefficient, places) in (Integer, Integer, Integer) => {
+    (dest, coefficient, places) => {
         var n = coefficient
         var scale = places
         while scale > 0 and n % 10 == 0 {
@@ -116,7 +116,7 @@ valueReduced: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 valueAtScale: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (source, places) in (Integer, Integer) => {
+    (source, places) => {
         var scale = load(source + 1)
         if scale < 0 or scale > places or places > 18 {
             return 0
@@ -135,7 +135,7 @@ valueAtScale: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 valueScaleMax: (Integer, Integer) -> Integer ! {} = {
-    (a, b) in (Integer, Integer) => {
+    (a, b) => {
         if a > b {
             return a
         }
@@ -144,7 +144,7 @@ valueScaleMax: (Integer, Integer) -> Integer ! {} = {
 }
 
 valueAddExact: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (dest, op, rhs) in (Integer, Integer, Integer) => {
+    (dest, op, rhs) => {
         let places = valueScaleMax(load(dest + 1), load(rhs + 1))
         if valueAtScale(dest, places) == 0 {
             return 0
@@ -170,7 +170,7 @@ valueAddExact: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // Cancel powers of ten before multiplying. For example, a coefficient
 // divisible by 5 can cancel a factor of 2 in the other coefficient.
 valueTimesExact: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (dest, rhs) in (Integer, Integer) => {
+    (dest, rhs) => {
         var a = load(dest)
         var b = load(rhs)
         if a == 0 or b == 0 {
@@ -208,7 +208,7 @@ valueTimesExact: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 valueApply: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (dest, action) in (Integer, Integer) => {
+    (dest, action) => {
         let op = load(action)
         if op == 42 {
             return valueTimesExact(dest, action + 1)

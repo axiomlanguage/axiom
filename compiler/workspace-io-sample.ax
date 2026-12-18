@@ -1,0 +1,19 @@
+import { Terminal, Files, Process } from "axiom:effects"
+
+effect Storage
+
+main: Integer -> Integer ! {Terminal, Storage, Files, Process} = {
+    x => {
+        if argumentByte(1, 2) != -1 or argumentByte(2, 0) != -2 { return 1 }
+        store(0, 97)
+        if workspaceInput(1, 0, 1) != 1 or get(0) != 81 { return 2 }
+        store(0, 100)
+        if workspaceDirectory(1, 0, 1) != 1 or get(0) != 82 { return 3 }
+        if workspaceInput(1, 0, 1) != 0 or get(0) != 83 { return 4 }
+        if workspaceInput(1, -1, 1) != 0 or workspaceInput(1, 1048575, 2) != 0 { return 5 }
+        if workspaceInput(1, 0, 0) != 0 or workspaceInput(1, 0, 4096) != 0 { return 6 }
+        store(0, 256)
+        if workspaceInput(1, 0, 1) != 0 or get(0) != -1 { return 7 }
+        return stop(8)
+    }
+}

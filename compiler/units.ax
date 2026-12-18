@@ -13,7 +13,7 @@ import { declarations } from "./scopes.ax"
 // argument number includes the command prefix. A nonempty basename
 // starts below 4096. Deferred imports keep eleven bits for the argument.
 unitBase: Integer -> Integer ! {Terminal, Storage, Process} = {
-    arg in Integer => {
+    arg => {
         var pos = 0
         var first = 0
         while argumentByte(arg, pos) >= 0 {
@@ -33,7 +33,7 @@ unitBase: Integer -> Integer ! {Terminal, Storage, Process} = {
 }
 
 sameUnit: (Integer, Integer) -> Integer ! {Terminal, Storage, Process} = {
-    (a, b) in (Integer, Integer) => {
+    (a, b) => {
         let i = load(1024 + a - load(64)) % 4096
         let j = load(1024 + b - load(64)) % 4096
         return unitTail(a, b, i, j)
@@ -41,7 +41,7 @@ sameUnit: (Integer, Integer) -> Integer ! {Terminal, Storage, Process} = {
 }
 
 unitTail: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage, Process} = {
-    (a, b, start, other) in (Integer, Integer, Integer, Integer) => {
+    (a, b, start, other) => {
         var i = start
         var j = other
         while argumentByte(a, i) == argumentByte(b, j) {
@@ -56,7 +56,7 @@ unitTail: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage, 
 }
 
 checkImport: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage, Process} = {
-    (owner, start, size) in (Integer, Integer, Integer) => {
+    (owner, start, size) => {
         if owner == 0 {
             if size != 13 {
                 return fail(18)
@@ -89,7 +89,7 @@ checkImport: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage, Proces
 }
 
 importUnit: Integer -> Integer ! {Terminal, Storage, Process} = {
-    unused in Integer => {
+    unused => {
         expect(123)
         var owner = 0 - 1
         var more = 1
@@ -129,7 +129,7 @@ importUnit: Integer -> Integer ! {Terminal, Storage, Process} = {
 // import locations during the declaration pass. The instruction area
 // is still unused and will be overwritten after the checks below.
 unitDelay: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         if load(93) >= 32768 {
             return fail(2)
         }
@@ -140,7 +140,7 @@ unitDelay: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 unitImport: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         store(92, 1)
         expect(123)
         var more = 1
@@ -156,7 +156,7 @@ unitImport: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 unitValidate: Integer -> Integer ! {Terminal, Storage, Process} = {
-    last in Integer => {
+    last => {
         store(94, last)
         var i = 0
         while i < load(93) {
@@ -177,7 +177,7 @@ unitValidate: Integer -> Integer ! {Terminal, Storage, Process} = {
 // Reuse the normal header and balanced-body parser without linking
 // a body into the chain that the compiler will check and execute.
 unitInterface: Integer -> Integer ! {Terminal, Storage} = {
-    arg in Integer => {
+    arg => {
         var total = 0
         while token(0) != 0 {
             if accept(332) == 1 {
@@ -199,7 +199,7 @@ unitInterface: Integer -> Integer ! {Terminal, Storage} = {
 // Three untouched zero bytes separate files. A comment, escape, partial
 // UTF-8 sequence or unfinished body cannot continue in another file.
 compileUnits: Integer -> Integer ! {Terminal, Storage, Process, Files} = {
-    first in Integer => {
+    first => {
         var arg = first
         var selected = 0
         var cursor = 1024

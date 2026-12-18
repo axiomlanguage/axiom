@@ -15,7 +15,7 @@ import { valueIndex, valuePath } from "./values-index.ax"
 // Split at the rightmost union first. Intersection and difference bind
 // tighter and associate left. Unknown operands keep the finding open.
 valueDomain: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (scope, start, end, ops) in (Integer, Integer, Integer, Integer) => {
+    (scope, start, end, ops) => {
         let result = valueDomainAt(scope, start, end, ops, 0)
         if result == -2 { return 0 }
         return result
@@ -26,7 +26,7 @@ valueDomain: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storag
 // suffix. Only 2 (exact interval) and 3 (empty) are shape answers.
 // Ordinary membership results cannot be mistaken for either of them.
 valueDomainAt: (Integer, Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (scope, start, end, ops, capture) in (Integer, Integer, Integer, Integer, Integer) => {
+    (scope, start, end, ops, capture) => {
         if start >= end or load(2048506) == 0 {
             return 0
         }
@@ -74,7 +74,7 @@ valueDomainAt: (Integer, Integer, Integer, Integer, Integer) -> Integer ! {Termi
 // refer to another value, including one outside this file. Stay open when
 // it cannot be resolved here. Pointers and function calls are distinct.
 valueTest: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (record, field) in (Integer, Integer) => {
+    (record, field) => {
         let identity = valueInstance(record, field)
         if identity != 0 {
             return identity
@@ -126,7 +126,7 @@ valueTest: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // Return -1 for an unconstrained definition, zero for an unresolved field
 // and -2 when a model with fields has no field of this name.
 valueField: Integer -> Integer ! {Terminal, Storage} = {
-    record in Integer => {
+    record => {
         if load(record + 3) == 0 or distBlock(load(record + 1)) != 0 {
             return -1
         }
@@ -147,7 +147,7 @@ valueField: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 checkValues: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         let end = treeInput(0)
         let start = treeEncoding(end)
         if treeDraft(start, end) == 1 {
@@ -161,7 +161,7 @@ checkValues: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 valueReport: Integer -> Integer ! {Terminal, Storage} = {
-    limit in Integer => {
+    limit => {
         var record = 2000018
         var checked = 0
         var unknown = 0

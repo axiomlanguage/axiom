@@ -9,7 +9,7 @@ import { valueBuiltin } from "./values-domains.ax"
 // low bound (also the current finite member) at 1995602, high at 1995604
 // and step at 1995606. Shifts and products are evaluated in source order.
 valueLiftedMember: Integer -> Integer ! {Terminal, Storage} = {
-    ops in Integer => {
+    ops => {
         var action = ops
         while action > 1995620 {
             action = action - 3
@@ -31,7 +31,7 @@ valueLiftedMember: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 valueRangeOrdered: Integer -> Integer ! {Terminal, Storage} = {
-    bounds in Integer => {
+    bounds => {
         if load(bounds + 1) < 0 or load(bounds + 3) < 0 {
             return 1
         }
@@ -48,7 +48,7 @@ valueRangeOrdered: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 valueRangeHolds: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         if load(2048504) != 1 and load(2048504) != 6 {
             return -1
         }
@@ -63,7 +63,7 @@ valueRangeHolds: Integer -> Integer ! {Terminal, Storage} = {
 // decimal pairs. The test needs only the candidate and three pairs
 // for lower end, upper end and stride. A scale of -1 means absent.
 valueInRange: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (candidate, bounds) in (Integer, Integer) => {
+    (candidate, bounds) => {
         let endpoints = valueScaleMax(load(bounds + 1), load(bounds + 3))
         let places = valueScaleMax(endpoints, valueScaleMax(load(candidate + 1), load(bounds + 5)))
         if valueAtScale(candidate, places) == 0 {
@@ -106,7 +106,7 @@ valueInRange: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // 0..5 by 2 * -1 is {-4, -2, 0}. Subtract residues, never opposite
 // signed endpoints. An unbounded stepped range has no last member.
 valueAlignLast: Integer -> Integer ! {Terminal, Storage} = {
-    row in Integer => {
+    row => {
         if load(row + 3) < 0 {
             return 0
         }
@@ -135,7 +135,7 @@ valueAlignLast: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 valueMoveRange: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (row, action) in (Integer, Integer) => {
+    (row, action) => {
         let multiplying = load(action) == 42
         let flip = multiplying and load(action + 1) < 0
         if load(row + 5) >= 0 {
@@ -175,7 +175,7 @@ valueMoveRange: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // Decimal fields are pairs of coefficient and number of decimal places.
 // Reading them at their common exact scale preserves open endpoints.
 gridFromRow: Integer -> NumberGrid ! {Terminal, Storage} = {
-    row in Integer => {
+    row => {
         let places = valueScaleMax(0, valueScaleMax(load(row + 1), valueScaleMax(load(row + 3), load(row + 5))))
         if places > 18 { return gridUnavailable(0) }
         var edges = 0
@@ -228,7 +228,7 @@ gridWriteRow: (NumberGrid, Integer) -> Integer ! {Terminal, Storage} = {
 // Integer, Natural and Number. A shift on all integers preserves them
 // only for integral addends. Natural starts at zero with unit step.
 valueLiftedRange: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (base, ops, capture) in (Integer, Integer, Integer) => {
+    (base, ops, capture) => {
         var floorAt = 1995620
         if capture > 0 { floorAt = capture }
         var kind = base
@@ -296,7 +296,7 @@ valueLiftedRange: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} =
 }
 
 valueRange: (Integer, Integer, Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (base, start, dots, end, ops, capture) in (Integer, Integer, Integer, Integer, Integer, Integer) => {
+    (base, start, dots, end, ops, capture) => {
         store(1995603, 0 - 1)
         store(1995605, 0 - 1)
         store(1995607, 0 - 1)

@@ -16,7 +16,7 @@ import { workLocation, workOpen } from "./workspace.ax"
 // component. Only the second pass can queue input or publish a binding.
 // Never publish the valid prefix of an incomplete directory group.
 workFrom: Integer -> Integer ! {Terminal, Storage} = {
-    p in Integer => {
+    p => {
         if treeKind(p) != 256 {
             return 0
         }
@@ -25,7 +25,7 @@ workFrom: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 workQuoted: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (scope, p, end) in (Integer, Integer, Integer) => {
+    (scope, p, end) => {
         if p >= end or treeKind(p) != 257 or treeTo(p) > end {
             return 0
         }
@@ -53,7 +53,7 @@ workQuoted: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 workStar: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (first, end) in (Integer, Integer) => {
+    (first, end) => {
         let word = moduleNext(first + 1, end)
         if word >= end or moduleAs(word) == 0 {
             return 0
@@ -67,7 +67,7 @@ workStar: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 workChild: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (scope, base, start, end) in (Integer, Integer, Integer, Integer) => {
+    (scope, base, start, end) => {
         if scope < 0 and base + 1 + end - start > 4095 { return workLimit(0) }
         return pathExtend(base, start, end, 1)
     }
@@ -113,14 +113,14 @@ workLeaf: (Integer, Integer, ClauseLeaf, ClauseNames) -> Integer ! {Terminal, St
 }
 
 workReadImport: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (scope, word, end) in (Integer, Integer, Integer) => {
+    (scope, word, end) => {
         if readImport(scope, word, end) { return 1 }
         return 0
     }
 }
 
 workImport: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (scope, start, end) in (Integer, Integer, Integer) => {
+    (scope, start, end) => {
         store(1985110, 0)
         // These two scratch cells are unused by explicit module
         // lookup in a workspace. Keep the statement and actual specifier

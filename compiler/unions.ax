@@ -17,7 +17,7 @@ import { identifierWidth, nameEnd } from "./unicode.ax"
 // Tag -8. Cell +1 contains the case count, +2 the typed alternative count,
 // +3..+10 the domain of each typed case. Named cases have no payload.
 unionType: Integer -> Integer ! {Terminal, Storage} = {
-    ty in Integer => {
+    ty => {
         if ty >= 344 and ty < 8192 {
             if load(signature(ty)) == -8 {
                 return 1
@@ -28,7 +28,7 @@ unionType: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 unionIndex: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (ty, payload) in (Integer, Integer) => {
+    (ty, payload) => {
         let base = signature(ty)
         var pos = 0
         while pos < load(base + 2) {
@@ -42,7 +42,7 @@ unionIndex: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 addVariant: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (ty, payload) in (Integer, Integer) => {
+    (ty, payload) => {
         if choiceSubset(payload) == 1 { return fail(6) }
         let base = signature(ty)
         let size = load(base + 2)
@@ -56,7 +56,7 @@ addVariant: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 unionLabels: Integer -> Integer ! {Terminal, Storage} = {
-    ty in Integer => {
+    ty => {
         let base = signature(ty)
         var named = 1
         while named == 1 {
@@ -95,7 +95,7 @@ unionLabels: Integer -> Integer ! {Terminal, Storage} = {
 // intersection, difference and member arithmetic up to the next bar.
 // Purely numeric sets have already taken the ordinary set grammar.
 variantDomain: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         if setNumericStart(0) == 1 or token(0) == 40 {
             let mark = load(70)
             return setAdopt(setShared(setPrimary(0)), mark)
@@ -118,7 +118,7 @@ variantDomain: Integer -> Integer ! {Terminal, Storage} = {
 // an executable type. Only an open nominal type has no width or
 // member layout to check during the declaration pass.
 bindVariants: Integer -> Integer ! {Terminal, Storage} = {
-    ty in Integer => {
+    ty => {
         let base = signature(ty)
         var i = 0
         while i < load(base + 2) {
@@ -139,7 +139,7 @@ bindVariants: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 defineUnion: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (ty, first) in (Integer, Integer) => {
+    (ty, first) => {
         addVariant(ty, first)
         var more = 1
         while more == 1 {
@@ -159,7 +159,7 @@ defineUnion: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // The value on top was checked against the exact payload type. A range
 // cannot be guessed from a word, nor can a number stand in for a handle.
 injectVariant: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (ty, payload) in (Integer, Integer) => {
+    (ty, payload) => {
         var index = unionIndex(ty, payload)
         if index < 0 and languageType(payload) == 1 { index = unionIndex(ty, 363) }
         if index < 0 {
@@ -171,7 +171,7 @@ injectVariant: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 unionField: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (slot, index) in (Integer, Integer) => {
+    (slot, index) => {
         fetchLocal(slot)
         constantWord(index)
         return instruction(22, 0, 0, -1)
@@ -179,7 +179,7 @@ unionField: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 unionCaseIndex: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (ty, payload) in (Integer, Integer) => {
+    (ty, payload) => {
         if payload == 0 {
             return memberIndex(ty)
         }
@@ -194,7 +194,7 @@ unionCaseIndex: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // An unqualified name before "in" introduces a local, even when
 // that spelling names a choice in another domain.
 payloadBinder: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         let at = skipSpace(load(3))
         if sourceByte(at) == 105 and sourceByte(at + 1) == 110 and identifierWidth(at + 2, 1) < 0 {
             return 1
@@ -204,7 +204,7 @@ payloadBinder: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 unionCases: (Integer, Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (ty, subject, outer, firstName, firstType) in (Integer, Integer, Integer, Integer, Integer) => {
+    (ty, subject, outer, firstName, firstType) => {
         let base = signature(ty)
         let done = fresh(0)
         var covered = 0
@@ -265,7 +265,7 @@ unionCases: (Integer, Integer, Integer, Integer, Integer) -> Integer ! {Terminal
 // through word 7, distinct from both finite-set links. Their declared
 // union, never the latest occurrence, selects one member.
 privateLabel: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (owner, raw) in (Integer, Integer) => {
+    (owner, raw) => {
         if builtinOperation(raw) == 0 { return 0 }
         var member = load(signature(raw) + 7)
         while member != 0 {
@@ -281,7 +281,7 @@ privateLabel: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // the full ordered list before reusing any prior family. The ordinary
 // reader still resolves every name and checks the closing brace.
 sameLabels: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (start, size) in (Integer, Integer) => {
+    (start, size) => {
         var a = start
         var b = load(2)
         var i = 0
@@ -304,7 +304,7 @@ sameLabels: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 unionHead: Integer -> Integer ! {Terminal, Storage} = {
-    raw in Integer => {
+    raw => {
         if builtinOperation(raw) == 0 or load(98) != 0 { return projectReference(0) }
         var member = load(signature(raw) + 7)
         while member != 0 {

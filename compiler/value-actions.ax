@@ -4,7 +4,7 @@ import { scalarAt } from "./unicode.ax"
 import { Terminal } from "axiom:effects"
 import { Storage } from "./host.ax"
 import { memberSign } from "./declaration-input.ax"
-import { textPattern } from "./pattern-values.ax"
+import { shapeTextValue, textPattern } from "./pattern-values.ax"
 import { digit } from "./scan.ax"
 import { snippetLanguage } from "./snippet.ax"
 import { treeByte, treeKind, treeTo } from "./structure-lex.ax"
@@ -20,7 +20,7 @@ import { settingChoice, settingWord } from "./workspace-settings.ax"
 // A signed decimal after an operator belongs to that operator. Two
 // adjacent dots open a range and are never part of a decimal literal.
 valueNumberEnd: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (start, end) in (Integer, Integer) => {
+    (start, end) => {
         var p = start
         if p < end and (treeByte(p) == 43 or treeByte(p) == 45) {
             p = treeNext(p + 1, end)
@@ -47,7 +47,7 @@ valueNumberEnd: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // Reading down from the top now performs inner transformations first,
 // then outer ones. Both sides of a union reuse the unchanged outer tail.
 valueActions: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (start, end, outer) in (Integer, Integer, Integer) => {
+    (start, end, outer) => {
         var p = start
         var top = outer
         var stepped = 0
@@ -92,7 +92,7 @@ valueActions: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 valueHasStep: Integer -> Integer ! {Terminal, Storage} = {
-    top in Integer => {
+    top => {
         var p = 1995620
         while p < top {
             if load(p) == 256 {
@@ -105,7 +105,7 @@ valueHasStep: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 valueSplitOp: Integer -> Integer ! {Terminal, Storage} = {
-    p in Integer => {
+    p => {
         let op = treeKind(p)
         if op == 226 and treeTo(p) == p + 3 and treeByte(p + 1) == 136 {
             return setSymbol(scalarAt(p, 3))
@@ -118,7 +118,7 @@ valueSplitOp: Integer -> Integer ! {Terminal, Storage} = {
 // by zero is not injective, so it cannot move through difference or
 // intersection: applying it to both operands could change an empty set.
 valueDistributes: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (op, top) in (Integer, Integer) => {
+    (op, top) => {
         var p = 1995620
         while p < top {
             if load(p) == 256 {
@@ -134,7 +134,7 @@ valueDistributes: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 valuePrimary: (Integer, Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (scope, start, end, outer, capture) in (Integer, Integer, Integer, Integer, Integer) => {
+    (scope, start, end, outer, capture) => {
         let kind = treeKind(start)
         var last = treeNext(treeTo(start), end)
         if load(2048504) == 9 {
@@ -145,6 +145,10 @@ valuePrimary: (Integer, Integer, Integer, Integer, Integer) -> Integer ! {Termin
         }
         if kind == 256 {
             if capture > 0 and last < end and treeKind(last) == 257 { return 0 }
+            if last < end and treeKind(last) == 40 and settingWord(start, "Text") == 1 {
+                if outer != 1995620 or treeNext(treeTo(last), end) != end { return 0 }
+                return shapeTextValue(last, treeTo(last))
+            }
             if last < end and last == treeTo(start) and treeKind(last) == 257 and settingWord(start, "language") == 1 {
                 if outer != 1995620 { return 0 }
                 return snippetLanguage(last, end)
@@ -214,7 +218,13 @@ valuePrimary: (Integer, Integer, Integer, Integer, Integer) -> Integer ! {Termin
             }
         }
         let record = valuePath(scope, start, last)
-        if record == 0 or load(record + 3) == 0 or load(record + 2) != 0 {
+        // A negative annotation on a named non-instance marks a set.
+        // It has a domain but no predicate for a scalar in isolation.
+        if record == 0 { return 0 }
+        if load(record + 2) < 0 and load(record + 7) == 0 and ops == 1995620 and capture == 0 {
+            return -2
+        }
+        if load(record + 3) == 0 or load(record + 2) != 0 {
             return 0
         }
         let limit = load(record + 4)

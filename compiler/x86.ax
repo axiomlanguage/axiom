@@ -6,7 +6,7 @@ import { target } from "./scan.ax"
 // x86-64 System V. The C entry saves the caller's r15. Each Axiom frame
 // spends one unit of that register on entry and gives it back on return.
 x86Entry: Integer -> Integer ! {Terminal, Storage} = {
-    entry in Integer => {
+    entry => {
         line("    pushq %rbp")
         line("    movq %rsp, %rbp")
         line("    pushq %r15")
@@ -42,7 +42,7 @@ x86Entry: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 x86Flush: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         line("    xorl %edi, %edi")
         libraryCall(6)
         line("    testl %eax, %eax")
@@ -51,7 +51,7 @@ x86Flush: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 x86Frame: Integer -> Integer ! {Terminal, Storage} = {
-    arity in Integer => {
+    arity => {
         line("    pushq %rbp")
         line("    movq %rsp, %rbp")
         line("    decq %r15")
@@ -70,7 +70,7 @@ x86Frame: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 x86Save: Integer -> Integer ! {Terminal, Storage} = {
-    slot in Integer => {
+    slot => {
         out("    movq %rax, -")
         decimal(8 * (slot + 1))
         return line("(%rbp)")
@@ -78,7 +78,7 @@ x86Save: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 x86Binary: Integer -> Integer ! {Terminal, Storage} = {
-    op in Integer => {
+    op => {
         line("    movq (%rsp), %rcx")
         discard(0)
         popWord(0)
@@ -127,7 +127,7 @@ x86Binary: Integer -> Integer ! {Terminal, Storage} = {
 // negative result needs one correction. Subtracting a negative divisor
 // avoids taking the absolute value of the smallest signed word.
 x86Divide: Integer -> Integer ! {Terminal, Storage} = {
-    op in Integer => {
+    op => {
         line("    testq %rcx, %rcx")
         line("    je AxTrap")
         line("    cmpq $-1, %rcx")
@@ -155,7 +155,7 @@ x86Divide: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 x86Primitive: Integer -> Integer ! {Terminal, Storage} = {
-    id in Integer => {
+    id => {
         if id == 8 {
             return x86Input(0)
         }
@@ -229,7 +229,7 @@ x86Primitive: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 x86Text: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         line("    movq (%rdi), %rdx")
         line("    addq $8, %rdi")
         line("    movl $1, %esi")
@@ -250,7 +250,7 @@ x86Text: Integer -> Integer ! {Terminal, Storage} = {
 // The only borrowed pointer is supplied by the OS and cannot be returned.
 // Unsigned comparisons reject negative indices at both levels.
 x86Argument: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         line("    movq %rax, %rcx")
         popWord(0)
         line("    cmpq AxArguments(%rip), %rax")
@@ -277,7 +277,7 @@ x86Argument: Integer -> Integer ! {Terminal, Storage} = {
 // Only a caller-supplied argument may name an input. After freopen
 // failure stdin must never be touched again, including by a later get.
 x86Input: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         line("    testq %rax, %rax")
         line("    jle 1f")
         line("    cmpq AxArguments(%rip), %rax")

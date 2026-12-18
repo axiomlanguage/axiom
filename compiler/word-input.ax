@@ -4,7 +4,7 @@ import { Terminal } from "axiom:effects"
 import { Storage } from "./host.ax"
 import { treeByte } from "./structure-lex.ax"
 import { scalarAt, scalarWidth } from "./unicode.ax"
-import { rangeBound, unicodeRange } from "./unicode-lookup.ax"
+import { rangeBound, unicodeRange, simpleMapping } from "./unicode-lookup.ax"
 import { unicodeAlphabetic, unicodeLowercase, unicodeLowerMap, unicodeNumbers, unicodeUppercase } from "./unicode-ranges.ax"
 
 wordScalar: Integer -> Integer ! {Terminal, Storage} = {
@@ -56,9 +56,7 @@ wordSimpleLower: Integer -> Integer ! {} = {
                 hi = mid
             } else {
                 if c <= rangeBound(data, pos + 4) {
-                    let offset = c - first
-                    if offset % rangeBound(data, pos + 12) != 0 { return c }
-                    return rangeBound(data, pos + 8) + offset
+                    return simpleMapping(c, first, rangeBound(data, pos + 8), rangeBound(data, pos + 12))
                 }
                 lo = mid + 1
             }
