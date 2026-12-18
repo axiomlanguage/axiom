@@ -1,0 +1,358 @@
+import {
+    NameTarget, NameRole, NameStyle, nameStyle, wordForm, reserveHelper, bindingBase, implicitNames,
+    nameBlocked, WordCursor, WordLetter, wordMove, collisionNote, bindingWord, startsWord, resultLine, bindingLine, listLoopLine, cellLine,
+    sequenceOperands, captureOperand, orderedScope, effectArgument, callExpression,
+    CallPath, callPath, invokeFunction, parameterText, Signature, signatureText, CaseKind,
+    caseRow, VariantSite, MatchSite, matchPlan, heldValue, widenArm, widenExpression,
+    textLiteral, numberLiteral, listLiteral, constantLine, encodeMember, MemberForm,
+    MemberKind, listedMember, memberValue, memberForm, MemberInput, memberLines, listedText, heldType,
+    fieldRead, readResult, accessField, listExpression, spreadInput, listSum,
+    gridExpression, cellExpression, DefaultForm, defaultForm, FieldSpec, fieldLines, recordText, UnionInput, unionText,
+    FileNeeds, FilePass, filePasses, FunctionPass, functionPasses, fileOpening,
+    contractHead, functionLine, functionGroups, CaseInput, MatchNames, MatchAction, matchEvents
+} from "./name-policy.ax"
+
+// Each language supplies an ordered set of possible sections.
+// Select the required subsequence without using the planner.
+needed: (FilePass, FileNeeds) -> Bool ! {} = {
+    (part, needs) in (FilePass, FileNeeds) => {
+        if part == selectionSupport { return needs.selection }
+        if part == gridSupport { return needs.grids }
+        if part == rangeSupport { return needs.ranges or needs.parallel }
+        if part == parallelSupport { return needs.parallel }
+        return true
+    }
+}
+
+inOrder: (NameTarget, List(FilePass)) -> Bool ! {} = {
+    (target, sections) in (NameTarget, List(FilePass)) => {
+        for bits in 0..15 {
+            let needs = FileNeeds(selection: bits % 2 == 1, ranges: quotient(bits, 2) % 2 == 1, grids: quotient(bits, 4) % 2 == 1, parallel: bits >= 8)
+            let plan = filePasses(target, needs)
+            var next = 0
+            for part in sections {
+                if needed(part, needs) {
+                    if next >= count(plan) or plan(next) != part { return false }
+                    next = next + 1
+                }
+            }
+            if next != count(plan) { return false }
+        }
+        return true
+    }
+}
+
+// Observe only the body references and the default decision. Literal
+// positions must survive moving the payload behind the member tests.
+caseChecks: Integer -> Integer ! {} = {
+    unused => {
+        let site = MatchSite(owner: "Choice", named: true, tagged: true, tail: true)
+        let names = MatchNames(owner: "Choice", caller: "pick", exhaustive: "unreachable")
+        let plan = matchPlan(scriptNames, "x", "tmp", site)
+        let value = CaseInput(kind: directCase, tag: "", local: "v", resumes: false)
+        let literal = CaseInput(kind: memberCase, tag: "1", local: "", resumes: true)
+        let single = matchEvents(scriptNames, plan, [value, literal], names)
+        var seen = 0
+        var breaks = 0
+        for event in single {
+            if event.action == visitArm {
+                if event.depth != 2 or event.index != 1 - seen { return 183 }
+                seen = seen + 1
+            }
+            if event.text == "break;" { breaks = breaks + 1 }
+            if event.action == callExhaustive or event.action == reportAmbiguity { return 184 }
+        }
+        if seen != 2 or breaks != 1 { return 185 }
+        let many = matchEvents(scriptNames, plan, [value, literal, value], names)
+        var problems = 0
+        for event in many {
+            if event.action == visitArm and event.index != 1 { return 186 }
+            if event.action == reportAmbiguity { problems = problems + 1 }
+        }
+        if problems != 1 { return 187 }
+        let listed = matchEvents(scriptNames, plan, [literal], names)
+        for event in listed {
+            if event.action == callExhaustive and event.text == "return unreachable(x);" { return 0 }
+        }
+        return 188
+    }
+}
+
+groupChecks: Integer -> Integer ! {} = {
+    unused => {
+        if count(functionGroups(rustNames, [], "Open", "H")) != 0 { return 189 }
+        let cpp = functionGroups(cppNames, [true, false, true, false], "Open", "H")
+        if count(cpp) != 3 or cpp(0).indent or cpp(1).separate or not cpp(2).separate { return 190 }
+        for group in cpp {
+            let items = group.positions
+            if count(items) != 2 { return 191 }
+            if group.phase == openMethods {
+                if items(0) != 1 or items(1) != 3 { return 192 }
+            } else {
+                if items(0) != 0 or items(1) != 2 { return 193 }
+            }
+        }
+        let script = functionGroups(scriptNames, [false, true], "Open", "H")
+        if count(script) != 2 or not script(0).indent or script(1).indent { return 194 }
+        return caseChecks(0)
+    }
+}
+
+planChecks: Integer -> Integer ! {} = {
+    unused => {
+        if not inOrder(rustNames, [fileHeader, sourceTypes, fileItems, rangeSupport, gridSupport]) { return 150 }
+        if not inOrder(scriptNames, [fileHeader, gridSupport, untaggedTypes, fileItems, exhaustiveCases, selectionSupport, rangeSupport]) { return 151 }
+        if not inOrder(cppNames, [fileHeader, beginNamespace, selectionSupport, rangeSupport, gridSupport, parallelSupport, forwardTypes, dependencyTypes, fileItems, endNamespace]) { return 152 }
+        return groupChecks(0)
+    }
+}
+
+helperChecks: Integer -> Integer ! {} = {
+    unused => {
+        let gaps = implicitNames(scriptNames, ["effects", "effects__", "matched___1", "open2"])
+        if gaps.effects != "effects_" or gaps.open != "open" or gaps.matched != "matched____" { return 211 }
+        let names = implicitNames(cppNames, ["effects", "effects_", "matched_local_lo", "open", "open_local"])
+        if names.effects != "effects_local" or names.open != "open_" { return 212 }
+        if names.matched != "matched_local_local" { return 213 }
+        let plain = implicitNames(rustNames, ["match", "matched", "open", "open_", "open__"])
+        if plain.open != "open___" or plain.matched != "matched_" or plain.effects != "effects" { return 214 }
+        let deep = implicitNames(cppNames, ["matched_local_local_local_local_local_local_local_local"])
+        if deep.matched != "matched_local_local_local_local_local_local_local_local_" { return 215 }
+        return 0
+    }
+}
+
+fileChecks: Integer -> Integer ! {} = {
+    unused => {
+        let helpers = helperChecks(0)
+        if helpers != 0 { return helpers }
+        if count(functionPasses(cppNames, 0, 0)) != 0 { return 130 }
+        if bindingBase(cppNames, "class_", true, true) != "class_local" { return 138 }
+        if bindingBase(rustNames, "foo", true, false) != "foo_" { return 139 }
+        if bindingBase(scriptNames, "foo", false, false) != "foo" { return 140 }
+        if nameBlocked(scriptNames, typeName, false, true, false, false) { return 141 }
+        if not nameBlocked(scriptNames, functionName, false, true, false, false) { return 142 }
+        if not nameBlocked(cppNames, functionName, false, false, false, true) { return 143 }
+        if not nameBlocked(scriptNames, typeName, false, false, true, false) { return 170 }
+        if nameBlocked(scriptNames, functionName, false, false, true, false) { return 171 }
+        if bindingWord(rustNames, "unused", false) != "_" { return 144 }
+        if collisionNote("A.x", "ax", "x") != "name collision: A.x is generated as ax, x is taken" { return 172 }
+        let before = WordCursor(start: 0, afterSmall: false, afterCapital: true)
+        let capital = WordLetter(position: 4, alphanumeric: true, small: false, capital: true, beforeLower: true)
+        let cut = wordMove(before, capital)
+        if cut.start != 0 or cut.stop != 4 or cut.next.start != 4 { return 173 }
+        let finish = WordLetter(position: 10, alphanumeric: false, small: false, capital: false, beforeLower: false)
+        let last = wordMove(cut.next, finish)
+        if last.start != 4 or last.stop != 10 or last.next.start != -1 { return 174 }
+        let empty = wordMove(last.next, finish)
+        if empty.start != empty.stop or empty.next.start != -1 { return 175 }
+        let camel = wordForm(lowerCamel)
+        if camel.first or not camel.rest or camel.separator != "" or camel.digit != "n" { return 145 }
+        let snake = wordForm(upperSnake)
+        if not snake.upper or snake.separator != "_" { return 146 }
+        if memberForm(cppNames, true, false, true) != sizedMembers { return 147 }
+        if memberForm(rustNames, true, false, true) != textMembers { return 148 }
+        if memberForm(scriptNames, false, false, false) != plainMembers { return 149 }
+        let one = functionPasses(cppNames, 0, 1)
+        if count(one) != 1 or one(0) != functionBodies { return 131 }
+        let many = functionPasses(cppNames, 2, 2)
+        if count(many) != 3 or many(0) != openMethods or many(1) != forwardDeclarations or many(2) != functionBodies { return 132 }
+        let script = functionPasses(scriptNames, 1, 3)
+        if count(script) != 2 or script(0) != openMethods or script(1) != functionBodies { return 133 }
+        let traits = functionPasses(rustNames, 1, 0)
+        if count(traits) != 1 or traits(0) != openMethods { return 134 }
+        let plain = fileOpening(cppNames, "a", "b", false)
+        let parallel = fileOpening(cppNames, "a", "b", true)
+        if count(plain) + 4 != count(parallel) or parallel(count(plain) + 2) != "#include <mpi.h>" { return 135 }
+        let host = contractHead(rustNames, "Open2", "H")
+        if host.code != "pub trait Open2 {" { return 136 }
+        let forward = functionLine(cppNames, forwardDeclarations, "", "", "int f()")
+        if forward.note != "" or forward.code != "int f();" { return 137 }
+        return planChecks(0)
+    }
+}
+
+literalChecks: Integer -> Integer ! {} = {
+    unused => {
+        let checkFile = fileChecks(0)
+        if checkFile != 0 { return checkFile }
+        let site = MatchSite(owner: "Choice", named: true, tagged: true, tail: true)
+        let flow = matchPlan(cppNames, "get()", "m", site)
+        if flow.heading != "switch (m.value.index()) {" or flow.binding != "const auto& m = get();" { return 90 }
+        let named = matchPlan(scriptNames, "x", "m", site)
+        if named.binding != "" or named.heading != "switch (x) {" { return 91 }
+        let matched = matchPlan(rustNames, "x", "m", site)
+        if matched.heading != "match x {" or matched.scope { return 92 }
+        if listSum(scriptNames, "", "") != "[]" { return 82 }
+        if listSum(scriptNames, "", spreadInput(scriptNames, "xs", false)) != "[...xs]" { return 83 }
+        if listSum(scriptNames, spreadInput(scriptNames, "4, 4", true), "") != "[4, 4]" { return 84 }
+        if listExpression(cppNames, "long", "") != "std::vector<long>{}" { return 85 }
+        if gridExpression(rustNames, "Grid2", "i64", "w", "h", "x") != "Grid2::<i64>::bounded(w, h, x)" { return 86 }
+        if cellExpression(scriptNames, "g", "x", "y") != "$read(g, x, y)" { return 87 }
+        if accessField(scriptNames, "r", "key", true, false) != "r[key]" { return 88 }
+        if readResult(rustNames, "r", false, false) != "r.clone()" { return 89 }
+        if readResult(rustNames, "r", true, false) != "r" { return 90 }
+        if readResult(rustNames, "r", true, true) != "(*r)" { return 91 }
+        if textLiteral(cppNames, "x", "5", false, true) != "std::string_view(x, 5)" { return 72 }
+        if textLiteral(cppNames, "x", "3", false, false) != "std::string(x, 3)" { return 73 }
+        if textLiteral(rustNames, "x", "", true, false) != "x" { return 74 }
+        if textLiteral(rustNames, "x", "", false, false) != "String::from(x)" { return 75 }
+        if numberLiteral(scriptNames, "T", "7", false, false) != "7" { return 76 }
+        if numberLiteral(cppNames, "T", "7", false, false) != "T::of(7.0)" { return 77 }
+        if numberLiteral(rustNames, "T", "7", true, false) != "T(7)" { return 78 }
+        if listLiteral(rustNames, "", false) != "vec![]" or listLiteral(rustNames, "1", true) != "&[1]" { return 79 }
+        if listLiteral(cppNames, "1, 1", false) != "{1, 1}" { return 80 }
+        if constantLine(scriptNames, "x", "T", "7") != "export const x: T = 7;" { return 81 }
+        return 0
+    }
+}
+
+recordChecks: Integer -> Integer ! {} = {
+    unused => {
+        if defaultForm(scriptNames, 0, 0) != noDefaults { return 62 }
+        if defaultForm(rustNames, 0, 0) != allDefaults { return 63 }
+        if defaultForm(rustNames, 2, 1) != someDefaults { return 64 }
+        if heldType(rustNames, "End", true) != "Box<End>" { return 65 }
+        if heldValue(rustNames, "End", "x", true) != "Box::new(x)" { return 66 }
+        if heldValue(cppNames, "End", "x", true) != "std::make_shared<const End>(x)" { return 67 }
+        if heldValue(scriptNames, "End", "x", true) != "x" { return 68 }
+        if fieldRead("l.tail", true) != "(*l.tail)" or fieldRead("x", false) != "x" { return 69 }
+        let tail = FieldSpec(key: "tail", kind: "End", indirect: true, supplied: true, value: "x", accessor: "tail", original: "tail")
+        let part = fieldLines(scriptNames, someDefaults, tail, "Link", true)
+        if part.kept != "tail: End" or part.defaults != "tail: x" { return 70 }
+        let whole = fieldLines(rustNames, allDefaults, tail, "Link", true)
+        if whole.defaults != "            tail: Box::new(x),\n" { return 71 }
+        let key = FieldSpec(key: "id", kind: "number", indirect: false, supplied: false, value: "", accessor: "id", original: "id")
+        let partial = recordText(scriptNames, "Link", "Link", "linkDefaults", [key, tail])
+        if fragments(partial) != "export interface Link {\n  id: number;\n  tail: End;\n}\n// The values Link gives its fields.\nexport const linkDefaults: { tail: End } = { tail: x };\n" { return 181 }
+        let option = UnionInput(tag: "Item", value: "Link", member: false, indirect: false, comment: "")
+        let absent = UnionInput(tag: "Empty", value: "null", member: true, indirect: false, comment: "")
+        if fragments(unionText(scriptNames, "Chain", [option, absent])) != "export type Chain = Link | null;\n" { return 182 }
+        return literalChecks(0)
+    }
+}
+
+fragments: List(List(Text)) -> Text ! {} = {
+    columns in List(List(Text)) => {
+        var result = ""
+        for column in columns {
+            for part in column { result = join(result, part) }
+        }
+        return result
+    }
+}
+
+hasFragment: (List(List(Text)), Text) -> Bool ! {} = {
+    (columns, wanted) in (List(List(Text)), Text) => {
+        for column in columns {
+            for part in column {
+                if part == wanted { return true }
+            }
+        }
+        return false
+    }
+}
+
+memberChecks: Integer -> Integer ! {} = {
+    unused => {
+        if not encodeMember(rustNames, false, false) or not encodeMember(rustNames, true, true) { return 54 }
+        if encodeMember(cppNames, false, false) or encodeMember(rustNames, true, false) { return 55 }
+        if listedMember("symbol:null", "null", true, false).kind != Null { return 176 }
+        if listedMember("quoted", "null", false, false).kind != name { return 177 }
+        if listedMember("symbol:true", "true", true, false).kind != bool { return 178 }
+        if memberValue(cppNames, numberMembers, number, "7", "", false) != "7.0" { return 179 }
+        if memberValue(scriptNames, numberMembers, number, "7", "", false) != "7" { return 180 }
+        let red = memberLines(rustNames, textMembers, "Tone", "Red", "literal", true)
+        if red.entries != "Tone::Red" { return 56 }
+        let blue = memberLines(rustNames, textMembers, "Tone", "Blue", "literal", false)
+        if blue.entries != ", Tone::Blue" { return 57 }
+        let flag = memberLines(scriptNames, plainMembers, "Flags", "", "true", false)
+        if flag.tags != " | true" or flag.entries != ", true" { return 58 }
+        let empty = listedText(scriptNames, "T", "ts", "0", [])
+        if fragments(empty) != "export type T = never;\nexport const ts: readonly T[] = [];\n" { return 59 }
+        let word = MemberInput(kind: name, tag: "Red", literal: "literal", size: "3", zero: false, decimal: false)
+        let single = listedText(rustNames, "Tone", "", "1", [word])
+        if not hasFragment(single, red.tags) or not hasFragment(single, red.entries) or not hasFragment(single, red.reverse) { return 60 }
+        let tag = memberLines(cppNames, numberMembers, "Mark", "N1", "1.0", true)
+        let digit = MemberInput(kind: number, tag: "N1", literal: "1", size: "1", zero: false, decimal: false)
+        let numeric = listedText(cppNames, "Mark", "", "1", [digit])
+        if not hasFragment(numeric, tag.forward) or tag.reverse != "" { return 61 }
+        return recordChecks(0)
+    }
+}
+
+signatureChecks: Integer -> Integer ! {} = {
+    unused => {
+        if callPath(false, true) != contractMethod or callPath(false, false) != contractMethod { return 40 }
+        if callPath(true, false) != plainFunction or callPath(true, true) != withHost { return 41 }
+        let spec = Signature(name: "save", inputs: "x: Item", output: "Item", effects: "Read + Write", passesEffects: true, effectName: "io", hostName: "api", effectType: "E", hostType: "O", contractType: "Open")
+        if signatureText(rustNames, withHost, spec) != "fn save<E: Read + Write, O: Open>(x: Item, io: &mut E, api: &O) -> Item" { return 42 }
+        if signatureText(rustNames, contractMethod, spec) != "fn save<E: Read + Write>(&self, x: Item, io: &mut E) -> Item" { return 43 }
+        if invokeFunction(rustNames, withHost, "save", "x", "io", "api") != "save(x, &mut *io, api)" { return 44 }
+        if invokeFunction(rustNames, contractMethod, "save", "x", "io", "api") != "api.save(x, &mut *io)" { return 45 }
+        if invokeFunction(cppNames, withHost, "save", "", "", "api") != "save(api)" { return 46 }
+        if invokeFunction(scriptNames, plainFunction, "save", "", "", "api") != "save()" { return 47 }
+        let unit = Signature(name: "save", inputs: "", output: "", effects: "", passesEffects: false, effectName: "io", hostName: "api", effectType: "E", hostType: "O", contractType: "Open")
+        if signatureText(cppNames, plainFunction, unit) != "inline void save()" { return 48 }
+        if signatureText(scriptNames, withHost, unit) != "save(api: Open): void" { return 49 }
+        if signatureText(rustNames, contractMethod, unit) != "fn save(&self)" { return 50 }
+        if parameterText(cppNames, "x", "Item", false, false) != "[[maybe_unused]] const Item& x" { return 51 }
+        if parameterText(rustNames, "x", "Item", false, false) != "_x: Item" { return 52 }
+        if parameterText(scriptNames, "x", "Item", false, false) != "x: Item" { return 53 }
+        return memberChecks(0)
+    }
+}
+
+main: Integer -> Integer ! {} = {
+    unused => {
+        if nameStyle(cppNames, typeName, true, true) != original { return 1 }
+        if nameStyle(rustNames, typeName, true, false) != upperCamel { return 2 }
+        if nameStyle(scriptNames, functionName, false, false) != lowerCamel { return 3 }
+        if nameStyle(rustNames, constantName, true, true) != upperSnake { return 4 }
+        if nameStyle(cppNames, functionName, true, true) != lowerSnake { return 5 }
+        if reserveHelper(scriptNames, typeName) or not reserveHelper(scriptNames, functionName) { return 6 }
+        if not startsWord(true, false, true, true) or startsWord(true, false, true, false) { return 7 }
+        if resultLine(rustNames, false, true, "x") != "x" { return 8 }
+        if resultLine(rustNames, true, true, "f()") != "let _ = f();" { return 9 }
+        if resultLine(rustNames, false, false, "x") != "return x;" { return 10 }
+        if bindingLine(cppNames, false, "n", "int", "1") != "const int n = 1;" { return 11 }
+        if bindingLine(scriptNames, true, "n", "number", "1") != "let n: number = 1;" { return 12 }
+        if bindingLine(rustNames, true, "n", "i64", "1") != "let mut n: i64 = 1;" { return 13 }
+        if listLoopLine(rustNames, "_", "xs") != "for _ in xs {" { return 14 }
+        if cellLine(scriptNames, "g", "x", "y", "v") != "g.cells[$cell(g, x, y)] = v;" { return 15 }
+        if cellLine(cppNames, "g", "x", "y", "v") != "g.put(x, y, v);" { return 16 }
+        if not sequenceOperands(cppNames, true, 2, false) { return 17 }
+        if sequenceOperands(cppNames, true, 2, true) { return 18 }
+        if sequenceOperands(cppNames, false, 3, false) { return 19 }
+        if sequenceOperands(cppNames, true, 1, false) { return 20 }
+        if sequenceOperands(rustNames, true, 2, false) { return 21 }
+        if sequenceOperands(scriptNames, true, 2, false) { return 22 }
+        if captureOperand("x", "left()") != "auto x = left();" { return 23 }
+        if effectArgument(rustNames, "io") != "&mut *io" { return 24 }
+        if callExpression("host", "read", "n, io", true) != "host.read(n, io)" { return 25 }
+        if orderedScope("auto x = f(); ", "g(x)", false) != "[&] { auto x = f(); return g(x); }()" { return 26 }
+        let listed = caseRow(scriptNames, "1", memberCase, "", "", true)
+        if listed.heading != "case 1: {" or not listed.leave { return 27 }
+        let fallback = caseRow(scriptNames, "", directCase, "v", "s", false)
+        if fallback.heading != "default: {" or fallback.binding != "const v = s;" or fallback.leave { return 28 }
+        let borrowed = caseRow(cppNames, "2", boxedCase, "v", "s", true)
+        if borrowed.binding != "const auto& v = *std::get<2>(s.value);" or not borrowed.leave { return 29 }
+        let owned = caseRow(rustNames, "T::V", boxedCase, "v", "", true)
+        if owned.heading != "T::V(v) => {" or owned.binding != "let v = *v;" or owned.leave { return 30 }
+        let ignored = caseRow(rustNames, "T::V", boxedCase, "", "", false)
+        if ignored.heading != "T::V(_) => {" or ignored.binding != "" { return 31 }
+        let item = VariantSite(owner: "Small", tag: "Item", ordinal: "0", tagged: true, kind: directCase, heldType: "")
+        let boxed = VariantSite(owner: "Large", tag: "Item", ordinal: "3", tagged: true, kind: boxedCase, heldType: "Item")
+        let empty = VariantSite(owner: "Only", tag: "Empty", ordinal: "1", tagged: false, kind: memberCase, heldType: "")
+        let absent = VariantSite(owner: "Large", tag: "Empty", ordinal: "2", tagged: true, kind: memberCase, heldType: "")
+        if widenArm(rustNames, item, boxed) != "Small::Item(held) => Large::Item(Box::new(held))" { return 32 }
+        if widenArm(rustNames, boxed, item) != "Large::Item(held) => Small::Item(*held)" { return 33 }
+        if widenArm(rustNames, boxed, boxed) != "Large::Item(held) => Large::Item(held)" { return 34 }
+        if widenArm(cppNames, empty, absent) != "case Only::Empty: return Large{Large::Empty{}};" { return 35 }
+        if widenArm(cppNames, item, boxed) != "case 0: return Large{std::make_shared<const Item>(std::get<0>(given.value))};" { return 36 }
+        if widenArm(cppNames, boxed, item) != "case 3: return Small{*std::get<3>(given.value)};" { return 37 }
+        if widenExpression(scriptNames, "A", "B", false, "f()", "") != "f()" { return 38 }
+        if widenExpression(rustNames, "A", "B", false, "f()", "A::A => B::A") != "match f() { A::A => B::A }" { return 39 }
+        return signatureChecks(0)
+    }
+}

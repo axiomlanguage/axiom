@@ -14,7 +14,7 @@ import { settingPrevious } from "./workspace-settings.ax"
 // (or sibling row), and checked domain. Zero domain means unchecked.
 // The executable scanner still has to consume each entire body.
 retainTarget: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (file, record, row) in (Integer, Integer, Integer) => {
+    (file, record, row) => {
         let container = load(record + 1)
         if container < load(file + 3) or container >= record { return 0 }
         var parent = 0
@@ -60,7 +60,7 @@ retainTarget: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 targetRow: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (kind, parent, first) in (Integer, Integer, Integer) => {
+    (kind, parent, first) => {
         let file = load(90)
         if file == 0 { return 0 }
         var row = mappedRow(load(file + 3)) + 8
@@ -82,7 +82,7 @@ targetRow: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // A part's name is local to its parent. It does not create a callable
 // or a constant. A uses link may point at a sibling declared later.
 targetClause: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (ty, parent, depth) in (Integer, Integer, Integer) => {
+    (ty, parent, depth) => {
         if namedRole("uses") == 1 {
             if depth == 0 { return fail(35) }
             advance(0)
@@ -109,7 +109,7 @@ targetClause: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 targetLink: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (root, row, limit, ty) in (Integer, Integer, Integer, Integer) => {
+    (root, row, limit, ty) => {
         let part = load(row + 5)
         let other = load(row + 6)
         if part <= root or part >= row or (part - root) % 8 != 0 { return fail(35) }
@@ -124,7 +124,7 @@ targetLink: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage
 // checked. A reference to any other record, even of the same shape,
 // cannot supply a sibling. No source bytes become host addresses.
 finishTarget: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (root, ty, supplied) in (Integer, Integer, Integer) => {
+    (root, ty, supplied) => {
         // A structural statement may continue beyond a closing brace
         // when the next declaration starts on the same line. The actual
         // parser owns the precise end and still reads every later token.
@@ -155,7 +155,7 @@ finishTarget: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // A partial state has an identity, a declaration and a supplied-field
 // mask. It has no payload. Only a fully initialized root may be -10.
 partialTarget: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (id, row, ty, prior) in (Integer, Integer, Integer, Integer) => {
+    (id, row, ty, prior) => {
         let base = signature(id)
         store(348304, prior)
         store(base + 1, ty)

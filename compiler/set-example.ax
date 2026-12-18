@@ -1,0 +1,23 @@
+import { Terminal } from "axiom:effects"
+
+// Appointment times in minutes from midnight. Repeat the morning
+// schedule five hours later and remove two reserved appointments.
+Morning = 540..720 by 30
+Afternoon = Morning + 300
+Reserved = {600, 900}
+Available = (Morning | Afternoon) \ Reserved
+Chosen = Available & (570..930)
+
+delay: Chosen -> Integer ! {} = {
+    minute in Chosen => minute - 540
+}
+
+main: Integer -> Integer ! {Terminal} = {
+    unused in Integer => {
+        decimal(delay(570))
+        put(32)
+        decimal(delay(870))
+        put(10)
+        return 0
+    }
+}

@@ -13,7 +13,7 @@ import { snippetSvg } from "./snippet-svg.ax"
 // of that key. The compiled program can only pass and compare opaque
 // identities, never read an offset, evaluate the body or forge a value.
 taggedType: Integer -> Integer ! {} = {
-    ty in Integer => {
+    ty => {
         if ty == 362 or ty == 363 { return 1 }
         return 0
     }
@@ -32,7 +32,7 @@ taggedName: (Integer, Integer, Text) -> Integer ! {Terminal, Storage} = {
 }
 
 taggedWidth: Integer -> Integer ! {Terminal, Storage} = {
-    quote in Integer => {
+    quote => {
         let mark = sourceByte(quote)
         if sourceByte(quote + 1) == mark and sourceByte(quote + 2) == mark { return 3 }
         return 1
@@ -42,7 +42,7 @@ taggedWidth: Integer -> Integer ! {Terminal, Storage} = {
 // Token 267 is a literal, 268 a language set. Cell 4 is its opening quote.
 // Determine all three bounds while scanning, even in unused bodies.
 taggedToken: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (start, quote) in (Integer, Integer) => {
+    (start, quote) => {
         let mark = sourceByte(quote)
         let width = taggedWidth(quote)
         let body = quote + width
@@ -70,7 +70,7 @@ taggedToken: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 taggedIntern: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (start, quote, body, end) in (Integer, Integer, Integer, Integer) => {
+    (start, quote, body, end) => {
         let tagSize = quote - start
         let size = end - body
         var prior = load(96)
@@ -104,7 +104,7 @@ taggedIntern: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Stora
 }
 
 taggedLiteral: Integer -> Integer ! {Terminal, Storage} = {
-    required in Integer => {
+    required => {
         if token(0) == 264 and languageType(required) == 1 {
             // Validate the same escape grammar as Text. Keep the raw
             // body with an empty tag in the opaque literal table. A
@@ -130,7 +130,7 @@ taggedLiteral: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 taggedOperand: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         let id = taggedLiteral(0)
         constantWord(id)
         return languageOf(id)
@@ -140,7 +140,7 @@ taggedOperand: Integer -> Integer ! {Terminal, Storage} = {
 // The source scanner has already validated UTF-8. Encode one scalar
 // and the first position after it, in either source representation.
 sourceCharacter: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (p, end) in (Integer, Integer) => {
+    (p, end) => {
         if p >= end { return fail(3) }
         let lead = sourceByte(p)
         if lead >= 128 and (lead < 194 or lead > 244) { return fail(3) }
@@ -153,7 +153,7 @@ sourceCharacter: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // One decoded executable character and the next physical position.
 // Neither a zero byte nor a lone UTF-16 unit can enter the text pool.
 literalScalar: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (p, end) in (Integer, Integer) => {
+    (p, end) => {
         if p >= end { return fail(3) }
         let c = sourceByte(p)
         if c < 32 { return fail(3) }

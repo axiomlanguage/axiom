@@ -14,20 +14,20 @@ import { workLocation } from "./workspace.ax"
 // the byte and original source widths untouched. A width tag occupies
 // whole multiples of 256 * 2000000000 above the descriptor.
 treeByte: Integer -> Integer ! {Terminal, Storage} = {
-    p in Integer => {
+    p => {
         return load(p) % 256
     }
 }
 
 // U+2192 occupies three bytes in both the index and the packed source.
 rightArrow: (Integer, Integer, Integer) -> Bool ! {} = {
-    (a, b, c) in (Integer, Integer, Integer) => {
+    (a, b, c) => {
         return a == 226 and b == 134 and c == 146
     }
 }
 
 treeReason: Integer -> Text ! {} = {
-    reason in Integer => {
+    reason => {
         if reason == 1 { return "source exceeds 1939996 bytes" }
         if reason == 2 { return "unexpected NUL" }
         if reason == 3 { return "invalid UTF-8" }
@@ -40,7 +40,7 @@ treeReason: Integer -> Text ! {} = {
 }
 
 treeIssue: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (pos, reason) in (Integer, Integer) => {
+    (pos, reason) => {
         if load(0) != 0 {
             store(2, pos)
             return fail(3)
@@ -64,19 +64,19 @@ treeIssue: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 treeInput: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         return treeReadAt(1)
     }
 }
 
 treeReadAt: Integer -> Integer ! {Terminal, Storage} = {
-    first in Integer => {
+    first => {
         return treeReadLimit(first, 1939996)
     }
 }
 
 treeReadLimit: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (first, maximum) in (Integer, Integer) => {
+    (first, maximum) => {
         if first < 1 or maximum > 1939996 or first > maximum + 1 {
             return workLimit(0)
         }
@@ -107,13 +107,13 @@ treeReadLimit: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // Reject malformed, overlong, surrogate and out-of-range encodings before
 // writing names. Columns in the output are byte offsets, even for Unicode.
 treeEncoding: Integer -> Integer ! {Terminal, Storage} = {
-    end in Integer => {
+    end => {
         return treeEncodingAt(1, end)
     }
 }
 
 treeBadEncoding: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (first, end) in (Integer, Integer) => {
+    (first, end) => {
         var p = first
         while p < end {
             let c = sourceByte(p)
@@ -149,7 +149,7 @@ treeBadEncoding: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 treeEncodingAt: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (first, end) in (Integer, Integer) => {
+    (first, end) => {
         let bad = treeBadEncoding(first, end)
         if bad >= 0 { return treeIssue(bad, 3) }
         if sourceByte(first) == 239 and sourceByte(first + 1) == 187 and sourceByte(first + 2) == 191 {
@@ -160,7 +160,7 @@ treeEncodingAt: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 treeDraft: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (start, end) in (Integer, Integer) => {
+    (start, end) => {
         return sourceDraft(start, end, false)
     }
 }
@@ -168,7 +168,7 @@ treeDraft: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // In a structural pass an unterminated token is fatal. Each call
 // returns a scalar so the temporary record dies at this boundary.
 treeComment: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (start, end) in (Integer, Integer) => {
+    (start, end) => {
         let item = sourceNext(start, end, 1)
         if item.kind != 1 or item.problem != 0 { return treeIssue(start, 4) }
         return item.after
@@ -176,7 +176,7 @@ treeComment: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 treeLetter: Integer -> Integer ! {Terminal, Storage} = {
-    p in Integer => {
+    p => {
         if identifierWidth(p, 0) > 0 { return 1 }
         return 0
     }
@@ -185,7 +185,7 @@ treeLetter: Integer -> Integer ! {Terminal, Storage} = {
 // Profile 0 reads imports, 1 requires intact syntax and 2 recovers
 // lexical findings with the same structural layout as profile 1.
 treeToken: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (p, end, strict, previous) in (Integer, Integer, Integer, Integer) => {
+    (p, end, strict, previous) => {
         var split = 1
         if strict == 0 { split = 0 }
         let item = sourceNext(p, end, split)
@@ -225,7 +225,7 @@ treeToken: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage}
 }
 
 readTreeToken: Integer -> Integer ! {Terminal, Storage} = {
-    p in Integer => {
+    p => {
         if p < 0 or p > 1939999 {
             return workLimit(0)
         }
@@ -234,7 +234,7 @@ readTreeToken: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 writeTreeToken: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (p, value) in (Integer, Integer) => {
+    (p, value) => {
         if p < 1 or p > 1939996 or value < 0 or value >= 2000000000 {
             return workLimit(0)
         }
@@ -244,25 +244,25 @@ writeTreeToken: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 treeKind: Integer -> Integer ! {Terminal, Storage} = {
-    p in Integer => {
+    p => {
         return readTreeToken(p) % 1000
     }
 }
 
 treeTo: Integer -> Integer ! {Terminal, Storage} = {
-    p in Integer => {
+    p => {
         return quotient(readTreeToken(p), 1000)
     }
 }
 
 treeScan: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (start, end) in (Integer, Integer) => {
+    (start, end) => {
         return treeScanStack(start, end, 2000010)
     }
 }
 
 treeScanStack: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (start, end, base) in (Integer, Integer, Integer) => {
+    (start, end, base) => {
         return treeIndex(start, end, base, 1)
     }
 }
@@ -270,7 +270,7 @@ treeScanStack: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // Both readers skip matched pairs. In a buffer, a stray close leaves
 // the stack intact and an unmatched opener keeps its one-token extent.
 treeIndex: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (start, end, base, strict) in (Integer, Integer, Integer, Integer) => {
+    (start, end, base, strict) => {
         if start < 1 or end < start or end > 1939997 {
             return workLimit(0)
         }

@@ -18,7 +18,7 @@ pageRaw: Text -> Integer ! {Terminal, Storage} = {
 }
 
 pageEscape: Integer -> Integer ! {Terminal, Storage} = {
-    c in Integer => {
+    c => {
         if c == 60 { return pageRaw("\\u003c") }
         if c == 34 or c == 92 {
             dataByte(92)
@@ -37,7 +37,7 @@ pageEscape: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 pageString: Integer -> Integer ! {Terminal, Storage} = {
-    span in Integer => {
+    span => {
         if span == 0 { return fail(39) }
         var p = atomStart(span)
         let last = atomEnd(span)
@@ -52,7 +52,7 @@ pageString: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 pageCompare: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (left, right) in (Integer, Integer) => {
+    (left, right) => {
         var a = atomStart(left)
         var b = atomStart(right)
         let endA = atomEnd(left)
@@ -75,7 +75,7 @@ pageCompare: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // and normalized exponents -307..307 for decimal round trips through
 // binary64. The page uses fixed notation for exponents -5..15.
 pageDecimal: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (n, power) in (Integer, Integer) => {
+    (n, power) => {
         if n == 0 { return pageRaw("0.0") }
         var divisor = 1
         var exponent = power
@@ -122,7 +122,7 @@ pageDecimal: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // A written exponent has magnitude at most 999. Check it before
 // combining it with the position of the decimal point.
 pagePower: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (span, first, last) in (Integer, Integer, Integer) => {
+    (span, first, last) => {
         if first >= last { return fail(39) }
         let leading = atomStep(span, first)
         var p = first
@@ -141,7 +141,7 @@ pagePower: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 pageNumber: Integer -> Integer ! {Terminal, Storage} = {
-    span in Integer => {
+    span => {
         if span == 0 { return fail(39) }
         var p = atomStart(span)
         let last = atomEnd(span)
@@ -189,7 +189,7 @@ pageNumber: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 pageBoolean: Integer -> Integer ! {Terminal, Storage} = {
-    span in Integer => {
+    span => {
         if span == 0 { return fail(39) }
         var p = atomStart(span)
         let last = atomEnd(span)
@@ -209,7 +209,7 @@ pageBoolean: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 pageState: Integer -> Integer ! {Terminal, Storage} = {
-    first in Integer => {
+    first => {
         var row = first
         var previous = 0
         dataByte(123)
@@ -242,7 +242,7 @@ pageState: Integer -> Integer ! {Terminal, Storage} = {
 // Bindings and line arrays are completed JSON built by the event reader.
 // A new event at the same path belongs to the existing inner object.
 pageEvents: Integer -> Integer ! {Terminal, Storage} = {
-    first in Integer => {
+    first => {
         var row = first
         var path = 0
         var previous = 0
@@ -289,7 +289,7 @@ pageEvents: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 pageWords: Integer -> Integer ! {Terminal, Storage} = {
-    first in Integer => {
+    first => {
         var row = first
         dataByte(91)
         while row != 0 {
@@ -310,7 +310,7 @@ pageWords: Integer -> Integer ! {Terminal, Storage} = {
 // Escape keys are unique and nonempty. Select the next longest key,
 // breaking ties by decoded bytes without modifying the destination.
 pageLength: Integer -> Integer ! {Terminal, Storage} = {
-    span in Integer => {
+    span => {
         var p = atomStart(span)
         let last = atomEnd(span)
         var n = 0
@@ -323,7 +323,7 @@ pageLength: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 pageEscapes: Integer -> Integer ! {Terminal, Storage} = {
-    group in Integer => {
+    group => {
         dataByte(91)
         if group == 0 { return dataByte(93) }
         var previous = 0
@@ -361,7 +361,7 @@ pageEscapes: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 pagePayload: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (template, state, events, words) in (Integer, Integer, Integer, Integer) => {
+    (template, state, events, words) => {
         let start = load(208)
         pageRaw("{\"escape\":")
         pageEscapes(wordGroup(load(76), 0))

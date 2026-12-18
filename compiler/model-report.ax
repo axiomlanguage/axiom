@@ -1,0 +1,33 @@
+// Read the project's declared delivery states from the actual model.
+// These are the model author's claims, not verification results.
+import { NativeDelivery as Plan } from "./model.axiom"
+import { Terminal } from "axiom:effects"
+
+status: Plan.Given -> Text ! {} = {
+    item => match Plan.delivered(Plan.roadmap(item)): Plan.Delivery {
+        Plan.met => "met"
+        Plan.partly => "partly"
+        Plan.open => "open"
+    }
+}
+
+showGoal: (Text, Plan.Given) -> Integer ! {Terminal} = {
+    (label, item) => line(join(label, status(item)))
+}
+
+main: Integer -> Integer ! {Terminal} = {
+    unused => {
+        showGoal("ARM64 assembly  ", Plan.armAssembly)
+        showGoal("x86-64 assembly  ", Plan.x86Assembly)
+        showGoal("Full language  ", Plan.ownLanguage)
+        showGoal("Self-hosting compiler  ", Plan.ownCompiler)
+        showGoal("Bounded memory  ", Plan.safety)
+        showGoal("Lean proofs  ", Plan.proofs)
+        showGoal("Language ideas  ", Plan.languageIdeas)
+        showGoal("Axiom as sole product source  ", Plan.languages)
+        showGoal("Direct binary output  ", Plan.directBinary)
+        showGoal("Language version tracking  ", Plan.versions)
+        showGoal("Proof through machine bytes  ", Plan.machineProof)
+        return 0
+    }
+}

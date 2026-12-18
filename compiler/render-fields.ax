@@ -19,7 +19,7 @@ import { unionType } from "./unions.ax"
 // A field descriptor is meaningful only in its own part. The field
 // names, as opposed to their type names, use the raw spelling table.
 partField: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (ty, key) in (Integer, Integer) => {
+    (ty, key) => {
         let base = signature(ty)
         if load(base) != -6 and load(base) != -20 { return 0 }
         let index = recordIndex(base, key)
@@ -32,7 +32,7 @@ partField: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // immutable literal or finite member. Never turn a numeric payload into
 // a source address, even when it would be in bounds by coincidence.
 partDefault: Integer -> Integer ! {Terminal, Storage} = {
-    field in Integer => {
+    field => {
         if field == 0 or load(field + 1) >= 0 { return fail(41) }
         let ty = recordFieldSet(field)
         let ordinal = load(field + 2)
@@ -62,7 +62,7 @@ partDefault: Integer -> Integer ! {Terminal, Storage} = {
 // Finite projections keep their declaration span. Select words by
 // that identity before falling back to a plain scalar or union label.
 renderDomain: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (ty, value) in (Integer, Integer) => {
+    (ty, value) => {
         if unionType(ty) == 0 { return ty }
         let base = signature(ty)
         var i = 0
@@ -83,7 +83,7 @@ renderDomain: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 renderValue: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (ty, key, value) in (Integer, Integer, Integer) => {
+    (ty, key, value) => {
         let field = partField(ty, key)
         var kind = 336
         if field != 0 { kind = recordFieldSet(field) }
@@ -110,7 +110,7 @@ renderValue: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 renderField: (Integer, Integer, Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (ty, key, head, writing, first, last) in (Integer, Integer, Integer, Integer, Integer, Integer) => {
+    (ty, key, head, writing, first, last) => {
         let field = partField(ty, key)
         if field == 0 {
             // Fields supplied on open structures also precede a word.
@@ -148,7 +148,7 @@ renderField: (Integer, Integer, Integer, Integer, Integer, Integer) -> Integer !
 // The Field template sees the same converted data as a named field.
 // A negative type denotes the owner of the single property being written.
 renderProperty: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (ty, row, margin) in (Integer, Integer, Integer) => {
+    (ty, row, margin) => {
         let name = load(row + 1)
         let template = partTemplate(load(76), 0)
         if template == 0 {

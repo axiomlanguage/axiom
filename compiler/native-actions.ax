@@ -11,7 +11,7 @@ import { renderAtom, renderByte } from "./render-text.ax"
 import { fail } from "./scan.ax"
 
 viewAtom: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (base, ty, span) in (Integer, Integer, Integer) => {
+    (base, ty, span) => {
         let start = load(75)
         if base == 0 {
             viewConstant(stateKind(ty), span)
@@ -24,7 +24,7 @@ viewAtom: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 viewUnary: Integer -> Integer ! {Terminal, Storage} = {
-    op in Integer => {
+    op => {
         let start = load(75)
         if op == 318 {
             viewText("!(")
@@ -38,7 +38,7 @@ viewUnary: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 viewBinary: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (left, op, spelling) in (Integer, Integer, Integer) => {
+    (left, op, spelling) => {
         let start = load(75)
         renderByte(40)
         renderAtom(left, 1)
@@ -62,7 +62,7 @@ viewBinary: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // Inherited choice changes and explicit actions share the same
 // uniqueness rule. Text acquisition is handled by the field binding.
 viewChange: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (target, name, actions) in (Integer, Integer, Integer) => {
+    (target, name, actions) => {
         if target == 0 { return actions }
         let base = 0 - load(target + 4)
         let key = load(base + 8)
@@ -101,7 +101,7 @@ viewChange: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // Compute every right side before the first write. For a single
 // assignment its evaluation order already has the required meaning.
 viewActions: Integer -> Integer ! {Terminal, Storage} = {
-    head in Integer => {
+    head => {
         let start = load(75)
         if head == 0 { return pageCapture(start) }
         var row = head
@@ -140,7 +140,7 @@ viewActions: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 viewIndex: Integer -> Integer ! {Terminal, Storage} = {
-    i in Integer => {
+    i => {
         if i >= 10 {
             viewIndex(quotient(i, 10))
         }

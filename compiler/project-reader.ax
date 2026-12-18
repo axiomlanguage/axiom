@@ -14,7 +14,7 @@ import { workLocation, workspaceEntry, workspaceOne, workspaceRead } from "./wor
 // caller's choice of ROOT in argv differs. Never accept a source path
 // as a replacement for the caller's root argument.
 workRootArg: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         if load(1985116) == 0 {
             if workJson(0) == 1 { return 3 }
             return 2
@@ -37,7 +37,7 @@ projectFileError: (Integer, Text) -> Integer ! {Terminal, Storage} = {
 // workImport can mark a validated root import with kind 998. Its jump
 // skips the whole statement and its bytes remain available for interning.
 projectImports: Integer -> Integer ! {Terminal, Storage} = {
-    row in Integer => {
+    row => {
         let end = load(row + 5)
         var p = load(row + 4)
         while p < end {
@@ -67,7 +67,7 @@ projectImports: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 projectValidate: Integer -> Integer ! {Terminal, Storage} = {
-    row in Integer => {
+    row => {
         let status = load(row + 6)
         if status == 5 {
             return projectFileError(row, "cannot read project source")
@@ -95,7 +95,7 @@ projectValidate: Integer -> Integer ! {Terminal, Storage} = {
 // by row ordinal (zero unseen, one active, two complete). Each live stack
 // frame has a row in 1942048..1943071 and a record cursor in 1943072..1944095.
 projectPush: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (row, depth) in (Integer, Integer) => {
+    (row, depth) => {
         if depth < 0 or depth >= 1024 {
             return workLimit(0)
         }
@@ -110,7 +110,7 @@ projectPush: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // and therefore does not require another visit. Function signatures can
 // be resolved for the entire cycle before any body is checked.
 projectOrder: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         var i = 0
         while i < 1024 {
             store(1941024 + i, 0)
@@ -127,7 +127,7 @@ projectOrder: Integer -> Integer ! {Terminal, Storage} = {
 // A second explicit root shares the visited set and postorder buffer.
 // Even if the two roots import one another, each file is checked once.
 projectVisit: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (first, offset) in (Integer, Integer) => {
+    (first, offset) => {
         var depth = projectPush(first, 0)
         var total = offset
         while depth > 0 {
@@ -173,7 +173,7 @@ projectVisit: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // separate postorder list controls only declaration processing. Only
 // render can also request the file that owns the selected destination.
 projectRead: Integer -> Integer ! {Terminal, Storage, Process, Files} = {
-    rootArg in Integer => {
+    rootArg => {
         if rootArg != 3 and rootArg != 5 {
             return stop(2)
         }
@@ -187,13 +187,13 @@ projectRead: Integer -> Integer ! {Terminal, Storage, Process, Files} = {
 // Callers validate their own trailing arguments. Only the entry after
 // ROOT is a path, even when a command also accepts a name selector.
 projectLoad: Integer -> Integer ! {Terminal, Storage, Process, Files} = {
-    rootArg in Integer => {
+    rootArg => {
         return projectRoots(rootArg, 0)
     }
 }
 
 projectRoots: (Integer, Integer) -> Integer ! {Terminal, Storage, Process, Files} = {
-    (rootArg, extra) in (Integer, Integer) => {
+    (rootArg, extra) => {
         store(1985116, rootArg)
         store(2048500, 2000010)
         store(2048507, 0 - 1)

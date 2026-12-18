@@ -12,7 +12,7 @@ import { defineUnion } from "./unions.ax"
 // Lift member arithmetic first, then intersection and difference from
 // left to right. A union has the lowest precedence. Parentheses recurse.
 setLiteralStart: Integer -> Integer ! {} = {
-    t in Integer => {
+    t => {
         if t == 263 or t == 265 or t == 266 or t == 43 or t == 45 {
             return 1
         }
@@ -21,7 +21,7 @@ setLiteralStart: Integer -> Integer ! {} = {
 }
 
 setNumericStart: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         let t = token(0)
         if setLiteralStart(t) == 1 or t == 262 {
             return 1
@@ -37,7 +37,7 @@ setNumericStart: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 setNumericType: Integer -> Integer ! {Terminal, Storage} = {
-    ty in Integer => {
+    ty => {
         if ty == 301 or ty == 312 {
             return 1
         }
@@ -58,7 +58,7 @@ setNumericType: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 setFromType: Integer -> Integer ! {Terminal, Storage} = {
-    ty in Integer => {
+    ty => {
         if ty == 301 {
             return setNode(4, 0, 0, 0, 1)
         }
@@ -76,7 +76,7 @@ setFromType: Integer -> Integer ! {Terminal, Storage} = {
 // scratch during this leaf parse only. The arena limit implies fewer
 // than 4096 points per list, even before the depth guard is consulted.
 setPoints: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         expect(123)
         if accept(125) == 1 {
             return setNode(7, 0, 0, 0, 1)
@@ -123,7 +123,7 @@ setPoints: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 setInterval: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         var lo = 0
         var scale = 1
         var flags = 0
@@ -153,7 +153,7 @@ setInterval: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 setPrimary: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         if accept(40) == 1 {
             enterSyntax(0)
             let nested = setExpression(0)
@@ -173,11 +173,20 @@ setPrimary: Integer -> Integer ! {Terminal, Storage} = {
     }
 }
 
+productStar: Integer -> Bool ! {Terminal, Storage} = {
+    unused => {
+        if token(0) != 42 { return false }
+        let c = sourceByte(skipSpace(load(3)))
+        return digit(c) == 0 and c != 43 and c != 45 and c != 46
+    }
+}
+
 setMemberTail: Integer -> Integer ! {Terminal, Storage} = {
-    first in Integer => {
+    first => {
         var node = first
         var stepped = 0
         while token(0) == 43 or token(0) == 45 or token(0) == 42 or token(0) == 334 {
+            if productStar(0) { return node }
             let op = token(0)
             advance(0)
             let n = setLiteral(0)
@@ -196,7 +205,7 @@ setMemberTail: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 setShared: Integer -> Integer ! {Terminal, Storage} = {
-    first in Integer => {
+    first => {
         var node = setMemberTail(first)
         while token(0) == 38 or token(0) == 92 {
             let op = token(0)
@@ -213,7 +222,7 @@ setShared: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 setAlternatives: Integer -> Integer ! {Terminal, Storage} = {
-    first in Integer => {
+    first => {
         var node = first
         while accept(124) == 1 {
             let side = setShared(setPrimary(0))
@@ -224,13 +233,13 @@ setAlternatives: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 setExpression: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         return setAlternatives(setShared(setPrimary(0)))
     }
 }
 
 setInstall: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (id, node) in (Integer, Integer) => {
+    (id, node) => {
         store(signature(id), -2)
         store(signature(id) + 1, node)
         store(signature(id) + 4, load(99))
@@ -241,7 +250,7 @@ setInstall: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // A plain alias shares its exact identity. A typed choice containing
 // records, strings or named alternatives retains the tagged representation.
 setNamedTail: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (id, parent) in (Integer, Integer) => {
+    (id, parent) => {
         if accept(124) == 1 {
             if setNumericType(parent) == 1 and (setNumericStart(0) == 1 or token(0) == 40 or setNumericType(projectDomain(0)) == 1) {
                 // Repeating the same built-in payload is still a duplicate
@@ -268,7 +277,7 @@ setNamedTail: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // Re-reading a function binder must find the same anonymous set as the
 // signature. Compare the immutable descriptors, including their structure.
 setSameNode: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (a, b) in (Integer, Integer) => {
+    (a, b) => {
         if a == b {
             return 1
         }
@@ -293,14 +302,14 @@ setSameNode: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 setAnonymous: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         let mark = load(70)
         return setAdopt(setExpression(0), mark)
     }
 }
 
 setAdopt: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (node, mark) in (Integer, Integer) => {
+    (node, mark) => {
         var id = load(73)
         while id != 0 {
             if setSameNode(node, load(signature(id) + 1)) == 1 {

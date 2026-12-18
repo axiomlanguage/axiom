@@ -12,7 +12,7 @@ import { valueReport } from "./values.ax"
 // and root record. Only the first source contributes to the report.
 // No import causes a file read or guesses a path relative to another key.
 moduleValues: Integer -> Integer ! {Terminal, Storage} = {
-    total in Integer => {
+    total => {
         if total < 1 or total > 16 {
             return stop(1)
         }
@@ -36,7 +36,7 @@ moduleValues: Integer -> Integer ! {Terminal, Storage} = {
 // Resolve a command-line module key to a single root. Workspace
 // bindings use a separate row supplied by the workspace index.
 moduleRoot: Integer -> Integer ! {Terminal, Storage} = {
-    record in Integer => {
+    record => {
         let key = load(record + 4)
         if key <= 0 { return 0 }
         var scope = 0
@@ -57,7 +57,7 @@ moduleRoot: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 moduleNext: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (start, end) in (Integer, Integer) => {
+    (start, end) => {
         var p = treeNext(start, end)
         while p < end and treeKind(p) == 10 {
             p = treeNext(p + 1, end)
@@ -67,7 +67,7 @@ moduleNext: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 moduleAs: Integer -> Integer ! {Terminal, Storage} = {
-    p in Integer => {
+    p => {
         if treeKind(p) == 256 and treeTo(p) == p + 2 {
             if treeByte(p) == 97 and treeByte(p + 1) == 115 {
                 return 1
@@ -78,7 +78,7 @@ moduleAs: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 importKey: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (p, end) in (Integer, Integer) => {
+    (p, end) => {
         if treeKind(p) != 256 or treeTo(p) != p + 4 {
             return 0
         }
@@ -103,7 +103,7 @@ importKey: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // Scope zero validates the whole list without recording names. In particular,
 // a malformed suffix cannot make a prefix visible as though it were valid.
 moduleNames: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (scope, open, close, key) in (Integer, Integer, Integer, Integer) => {
+    (scope, open, close, key) => {
         let names = readNames(open, close + 1, false, scope, key, false)
         if names.valid and names.form == 1 and names.after == close + 1 { return 1 }
         return 0
@@ -111,7 +111,7 @@ moduleNames: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storag
 }
 
 moduleImport: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (scope, start, end) in (Integer, Integer, Integer) => {
+    (scope, start, end) => {
         let sign = treeKind(start)
         if sign == 123 {
             let after = treeTo(start)

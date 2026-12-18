@@ -1,26 +1,29 @@
+import { bitFor, includeRow } from "./body-reader.ax"
 import { Terminal } from "axiom:effects"
 import { Storage } from "./host.ax"
-import { choiceName, declareChoice, finiteType, inlineSet, truthSet, truthValue } from "./cases.ax"
-import { choiceAccepts, choiceRoot } from "./choice-subsets.ax"
-import { bareDomain, functionName, numeric, signature } from "./contracts.ax"
+import { memberIndex, manyChoices, choiceName, declareChoice, finiteType, inlineSet, truthSet, truthValue } from "./cases.ax"
+import { choiceAccepts, choiceMask, choiceRestriction, choiceRoot } from "./choice-subsets.ax"
+import { enterSyntax, exitSyntax } from "./diagnostics.ax"
+import { bareDomain, functionName, numeric, signature, slotOf } from "./contracts.ax"
 import { boolean } from "./expressions.ax"
 import { inlineFamily, labelIndex, variantAhead } from "./inline-unions.ax"
 import { branchFalse, combine, constantWord, fresh, labelHere, rejectValue } from "./instructions.ax"
 import { languageConstant, languageType, opaqueType } from "./language-sets.ax"
-import { namedAlias, readNamedRecord } from "./named-records.ax"
+import { namedAlias, namedRole, readNamedRecord } from "./named-records.ax"
 import { constantValue, decimalSource } from "./numbers.ax"
 import { symbolicValue } from "./open-contracts.ax"
-import { patternDeclaration, domainProbe, patternPrimary, quotedSet } from "./pattern-sets.ax"
+import { patternAccepts, patternDeclaration, patternIntern, domainProbe, patternPrimary, quotedSet, textSequenceStart } from "./pattern-sets.ax"
 import { patternConstant, patternDecision, patternType, textType } from "./pattern-types.ax"
-import { projectDomain, referenceName } from "./project-symbols.ax"
+import { localDomain, projectDomain, projectReference, referenceName } from "./project-symbols.ax"
 import { recordType } from "./records.ax"
 import { renderSpan } from "./render-text.ax"
 import { accept, advance, expect, fail, skipSpace, sourceByte, token } from "./scan.ax"
-import { scopeRoot } from "./scopes.ax"
-import { setContains } from "./set-code.ax"
+import { scopeOf, scopeRoot } from "./scopes.ax"
+import { countNumbers, numericWitnesses, setContains, setWitness } from "./set-code.ax"
 import { setLiteral } from "./set-exact.ax"
 import { setFractionalConstant } from "./set-fractions.ax"
-import { setExpression, setInstall, setNamedTail, setNumericStart } from "./set-parse.ax"
+import { setMeet, setNode } from "./set-nodes.ax"
+import { productStar, setAdopt, setExpression, setFromType, setInstall, setMemberTail, setPrimary, setNamedTail, setNumericStart, setNumericType } from "./set-parse.ax"
 import { taggedLiteral } from "./tagged.ax"
 import { registerText } from "./text.ax"
 import { defineUnion } from "./unions.ax"
@@ -29,7 +32,7 @@ import { defineUnion } from "./unions.ax"
 // functions. Negative tags distinguish a finite set (-1), a numeric expression
 // (-2), a constant (-3), a member (-4) and a set alias (-5).
 namedSet: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         let id = token(0)
         if id < 344 {
             return fail(6)
@@ -51,7 +54,7 @@ namedSet: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 signedLiteral: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         let number = setLiteral(0)
         if load(71) != 1 {
             return fail(6)
@@ -61,7 +64,7 @@ signedLiteral: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 signedWord: Integer -> Integer ! {Terminal, Storage} = {
-    n in Integer => {
+    n => {
         if n < 0 {
             constantWord(0)
             if n < -9223372036854775807 {
@@ -78,7 +81,7 @@ signedWord: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 installMember: (Integer, Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (id, member, raw, spelling, size) in (Integer, Integer, Integer, Integer, Integer) => {
+    (id, member, raw, spelling, size) => {
         let base = signature(id)
         let cell = signature(member)
         if load(cell) != 0 {
@@ -103,7 +106,7 @@ installMember: (Integer, Integer, Integer, Integer, Integer) -> Integer ! {Termi
 }
 
 finiteSet: Integer -> Integer ! {Terminal, Storage} = {
-    id in Integer => {
+    id => {
         let base = signature(id)
         store(base, -1)
         var size = 0
@@ -124,12 +127,18 @@ finiteSet: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 defineSet: Integer -> Integer ! {Terminal, Storage} = {
-    id in Integer => {
+    id => {
         if id == 302 {
             return fail(8)
         }
         let base = signature(id)
-        if quotedSet(0) == 1 or (token(0) == 359 and sourceByte(load(3)) == 34) or (token(0) == 40 and domainProbe(0) == 1) {
+        if tableName(token(0)) != 0 or domainProbe(6) == 1 {
+            let ty = relationSide(0)
+            store(base, -5)
+            store(base + 1, ty)
+            return id
+        }
+        if textSequenceStart(0) or quotedSet(0) == 1 or (token(0) == 359 and sourceByte(load(3)) == 34) or (token(0) == 40 and domainProbe(0) == 1) {
             return patternDeclaration(id, patternPrimary(0))
         }
         if setNumericStart(0) == 1 or token(0) == 40 {
@@ -165,7 +174,7 @@ defineSet: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 readConstant: Integer -> Integer ! {Terminal, Storage} = {
-    id in Integer => {
+    id => {
         let base = signature(id)
         if load(base) == -15 { return symbolicValue(id) }
         if load(base) == -10 {
@@ -182,7 +191,7 @@ readConstant: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 validNumber: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (ty, n) in (Integer, Integer) => {
+    (ty, n) => {
         numeric(ty)
         if ty == 301 {
             return 1
@@ -198,7 +207,7 @@ validNumber: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 defineConstant: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (id, ty) in (Integer, Integer) => {
+    (id, ty) => {
         let base = signature(id)
         if id == 302 {
             return fail(8)
@@ -295,7 +304,7 @@ defineConstant: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 requireFalse: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         let ok = fresh(0)
         branchFalse(ok)
         rejectValue(0)
@@ -304,7 +313,7 @@ requireFalse: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 checkConstant: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (given, ty, n, position) in (Integer, Integer, Integer, Integer) => {
+    (given, ty, n, position) => {
         if finiteType(ty) == 1 {
             if choiceAccepts(ty, choiceRoot(given), n) == 0 { return fail(6) }
             return 0
@@ -330,5 +339,724 @@ checkConstant: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Stor
             return fail(6)
         }
         return 0
+    }
+}
+
+// Only literal leaves give a complete universe of text candidates.
+// Interning already coalesces repeated and escaped spellings.
+literalDomain: Integer -> Bool ! {Storage} = {
+    ty => {
+        let p = signature(ty)
+        if load(p + 4) == 34 { return true }
+        if load(p + 4) == 0 { return false }
+        return literalDomain(load(p + 2)) and literalDomain(load(p + 3))
+    }
+}
+
+// Structural domains use anonymous signatures. Bound expanded work
+// as well as syntax depth so repeated local references stay bounded.
+shape: Integer -> Integer ! {Storage} = {
+    ty => {
+        if ty > 344 and ty < 8192 {
+            let kind = load(signature(ty))
+            if kind == -30 or kind == -31 or kind == -32 { return kind }
+        }
+        return 0
+    }
+}
+
+shapeCall: Integer -> Integer ! {Terminal, Storage} = {
+    id => {
+        if id <= 344 or id >= 8192 or load(signature(id)) != 0 or slotOf(id) >= 0 { return 0 }
+        if sourceByte(skipSpace(load(3))) != 40 { return 0 }
+        let kind = shapeName(0)
+        if kind != 0 and projectReference(0) == id { return kind }
+        return 0
+    }
+}
+
+shapeName: Integer -> Integer ! {Terminal, Storage} = {
+    unused => {
+        if namedRole("product") == 1 { return -30 }
+        if namedRole("power") == 1 { return -31 }
+        if namedRole("image") == 1 { return -33 }
+        if namedRole("preimage") == 1 { return -34 }
+        if namedRole("compose") == 1 { return -35 }
+        if namedRole("inverse") == 1 { return -36 }
+        if namedRole("domain") == 1 { return -37 }
+        if namedRole("range") == 1 { return -38 }
+        if namedRole("symmetricDifference") == 1 { return -39 }
+        return 0
+    }
+}
+
+shapeCost: Integer -> Integer ! {Storage} = {
+    ty => {
+        if shape(ty) == 0 { return 1 }
+        return load(signature(ty) + 3)
+    }
+}
+
+readShape: Integer -> Integer ! {Terminal, Storage} = {
+    kind => {
+        enterSyntax(0)
+        advance(0)
+        expect(40)
+        let a = relationSide(0)
+        var b = 0
+        if kind == -30 or kind == -39 or (kind <= -33 and kind >= -35) {
+            expect(44)
+            b = relationSide(0)
+        }
+        expect(41)
+        if kind == -39 {
+            let left = formulaOp(a, 92, b)
+            let right = formulaOp(b, 92, a)
+            return exitSyntax(formulaOp(left, 124, right))
+        }
+        if kind < -32 { return exitSyntax(relationMap(kind, a, b)) }
+        return exitSyntax(makeShape(kind, a, b))
+    }
+}
+
+makeShape: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (kind, a, b) => {
+        let cost = shapeCost(a) + shapeCost(b)
+        let id = load(5) + 1
+        if cost > 64 or id >= 8192 { return fail(2) }
+        store(5, id)
+        let p = signature(id)
+        store(p, kind)
+        store(p + 1, a)
+        store(p + 2, b)
+        store(p + 3, cost)
+        return id
+    }
+}
+
+inhabited: Integer -> Bool ! {Terminal, Storage} = {
+    ty => {
+        if shape(ty) == -31 or shape(ty) == -32 { return true }
+        if shape(ty) == -30 {
+            let p = signature(ty)
+            return inhabited(load(p + 1)) and inhabited(load(p + 2))
+        }
+        return domainWitnesses(ty, ty) >= 4
+    }
+}
+
+shapeSize: Integer -> Integer ! {Terminal, Storage} = {
+    p => {
+        if load(p) == -30 and (not inhabited(load(p + 1)) or not inhabited(load(p + 2))) { return 0 }
+        let a = domainSize(load(p + 1))
+        if load(p) == -31 {
+            if a < 0 or a > 62 { return fail(6) }
+            var n = 1
+            var i = 0
+            while i < a {
+                n = n * 2
+                i = i + 1
+            }
+            return n
+        }
+        if a == 0 { return 0 }
+        let b = domainSize(load(p + 2))
+        if b == 0 { return 0 }
+        if load(p) == -32 {
+            if a < 0 or b < 0 or a > 9223372036854775807 - b { return fail(6) }
+            return a + b
+        }
+        if a < 0 or b < 0 or a > quotient(9223372036854775807, b) { return fail(6) }
+        return a * b
+    }
+}
+
+exclusivePair: (Integer, Integer, Integer) -> Bool ! {} = {
+    (x, y, bit) => {
+        let first = quotient(x, bit) % 2 == 1
+        let second = quotient(y, bit) % 2 == 1
+        return (x >= 4 or first) and (y >= 4 or second) and (first or second)
+    }
+}
+
+shapeWitnesses: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (p, q) => {
+        if load(p) != load(q) { return fail(6) }
+        let x = domainWitnesses(load(p + 1), load(q + 1))
+        if load(p) == -31 { return 4 + x % 4 }
+        let y = domainWitnesses(load(p + 2), load(q + 2))
+        var seen = 0
+        if x >= 4 and y >= 4 { seen = 4 }
+        if exclusivePair(x, y, 1) { seen = seen + 1 }
+        if exclusivePair(x, y, 2) { seen = seen + 2 }
+        return seen
+    }
+}
+
+pairLiteral: Integer -> Bool ! {Terminal, Storage} = {
+    unused => token(0) == 123 and sourceByte(skipSpace(load(3))) == 40
+}
+
+coordinateSet: Integer -> Integer ! {Terminal, Storage} = {
+    unused => {
+        if token(0) == 264 { return patternIntern(0, 34, registerText(0), 0) }
+        if accept(314) == 1 { return 8193 }
+        if accept(315) == 1 { return 8192 }
+        if token(0) >= 301 {
+            if slotOf(token(0)) >= 0 { return fail(6) }
+            let id = projectReference(0)
+            let p = signature(id)
+            if load(p) != -4 or manyChoices(id) == 1 or finiteType(load(p + 1)) == 0 { return fail(6) }
+            advance(0)
+            return choiceRestriction(load(p + 1), bitFor(load(p + 2)))
+        }
+        let n = setLiteral(0)
+        let mark = load(70)
+        return setAdopt(setNode(6, n, n, 0, load(71)), mark)
+    }
+}
+
+// Each level combines up to two equal-sized blocks. No table of
+// pairs is needed, and long rows do not form left-deep scalar unions.
+pairGroup: Integer -> Integer ! {Terminal, Storage} = {
+    level => {
+        if level == 0 {
+            expect(40)
+            let x = coordinateSet(0)
+            expect(44)
+            let y = coordinateSet(0)
+            expect(41)
+            return makeShape(-30, x, y)
+        }
+        let left = pairGroup(level - 1)
+        if accept(44) == 0 or token(0) == 125 { return left }
+        return rectangleOp(left, 124, pairGroup(level - 1))
+    }
+}
+
+readPairs: Integer -> Integer ! {Terminal, Storage} = {
+    unused => {
+        expect(123)
+        let result = pairGroup(12)
+        expect(125)
+        return result
+    }
+}
+
+emptyDomain: Integer -> Integer ! {Terminal, Storage} = {
+    unused => {
+        let mark = load(70)
+        return setAdopt(setNode(7, 0, 0, 0, 1), mark)
+    }
+}
+
+isEmptyLiteral: Integer -> Bool ! {Terminal, Storage} = {
+    ty => ty > 344 and ty < 8192 and load(signature(ty)) == -2 and load(load(signature(ty) + 1)) == 7
+}
+
+isRelation: Integer -> Bool ! {Storage} = {
+    ty => shape(ty) == -30 or shape(ty) == -32
+}
+
+factorAt: (Integer, Integer) -> Integer ! {Storage} = {
+    (ty, i) => load(signature(ty) + i)
+}
+
+// Keep the two children pairwise disjoint. Their sizes can then be added.
+partsUnion: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (a, b) => {
+        if not inhabited(a) { return b }
+        if not inhabited(b) { return a }
+        return makeShape(-32, a, b)
+    }
+}
+
+combineDomains: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (a, op, b) => {
+        if isEmptyLiteral(a) {
+            if op == 124 { return b }
+            return a
+        }
+        if isEmptyLiteral(b) {
+            if op == 38 { return b }
+            return a
+        }
+        if isRelation(a) and isRelation(b) { return rectangleOp(a, op, b) }
+        let seen = domainWitnesses(a, b)
+        if op == 124 {
+            if seen % 2 == 0 { return b }
+            if seen % 4 < 2 { return a }
+        }
+        if op == 38 {
+            if seen < 4 { return emptyDomain(0) }
+            if seen % 2 == 0 { return a }
+            if seen % 4 < 2 { return b }
+        }
+        if op == 92 {
+            if seen < 4 { return a }
+            if seen % 2 == 0 { return emptyDomain(0) }
+        }
+        return scalarFormula(a, op, b)
+    }
+}
+
+scalarFormula: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (a, op, b) => {
+        if setNumericType(a) == 1 and setNumericType(b) == 1 {
+            let mark = load(70)
+            let x = setFromType(a)
+            let y = setFromType(b)
+            if op == 38 { return setAdopt(setMeet(x, y), mark) }
+            return setAdopt(setNode(op, x, y, 0, 1), mark)
+        }
+        if patternType(a) == 1 and patternType(b) == 1 { return patternIntern(0, op, a, b) }
+        if finiteType(a) == 1 and finiteType(b) == 1 or truthSet(a) == 1 and truthSet(b) == 1 {
+            return mergeSelection(a, op, b)
+        }
+        return fail(6)
+    }
+}
+
+formulaOp: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (a, op, b) => {
+        if isEmptyLiteral(a) or isEmptyLiteral(b) or shape(a) != 0 or shape(b) != 0 {
+            return combineDomains(a, op, b)
+        }
+        return scalarFormula(a, op, b)
+    }
+}
+
+rectangleOp: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (a, op, b) => {
+        if op == 124 {
+            if shape(a) == -30 and shape(b) == -30 {
+                let x = factorAt(a, 1)
+                let y = factorAt(a, 2)
+                let u = factorAt(b, 1)
+                let v = factorAt(b, 2)
+                if x == u and shape(y) == 0 and shape(v) == 0 {
+                    return makeShape(-30, x, formulaOp(y, 124, v))
+                }
+                if y == v and shape(x) == 0 and shape(u) == 0 {
+                    return makeShape(-30, formulaOp(x, 124, u), y)
+                }
+            }
+            return partsUnion(a, rectangleOp(b, 92, a))
+        }
+        if shape(a) == -32 {
+            return partsUnion(rectangleOp(factorAt(a, 1), op, b), rectangleOp(factorAt(a, 2), op, b))
+        }
+        if shape(b) == -32 {
+            let first = rectangleOp(a, op, factorAt(b, 1))
+            if op == 92 { return combineDomains(first, op, factorAt(b, 2)) }
+            return partsUnion(first, rectangleOp(a, op, factorAt(b, 2)))
+        }
+        let x = factorAt(a, 1)
+        let y = factorAt(a, 2)
+        let u = factorAt(b, 1)
+        let v = factorAt(b, 2)
+        let seen = shapeWitnesses(signature(a), signature(b))
+        if op == 92 and seen < 4 { return a }
+        if op == 92 and seen % 2 == 0 or op == 38 and seen < 4 { return emptyDomain(0) }
+        let common = combineDomains(x, 38, u)
+        let shared = makeShape(-30, common, combineDomains(y, op, v))
+        if op == 38 { return shared }
+        return partsUnion(makeShape(-30, combineDomains(x, 92, u), y), shared)
+    }
+}
+
+relationMap: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (kind, r, s) => {
+        if kind == -35 and not isRelation(s) and not isEmptyLiteral(s) { return fail(6) }
+        if isEmptyLiteral(r) { return r }
+        if not isRelation(r) { return fail(6) }
+        if shape(r) == -32 {
+            let left = relationMap(kind, factorAt(r, 1), s)
+            let right = relationMap(kind, factorAt(r, 2), s)
+            return combineDomains(left, 124, right)
+        }
+        let x = factorAt(r, 1)
+        let y = factorAt(r, 2)
+        if kind == -36 { return makeShape(-30, y, x) }
+        if kind == -37 or kind == -38 {
+            let i = 0 - kind - 36
+            if not inhabited(factorAt(r, 3 - i)) { return emptyDomain(0) }
+            return factorAt(r, i)
+        }
+        if kind == -33 or kind == -34 {
+            let i = 0 - kind - 32
+            if domainWitnesses(factorAt(r, i), s) < 4 { return emptyDomain(0) }
+            return factorAt(r, 3 - i)
+        }
+        if isEmptyLiteral(s) { return s }
+        if not isRelation(s) { return fail(6) }
+        if shape(s) == -32 {
+            let left = relationMap(kind, r, factorAt(s, 1))
+            let right = relationMap(kind, r, factorAt(s, 2))
+            return combineDomains(left, 124, right)
+        }
+        if domainWitnesses(x, factorAt(s, 2)) < 4 { return emptyDomain(0) }
+        return makeShape(-30, factorAt(s, 1), y)
+    }
+}
+
+domainSize: Integer -> Integer ! {Terminal, Storage} = {
+    ty => {
+        if shape(ty) != 0 { return shapeSize(signature(ty)) }
+        if ty == 313 { return 2 }
+        if truthSet(ty) == 1 { return 1 }
+        var size = 0
+        if finiteType(ty) == 1 {
+            let p = signature(ty)
+            if load(p + 4) != 2 { return load(p + 1) }
+            var mask = choiceMask(ty)
+            while mask > 0 {
+                size = size + mask % 2
+                mask = quotient(mask, 2)
+            }
+            return size
+        }
+        if patternType(ty) == 1 {
+            if not literalDomain(ty) { return fail(6) }
+            var base = load(27)
+            while base != 0 {
+                if load(base + 1) >= 0 { size = size + patternAccepts(ty, base) }
+                base = load(base + 4)
+            }
+            return size
+        }
+        if ty > 344 and ty < 8192 and load(signature(ty)) == -2 {
+            return countNumbers(load(signature(ty) + 1))
+        }
+        return -1
+    }
+}
+
+// Classify the first atom without evaluating a value or traversing a set.
+// The probe restores the cursor even when projectDomain consumes a path.
+countDomainStart: Integer -> Integer ! {Terminal, Storage} = {
+    unused => {
+        if setNumericStart(0) == 1 or token(0) == 123 { return 1 }
+        if token(0) < 301 { return 0 }
+        let slot = slotOf(token(0))
+        if slot >= 0 {
+            if localDomain(slot) != 0 { return 1 }
+            return 0
+        }
+        if shapeCall(token(0)) != 0 or tableName(token(0)) != 0 { return 1 }
+        var name = projectDomain(0)
+        if name > 344 and name < 8192 and load(signature(name)) == -5 {
+            name = load(signature(name) + 1)
+        }
+        if shape(name) != 0 or setNumericType(name) == 1 or patternType(name) == 1 { return 1 }
+        if finiteType(name) == 1 or truthSet(name) == 1 { return 1 }
+        return 0
+    }
+}
+
+relationResult: (Integer, Integer) -> Bool ! {} = {
+    (seen, op) => {
+        let subset = seen % 2 == 0
+        let superset = quotient(seen, 2) % 2 == 0
+        if op == 256 { return subset and superset }
+        if op == 257 { return not subset or not superset }
+        if op == 258 { return subset }
+        if op == 259 { return superset }
+        if op == 60 { return subset and not superset }
+        if op == 62 { return superset and not subset }
+        return seen < 4
+    }
+}
+
+maskWitnesses: (Integer, Integer) -> Integer ! {} = {
+    (left, right) => {
+        var a = left
+        var b = right
+        var seen = 0
+        while a != 0 or b != 0 {
+            seen = setWitness(seen, a % 2, b % 2)
+            a = quotient(a, 2)
+            b = quotient(b, 2)
+        }
+        return seen
+    }
+}
+
+truthMask: Integer -> Integer ! {} = {
+    ty => {
+        if ty == 313 { return 3 }
+        return ty - 8191
+    }
+}
+
+domainWitnesses: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (a, b) => {
+        if setNumericType(a) == 1 and setNumericType(b) == 1 {
+            let mark = load(70)
+            let seen = numericWitnesses(setFromType(a), setFromType(b))
+            store(70, mark)
+            return seen
+        }
+        if setNumericType(a) == 1 and load(setFromType(a)) == 7 {
+            if not inhabited(b) { return 0 }
+            return 2
+        }
+        if setNumericType(b) == 1 and load(setFromType(b)) == 7 {
+            if not inhabited(a) { return 0 }
+            return 1
+        }
+        if shape(a) == -32 or shape(b) == -32 {
+            if not isRelation(a) or not isRelation(b) { return fail(6) }
+            var seen = 0
+            if inhabited(rectangleOp(a, 92, b)) { seen = 1 }
+            if inhabited(rectangleOp(b, 92, a)) { seen = seen + 2 }
+            if inhabited(rectangleOp(a, 38, b)) { seen = seen + 4 }
+            return seen
+        }
+        if shape(a) != 0 and shape(b) != 0 { return shapeWitnesses(signature(a), signature(b)) }
+        if patternType(a) == 1 and patternType(b) == 1 {
+            if not literalDomain(a) or not literalDomain(b) { return fail(6) }
+            var seen = 0
+            var base = load(27)
+            while base != 0 {
+                if load(base + 1) >= 0 {
+                    seen = setWitness(seen, patternAccepts(a, base), patternAccepts(b, base))
+                }
+                base = load(base + 4)
+            }
+            return seen
+        }
+        if truthSet(a) == 1 and truthSet(b) == 1 {
+            return maskWitnesses(truthMask(a), truthMask(b))
+        }
+        if finiteType(a) == 1 and finiteType(b) == 1 and choiceRoot(a) == choiceRoot(b) {
+            return maskWitnesses(choiceMask(a), choiceMask(b))
+        }
+        return fail(6)
+    }
+}
+
+domainRelation: Integer -> Integer ! {Terminal, Storage} = {
+    call => {
+        if call == 1 {
+            advance(0)
+            expect(40)
+        }
+        let left = relationSide(0)
+        return finishRelation(left, call)
+    }
+}
+
+relationSide: Integer -> Integer ! {Terminal, Storage} = {
+    unused => {
+        var left = productSide(0)
+        while accept(124) == 1 { left = formulaOp(left, 124, productSide(0)) }
+        return left
+    }
+}
+
+productSide: Integer -> Integer ! {Terminal, Storage} = {
+    unused => {
+        var left = relationProduct(0)
+        while token(0) == 38 or token(0) == 92 {
+            let op = token(0)
+            advance(0)
+            left = formulaOp(left, op, relationProduct(0))
+        }
+        return left
+    }
+}
+
+relationProduct: Integer -> Integer ! {Terminal, Storage} = {
+    unused => {
+        var left = relationFactor(0)
+        while accept(42) == 1 {
+            left = makeShape(-30, left, relationFactor(0))
+        }
+        return left
+    }
+}
+
+relationFactor: Integer -> Integer ! {Terminal, Storage} = {
+    unused => {
+        let ty = relationAtom(0)
+        let op = token(0)
+        if setNumericType(ty) == 1 and (op == 43 or op == 45 or op == 334 or op == 42 and not productStar(0)) {
+            let mark = load(70)
+            return setAdopt(setMemberTail(setFromType(ty)), mark)
+        }
+        return ty
+    }
+}
+
+// A pure table is already a relation. Read its literal cases in the
+// declaring scope without calling the function or emitting instructions.
+tableName: Integer -> Integer ! {Terminal, Storage} = {
+    raw => {
+        if raw <= 344 or raw >= 8192 or slotOf(raw) >= 0 { return 0 }
+        let next = sourceByte(skipSpace(load(3)))
+        if next == 40 or next == 46 { return 0 }
+        let id = projectReference(0)
+        if id <= 344 or id >= 8192 { return 0 }
+        let p = signature(id)
+        if load(p) != 1 or load(p + 2) != 0 or load(p + 9) <= 0 { return 0 }
+        let a = load(p + 3)
+        let b = load(p + 1)
+        if truthSet(a) == 0 and finiteType(a) == 0 { return 0 }
+        if truthSet(b) == 0 and finiteType(b) == 0 { return 0 }
+        return id
+    }
+}
+
+tableMember: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (ty, index) => {
+        if truthSet(ty) == 1 { return 8192 + index }
+        return choiceRestriction(choiceRoot(ty), bitFor(index))
+    }
+}
+
+tablePairs: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (input, output) => {
+        var expected = 0
+        if truthSet(input) == 1 { expected = truthMask(input) } else { expected = choiceMask(input) }
+        var seen = 0
+        var result = 0
+        while token(0) != 125 {
+            let i = memberIndex(input)
+            seen = includeRow(seen, i)
+            if seen < 0 { return fail(6) }
+            expect(261)
+            accept(309)
+            let j = memberIndex(output)
+            let pair = makeShape(-30, tableMember(input, i), tableMember(output, j))
+            if result == 0 { result = pair } else { result = rectangleOp(result, 124, pair) }
+            accept(59)
+        }
+        if seen != expected or result == 0 { return fail(6) }
+        return result
+    }
+}
+
+tableGraph: Integer -> Integer ! {Terminal, Storage} = {
+    id => {
+        let p = signature(id)
+        let start = load(2)
+        let end = load(3)
+        let original = load(91)
+        let word = load(4)
+        let owner = load(65)
+        let file = load(90)
+        let scope = load(98)
+        let locals = load(9)
+        let boundary = load(199)
+        store(9, 0)
+        store(199, 0)
+        store(65, load(p + 11))
+        if file != 0 { store(90, load(p + 11)) }
+        store(98, scopeOf(id))
+        store(3, load(p + 9))
+        advance(0)
+        let graph = tablePairs(load(p + 3), load(p + 1))
+        store(199, boundary)
+        store(9, locals)
+        store(98, scope)
+        store(90, file)
+        store(65, owner)
+        store(4, word)
+        store(91, original)
+        store(2, start)
+        store(3, end)
+        advance(0)
+        return graph
+    }
+}
+
+relationAtom: Integer -> Integer ! {Terminal, Storage} = {
+    unused => {
+        let slot = slotOf(token(0))
+        if slot >= 0 {
+            let bound = localDomain(slot)
+            if bound == 0 { return fail(6) }
+            advance(0)
+            return bound
+        }
+        if accept(40) == 1 {
+            enterSyntax(0)
+            let inner = relationSide(0)
+            expect(41)
+            return exitSyntax(inner)
+        }
+        if pairLiteral(0) { return readPairs(0) }
+        let kind = shapeCall(token(0))
+        if kind != 0 { return readShape(kind) }
+        let table = tableName(token(0))
+        if table != 0 { return tableGraph(table) }
+        if setNumericStart(0) == 1 {
+            let mark = load(70)
+            return setAdopt(setPrimary(0), mark)
+        }
+        return bareDomain(0)
+    }
+}
+
+mergeSelection: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (left, op, right) => {
+        var a = 0
+        var b = 0
+        if truthSet(left) == 1 and truthSet(right) == 1 {
+            a = truthMask(left)
+            b = truthMask(right)
+        } else {
+            if choiceRoot(left) != choiceRoot(right) { return fail(6) }
+            a = choiceMask(left)
+            b = choiceMask(right)
+        }
+        var mask = 0
+        var bit = 1
+        while a != 0 or b != 0 {
+            let x = a % 2 == 1
+            let y = b % 2 == 1
+            if (op == 124 and (x or y)) or (op == 38 and x and y) or (op == 92 and x and not y) {
+                mask = mask + bit
+            }
+            bit = bit * 2
+            a = quotient(a, 2)
+            b = quotient(b, 2)
+        }
+        if mask == 0 { return emptyDomain(0) }
+        if truthSet(left) == 1 {
+            if mask == 3 { return 313 }
+            return 8191 + mask
+        }
+        return choiceRestriction(choiceRoot(left), mask)
+    }
+}
+
+comparisonSign: Integer -> Bool ! {} = {
+    op => op == 303 or op == 60 or op == 62 or (op >= 256 and op <= 259)
+}
+
+finishRelation: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (left, call) => {
+        let op = token(0)
+        if call == 1 { expect(44) } else {
+            if not comparisonSign(op) { return fail(6) }
+            advance(0)
+        }
+        let right = relationSide(0)
+        if call == 1 { expect(41) }
+        if op == 303 {
+            if shape(right) != -31 { return fail(6) }
+            if relationResult(domainWitnesses(left, load(signature(right) + 1)), 258) {
+                constantWord(1)
+            } else { constantWord(0) }
+            return 313
+        }
+        if relationResult(domainWitnesses(left, right), op) {
+            constantWord(1)
+        } else {
+            constantWord(0)
+        }
+        return 313
     }
 }

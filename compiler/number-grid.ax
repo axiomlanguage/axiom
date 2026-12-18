@@ -77,6 +77,41 @@ gridProduct: (Integer, Integer, Integer) -> Integer ! {} = {
     }
 }
 
+// A bounded input progression maps into the target exactly when
+// its two ends fit and the first residue and step agree. Keep the
+// product check separate: cancellation cannot repair an overflow.
+gridAffine: (NumberGrid, NumberGrid, Integer, Integer, Bool) -> Bool ! {} = {
+    (source, target, base, factor, subtract) in (NumberGrid, NumberGrid, Integer, Integer, Bool) => {
+        if source.unit != 1 or source.edges != 3 or source.stride <= 0 or source.low > source.high { return false }
+        if target.unit != 1 or target.edges < 0 or target.edges > 3 or target.stride < 0 { return false }
+        if base < 0 or factor < 0 { return false }
+        if domainGap(source.low, source.origin, source.stride) != 0 or domainGap(source.low, source.high, source.stride) != 0 { return false }
+        let limit = 9223372036854775807
+        if factor > 0 {
+            if source.low < quotient(-9223372036854775807 - 1, factor) or source.high > quotient(limit, factor) { return false }
+        }
+        var low = source.low * factor
+        var high = source.high * factor
+        if subtract {
+            if low < base - limit { return false }
+            let left = low
+            low = base - high
+            high = base - left
+        } else {
+            if high > limit - base { return false }
+            low = base + low
+            high = base + high
+        }
+        if target.edges % 2 == 1 and low < target.low { return false }
+        if target.edges >= 2 and high > target.high { return false }
+        let step = target.stride
+        if step == 0 { return true }
+        if domainGap(low, target.origin, step) != 0 { return false }
+        if low == high { return true }
+        return gridProduct(source.stride % step, factor % step, step) == 0
+    }
+}
+
 gridDivisor: (Integer, Integer) -> Integer ! {} = {
     (a, b) in (Integer, Integer) => {
         var x = a
@@ -198,65 +233,123 @@ gridOutput: NumberGrid -> NumberGrid ! {} = {
     }
 }
 
-// Insert only checked decimal integers at @p (period), @r (residue)
-// and @u (units). All expressions accept the same scalar argument n.
+// Only a checked grid enters a declaration. Its unit is a power of ten,
+// at most 10^12. The magnitude of every component is below 2^52.
 GridDialect = {scriptPredicate, rustPredicate, cppPredicate}
-gridPredicate: (GridDialect, Bool) -> Text ! {} = {
-    (dialect, whole) in (GridDialect, Bool) => {
-        if dialect == scriptPredicate {
-            if whole { return "((n % @p) + @p) % @p === @r" }
-            return "((k: number) => Math.abs(k) < 4503599627370496 && k / @u === n && ((k % @p) + @p) % @p === @r)(Math.round(n * @u))"
+GridClass = {plainNumber, plainInteger, plainNatural, constrainedNumber}
+
+gridWhole: NumberGrid -> Bool ! {} = {
+    g in NumberGrid => g.unit == 1 and g.stride > 0
+}
+
+gridClass: NumberGrid -> GridClass ! {} = {
+    g in NumberGrid => {
+        if g.edges == 0 and g.stride == 0 { return plainNumber }
+        if g.unit == 1 and g.stride == 1 {
+            if g.edges == 0 { return plainInteger }
+            if g.edges == 1 and g.low == 0 { return plainNatural }
         }
-        if dialect == rustPredicate {
-            if whole { return "n.rem_euclid(@p) == @r" }
-            return "{ let k = (n * @u.0).round(); k.abs() < 4503599627370496.0 && k / @u.0 == n && (k as i64).rem_euclid(@p) == @r }"
-        }
-        if whole { return "((n % @p) + @p) % @p == @r" }
-        return "([n] { if (std::abs(n) >= 4503599627370496.0) return false; const double k = std::round(n * @u.0); return std::abs(k) < 4503599627370496.0 && k / @u.0 == n && ((static_cast<std::int64_t>(k) % @p) + @p) % @p == @r; }())"
+        return constrainedNumber
     }
 }
 
-// The script target emits a positive test without a step and a rejection
-// test before a step. Both hosts insert only exact bounds at @l and @h.
-scriptGuard: (Bool, Bool, Bool, Bool) -> List(Text) ! {} = {
-    (whole, checked, lower, upper) in (Bool, Bool, Bool, Bool) => {
+gridDecimal: (Integer, Integer, Bool) -> Text ! {} = {
+    (n, unit, floating) in (Integer, Integer, Bool) => {
+        let digits = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"]
+        var magnitude = n
+        if n < 0 { magnitude = 0 - n }
+        var integer = quotient(magnitude, unit)
+        var result = digits(integer % 10)
+        while integer > 9 {
+            integer = quotient(integer, 10)
+            result = join(digits(integer % 10), result)
+        }
+        if n < 0 { result = join("-", result) }
+        var tail = magnitude % unit
+        if tail == 0 {
+            if floating { return join(result, ".0") }
+            return result
+        }
+        result = join(result, ".")
+        var place = unit
+        while tail > 0 {
+            place = quotient(place, 10)
+            result = join(result, digits(quotient(tail, place)))
+            tail = tail % place
+        }
+        return result
+    }
+}
+
+// A bounded sequence of literal fragments and decimal values.
+gridText: List(Text) -> Text ! {} = {
+    parts in List(Text) => {
+        var result = ""
+        for part in parts { result = join(result, part) }
+        return result
+    }
+}
+
+gridPredicate: (GridDialect, NumberGrid) -> Text ! {} = {
+    (dialect, g) in (GridDialect, NumberGrid) => {
+        let whole = gridWhole(g)
+        if g.stride == 0 or (whole and g.stride == 1) { return "" }
+        let period = gridDecimal(g.stride, 1, false)
+        let residue = gridDecimal(g.origin, 1, false)
+        let unit = gridDecimal(g.unit, 1, false)
+        if dialect == scriptPredicate {
+            if whole { return gridText(["((n % ", period, ") + ", period, ") % ", period, " === ", residue]) }
+            return gridText(["((k: number) => Math.abs(k) < 4503599627370496 && k / ", unit, " === n && ((k % ", period, ") + ", period, ") % ", period, " === ", residue, ")(Math.round(n * ", unit, "))"])
+        }
+        if dialect == rustPredicate {
+            if whole { return gridText(["n.rem_euclid(", period, ") == ", residue]) }
+            return gridText(["{ let k = (n * ", unit, ".0).round(); k.abs() < 4503599627370496.0 && k / ", unit, ".0 == n && (k as i64).rem_euclid(", period, ") == ", residue, " }"])
+        }
+        if whole { return gridText(["((n % ", period, ") + ", period, ") % ", period, " == ", residue]) }
+        return gridText(["([n] { if (std::abs(n) >= 4503599627370496.0) return false; const double k = std::round(n * ", unit, ".0); return std::abs(k) < 4503599627370496.0 && k / ", unit, ".0 == n && ((static_cast<std::int64_t>(k) % ", period, ") + ", period, ") % ", period, " == ", residue, "; }())"])
+    }
+}
+
+scriptGuard: NumberGrid -> Text ! {} = {
+    g in NumberGrid => {
+        let step = gridPredicate(scriptPredicate, g)
+        let checked = count(step) > 0
         var kind = "Number.isFinite(n)"
-        if whole {
+        if gridWhole(g) {
             if checked { kind = "Number.isSafeInteger(n)" } else { kind = "Number.isInteger(n)" }
         }
         var low = ""
         var high = ""
-        if checked {
-            if lower { low = " || n < @l" }
-            if upper { high = " || n > @h" }
-            return ["if (!", kind, low, high, ") return false;\n  return ", gridPredicate(scriptPredicate, whole), ";"]
+        if g.edges % 2 == 1 {
+            let left = gridDecimal(g.low, g.unit, false)
+            if checked { low = join(" || n < ", left) } else { low = join(" && n >= ", left) }
         }
-        if lower { low = " && n >= @l" }
-        if upper { high = " && n <= @h" }
-        return ["return ", kind, low, high, ";"]
+        if g.edges >= 2 {
+            let right = gridDecimal(g.high, g.unit, false)
+            if checked { high = join(" || n > ", right) } else { high = join(" && n <= ", right) }
+        }
+        if checked { return gridText(["if (!", kind, low, high, ") return false;\n  return ", step, ";"]) }
+        return gridText(["return ", kind, low, high, ";"])
     }
 }
 
-// Rust and C++ reject the same out-of-range values. An empty condition
-// means the target's integer type already enforces the whole domain.
-gridOutside: (GridDialect, Bool, Bool, Bool) -> List(Text) ! {} = {
-    (dialect, whole, lower, upper) in (GridDialect, Bool, Bool, Bool) => {
-        var finite = ""
-        var low = ""
-        var high = ""
-        if not whole {
-            finite = "!n.is_finite()"
-            if dialect == cppPredicate { finite = "!std::isfinite(n)" }
+gridOutside: (GridDialect, NumberGrid) -> Text ! {} = {
+    (dialect, g) in (GridDialect, NumberGrid) => {
+        let floating = not gridWhole(g)
+        var test = ""
+        if floating {
+            test = "!n.is_finite()"
+            if dialect == cppPredicate { test = "!std::isfinite(n)" }
         }
-        if lower {
-            low = "n < @l"
-            if not whole { low = " || n < @l" }
+        if g.edges % 2 == 1 {
+            if count(test) > 0 { test = join(test, " || ") }
+            test = gridText([test, "n < ", gridDecimal(g.low, g.unit, floating)])
         }
-        if upper {
-            high = "n > @h"
-            if not whole or lower { high = " || n > @h" }
+        if g.edges >= 2 {
+            if count(test) > 0 { test = join(test, " || ") }
+            test = gridText([test, "n > ", gridDecimal(g.high, g.unit, floating)])
         }
-        return [finite, low, high]
+        return test
     }
 }
 
@@ -308,5 +401,124 @@ cppGrid: (Text, Bool, Text, Text, Text) -> List(Text) ! {} = {
             "    return ", name, "{n};\n  }\n",
             "  friend auto operator<=>(const ", name, "&, const ", name, "&) = default;\n};\n"
         ]
+    }
+}
+
+gridDeclaration: (GridDialect, NumberGrid, Text, Text) -> List(Text) ! {} = {
+    (dialect, g, name, detail) in (GridDialect, NumberGrid, Text, Text) => {
+        if dialect == scriptPredicate { return scriptGrid(name, detail, scriptGuard(g)) }
+        let outside = gridOutside(dialect, g)
+        let step = gridPredicate(dialect, g)
+        if dialect == rustPredicate { return rustGrid(name, gridWhole(g), outside, step, detail) }
+        return cppGrid(name, gridWhole(g), outside, step, detail)
+    }
+}
+
+// A coefficient is canonical signed decimal text. Keep it as digits
+// even on a machine with narrower words. Appended zeroes count toward
+// the signed 128-bit bound. A fractional shift never widens the input.
+
+literalFits: (Text, Integer) -> Bool ! {} = {
+    (digits, shift) in (Text, Integer) => {
+        let end = count(digits)
+        if end == 0 or end > 40 or shift < -30 or shift > 30 { return false }
+        if digits == "0" { return true }
+        var first = 0
+        var limit = "170141183460469231731687303715884105727"
+        if byteAt(digits, 0) == 45 {
+            first = 1
+            limit = "170141183460469231731687303715884105728"
+        }
+        if first == end or byteAt(digits, first) == 48 { return false }
+        let size = end - first
+        if size > 39 or size + shift > 39 { return false }
+        var equal = size == 39 or size + shift == 39
+        for i in first..end - 1 {
+            let c = byteAt(digits, i)
+            if c < 48 or c > 57 { return false }
+            if equal {
+                let bound = byteAt(limit, i - first)
+                if c > bound { return false }
+                equal = c == bound
+            }
+        }
+        return true
+    }
+}
+
+// Empty output means that the coefficient or shift was unsupported.
+literalDecimal: (Text, Integer) -> Text ! {} = {
+    (digits, shift) in (Text, Integer) => {
+        if not literalFits(digits, shift) { return "" }
+        if digits == "0" or shift == 0 { return digits }
+        var first = 0
+        var result = ""
+        if byteAt(digits, 0) == 45 {
+            first = 1
+            result = "-"
+        }
+        let point = count(digits) + shift
+        var end = count(digits)
+        while end > point and end > first and byteAt(digits, end - 1) == 48 {
+            end = end - 1
+        }
+        let decimal = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"]
+        var i = first
+        if point <= first { i = point - 1 }
+        while i < end or i < point {
+            if i == point { result = join(result, ".") }
+            var digit = 0
+            if i >= first and i < end { digit = byteAt(digits, i) - 48 }
+            result = join(result, decimal(digit))
+            i = i + 1
+        }
+        return result
+    }
+}
+
+// Every checked endpoint and stride has magnitude below 2^52. The
+// saturated prefix and the residue can each be multiplied by ten safely.
+gridLiteral: (NumberGrid, Text, Integer) -> Bool ! {} = {
+    (g, digits, exponent) in (NumberGrid, Text, Integer) => {
+        let limit = 4503599627370496
+        if g.unit < 1 or g.unit > 1000000000000 or g.edges < 0 or g.edges > 3 { return false }
+        if g.stride < 0 or g.stride >= limit or exponent < -42 or exponent > 30 { return false }
+        if g.low <= 0 - limit or g.low >= limit or g.high <= 0 - limit or g.high >= limit { return false }
+        var unit = g.unit
+        var shift = exponent
+        while unit > 1 {
+            if unit % 10 != 0 { return false }
+            unit = quotient(unit, 10)
+            shift = shift + 1
+        }
+        if not literalFits(digits, shift) { return false }
+        let negative = byteAt(digits, 0) == 45
+        let end = count(digits)
+        let point = end + shift
+        var i = 0
+        if negative { i = 1 }
+        var whole = 0
+        var residue = 0
+        var exact = true
+        while i < end or i < point {
+            var digit = 0
+            if i < end { digit = byteAt(digits, i) - 48 }
+            if i < point {
+                whole = whole * 10 + digit
+                if whole > limit { whole = limit }
+                if g.stride > 0 { residue = (residue * 10 + digit) % g.stride }
+            } else if digit != 0 {
+                exact = false
+            }
+            i = i + 1
+        }
+        if negative {
+            whole = 0 - whole
+            if not exact { whole = whole - 1 }
+            if residue != 0 { residue = g.stride - residue }
+        }
+        if g.edges % 2 == 1 and whole < g.low { return false }
+        if g.edges >= 2 and (whole > g.high or (whole == g.high and not exact)) { return false }
+        return g.stride == 0 or (exact and residue == g.origin)
     }
 }

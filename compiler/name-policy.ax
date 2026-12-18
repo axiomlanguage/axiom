@@ -1,0 +1,1490 @@
+// A declaration and its caller use the same naming convention.
+// Character properties come from the host Unicode implementation.
+NameTarget = {rustNames, cppNames, scriptNames}
+NameRole = {typeName, constantName, functionName}
+NameStyle = {original, upperCamel, lowerCamel, lowerSnake, upperSnake}
+
+nameStyle: (NameTarget, NameRole, Bool, Bool) -> NameStyle ! {} = {
+    (target, role, ownIdentifier, capitalWithoutSeparator) in (NameTarget, NameRole, Bool, Bool) => {
+        if ownIdentifier {
+            if target == scriptNames { return original }
+            if role == typeName and capitalWithoutSeparator { return original }
+        }
+        if role == typeName { return upperCamel }
+        if target == scriptNames { return lowerCamel }
+        if role == constantName { return upperSnake }
+        return lowerSnake
+    }
+}
+
+// Unicode character classification and case conversion are supplied
+// by the caller. Apply separators only between nonempty words.
+WordForm {
+    first: Bool
+    rest: Bool
+    separator: Text
+    upper: Bool
+    empty: Text
+    digit: Text
+}
+
+wordForm: NameStyle -> WordForm ! {} = {
+    style in NameStyle => {
+        if style == upperCamel {
+            return WordForm(first: true, rest: true, separator: "", upper: false, empty: "Unnamed", digit: "N")
+        }
+        if style == lowerCamel {
+            return WordForm(first: false, rest: true, separator: "", upper: false, empty: "unnamed", digit: "n")
+        }
+        return WordForm(first: false, rest: false, separator: "_", upper: style == upperSnake, empty: "unnamed", digit: "n")
+    }
+}
+
+reserveHelper: (NameTarget, NameRole) -> Bool ! {} = {
+    (target, role) in (NameTarget, NameRole) => target != scriptNames or role != typeName
+}
+
+// A file collision keeps the familiar trailing underscore. C++ reserves
+// double underscores, including those made by a second escape.
+bindingBase: (NameTarget, Text, Bool, Bool) -> Text ! {} = {
+    (target, name, hidden, trailing) in (NameTarget, Text, Bool, Bool) => {
+        if not hidden { return name }
+        if target == cppNames and trailing { return join(name, "local") }
+        return join(name, "_")
+    }
+}
+
+// A word excludes an initial interval of match prefixes, but only
+// one exact argument. Ranks are one-based. Zero means no collision.
+helperRank: (Text, Text, Text, Bool) -> Integer ! {} = {
+    (word, base, period, prefix) in (Text, Text, Text, Bool) => {
+        let size = count(word)
+        let width = count(period)
+        if size < count(base) or width == 0 { return 0 }
+        var i = 0
+        while i < count(base) {
+            if byteAt(word, i) != byteAt(base, i) { return 0 }
+            i = i + 1
+        }
+        var rank = 1
+        var offset = 0
+        while i < size and byteAt(word, i) == byteAt(period, offset) {
+            i = i + 1
+            offset = (offset + 1) % width
+            if offset == 0 or offset == 1 { rank = rank + 1 }
+        }
+        if prefix or (i == size and offset <= 1) { return rank }
+        return 0
+    }
+}
+
+// C++ has two complete suffix steps per period: "_" then "local".
+// Build only powers of the period that fit the requested suffix.
+helperName: (Text, Text, Integer) -> Text ! {} = {
+    (base, period, steps) in (Text, Text, Integer) => {
+        var left = steps
+        var block = period
+        var result = base
+        if count(period) > 1 { left = quotient(steps, 2) }
+        while left > 0 {
+            if left % 2 == 1 { result = join(result, block) }
+            left = quotient(left, 2)
+            if left > 0 { block = join(block, block) }
+        }
+        if count(period) > 1 and steps % 2 == 1 { result = join(result, "_") }
+        return result
+    }
+}
+
+ImplicitNames { effects: Text, open: Text, matched: Text }
+
+// Exact spellings are nested prefixes in lexical order. Once a gap
+// occurs no later word can fill it. Match prefixes need only a maximum.
+implicitNames: (NameTarget, List(Text)) -> ImplicitNames ! {} = {
+    (target, occupied) in (NameTarget, List(Text)) => {
+        var period = "_"
+        if target == cppNames { period = bindingBase(target, "_", true, true) }
+        var effects = 0
+        var opened = 0
+        var matched = 0
+        for word in occupied {
+            if count(word) > 0 {
+                let lead = byteAt(word, 0)
+                if lead == 101 and helperRank(word, "effects", period, false) == effects + 1 {
+                    effects = effects + 1
+                } else if lead == 111 and helperRank(word, "open", period, false) == opened + 1 {
+                    opened = opened + 1
+                } else if lead == 109 {
+                    let rank = helperRank(word, "matched", period, true)
+                    if rank > matched { matched = rank }
+                }
+            }
+        }
+        return ImplicitNames(
+            effects: helperName("effects", period, effects),
+            open: helperName("open", period, opened),
+            matched: helperName("matched", period, matched))
+    }
+}
+
+// The host supplies membership in the destination vocabulary and the
+// occupied set. Always recheck numbered candidates against both sets.
+nameBlocked: (NameTarget, NameRole, Bool, Bool, Bool, Bool) -> Bool ! {} = {
+    (target, role, keyword, helper, typeHelper, occupied) in (NameTarget, NameRole, Bool, Bool, Bool, Bool) => {
+        if occupied or keyword { return true }
+        if not reserveHelper(target, role) { return typeHelper }
+        return helper
+    }
+}
+
+bindingWord: (NameTarget, Text, Bool) -> Text ! {} = {
+    (target, name, used) in (NameTarget, Text, Bool) => {
+        if target == rustNames and not used { return "_" }
+        return name
+    }
+}
+
+startsWord: (Bool, Bool, Bool, Bool) -> Bool ! {} = {
+    (capital, afterLowerOrDigit, afterCapital, beforeLower) in (Bool, Bool, Bool, Bool) => {
+        return capital and (afterLowerOrDigit or (afterCapital and beforeLower))
+    }
+}
+
+// One step per Unicode scalar, including separators between name
+// parts. A final separator flushes the last word. The host borrows
+// the span before advancing and applies Unicode casing to it.
+WordCursor { start: Integer, afterSmall: Bool, afterCapital: Bool }
+WordLetter { position: Integer, alphanumeric: Bool, small: Bool, capital: Bool, beforeLower: Bool }
+WordMove { start: Integer, stop: Integer, next: WordCursor }
+
+wordMove: (WordCursor, WordLetter) -> WordMove ! {} = {
+    (cursor, letter) in (WordCursor, WordLetter) => {
+        let p = letter.position
+        let split = startsWord(letter.capital, cursor.afterSmall, cursor.afterCapital, letter.beforeLower)
+        var start = cursor.start
+        var emit = p
+        if start < 0 or not letter.alphanumeric or split {
+            if start >= 0 { emit = start }
+            start = p
+        }
+        if not letter.alphanumeric { start = -1 }
+        let next = WordCursor(start: start, afterSmall: letter.small, afterCapital: letter.capital)
+        return WordMove(start: emit, stop: p, next: next)
+    }
+}
+
+collisionNote: (Text, Text, Text) -> Text ! {} = {
+    (subject, given, wanted) in (Text, Text, Text) => {
+        let change = join(subject, join(" is generated as ", given))
+        return join("name collision: ", join(change, join(", ", join(wanted, " is taken"))))
+    }
+}
+
+// The grid's allocated name is supplied by the declaration context.
+// Tuple endings distinguish a single element from a grouped expression.
+TypeLanguage = {axiomTypes, rustTypes, cppTypes, scriptTypes}
+TypeNotation {
+    textName: Text
+    boolName: Text
+    numberName: Text
+    integerName: Text
+    naturalName: Text
+    unitName: Text
+    listStart: Text
+    listEnd: Text
+    gridStart: Text
+    gridEnd: Text
+    tupleStart: Text
+    singleEnd: Text
+    tupleEnd: Text
+}
+
+typeNotation: TypeLanguage -> TypeNotation ! {} = {
+    axiomTypes => TypeNotation(
+        textName: "Text", boolName: "Bool", numberName: "Number",
+        integerName: "Integer", naturalName: "Natural", unitName: "Unit",
+        listStart: "List(", listEnd: ")", gridStart: "(", gridEnd: ")",
+        tupleStart: "(", singleEnd: ")", tupleEnd: ")")
+    rustTypes => TypeNotation(
+        textName: "String", boolName: "bool", numberName: "f64",
+        integerName: "i64", naturalName: "u64", unitName: "()",
+        listStart: "Vec<", listEnd: ">", gridStart: "<", gridEnd: ">",
+        tupleStart: "(", singleEnd: ",)", tupleEnd: ")")
+    cppTypes => TypeNotation(
+        textName: "std::string", boolName: "bool", numberName: "double",
+        integerName: "std::int64_t", naturalName: "std::int64_t", unitName: "std::monostate",
+        listStart: "std::vector<", listEnd: ">", gridStart: "<", gridEnd: ">",
+        tupleStart: "std::tuple<", singleEnd: ">", tupleEnd: ">")
+    scriptTypes => TypeNotation(
+        textName: "string", boolName: "boolean", numberName: "number",
+        integerName: "number", naturalName: "number", unitName: "undefined",
+        listStart: "", listEnd: "[]", gridStart: "<", gridEnd: ">",
+        tupleStart: "[", singleEnd: "]", tupleEnd: "]")
+}
+
+// Only a final Rust return is the value of its enclosing block.
+// A discarded call must still run, even when that call returns a value.
+resultLine: (NameTarget, Bool, Bool, Text) -> Text ! {} = {
+    (target, discard, tail, value) in (NameTarget, Bool, Bool, Text) => {
+        if discard {
+            if target == rustNames { return join("let _ = ", join(value, ";")) }
+            return join(value, ";")
+        }
+        if target == rustNames and tail { return value }
+        return join("return ", join(value, ";"))
+    }
+}
+
+assignmentLine: (Text, Text) -> Text ! {} = {
+    (place, value) in (Text, Text) => join(join(place, " = "), join(value, ";"))
+}
+
+appendLine: (Text, Text, Bool) -> Text ! {} = {
+    (place, suffix, single) => {
+        if single { return join(join(place, ".push("), join(suffix, ");")) }
+        return join(join(place, ".append(&mut "), join(suffix, ");"))
+    }
+}
+
+bindingLine: (NameTarget, Bool, Text, Text, Text) -> Text ! {} = {
+    (target, changeable, name, kind, value) in (NameTarget, Bool, Text, Text, Text) => {
+        var lead = "const "
+        if target == cppNames {
+            if changeable { lead = "" }
+            return assignmentLine(join(join(lead, kind), join(" ", name)), value)
+        }
+        if changeable or target == rustNames { lead = "let " }
+        if changeable and target == rustNames { lead = "let mut " }
+        return assignmentLine(join(join(lead, name), join(": ", kind)), value)
+    }
+}
+
+listLoopLine: (NameTarget, Text, Text) -> Text ! {} = {
+    (target, name, items) in (NameTarget, Text, Text) => {
+        if target == rustNames {
+            return join(join("for ", name), join(" in ", join(items, " {")))
+        }
+        var lead = "for (const "
+        var separator = " of "
+        if target == cppNames {
+            lead = "for (const auto& "
+            separator = " : "
+        }
+        return join(join(lead, name), join(separator, join(items, ") {")))
+    }
+}
+
+// A cell write receives the local grid name, never a computed receiver.
+cellLine: (NameTarget, Text, Text, Text, Text) -> Text ! {} = {
+    (target, name, column, row, value) in (NameTarget, Text, Text, Text, Text) => {
+        let coordinates = join(column, join(", ", row))
+        if target == scriptNames {
+            let index = join(join(name, ", "), coordinates)
+            return assignmentLine(join(join(name, ".cells[$cell("), join(index, ")]")), value)
+        }
+        return join(join(name, ".put("), join(coordinates, join(", ", join(value, ");"))))
+    }
+}
+
+// Do not move the right side of a short-circuit expression out of its guard.
+sequenceOperands: (NameTarget, Bool, Integer, Bool) -> Bool ! {} = {
+    (target, hasCall, computed, lazyRight) in (NameTarget, Bool, Integer, Bool) => {
+        return target == cppNames and hasCall and computed > 1 and not lazyRight
+    }
+}
+
+// C++ model locals use lower snake case, so mixed-case temporary
+// names cannot collide with generated parameters or captured locals.
+captureOperand: (Text, Text) -> Text ! {} = {
+    (name, value) in (Text, Text) => join("auto ", assignmentLine(name, value))
+}
+
+orderedScope: (Text, Text, Bool) -> Text ! {} = {
+    (bindings, body, statement) in (Text, Text, Bool) => {
+        if bindings == "" { return body }
+        let start = join("[&] { ", bindings)
+        if statement { return join(start, join(body, " }();")) }
+        return join(join(start, "return "), join(body, "; }()"))
+    }
+}
+
+effectArgument: (NameTarget, Text) -> Text ! {} = {
+    (target, name) in (NameTarget, Text) => {
+        if target == rustNames { return join("&mut *", name) }
+        return name
+    }
+}
+
+callExpression: (Text, Text, Text, Bool) -> Text ! {} = {
+    (host, name, arguments, method) in (Text, Text, Text, Bool) => {
+        let call = join(join(name, "("), join(arguments, ")"))
+        if method { return join(join(host, "."), call) }
+        return call
+    }
+}
+
+// The host is either the receiver or the last argument, never both.
+CallPath = {contractMethod, plainFunction, withHost}
+
+callPath: (Bool, Bool) -> CallPath ! {} = {
+    (body, reachesOpen) in (Bool, Bool) => {
+        if not body { return contractMethod }
+        if reachesOpen { return withHost }
+        return plainFunction
+    }
+}
+
+commaPair: (Text, Text) -> Text ! {} = {
+    (left, right) in (Text, Text) => {
+        if count(left) == 0 { return right }
+        if count(right) == 0 { return left }
+        return join(left, join(", ", right))
+    }
+}
+
+// Both sides of a call append the same implicit parameters.
+callInputs: (CallPath, Text, Text, Text) -> Text ! {} = {
+    (path, inputs, effects, host) in (CallPath, Text, Text, Text) => {
+        if path == withHost { return commaPair(inputs, commaPair(effects, host)) }
+        return commaPair(inputs, effects)
+    }
+}
+
+invokeFunction: (NameTarget, CallPath, Text, Text, Text, Text) -> Text ! {} = {
+    (target, path, name, inputs, effects, host) in (NameTarget, CallPath, Text, Text, Text, Text) => {
+        var argument = ""
+        if count(effects) > 0 { argument = effectArgument(target, effects) }
+        return callExpression(host, name, callInputs(path, inputs, argument, host), path == contractMethod)
+    }
+}
+
+parameterText: (NameTarget, Text, Text, Bool, Bool) -> Text ! {} = {
+    (target, name, kind, small, used) in (NameTarget, Text, Text, Bool, Bool) => {
+        if target == cppNames {
+            var parameterType = kind
+            if not small { parameterType = join("const ", join(kind, "&")) }
+            let param = join(parameterType, join(" ", name))
+            if not used { return join("[[maybe_unused]] ", param) }
+            return param
+        }
+        let param = join(name, join(": ", kind))
+        if target == rustNames and not used { return join("_", param) }
+        return param
+    }
+}
+
+Signature {
+    name: Text
+    inputs: Text
+    output: Text
+    effects: Text
+    passesEffects: Bool
+    effectName: Text
+    hostName: Text
+    effectType: Text
+    hostType: Text
+    contractType: Text
+}
+
+effectBound: (NameTarget, Text) -> Text ! {} = {
+    (target, name) in (NameTarget, Text) => {
+        if target == scriptNames { return join(name, join(": ", name)) }
+        return name
+    }
+}
+
+effectSeparator: NameTarget -> Text ! {} = {
+    target in NameTarget => {
+        if target == scriptNames { return "; " }
+        return " + "
+    }
+}
+
+signatureText: (NameTarget, CallPath, Signature) -> Text ! {} = {
+    (target, path, spec) in (NameTarget, CallPath, Signature) => {
+        var params = spec.inputs
+        var generic = ""
+        var effects = ""
+        var host = ""
+        if target == rustNames and path == contractMethod { params = commaPair("&self", params) }
+        if count(spec.effects) > 0 {
+            var kind = ""
+            if target == scriptNames { kind = join("{ ", join(spec.effects, " }")) }
+            if target == rustNames {
+                generic = join(spec.effectType, join(": ", spec.effects))
+                kind = join("&mut ", spec.effectType)
+            }
+            if target == cppNames {
+                generic = join("typename ", spec.effectType)
+                kind = join(spec.effectType, "&")
+            }
+            effects = parameterText(target, spec.effectName, kind, true, spec.passesEffects)
+        }
+        if path == withHost {
+            var kind = spec.contractType
+            if target == rustNames {
+                generic = commaPair(generic, join(spec.hostType, join(": ", spec.contractType)))
+                kind = join("&", spec.hostType)
+            }
+            if target == cppNames {
+                generic = commaPair(generic, join("typename ", spec.hostType))
+                kind = join("const ", join(spec.hostType, "&"))
+            }
+            host = parameterText(target, spec.hostName, kind, true, true)
+        }
+        let args = callInputs(path, params, effects, host)
+        var name = spec.name
+        var output = spec.output
+        if target == rustNames {
+            if generic != "" { name = join(name, join("<", join(generic, ">"))) }
+            if output != "" { output = join(" -> ", output) }
+            return join("fn ", join(callExpression("", name, args, false), output))
+        }
+        if output == "" { output = "void" }
+        let head = callExpression("", name, args, false)
+        if target == scriptNames { return join(head, join(": ", output)) }
+        var prefix = "inline "
+        if generic != "" { prefix = join("template <", join(generic, ">\n")) }
+        return join(join(prefix, output), join(" ", head))
+    }
+}
+
+// A case reads only its own payload. The empty binder means unused.
+CaseKind = {memberCase, directCase, boxedCase}
+CaseRow {
+    heading: Text
+    binding: Text
+    leave: Bool
+}
+
+caseRow: (NameTarget, Text, CaseKind, Text, Text, Bool) -> CaseRow ! {} = {
+    (target, tag, kind, local, subject, resumes) in (NameTarget, Text, CaseKind, Text, Text, Bool) => {
+        var label = tag
+        var binding = ""
+        if target == rustNames {
+            if kind != memberCase {
+                var name = local
+                if name == "" { name = "_" }
+                label = join(tag, join("(", join(name, ")")))
+                if kind == boxedCase and local != "" {
+                    binding = assignmentLine(join("let ", local), join("*", local))
+                }
+            }
+            return CaseRow(heading: join(label, " => {"), binding: binding, leave: false)
+        }
+        var heading = join("case ", join(tag, ": {"))
+        if kind != memberCase {
+            if target == scriptNames { heading = "default: {" }
+            if local != "" {
+                var source = subject
+                var prefix = "const "
+                if target == cppNames {
+                    source = join(join("std::get<", tag), join(">(", join(subject, ".value)")))
+                    if kind == boxedCase { source = join("*", source) }
+                    prefix = "const auto& "
+                }
+                binding = assignmentLine(join(prefix, local), source)
+            }
+        }
+        return CaseRow(heading: heading, binding: binding, leave: resumes)
+    }
+}
+
+// The mapping is checked before emission. The ordinal addresses the
+// original declaration even when the destination order differs.
+VariantSite {
+    owner: Text
+    tag: Text
+    ordinal: Text
+    tagged: Bool
+    kind: CaseKind
+    heldType: Text
+}
+
+variantName: VariantSite -> Text ! {} = {
+    site in VariantSite => join(site.owner, join("::", site.tag))
+}
+
+// A match evaluates its subject once. C++ keeps the subject alive
+// for the full switch. TypeScript only needs a binding for an expression.
+MatchSite { owner: Text, named: Bool, tagged: Bool, tail: Bool }
+MatchPlan { scope: Bool, binding: Text, heading: Text, subject: Text, failure: Text }
+
+matchPlan: (NameTarget, Text, Text, MatchSite) -> MatchPlan ! {} = {
+    (target, value, local, site) in (NameTarget, Text, Text, MatchSite) => {
+        if target == rustNames {
+            return MatchPlan(scope: false, binding: "", heading: join("match ", join(value, " {")), subject: "", failure: "")
+        }
+        var subject = local
+        var binding = ""
+        var failure = ""
+        if target == cppNames {
+            binding = assignmentLine(join("const auto& ", local), value)
+            if site.tail { failure = join("throw std::logic_error(\"a value that is no member of ", join(site.owner, "\");")) }
+        } else {
+            if site.named { subject = value } else { binding = assignmentLine(join("const ", local), value) }
+        }
+        var key = subject
+        if target == cppNames and site.tagged { key = join(subject, ".value.index()") }
+        return MatchPlan(scope: target == cppNames, binding: binding, heading: join("switch (", join(key, ") {")), subject: subject, failure: failure)
+    }
+}
+
+matchTag: (NameTarget, VariantSite) -> Text ! {} = {
+    (target, site) in (NameTarget, VariantSite) => {
+        if target == cppNames and site.tagged { return site.ordinal }
+        return variantName(site)
+    }
+}
+
+// A body is a reference into the original arms. Delaying an untagged
+// payload changes only its position, never the binding or the body.
+CaseInput { kind: CaseKind, tag: Text, local: Text, resumes: Bool }
+MatchNames { owner: Text, caller: Text, exhaustive: Text }
+MatchAction = {writeLine, visitArm, callExhaustive, reportAmbiguity}
+MatchEvent { action: MatchAction, depth: Integer, text: Text, index: Integer }
+
+matchLine: (Integer, Text) -> MatchEvent ! {} = {
+    (depth, text) in (Integer, Text) => MatchEvent(action: writeLine, depth: depth, text: text, index: 0)
+}
+
+armEvents: (NameTarget, Text, Integer, Integer, CaseInput) -> List(MatchEvent) ! {} = {
+    (target, subject, depth, index, item) in (NameTarget, Text, Integer, Integer, CaseInput) => {
+        let row = caseRow(target, item.tag, item.kind, item.local, subject, item.resumes)
+        var lines: List(MatchEvent) = [matchLine(depth + 1, row.heading)]
+        if row.binding != "" { lines = lines + [matchLine(depth + 2, row.binding)] }
+        lines = lines + [MatchEvent(action: visitArm, depth: depth + 2, text: "", index: index)]
+        if row.leave { lines = lines + [matchLine(depth + 2, "break;")] }
+        return lines + [matchLine(depth + 1, "}")]
+    }
+}
+
+matchEvents: (NameTarget, MatchPlan, List(CaseInput), MatchNames) -> List(MatchEvent) ! {} = {
+    (target, plan, arms, names) in (NameTarget, MatchPlan, List(CaseInput), MatchNames) => {
+        var lines: List(MatchEvent) = []
+        var depth = 0
+        if plan.scope {
+            lines = lines + [matchLine(0, "{")]
+            depth = 1
+        }
+        if plan.binding != "" { lines = lines + [matchLine(depth, plan.binding)] }
+        lines = lines + [matchLine(depth, plan.heading)]
+        var payloads = 0
+        var pending = 0
+        for i in 0..count(arms) - 1 {
+            let item = arms(i)
+            if target == scriptNames and item.kind != memberCase {
+                payloads = payloads + 1
+                pending = i
+            } else {
+                lines = lines + armEvents(target, plan.subject, depth, i, item)
+            }
+        }
+        if target == scriptNames {
+            if payloads == 1 {
+                lines = lines + armEvents(target, plan.subject, depth, pending, arms(pending))
+            } else {
+                lines = lines + [matchLine(depth + 1, "default:")]
+                if payloads == 0 {
+                    let call = callExpression("", names.exhaustive, plan.subject, false)
+                    lines = lines + [MatchEvent(action: callExhaustive, depth: depth + 2, text: join("return ", join(call, ";")), index: 0)]
+                } else {
+                    let detail = join(names.owner, join(" apart in ", names.caller))
+                    let message = join("not generated: TypeScript cannot tell the options of ", detail)
+                    lines = lines + [MatchEvent(action: reportAmbiguity, depth: depth + 2, text: message, index: 0)]
+                }
+            }
+        }
+        lines = lines + [matchLine(depth, "}")]
+        if plan.scope { lines = lines + [matchLine(0, "}")] }
+        if plan.failure != "" { lines = lines + [matchLine(0, plan.failure)] }
+        return lines
+    }
+}
+
+heldValue: (NameTarget, Text, Text, Bool) -> Text ! {} = {
+    (target, kind, value, indirect) in (NameTarget, Text, Text, Bool) => {
+        if not indirect or target == scriptNames { return value }
+        if target == rustNames { return callExpression("", "Box::new", value, false) }
+        let make = join("std::make_shared<const ", join(kind, ">"))
+        return callExpression("", make, value, false)
+    }
+}
+
+// A literal, a direct injection and a widened arm use one constructor.
+variantValue: (NameTarget, VariantSite, Text) -> Text ! {} = {
+    (target, site, value) in (NameTarget, VariantSite, Text) => {
+        if target == scriptNames { return value }
+        if site.kind == memberCase {
+            let name = variantName(site)
+            if target == cppNames and site.tagged {
+                return join(site.owner, join("{", join(name, "{}}")))
+            }
+            return name
+        }
+        let inner = heldValue(target, site.heldType, value, site.kind == boxedCase)
+        if target == rustNames { return callExpression("", variantName(site), inner, false) }
+        return join(site.owner, join("{", join(inner, "}")))
+    }
+}
+
+widenArm: (NameTarget, VariantSite, VariantSite) -> Text ! {} = {
+    (target, source, dest) in (NameTarget, VariantSite, VariantSite) => {
+        if target == scriptNames { return "" }
+        var label = variantName(source)
+        var value = ""
+        if target == rustNames {
+            if source.kind != memberCase {
+                label = join(label, "(held)")
+                value = "held"
+                if source.kind == boxedCase {
+                    if dest.kind == boxedCase {
+                        return join(label, join(" => ", join(variantName(dest), "(held)")))
+                    }
+                    value = "*held"
+                }
+            }
+            return join(label, join(" => ", variantValue(target, dest, value)))
+        }
+        if source.tagged { label = source.ordinal }
+        if source.kind != memberCase {
+            value = join("std::get<", join(source.ordinal, ">(given.value)"))
+            if source.kind == boxedCase { value = join("*", value) }
+        }
+        let head = join("case ", join(label, ": return "))
+        return join(head, join(variantValue(target, dest, value), ";"))
+    }
+}
+
+widenExpression: (NameTarget, Text, Text, Bool, Text, Text) -> Text ! {} = {
+    (target, source, dest, tagged, value, arms) in (NameTarget, Text, Text, Bool, Text, Text) => {
+        if target == scriptNames { return value }
+        if target == rustNames { return join(join("match ", value), join(" { ", join(arms, " }"))) }
+        var subject = "given"
+        if tagged { subject = "given.value.index()" }
+        let input = join("[&](const ", join(source, "& given) -> "))
+        let head = join(input, join(dest, join(" { switch (", join(subject, ") { "))))
+        let fail = join(" } throw std::logic_error(\"a value that is no member of ", join(source, "\"); }("))
+        return join(join(head, arms), join(fail, join(value, ")")))
+    }
+}
+
+// Quoting and measuring the unescaped UTF-8 bytes happen at the boundary.
+// Only a C++ literal containing a zero byte needs an explicit length.
+textLiteral: (NameTarget, Text, Text, Bool, Bool) -> Text ! {} = {
+    (target, quoted, size, borrowed, view) in (NameTarget, Text, Text, Bool, Bool) => {
+        if target == scriptNames { return quoted }
+        if target == rustNames {
+            if borrowed { return quoted }
+            return callExpression("", "String::from", quoted, false)
+        }
+        var kind = "std::string"
+        if view { kind = "std::string_view" }
+        var args = quoted
+        if count(size) > 0 { args = join(quoted, join(", ", size)) }
+        return callExpression("", kind, args, false)
+    }
+}
+
+numericCast: (NameTarget, Bool, Text) -> Text ! {} = {
+    (target, integer, value) in (NameTarget, Bool, Text) => {
+        if target == scriptNames { return value }
+        if integer {
+            if target == cppNames { return value }
+            let convert = "<i64 as ::std::convert::TryFrom<u64>>::try_from("
+            return join(convert, join(value, ").expect(\"Natural exceeds Integer\")"))
+        }
+        if target == cppNames { return callExpression("", "static_cast<double>", value, false) }
+        return join("((", join(value, ") as f64)"))
+    }
+}
+
+numberLiteral: (NameTarget, Text, Text, Bool, Bool) -> Text ! {} = {
+    (target, name, digits, whole, decimal) in (NameTarget, Text, Text, Bool, Bool) => {
+        if target == scriptNames { return digits }
+        var value = digits
+        if not whole and not decimal { value = join(digits, ".0") }
+        if count(name) == 0 { return value }
+        var constructor = name
+        if target == cppNames { constructor = join(name, "::of") }
+        return callExpression("", constructor, value, false)
+    }
+}
+
+listLiteral: (NameTarget, Text, Bool) -> Text ! {} = {
+    (target, items, borrowed) in (NameTarget, Text, Bool) => {
+        if target == cppNames { return join("{", join(items, "}")) }
+        let array = join("[", join(items, "]"))
+        if target == scriptNames { return array }
+        if borrowed { return join("&", array) }
+        return join("vec!", array)
+    }
+}
+
+constantLine: (NameTarget, Text, Text, Text) -> Text ! {} = {
+    (target, name, kind, value) in (NameTarget, Text, Text, Text) => {
+        let tail = join(" = ", join(value, ";"))
+        if target == cppNames { return join("inline const ", join(kind, join(" ", join(name, tail)))) }
+        var head = "export const "
+        if target == rustNames { head = "pub const " }
+        return join(head, join(name, join(": ", join(kind, tail))))
+    }
+}
+
+// Build independent columns so the host can append each row once.
+// Names are already allocated and literals escaped for the target.
+// Keep the native escape prefix distinct from user text. The adapter
+// supplies the UTF-8 bytes and uses the ordinary collision allocator.
+encodeMember: (NameTarget, Bool, Bool) -> Bool ! {} = {
+    (target, ascii, reserved) in (NameTarget, Bool, Bool) => target == rustNames and (not ascii or reserved)
+}
+
+// Null is a kind name here, distinct from the literal null.
+MemberKind = {name, number, bool, Null}
+Member { key: Text, kind: MemberKind, text: Text }
+
+listedMember: (Text, Text, Bool, Bool) -> Member ! {} = {
+    (key, text, symbol, numeric) in (Text, Text, Bool, Bool) => {
+        var kind: MemberKind = name
+        if numeric { kind = number }
+        if symbol and (text == "true" or text == "false") { kind = bool }
+        if symbol and text == "null" { kind = Null }
+        return Member(key: key, kind: kind, text: text)
+    }
+}
+
+MemberForm = {textMembers, sizedMembers, numberMembers, plainMembers}
+memberForm: (NameTarget, Bool, Bool, Bool) -> MemberForm ! {} = {
+    (target, names, numbers, zero) in (NameTarget, Bool, Bool, Bool) => {
+        if names {
+            if target == cppNames and zero { return sizedMembers }
+            return textMembers
+        }
+        if numbers { return numberMembers }
+        return plainMembers
+    }
+}
+
+memberValue: (NameTarget, MemberForm, MemberKind, Text, Text, Bool) -> Text ! {} = {
+    (target, form, kind, value, size, decimal) in (NameTarget, MemberForm, MemberKind, Text, Text, Bool) => {
+        if kind == name {
+            if form == sizedMembers { return textLiteral(target, value, size, false, true) }
+            return value
+        }
+        if target == scriptNames { return value }
+        if kind == number { return numberLiteral(target, "", value, false, decimal) }
+        return ""
+    }
+}
+
+MemberLines {
+    tags: Text
+    entries: Text
+    forward: Text
+    reverse: Text
+}
+
+memberLines: (NameTarget, MemberForm, Text, Text, Text, Bool) -> MemberLines ! {} = {
+    (target, form, name, tag, literal, first) in (NameTarget, MemberForm, Text, Text, Text, Bool) => {
+        var prefix = ", "
+        if first { prefix = "" }
+        if target == scriptNames {
+            var bar = " | "
+            if first { bar = "" }
+            return MemberLines(tags: join(bar, literal), entries: join(prefix, literal), forward: "", reverse: "")
+        }
+        let key = join(name, join("::", tag))
+        var forward = ""
+        var reverse = ""
+        if target == rustNames {
+            if form != plainMembers {
+                forward = join("            ", join(key, join(" => ", join(literal, ",\n"))))
+            }
+            if form == textMembers {
+                reverse = join("            ", join(literal, join(" => Ok(", join(key, "),\n"))))
+            }
+            return MemberLines(tags: join("    ", join(tag, ",\n")), entries: join(prefix, key), forward: forward, reverse: reverse)
+        }
+        if form != plainMembers {
+            forward = join("    case ", join(key, join(": return ", join(literal, ";\n"))))
+        }
+        if form == textMembers or form == sizedMembers {
+            reverse = join("  if (text == ", join(literal, join(") { out = ", join(key, "; return true; }\n"))))
+        }
+        return MemberLines(tags: join("  ", join(tag, ",\n")), entries: "", forward: forward, reverse: reverse)
+    }
+}
+
+MemberInput {
+    kind: MemberKind
+    tag: Text
+    literal: Text
+    size: Text
+    zero: Bool
+    decimal: Bool
+}
+
+listedText: (NameTarget, Text, Text, Text, List(MemberInput)) -> List(List(Text)) ! {} = {
+    (target, title, companion, size, members) in (NameTarget, Text, Text, Text, List(MemberInput)) => {
+        var names = true
+        var numbers = true
+        var zero = false
+        for item in members {
+            if item.kind != name { names = false }
+            if item.kind != number { numbers = false }
+            if item.zero { zero = true }
+        }
+        let form = memberForm(target, names, numbers, zero)
+        var tags: List(Text) = []
+        var entries: List(Text) = []
+        var forward: List(Text) = []
+        var reverse: List(Text) = []
+        for item in members {
+            let literal = memberValue(target, form, item.kind, item.literal, item.size, item.decimal)
+            let row = memberLines(target, form, title, item.tag, literal, count(tags) == 0)
+            tags = tags + [row.tags]
+            if count(row.entries) > 0 { entries = entries + [row.entries] }
+            if count(row.forward) > 0 { forward = forward + [row.forward] }
+            if count(row.reverse) > 0 { reverse = reverse + [row.reverse] }
+        }
+        if target == scriptNames {
+            if count(tags) == 0 { tags = ["never"] }
+            return [
+                ["export type ", title, " = "], tags,
+                [";\nexport const ", companion, ": readonly ", title, "[] = ["], entries, ["];\n"]
+            ]
+        }
+        if target == cppNames {
+            let head = ["enum class ", title, " {\n"]
+            if count(tags) == 0 or form == plainMembers { return [head, tags, ["};\n"]] }
+            if form == numberMembers {
+                return [
+                    head, tags, ["};\n\ninline double number_of(", title, " value) {\n  switch (value) {\n"],
+                    forward, ["  }\n  return 0.0;\n}\n"]
+                ]
+            }
+            var kind = "const char*"
+            if form == sizedMembers { kind = "std::string_view" }
+            return [
+                head, tags, ["};\n\ninline ", kind, " to_text(", title, " value) {\n  switch (value) {\n"],
+                forward, ["  }\n  return \"\";\n}\n\n",
+                    "// Whether `text` is a member of ", title, "; then `out` is it.\n",
+                    "inline bool from_text(std::string_view text, ", title, "& out) {\n"],
+                reverse, ["  return false;\n}\n"]
+            ]
+        }
+        let derive = "#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]\npub enum "
+        if count(tags) == 0 { return [[derive, title, " {}\n"]] }
+        let head = [derive, title, " {\n"]
+        let all = [
+            "}\n\nimpl ", title, " {\n",
+            "    /// Every member, in the order of the set.\n",
+            "    pub const ALL: [", title, "; ", size, "] = ["
+        ]
+        if form == textMembers {
+            return [
+                head, tags, all, entries,
+                ["];\n\n    pub fn as_str(self) -> &'static str {\n        match self {\n"],
+                forward, ["        }\n    }\n}\n\n",
+                    "impl std::str::FromStr for ", title, " {\n    type Err = String;\n\n",
+                    "    fn from_str(text: &str) -> std::result::Result<Self, Self::Err> {\n        match text {\n"],
+                reverse, ["            other => Err(format!(\"{other} is no member of ", title, "\")),\n        }\n    }\n}\n"]
+            ]
+        }
+        if form == numberMembers {
+            return [
+                head, tags, all, entries,
+                ["];\n\n    pub fn value(self) -> f64 {\n        match self {\n"],
+                forward, ["        }\n    }\n}\n\n",
+                    "impl std::convert::TryFrom<f64> for ", title, " {\n    type Error = String;\n\n",
+                    "    fn try_from(n: f64) -> std::result::Result<Self, Self::Error> {\n        ",
+                    title, "::ALL\n            .into_iter()\n            .find(|member| member.value() == n)\n",
+                    "            .ok_or_else(|| format!(\"{n} is no member of ", title, "\"))\n    }\n}\n"]
+            ]
+        }
+        return [head, tags, all, entries, ["];\n}\n"]]
+    }
+}
+
+// A recursive edge changes storage but never the logical field type.
+heldType: (NameTarget, Text, Bool) -> Text ! {} = {
+    (target, kind, indirect) in (NameTarget, Text, Bool) => {
+        if not indirect or target == scriptNames { return kind }
+        if target == rustNames { return join("Box<", join(kind, ">")) }
+        return join("std::shared_ptr<const ", join(kind, ">"))
+    }
+}
+
+fieldRead: (Text, Bool) -> Text ! {} = {
+    (place, indirect) in (Text, Bool) => {
+        if indirect { return join("(*", join(place, ")")) }
+        return place
+    }
+}
+
+// An addressable path may be borrowed. An owned Rust result leaves
+// the path by value. A TypeScript property may require a quoted key.
+readResult: (NameTarget, Text, Bool, Bool) -> Text ! {} = {
+    (target, value, copy, selected) => {
+        if target != rustNames { return value }
+        if not copy { return join(value, ".clone()") }
+        if selected { return join("(*", join(value, ")")) }
+        return value
+    }
+}
+
+accessField: (NameTarget, Text, Text, Bool, Bool) -> Text ! {} = {
+    (target, source, key, quoted, indirect) in (NameTarget, Text, Text, Bool, Bool) => {
+        if target == scriptNames and quoted { return join(source, join("[", join(key, "]"))) }
+        return fieldRead(join(source, join(".", key)), indirect)
+    }
+}
+
+// The first argument fixes the notation. Keep the index in source
+// order until the target has sequenced any observable calls.
+FieldChoice = {fieldByName, fieldByPosition, mixedFields, excessField}
+fieldChoice: (Bool, Bool, Integer, Integer) -> FieldChoice ! {} = {
+    (named, label, position, size) => {
+        if named != label { return mixedFields }
+        if named { return fieldByName }
+        if position >= size { return excessField }
+        return fieldByPosition
+    }
+}
+
+recordArgument: (NameTarget, Text, Text, Text, Bool) -> Text ! {} = {
+    (target, key, kind, value, indirect) in (NameTarget, Text, Text, Text, Bool) => {
+        let argument = heldValue(target, kind, value, indirect)
+        if target == cppNames { return argument }
+        return join(key, join(": ", argument))
+    }
+}
+
+recordExpression: (NameTarget, Text, Text) -> Text ! {} = {
+    (target, name, fields) in (NameTarget, Text, Text) => {
+        if target == cppNames { return join(name, join("{", join(fields, "}"))) }
+        let body = join("{ ", join(fields, " }"))
+        if target == scriptNames { return body }
+        return join(name, join(" ", body))
+    }
+}
+
+listExpression: (NameTarget, Text, Text) -> Text ! {} = {
+    (target, element, items) in (NameTarget, Text, Text) => {
+        let values = listLiteral(target, items, false)
+        if target != cppNames { return values }
+        let syntax = typeNotation(cppTypes)
+        return join(join(syntax.listStart, element), join(syntax.listEnd, values))
+    }
+}
+
+// In TypeScript a literal contributes zero or more elements directly.
+// A nonliteral is evaluated once and spread at its original position.
+spreadInput: (NameTarget, Text, Bool) -> Text ! {} = {
+    (target, value, literal) in (NameTarget, Text, Bool) => {
+        if target == scriptNames and not literal { return join("...", value) }
+        return value
+    }
+}
+
+listSum: (NameTarget, Text, Text) -> Text ! {} = {
+    (target, left, right) in (NameTarget, Text, Text) => {
+        if target == cppNames {
+            let head = join("[&] { auto axiomJoined = ", join(left, "; const auto& axiomTail = "))
+            return join(head, join(right, "; axiomJoined.insert(axiomJoined.end(), axiomTail.begin(), axiomTail.end()); return axiomJoined; }()"))
+        }
+        let array = join("[", join(commaPair(left, right), "]"))
+        if target == rustNames { return join(array, ".concat()") }
+        return array
+    }
+}
+
+gridExpression: (NameTarget, Text, Text, Text, Text, Text) -> Text ! {} = {
+    (target, name, cell, width, height, value) in (NameTarget, Text, Text, Text, Text, Text) => {
+        let args = commaPair(width, commaPair(height, value))
+        var make = name
+        if target == rustNames { make = join(name, join("::<", join(cell, ">::bounded"))) }
+        if target == cppNames { make = join(name, join("<", join(cell, ">"))) }
+        return callExpression("", make, args, false)
+    }
+}
+
+cellExpression: (NameTarget, Text, Text, Text) -> Text ! {} = {
+    (target, grid, x, y) in (NameTarget, Text, Text, Text) => {
+        let coordinates = commaPair(x, y)
+        if target == scriptNames { return callExpression("", "$read", commaPair(grid, coordinates), false) }
+        return callExpression(grid, "at", coordinates, true)
+    }
+}
+
+DefaultForm = {noDefaults, someDefaults, allDefaults}
+defaultForm: (NameTarget, Integer, Integer) -> DefaultForm ! {} = {
+    (target, size, given) in (NameTarget, Integer, Integer) => {
+        if given == size and (size > 0 or target == rustNames) { return allDefaults }
+        if given == 0 { return noDefaults }
+        return someDefaults
+    }
+}
+
+FieldSpec {
+    key: Text
+    kind: Text
+    indirect: Bool
+    supplied: Bool
+    value: Text
+    accessor: Text
+    original: Text
+}
+
+FieldLines { declaration: Text, kept: Text, defaults: Text }
+
+fieldLines: (NameTarget, DefaultForm, FieldSpec, Text, Bool) -> FieldLines ! {} = {
+    (target, form, spec, original, first) in (NameTarget, DefaultForm, FieldSpec, Text, Bool) => {
+        let ty = heldType(target, spec.kind, spec.indirect)
+        var declaration = ""
+        var kept = ""
+        var defaults = ""
+        if target == cppNames {
+            let start = join(join("  ", ty), join(" ", spec.key))
+            declaration = join(start, "{};\n")
+            if spec.supplied {
+                let initial = heldValue(target, spec.kind, spec.value, spec.indirect)
+                declaration = join(start, join(" = ", join(initial, ";\n")))
+            }
+        }
+        if target == scriptNames {
+            let part = join(spec.key, join(": ", ty))
+            declaration = join("  ", join(part, ";\n"))
+            if spec.supplied {
+                defaults = join(spec.key, join(": ", spec.value))
+                if form == someDefaults { kept = part }
+                if not first {
+                    if form == someDefaults { kept = join("; ", kept) }
+                    defaults = join(", ", defaults)
+                }
+            }
+        }
+        if target == rustNames {
+            declaration = join("    pub ", join(spec.key, join(": ", join(ty, ",\n"))))
+            if spec.supplied and form == allDefaults {
+                let initial = heldValue(target, spec.kind, spec.value, spec.indirect)
+                defaults = join("            ", join(spec.key, join(": ", join(initial, ",\n"))))
+            }
+            if spec.supplied and form == someDefaults {
+                let head = join("    pub fn default_", join(spec.accessor, join("() -> ", spec.kind)))
+                let body = join(" {\n        ", join(spec.value, "\n    }\n"))
+                let doc = join("    /// The value `", join(original, join("` gives `", join(spec.original, "`.\n"))))
+                defaults = join(doc, join(head, body))
+                if not first { defaults = join("\n", defaults) }
+            }
+        }
+        return FieldLines(declaration: declaration, kept: kept, defaults: defaults)
+    }
+}
+
+cppEquality: Text -> Text ! {} = {
+    name in Text => {
+        let start = join("friend bool operator==(const ", name)
+        return join(start, join("&, const ", join(name, "&) = default;")))
+    }
+}
+
+cppMemberTag: Text -> List(Text) ! {} = {
+    name in Text => ["  struct ", name, " { ", cppEquality(name), " };\n"]
+}
+
+recordText: (NameTarget, Text, Text, Text, List(FieldSpec)) -> List(List(Text)) ! {} = {
+    (target, name, original, companion, fields) in (NameTarget, Text, Text, Text, List(FieldSpec)) => {
+        var supplied = 0
+        for field in fields {
+            if field.supplied { supplied = supplied + 1 }
+        }
+        let form = defaultForm(target, count(fields), supplied)
+        var declaration: List(Text) = []
+        var kept: List(Text) = []
+        var defaults: List(Text) = []
+        for field in fields {
+            let row = fieldLines(target, form, field, original, count(defaults) == 0)
+            declaration = declaration + [row.declaration]
+            if count(row.kept) > 0 { kept = kept + [row.kept] }
+            if count(row.defaults) > 0 { defaults = defaults + [row.defaults] }
+        }
+        if target == cppNames {
+            return [["struct ", name, " {\n"], declaration, ["\n  ", cppEquality(name), "\n};\n"]]
+        }
+        if target == scriptNames {
+            let head = ["export interface ", name, " {\n"]
+            if form == noDefaults { return [head, declaration, ["}\n"]] }
+            var kind: List(Text) = [name]
+            if form == someDefaults { kind = ["{ "] + kept + [" }"] }
+            return [
+                head, declaration, ["}\n// The values ", original, " gives its fields.\nexport const ", companion, ": "],
+                kind, [" = { "], defaults, [" };\n"]
+            ]
+        }
+        let rust = ["#[derive(Debug, Clone, PartialEq)]\npub struct ", name, " {\n"]
+        if form == noDefaults { return [rust, declaration, ["}\n"]] }
+        if form == someDefaults { return [rust, declaration, ["}\n\nimpl ", name, " {\n"], defaults, ["}\n"]] }
+        return [
+            rust, declaration, ["}\n\nimpl std::default::Default for ", name, " {\n    fn default() -> Self {\n        Self {\n"],
+            defaults, ["        }\n    }\n}\n"]
+        ]
+    }
+}
+
+unionItem: (NameTarget, Text, Text, Bool, Bool) -> Text ! {} = {
+    (target, tag, value, member, indirect) in (NameTarget, Text, Text, Bool, Bool) => {
+        if target == scriptNames { return value }
+        let ty = heldType(target, value, indirect)
+        if target == cppNames {
+            if member { return tag }
+            return ty
+        }
+        var entry = tag
+        if not member { entry = callExpression("", tag, ty, false) }
+        return join("    ", join(entry, ",\n"))
+    }
+}
+
+UnionInput { tag: Text, value: Text, member: Bool, indirect: Bool, comment: Text }
+
+unionText: (NameTarget, Text, List(UnionInput)) -> List(List(Text)) ! {} = {
+    (target, name, options) in (NameTarget, Text, List(UnionInput)) => {
+        var declarations: List(Text) = []
+        var choices: List(Text) = []
+        for option in options {
+            if target == cppNames and option.member {
+                declarations = declarations + [option.comment]
+                declarations = declarations + cppMemberTag(option.tag)
+            }
+            if count(choices) > 0 {
+                if target == cppNames { choices = choices + [", "] }
+                if target == scriptNames { choices = choices + [" | "] }
+            }
+            choices = choices + [unionItem(target, option.tag, option.value, option.member, option.indirect)]
+        }
+        if target == rustNames { return [["#[derive(Debug, Clone, PartialEq)]\npub enum ", name, " {\n"], choices, ["}\n"]] }
+        if target == cppNames {
+            return [["struct ", name, " {\n"], declarations, ["  std::variant<"], choices, ["> value;\n\n  ", cppEquality(name), "\n};\n"]]
+        }
+        if count(choices) == 0 { return [["export type ", name, " = never;\n"]] }
+        return [["export type ", name, " = "], choices, [";\n"]]
+    }
+}
+
+aliasText: (NameTarget, Text, Text) -> List(Text) ! {} = {
+    (target, name, kind) in (NameTarget, Text, Text) => {
+        if target == rustNames { return ["pub type ", name, " = ", kind, ";\n"] }
+        if target == cppNames { return ["using ", name, " = ", kind, ";\n"] }
+        return ["export type ", name, " = ", kind, ";\n"]
+    }
+}
+
+openText: (NameTarget, Text, Text) -> List(Text) ! {} = {
+    (target, name, original) in (NameTarget, Text, Text) => {
+        if target == rustNames { return ["#[derive(Debug, Clone, PartialEq)]\npub struct ", name, ";\n"] }
+        if target == cppNames { return ["struct ", name, " { ", cppEquality(name), " };\n"] }
+        return ["export type ", name, " = { readonly __open: ", original, " };\n"]
+    }
+}
+
+// The model supplies facts about the file. Each target chooses the
+// placement of its helpers relative to the definitions that use them.
+FileNeeds { selection: Bool, ranges: Bool, grids: Bool, parallel: Bool }
+FilePass = {
+    fileHeader, beginNamespace, selectionSupport, rangeSupport,
+    gridSupport, parallelSupport, forwardTypes, dependencyTypes,
+    sourceTypes, untaggedTypes, fileItems, exhaustiveCases, endNamespace
+}
+
+filePasses: (NameTarget, FileNeeds) -> List(FilePass) ! {} = {
+    (target, needs) in (NameTarget, FileNeeds) => {
+        var passes: List(FilePass) = [fileHeader]
+        if target == cppNames {
+            passes = passes + [beginNamespace]
+            if needs.selection { passes = passes + [selectionSupport] }
+            if needs.ranges or needs.parallel { passes = passes + [rangeSupport] }
+            if needs.grids { passes = passes + [gridSupport] }
+            if needs.parallel { passes = passes + [parallelSupport] }
+            return passes + [forwardTypes, dependencyTypes, fileItems, endNamespace]
+        }
+        if target == scriptNames {
+            if needs.grids { passes = passes + [gridSupport] }
+            passes = passes + [untaggedTypes, fileItems, exhaustiveCases]
+            if needs.selection { passes = passes + [selectionSupport] }
+        } else {
+            passes = passes + [sourceTypes, fileItems]
+        }
+        if needs.ranges or needs.parallel { passes = passes + [rangeSupport] }
+        if target == rustNames and needs.grids { passes = passes + [gridSupport] }
+        return passes
+    }
+}
+
+// Allocate in field order, skipping empty names. C++ reserves Grid
+// before any declaration, so it never requests a numbered grid type.
+HelperWords {
+    contract: Text
+    effects: Text
+    host: Text
+    unreachable: Text
+    gridName: Text
+    makeGrid: Text
+    copyGrid: Text
+}
+
+helperWords: NameTarget -> HelperWords ! {} = {
+    rustNames => HelperWords(contract: "Open", effects: "E", host: "O", unreachable: "", gridName: "Grid", makeGrid: "", copyGrid: "")
+    cppNames => HelperWords(contract: "", effects: "Effects", host: "Open", unreachable: "", gridName: "", makeGrid: "", copyGrid: "")
+    scriptNames => HelperWords(contract: "Open", effects: "", host: "", unreachable: "unreachable", gridName: "Grid", makeGrid: "gridOf", copyGrid: "gridCopy")
+}
+
+namespaceLine: (Text, Bool) -> Text ! {} = {
+    (name, closing) => {
+        if closing { return join("}  // namespace ", name) }
+        return join("namespace ", join(name, " {"))
+    }
+}
+
+forwardType: (Text, Bool, Bool) -> Text ! {} = {
+    (name, alias, members) => {
+        if alias { return "" }
+        let tail = join(name, ";")
+        if members { return join("enum class ", tail) }
+        return join("struct ", tail)
+    }
+}
+
+missingStep: (NameTarget, Text) -> Text ! {} = {
+    (target, quoted) => {
+        if target == rustNames { return join("todo!(", join(quoted, ")")) }
+        if target == cppNames { return join("throw std::logic_error(", join(quoted, ");")) }
+        return join("throw new Error(", join(quoted, ");"))
+    }
+}
+
+exhaustiveHelper: Text -> List(Text) ! {} = {
+    name => [
+        "", join("function ", join(name, "(value: never): never {")),
+        "  throw new Error(`a value that is no member of its set: ${String(value)}`);",
+        "}"
+    ]
+}
+
+// A file has one ordered set of declarations. Only C++ needs a
+// separate declaration pass to make later definitions visible.
+FunctionPass = {openMethods, forwardDeclarations, functionBodies}
+
+functionPasses: (NameTarget, Integer, Integer) -> List(FunctionPass) ! {} = {
+    (target, methods, bodies) in (NameTarget, Integer, Integer) => {
+        var passes: List(FunctionPass) = []
+        if methods > 0 { passes = [openMethods] }
+        if target == cppNames and bodies > 1 { passes = passes + [forwardDeclarations] }
+        if bodies > 0 { passes = passes + [functionBodies] }
+        return passes
+    }
+}
+
+fileStamp: (Text, Text) -> Text ! {} = {
+    (file, digest) in (Text, Text) => {
+        let origin = join(file, join(" (sha256:", digest))
+        return join("// Generated by `axiom gen` from ", join(origin, "). Do not edit: change the Axiom file and generate again."))
+    }
+}
+
+fileOpening: (NameTarget, Text, Text, Bool) -> List(Text) ! {} = {
+    (target, file, digest, parallel) in (NameTarget, Text, Text, Bool) => {
+        let stamp = fileStamp(file, digest)
+        if target == scriptNames { return [stamp] }
+        if target == rustNames { return [stamp, "#![allow(dead_code, unused_parens)]"] }
+        let lines = [
+            stamp, "#pragma once", "",
+            "#include <algorithm>", "#include <cmath>", "#include <cstdint>",
+            "#include <cstdlib>", "#include <memory>", "#include <stdexcept>",
+            "#include <string>", "#include <string_view>", "#include <tuple>",
+            "#include <type_traits>", "#include <utility>", "#include <variant>", "#include <vector>"
+        ]
+        if not parallel { return lines }
+        return lines + [
+            "// With AXIOM_MPI the rounds of an `each` are split among the processes of MPI_COMM_WORLD; the caller starts MPI.",
+            "#if defined(AXIOM_MPI)", "#include <mpi.h>", "#endif"
+        ]
+    }
+}
+
+sourceNote: (NameTarget, Text, Text) -> Text ! {} = {
+    (target, written, origin) in (NameTarget, Text, Text) => {
+        if target == scriptNames { return join(written, origin) }
+        return join("`", join(written, join("`", origin)))
+    }
+}
+
+typeNote: (NameTarget, Text, Text, Bool) -> Text ! {} = {
+    (target, written, origin, opaque) in (NameTarget, Text, Text, Bool) => {
+        let note = sourceNote(target, written, origin)
+        if not opaque { return note }
+        var ending = ". Nothing says what is behind it."
+        if target == scriptNames { ending = ". Nothing says what is behind it, so nothing here can make one." }
+        return join("open: ", join(note, ending))
+    }
+}
+
+DeclarationLine { note: Text, code: Text }
+
+effectLine: (NameTarget, Text, Text, Text, Text) -> DeclarationLine ! {} = {
+    (target, written, origin, name, doer) in (NameTarget, Text, Text, Text, Text) => {
+        let raw = join(written, origin)
+        if target == scriptNames {
+            let note = join("open: ", join(raw, ". A function that names it after `!` is given it: the functions it does this with."))
+            let code = join("export type ", join(name, " = { readonly [name: string]: (...args: never[]) => unknown };"))
+            return DeclarationLine(note: note, code: code)
+        }
+        if target == cppNames {
+            let ending = join(". A function that names it after `!` is given something that does it, as its template parameter ", join(doer, "."))
+            return DeclarationLine(note: join("open: effect ", join(raw, ending)), code: "")
+        }
+        let note = join("open: ", join(sourceNote(target, written, origin), ". A function that names it after `!` is given something that does it."))
+        return DeclarationLine(note: note, code: join("pub trait ", join(name, " {}")))
+    }
+}
+
+contractHead: (NameTarget, Text, Text) -> DeclarationLine ! {} = {
+    (target, name, holder) in (NameTarget, Text, Text) => {
+        let start = "The contracts that have no body: a function that calls one is given "
+        if target == cppNames {
+            let detail = join("something with these methods, as its template parameter ", join(holder, "."))
+            return DeclarationLine(note: join(start, detail), code: "")
+        }
+        var prefix = "pub trait "
+        if target == scriptNames { prefix = "export interface " }
+        return DeclarationLine(note: join(start, "them."), code: join(prefix, join(name, " {")))
+    }
+}
+
+// Partition once and keep source positions for both uses of a C++ body.
+FunctionGroup {
+    phase: FunctionPass
+    positions: List(Integer)
+    header: DeclarationLine
+    indent: Bool
+    separate: Bool
+}
+
+functionGroups: (NameTarget, List(Bool), Text, Text) -> List(FunctionGroup) ! {} = {
+    (target, defined, contract, holder) in (NameTarget, List(Bool), Text, Text) => {
+        var methods: List(Integer) = []
+        var bodies: List(Integer) = []
+        for i in 0..count(defined) - 1 {
+            if defined(i) { bodies = bodies + [i] } else { methods = methods + [i] }
+        }
+        var groups: List(FunctionGroup) = []
+        let passes = functionPasses(target, count(methods), count(bodies))
+        for phase in passes {
+            if phase == openMethods {
+                let header = contractHead(target, contract, holder)
+                groups = groups + [FunctionGroup(phase: phase, positions: methods, header: header, indent: header.code != "", separate: false)]
+            } else {
+                let empty = DeclarationLine(note: "", code: "")
+                groups = groups + [FunctionGroup(phase: phase, positions: bodies, header: empty, indent: false, separate: phase == functionBodies)]
+            }
+        }
+        return groups
+    }
+}
+
+functionLine: (NameTarget, FunctionPass, Text, Text, Text) -> DeclarationLine ! {} = {
+    (target, phase, written, origin, signature) in (NameTarget, FunctionPass, Text, Text, Text) => {
+        if phase == forwardDeclarations { return DeclarationLine(note: "", code: join(signature, ";")) }
+        let note = sourceNote(target, written, origin)
+        if phase == openMethods {
+            let label = join("open: ", note)
+            if target == cppNames {
+                return DeclarationLine(note: join(label, join(": ", signature)), code: "")
+            }
+            return DeclarationLine(note: label, code: join(signature, ";"))
+        }
+        var prefix = ""
+        if target == rustNames { prefix = "pub " }
+        if target == scriptNames { prefix = "export function " }
+        return DeclarationLine(note: note, code: join(prefix, join(signature, " {")))
+    }
+}
+
+// The MPI adapter calls the checked range operations in parallel.ax.
+parallelRuntime: Bool -> List(Text) ! {} = {
+    exchange in Bool => {
+        if exchange {
+            return [
+                "\n",
+                "template <typename T>\n",
+                "void share([[maybe_unused]] Grid<T>& g, [[maybe_unused]] bool by_row, [[maybe_unused]] std::int64_t from, [[maybe_unused]] std::int64_t step, [[maybe_unused]] std::int64_t count) {\n",
+                "#if defined(AXIOM_MPI)\n",
+                "  using Cell = typename Grid<T>::Cell;\n",
+                "  static_assert(std::is_trivially_copyable_v<Cell>, \"a grid shared over MPI holds plain values\");\n",
+                "  int rank = 0;\n",
+                "  int size = 1;\n",
+                "  MPI_Comm_rank(MPI_COMM_WORLD, &rank);\n",
+                "  MPI_Comm_size(MPI_COMM_WORLD, &size);\n",
+                "  if (size == 1 || count == 0) return;\n",
+                "\n",
+                "  const auto across = by_row ? g.width : g.height;\n",
+                "  const auto axis = by_row ? g.height : g.width;\n",
+                "  const auto begin = axiom::roundPrefix(from, step, count, 0);\n",
+                "  const auto end = axiom::roundPrefix(from, step, count, axis);\n",
+                "  const auto total = axiom::roundBytes(end - begin, across, sizeof(Cell));\n",
+                "  if (total < 0) throw std::length_error(\"Invalid MPI grid transfer size\");\n",
+                "  if (total == 0) return;\n",
+                "\n",
+                "  const auto cut = [&](int r) {\n",
+                "    return std::clamp(axiom::roundCut(count, r, size), begin, end);\n",
+                "  };\n",
+                "  const auto offset = [&](int r) {\n",
+                "    return static_cast<int>(axiom::roundBytes(cut(r) - begin, across, sizeof(Cell)));\n",
+                "  };\n",
+                "  std::vector<int> bytes(static_cast<std::size_t>(size));\n",
+                "  std::vector<int> starts(static_cast<std::size_t>(size));\n",
+                "  for (int r = 0; r < size; ++r) {\n",
+                "    starts[r] = offset(r);\n",
+                "    bytes[r] = offset(r + 1) - starts[r];\n",
+                "  }\n",
+                "\n",
+                "  const auto cell = [&](std::int64_t k, std::int64_t c) -> Cell& {\n",
+                "    const auto line = axiom::roundValue(from, step, k);\n",
+                "    return g.cells[by_row ? g.index(c, line) : g.index(line, c)];\n",
+                "  };\n",
+                "  std::vector<Cell> all(static_cast<std::size_t>(total) / sizeof(Cell));\n",
+                "  std::size_t at = static_cast<std::size_t>(starts[rank]) / sizeof(Cell);\n",
+                "  const auto stop = cut(rank + 1);\n",
+                "  for (auto k = cut(rank); k < stop; ++k)\n",
+                "    for (std::int64_t c = 0; c < across; ++c) all[at++] = cell(k, c);\n",
+                "  MPI_Allgatherv(MPI_IN_PLACE, 0, MPI_BYTE, all.data(), bytes.data(), starts.data(), MPI_BYTE, MPI_COMM_WORLD);\n",
+                "  at = 0;\n",
+                "  for (auto k = begin; k < end; ++k)\n",
+                "    for (std::int64_t c = 0; c < across; ++c) cell(k, c) = all[at++];\n",
+                "#endif\n",
+                "}\n"
+            ]
+        }
+        return [
+            "\n",
+            "struct Rounds {\n",
+            "  std::int64_t first;\n",
+            "  std::int64_t last;\n",
+            "};\n",
+            "\n",
+            "inline Rounds rounds_of(std::int64_t count) {\n",
+            "  if (count == -1) throw std::invalid_argument(\"Nonpositive each step\");\n",
+            "  if (count < 0) throw std::overflow_error(\"Too many rounds\");\n",
+            "#if defined(AXIOM_MPI)\n",
+            "  int rank = 0;\n",
+            "  int size = 1;\n",
+            "  MPI_Comm_rank(MPI_COMM_WORLD, &rank);\n",
+            "  MPI_Comm_size(MPI_COMM_WORLD, &size);\n",
+            "  return Rounds{axiom::roundCut(count, rank, size), axiom::roundCut(count, rank + 1, size)};\n",
+            "#else\n",
+            "  return Rounds{0, count};\n",
+            "#endif\n",
+            "}\n"
+        ]
+    }
+}

@@ -6,7 +6,7 @@ import { accept, advance, fail, sourceByte, token } from "./scan.ax"
 // result before the host executes an overflowing instruction. Division is
 // toward zero. Never divide the lowest signed word by a negative one.
 setAdd: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (a, b) in (Integer, Integer) => {
+    (a, b) => {
         if b > 0 and a > 9223372036854775807 - b {
             return fail(20)
         }
@@ -18,7 +18,7 @@ setAdd: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 setSubtract: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (a, b) in (Integer, Integer) => {
+    (a, b) => {
         if b > 0 and a < -9223372036854775807 - 1 + b {
             return fail(20)
         }
@@ -30,7 +30,7 @@ setSubtract: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 setProduct: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (a, b) in (Integer, Integer) => {
+    (a, b) => {
         if b == 0 or a == 0 {
             return 0
         }
@@ -59,7 +59,7 @@ setProduct: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // Cell 71 holds that divisor until the next literal. Decimal tokens were
 // already checked by fractionalEnd. No floating-point rounding is involved.
 setLiteral: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         store(71, 1)
         let negative = accept(45)
         if negative == 0 {
@@ -150,7 +150,7 @@ setLiteral: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 setCeiling: (Integer, Integer) -> Integer ! {} = {
-    (n, scale) in (Integer, Integer) => {
+    (n, scale) => {
         let q = quotient(n, scale)
         if n > 0 and n % scale != 0 {
             return q + 1
@@ -160,7 +160,7 @@ setCeiling: (Integer, Integer) -> Integer ! {} = {
 }
 
 setFloor: (Integer, Integer) -> Integer ! {} = {
-    (n, scale) in (Integer, Integer) => {
+    (n, scale) => {
         let q = quotient(n, scale)
         if n < 0 and n % scale != 0 {
             return q - 1
@@ -174,7 +174,7 @@ setFloor: (Integer, Integer) -> Integer ! {} = {
 // the unique k in [0,factor) making residue + k*stride divisible by it.
 // Divide both summands first so the numerator need never fit a word.
 setResidue: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (scale, stride, anchor) in (Integer, Integer, Integer) => {
+    (scale, stride, anchor) => {
         var remaining = scale
         var step = stride
         var residue = anchor % step

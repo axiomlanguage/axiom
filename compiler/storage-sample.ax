@@ -1,0 +1,7 @@
+import { Terminal } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { checkStorage } from "./storage-check.ax"
+
+main: Integer -> Integer ! {Terminal, Storage} = {
+    unused => checkStorage(1048576)
+}

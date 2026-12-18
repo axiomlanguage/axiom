@@ -95,7 +95,7 @@ optionAction: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
         store(2048412, op)
         if not optionSigned(first, 2048413) { return -1 }
         if domain > 0 { return optionEach(domain, 2048412, load(2048403)) }
-        if domain == -2 { return -1 }
+        if domain == -2 or domain == -7 { return -1 }
         if domain == -6 {
             if op == 42 and load(2048413) == 0 { return optionList(0) }
             return domain

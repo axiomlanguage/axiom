@@ -2,7 +2,7 @@ import { Terminal } from "axiom:effects"
 import { Storage } from "./host.ax"
 import { signature } from "./contracts.ax"
 import { fresh, labelHere, rejectValue } from "./instructions.ax"
-import { machinePattern } from "./pattern-machine.ax"
+import { machineFromSource } from "./pattern-machine.ax"
 import { patternAccepts, patternTest } from "./pattern-sets.ax"
 import { stateClose, stateIntern, stateKey, stateMove } from "./pattern-states.ax"
 import { projectFind, projectKey } from "./project-symbols.ax"
@@ -15,7 +15,7 @@ import { registerText } from "./text.ax"
 // A leaf stores the half-open span of its raw pattern. Reconstructing
 // the machine from that span never reads the program's runtime store.
 patternType: Integer -> Integer ! {Terminal, Storage} = {
-    ty in Integer => {
+    ty => {
         if ty > 344 and ty < 8192 {
             if load(signature(ty)) == -11 { return 1 }
         }
@@ -24,35 +24,35 @@ patternType: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 textType: Integer -> Integer ! {Terminal, Storage} = {
-    ty in Integer => {
+    ty => {
         if ty == 336 { return 1 }
         return patternType(ty)
     }
 }
 
 patternLiteral: Integer -> Integer ! {Terminal, Storage} = {
-    search in Integer => {
+    search => {
         if token(0) != 359 { return fail(25) }
         let quote = load(3)
         advance(0)
         if token(0) != 264 or load(2) != quote { return fail(25) }
         let end = load(3) - 1
-        machinePattern(quote + 1, end, search)
+        machineFromSource(quote + 1, end, search, false)
         advance(0)
         return (quote + 1) * 2000000 + end
     }
 }
 
 patternPrepare: Integer -> Integer ! {Terminal, Storage} = {
-    ty in Integer => {
+    ty => {
         if patternType(ty) == 0 { return fail(6) }
         let span = load(signature(ty) + 1)
-        return machinePattern(quotient(span, 2000000), span % 2000000, 0)
+        return machineFromSource(quotient(span, 2000000), span % 2000000, 0, load(signature(ty) + 2) == 1)
     }
 }
 
 patternGuard: Integer -> Integer ! {Terminal, Storage} = {
-    ty in Integer => {
+    ty => {
         let yes = fresh(0)
         let no = fresh(0)
         patternTest(ty, yes, no)
@@ -66,7 +66,7 @@ patternGuard: Integer -> Integer ! {Terminal, Storage} = {
 // exact same NFA and scalar transitions as execution. Decode compiler
 // escapes once. The literal table does not expose source offsets to users.
 patternConstant: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (ty, number, position) in (Integer, Integer, Integer) => {
+    (ty, number, position) => {
         if ty == 336 { return 0 }
         var base = load(27)
         while base != 0 and load(base + 3) != number {
@@ -84,14 +84,14 @@ patternConstant: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = 
 }
 
 patternText: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (ty, base) in (Integer, Integer) => {
+    (ty, base) => {
         patternPrepare(ty)
         return patternRun(base)
     }
 }
 
 patternDecision: Integer -> Integer ! {Terminal, Storage} = {
-    search in Integer => {
+    search => {
         advance(0)
         expect(40)
         if token(0) != 264 { return fail(6) }
@@ -109,7 +109,7 @@ patternDecision: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 patternRun: Integer -> Integer ! {Terminal, Storage} = {
-    base in Integer => {
+    base => {
         stateKey(1)
         var found = 0
         var state = stateIntern(0)
@@ -137,7 +137,7 @@ patternRun: Integer -> Integer ! {Terminal, Storage} = {
 // Recheck the final scope before accepting even a constant-only library.
 // A query never introduces a binding that another file can import.
 checkQueryOwners: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         var id = 345
         while id <= load(5) {
             let base = signature(id)

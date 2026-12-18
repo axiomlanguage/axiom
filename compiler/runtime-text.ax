@@ -9,7 +9,7 @@ import { armResolveText, x86ResolveText } from "./text.ax"
 // While live, records have the same layout as literals: a length word,
 // the bytes, and padding to the next word. Publish the count last.
 runtimeTextHeader: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         if target(0) >= 3 {
             line(".zerofill __DATA,__bss,AxTextState,262160,3")
             line(".zerofill __DATA,__bss,AxTextPool,8388608,3")
@@ -49,7 +49,7 @@ runtimeTextHeader: Integer -> Integer ! {Terminal, Storage} = {
 // (byte index) and x8/r8 (right operand) untouched. Only a verified
 // ordinal selects an offset. Its entire record must be in the used prefix.
 armTextBases: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         if target(0) == 4 {
             line("    adrp x4, AxTextState@PAGE")
             line("    add x4, x4, AxTextState@PAGEOFF")
@@ -64,7 +64,7 @@ armTextBases: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 returnDynamicArmText: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         line("    sub x0, x0, x2")
         armTextBases(0)
         line("    ldp x5, x6, [x4]")
@@ -91,7 +91,7 @@ returnDynamicArmText: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 returnDynamicX86Text: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         out("    subq $")
         textLimit(-1)
         line(", %rax")
@@ -123,7 +123,7 @@ returnDynamicX86Text: Integer -> Integer ! {Terminal, Storage} = {
 // capacities before the first write. The new bytes cannot overlap either
 // input even when the inputs are the same value.
 armJoinText: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         armTextBases(0)
         line("    ldp x5, x6, [x4]")
         line("    cmp x5, #8, lsl #12")
@@ -169,7 +169,7 @@ armJoinText: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 x86JoinText: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         line("    leaq AxTextState(%rip), %r10")
         line("    movq (%r10), %rax")
         line("    cmpq $32768, %rax")
@@ -207,7 +207,7 @@ x86JoinText: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 armTextBinary: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (op, a) in (Integer, Integer) => {
+    (op, a) => {
         popWord(0)
         line("    bl AxResolveText")
         line("    mov x8, x1")
@@ -237,7 +237,7 @@ armTextBinary: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 x86TextBinary: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (op, a) in (Integer, Integer) => {
+    (op, a) => {
         popWord(0)
         line("    call AxResolveText")
         line("    movq %rdi, %r8")
@@ -264,7 +264,7 @@ x86TextBinary: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 emitTextBinary: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (op, a) in (Integer, Integer) => {
+    (op, a) => {
         if load(66) != 1 {
             if op != 37 {
                 return stop(70)

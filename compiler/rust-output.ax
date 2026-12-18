@@ -8,19 +8,19 @@ import { listElementType } from "./sequences.ax"
 import { renderByte } from "./render-text.ax"
 import { fail, sourceByte, wordByte } from "./scan.ax"
 import { rsGridCell, rsSlot } from "./rust-plan.ax"
-import { encodedName, quotedBytes, generatedBinder, reservedSpelling, tsIndent, tsReverse, tsSpelling, tsWrite } from "./ts-output.ax"
+import { encodedSpelling, quotedBytes, generatedBinder, reservedSpelling, tsIndent, tsReverse, tsSpelling, tsWrite } from "./ts-output.ax"
 import { nameEnd } from "./unicode.ax"
 import { generationComment } from "./typescript.ax"
 import { unitBase } from "./units.ax"
 
 rsIndent: Integer -> Integer ! {Terminal, Storage} = {
-    depth in Integer => {
+    depth => {
         return tsIndent(depth * 2)
     }
 }
 
 rsCount: Integer -> Integer ! {Terminal, Storage} = {
-    n in Integer => {
+    n => {
         if n < 0 { return fail(49) }
         let first = load(75)
         var left = n
@@ -34,25 +34,20 @@ rsCount: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 rsName: Integer -> Integer ! {Terminal, Storage} = {
-    id in Integer => {
+    id => {
         let span = tsSpelling(id)
-        if encodedName(span, false) { return 0 }
+        if encodedSpelling(span, false, true) { return 0 }
         let start = quotient(span, 2000000)
         let reserved = "as break const continue crate dyn else enum extern false fn for if impl in let loop match mod move mut pub ref return self static struct super trait true type unsafe use where while async await abstract become box do final macro override priv typeof unsized virtual yield try gen union "
         if sourceByte(start) < 97 or sourceByte(start) > 122 { return fail(49) }
         let dest = load(75)
-        var upper = false
         for p in start..(span % 2000000) - 1 {
             let c = sourceByte(p)
-            if c == 95 { return fail(49) }
             if c >= 65 and c <= 90 {
-                if upper { return fail(49) }
                 renderByte(95)
                 renderByte(c + 32)
-                upper = true
             } else {
                 renderByte(c)
-                upper = false
             }
         }
         if load(75) - dest == span % 2000000 - start and reservedSpelling(span, reserved) {
@@ -63,7 +58,7 @@ rsName: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 rsType: Integer -> Integer ! {Terminal, Storage} = {
-    id in Integer => {
+    id => {
         if id == 301 { return tsWrite("i64") }
         if id == 313 { return tsWrite("bool") }
         if id == 336 { return tsWrite("String") }
@@ -85,22 +80,19 @@ rsType: Integer -> Integer ! {Terminal, Storage} = {
         if id < 301 or id >= 8192 { return fail(49) }
         if recordType(id) == 0 and finiteType(id) == 0 { return fail(49) }
         let span = tsSpelling(id)
-        if encodedName(span, true) { return 0 }
+        if encodedSpelling(span, true, true) { return 0 }
         let start = quotient(span, 2000000)
         if sourceByte(start) < 65 or sourceByte(start) > 90 { return fail(49) }
-        for p in start..(span % 2000000) - 1 {
-            if sourceByte(p) == 95 { return fail(49) }
-        }
         return generatedBinder(id, "Self Vec Box String Grid Ok Err Some None Open Terminal Storage Files Process Network E O ", 49)
     }
 }
 
 rsVariant: Integer -> Integer ! {Terminal, Storage} = {
-    span in Integer => {
+    span => {
         let first = quotient(span, 2000000)
         let end = span % 2000000
         if first < 512 or first >= end or end > load(25) or nameEnd(first, end) != end { return fail(49) }
-        if encodedName(span, true) { return 0 }
+        if encodedSpelling(span, true, true) { return 0 }
         let c = sourceByte(first)
         if c >= 97 and c <= 122 {
             renderByte(c - 32)
@@ -108,12 +100,10 @@ rsVariant: Integer -> Integer ! {Terminal, Storage} = {
             if c < 65 or c > 90 { return fail(49) }
             renderByte(c)
         }
-        var upper = false
         var p = first + 1
         while p < span % 2000000 {
             let b = sourceByte(p)
-            if wordByte(b) == 0 or b == 95 or (upper and b >= 65 and b <= 90) { return fail(49) }
-            upper = b >= 65 and b <= 90
+            if wordByte(b) == 0 { return fail(49) }
             renderByte(b)
             p = p + 1
         }
@@ -125,7 +115,7 @@ rsVariant: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 rsMember: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (ty, span) in (Integer, Integer) => {
+    (ty, span) => {
         rsType(ty)
         tsWrite("::")
         return rsVariant(span)
@@ -133,7 +123,7 @@ rsMember: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 rsString: Integer -> Integer ! {Terminal, Storage} = {
-    span in Integer => {
+    span => {
         tsWrite("String::from(")
         quotedBytes(span, rustList)
         return renderByte(41)
@@ -141,7 +131,7 @@ rsString: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 rsOrigin: Integer -> Integer ! {Terminal, Storage, Process} = {
-    file in Integer => {
+    file => {
         if file == load(84) { return 0 }
         tsWrite(" (from ")
         if file == 0 { return tsWrite("effects.axiom)") }
@@ -173,7 +163,7 @@ rsOrigin: Integer -> Integer ! {Terminal, Storage, Process} = {
 }
 
 rsDoc: (Integer, Bool) -> Integer ! {Terminal, Storage, Process} = {
-    (id, method) in (Integer, Bool) => {
+    (id, method) => {
         var owner = id
         if id >= 30000 { owner = id - 30000 }
         let at = rsSlot(owner)
@@ -194,7 +184,7 @@ rsDoc: (Integer, Bool) -> Integer ! {Terminal, Storage, Process} = {
 // A valid source name cannot end in an underscore. Reserve it for
 // hidden parameters when the source uses the same spelling.
 rsHostName: Integer -> Integer ! {Terminal, Storage} = {
-    part in Integer => {
+    part => {
         if part == 5 {
             tsWrite("open")
         } else {

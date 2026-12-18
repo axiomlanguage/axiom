@@ -8,7 +8,7 @@ import { renderByte, renderSpan } from "./render-text.ax"
 import { rsCall, rsCell, rsCharge, rsExpected, rsInsert } from "./rust-expressions.ax"
 import { rsLabelIndex, rsLabels, rsPayload, rsResult } from "./rust-results.ax"
 import { rsIndent, rsMember, rsName, rsType } from "./rust-output.ax"
-import { accept, advance, expect, fail, token } from "./scan.ax"
+import { accept, advance, expect, fail, skipSpace, sourceByte, token } from "./scan.ax"
 import { loopHeader, loopWildcard, sourceControl, sourceRows } from "./source-loops.ax"
 import { tsSkipBody } from "./typescript.ax"
 import { tsBind, tsLocal } from "./ts-functions.ax"
@@ -53,7 +53,7 @@ rsReturn: Bool -> Integer ! {Terminal, Storage} = {
 }
 
 rsStatement: (Integer, Bool) -> Integer ! {Terminal, Storage} = {
-    (depth, tail) in (Integer, Bool) => {
+    (depth, tail) => {
         let id = token(0)
         rsIndent(depth)
         advance(0)
@@ -85,6 +85,31 @@ rsStatement: (Integer, Bool) -> Integer ! {Terminal, Storage} = {
         }
         expect(61)
         rsName(id)
+        // Rust reserves the receiver, evaluates the owned suffix and
+        // only then moves its elements. No snapshot of the prefix.
+        if ty >= 10000 and ty < 20000 and token(0) == id and sourceByte(skipSpace(load(3))) == 43 {
+            advance(0)
+            expect(43)
+            if token(0) == 91 {
+                renderByte(46)
+                let start = load(75)
+                rsExpected(ty)
+                if load(81) == 13 {
+                    // The complete suffix is vec![e]. Replace its five
+                    // opening bytes with push( and reuse the argument.
+                    let end = load(75)
+                    store(75, start)
+                    tsWrite("push(")
+                    store(75, end - 1)
+                } else {
+                    rsInsert(start, "append(&mut ")
+                }
+            } else {
+                tsWrite(".append(&mut ")
+                rsExpected(ty)
+            }
+            return tsWrite(");\n")
+        }
         tsWrite(" = ")
         rsExpected(ty)
         return tsWrite(";\n")
@@ -92,7 +117,7 @@ rsStatement: (Integer, Bool) -> Integer ! {Terminal, Storage} = {
 }
 
 rsBlock: (Integer, Bool) -> Integer ! {Terminal, Storage} = {
-    (depth, tail) in (Integer, Bool) => {
+    (depth, tail) => {
         enterSyntax(0)
         let before = load(78)
         expect(123)
@@ -106,7 +131,7 @@ rsBlock: (Integer, Bool) -> Integer ! {Terminal, Storage} = {
 }
 
 rsPattern: Integer -> Integer ! {Terminal, Storage} = {
-    ty in Integer => {
+    ty => {
         let key = renderSpan(0)
         if ty < 30000 {
             let index = memberIndex(ty)
@@ -136,7 +161,7 @@ rsPattern: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 rsCases: (Integer, Integer, Bool) -> Integer ! {Terminal, Storage} = {
-    (ty, depth, tail) in (Integer, Integer, Bool) => {
+    (ty, depth, tail) => {
         enterSyntax(0)
         var n = 0
         if ty >= 30000 {
@@ -201,7 +226,7 @@ rsCases: (Integer, Integer, Bool) -> Integer ! {Terminal, Storage} = {
 }
 
 rsMatch: (Integer, Bool) -> Integer ! {Terminal, Storage} = {
-    (depth, tail) in (Integer, Bool) => {
+    (depth, tail) => {
         tsWrite("match ")
         let ty = rsExpected(0)
         expect(58)
@@ -222,7 +247,7 @@ rsMatch: (Integer, Bool) -> Integer ! {Terminal, Storage} = {
 }
 
 rsArguments: Integer -> Integer ! {Terminal, Storage} = {
-    base in Integer => {
+    base => {
         let tuple = accept(40)
         for i in 0..load(base) - 1 {
             if i > 0 {
@@ -248,7 +273,7 @@ rsArguments: Integer -> Integer ! {Terminal, Storage} = {
 // Return 2 for a table, 1 for a single implicit input and 0 for
 // ordinary parameters. Retain the parameter read flags for the header.
 rsBody: Integer -> Integer ! {Terminal, Storage} = {
-    id in Integer => {
+    id => {
         let base = signature(id)
         store(78, 0)
         store(79, rsResult(id))
@@ -262,7 +287,8 @@ rsBody: Integer -> Integer ! {Terminal, Storage} = {
         var direct = 0
         if finiteType(ty) == 1 and routed(base) == 1 {
             if load(940000) != 0 { return fail(49) }
-            tsWrite("    match input.clone()")
+            tsWrite("    match input")
+            if rsPayload(ty) != 0 { tsWrite(".clone()") }
             rsCases(ty, 1, true)
             direct = 1
         } else {

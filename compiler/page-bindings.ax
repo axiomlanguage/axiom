@@ -21,11 +21,11 @@ import { taggedName } from "./tagged.ax"
 // Keys remain file-relative. Only an event's already checked field name
 // or the two declarations of the page protocol use this directory.
 pageNames: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         var slot = 200000
         while slot < 249143 {
             let p = load(slot)
-            if p > 0 {
+            if p > 0 and load(slot + 1) > 0 {
                 let raw = load(slot + 2)
                 let last = p + load(slot + 1)
                 if raw < 301 or raw >= 8192 { return fail(2) }
@@ -45,7 +45,7 @@ pageNames: Integer -> Integer ! {Terminal, Storage} = {
 
 // Both members must belong to this exact set and exhaust it.
 pageFlag: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (ty, onValue) in (Integer, Integer) => {
+    (ty, onValue) => {
         if finiteType(ty) == 0 or choiceSubset(ty) == 1 or load(signature(ty) + 1) != 2 { return 0 }
         var item = load(signature(ty) + 2)
         var yes = 0
@@ -64,7 +64,7 @@ pageFlag: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 pageField: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (head, key) in (Integer, Integer) => {
+    (head, key) => {
         var row = head
         while row != 0 and load(row) != key { row = load(row + 3) }
         return row
@@ -75,14 +75,14 @@ pageField: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // positive, generated spans negative. Encode the former as even
 // markers and the latter as odd so neither loses its address space.
 selectionKey: Integer -> Integer ! {} = {
-    title in Integer => {
+    title => {
         if title < 0 { return title * 2 + 1 }
         return 0 - title * 2
     }
 }
 
 selectionName: Integer -> Integer ! {} = {
-    marker in Integer => {
+    marker => {
         let n = 0 - marker
         if n % 2 == 0 { return quotient(n, 2) }
         return 0 - quotient(n + 1, 2)
@@ -91,7 +91,7 @@ selectionName: Integer -> Integer ! {} = {
 
 // Explicit fields always win over an inherited flag.
 pageSelections: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (base, parent, name, initial) in (Integer, Integer, Integer, Integer) => {
+    (base, parent, name, initial) => {
         if parent == 0 { return initial }
         var head = initial
         var i = 0
@@ -119,7 +119,7 @@ pageSelections: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Sto
 }
 
 pageInsert: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (head, item, events) in (Integer, Integer, Integer) => {
+    (head, item, events) => {
         var row = head
         var before = 0
         while row != 0 {
@@ -135,7 +135,7 @@ pageInsert: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 pageLink: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (head, before, item, after) in (Integer, Integer, Integer, Integer) => {
+    (head, before, item, after) => {
         store(item + 3, after)
         if before == 0 { return item }
         store(before + 3, item)
@@ -144,7 +144,7 @@ pageLink: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} 
 }
 
 pageBinding: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (target, name, actions) in (Integer, Integer, Integer) => {
+    (target, name, actions) => {
         let slot = 0 - load(target + 4)
         let key = load(slot + 8)
         var lineRow = actions
@@ -175,7 +175,7 @@ pageBinding: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // Capture an interaction by its original path, before component expansion.
 // Pass only this path through the ordinary fields of generated elements.
 pageEvent: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (field, head, name, depth) in (Integer, Integer, Integer, Integer) => {
+    (field, head, name, depth) => {
         let key = quotient(load(field), 32)
         let target = pageField(head, 0 - load(field + 2))
         let linked = target != 0 and load(target + 4) <= -250000
@@ -230,7 +230,7 @@ pageEvent: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage}
 }
 
 pagePrepare: (Integer, Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (ty, name, initial, parent, depth) in (Integer, Integer, Integer, Integer, Integer) => {
+    (ty, name, initial, parent, depth) => {
         enterSyntax(0)
         if depth < 0 or depth >= 48 { return fail(2) }
         store(197216 + depth, name)
@@ -272,7 +272,7 @@ pagePrepare: (Integer, Integer, Integer, Integer, Integer) -> Integer ! {Termina
 }
 
 pageValues: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         var id = 365
         var head = 0
         while id <= load(5) {
@@ -299,7 +299,7 @@ pageValues: Integer -> Integer ! {Terminal, Storage} = {
 // Reserve the page library's private characters only for live output.
 // No user spelling can open or redirect a generated substitution.
 pageCheckSource: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         var p = 1024
         while p + 2 < load(25) {
             if sourceByte(p) == 238 and sourceByte(p + 1) == 128 {
@@ -315,7 +315,7 @@ pageCheckSource: Integer -> Integer ! {Terminal, Storage} = {
 // Materialize only paths that have events. The directory ends at
 // 197215 and the checked syntax depth bounds the title stack.
 pagePath: Integer -> Integer ! {Terminal, Storage} = {
-    depth in Integer => {
+    depth => {
         let mark = load(208)
         var i = 0
         while i <= depth {
@@ -333,7 +333,7 @@ pagePath: Integer -> Integer ! {Terminal, Storage} = {
 // Work from the resolved tree. Substitute original text once. Direct
 // references stay symbolic until a mapping needs a concrete variant.
 pageFill: Integer -> Integer ! {Terminal, Storage} = {
-    head in Integer => {
+    head => {
         enterSyntax(0)
         var row = head
         while row != 0 {

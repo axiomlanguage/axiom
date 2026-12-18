@@ -16,7 +16,7 @@ import { nameEnd } from "./unicode.ax"
 // next source position and one byte. No temporary copy of a long string
 // or allocation proportional to the number of replacements is needed.
 atomStart: Integer -> Integer ! {Terminal, Storage} = {
-    span in Integer => {
+    span => {
         if span >= 4000000000000 { return fail(43) }
         if span < 0 { return quotient(0 - span - 1, 2000000) }
         let first = quotient(span, 2000000)
@@ -27,7 +27,7 @@ atomStart: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 atomEnd: Integer -> Integer ! {Terminal, Storage} = {
-    span in Integer => {
+    span => {
         if span < 0 { return (0 - span - 1) % 2000000 }
         let mark = sourceByte(quotient(span, 2000000))
         if mark == 34 or mark == 39 { return span % 2000000 - 1 }
@@ -38,7 +38,7 @@ atomEnd: Integer -> Integer ! {Terminal, Storage} = {
 // A rendering cursor addresses one physical byte. Multi-byte values
 // must be written directly in this profile. Programs use literalScalar.
 atomStep: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (span, p) in (Integer, Integer) => {
+    (span, p) => {
         if span < 0 {
             if p < 0 or p >= load(208) or 1551999 - p < load(77) { return fail(39) }
             return (p + 1) * 256 + load(1551999 - p)
@@ -59,7 +59,7 @@ atomStep: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // A failed comparison never advances the caller's input. A successful
 // comparison returns the physical end, even for two-byte escapes.
 wordPrefix: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (key, span, first) in (Integer, Integer, Integer) => {
+    (key, span, first) => {
         var p = first
         var k = atomStart(key)
         let last = atomEnd(span)
@@ -79,7 +79,7 @@ wordPrefix: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // Zero is both a failed prefix lookup and the end of the first
 // generated string when it is empty. Compare empty data directly.
 wordEqual: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (key, span) in (Integer, Integer) => {
+    (key, span) => {
         let first = atomStart(span)
         let last = atomEnd(span)
         if first == last {
@@ -95,7 +95,7 @@ wordEqual: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // finite set id. Zero is reserved for escape. A spelling in an unrelated
 // file cannot match a resolved set by accident.
 wordGroup: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (base, key) in (Integer, Integer) => {
+    (base, key) => {
         var group = load(base + 2)
         while group != 0 {
             if load(group) == key { return group }
@@ -106,7 +106,7 @@ wordGroup: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 wordItem: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (group, span) in (Integer, Integer) => {
+    (group, span) => {
         if group == 0 { return 0 }
         var item = load(group + 1)
         while item != 0 {
@@ -118,7 +118,7 @@ wordItem: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 destinationWords: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (base, owner) in (Integer, Integer) => {
+    (base, owner) => {
         let words = destinationKey(owner)
         if partDomain(words) == 0 or load(signature(words)) != -13 { return fail(40) }
         advance(0)
@@ -171,7 +171,7 @@ destinationWords: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // Only a group bound to a finite set exports names. Groups are linked
 // newest first, so retain the last match for declaration order.
 sharedItem: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (first, last) in (Integer, Integer) => {
+    (first, last) => {
         let name = first * 2000000 + last
         var group = load(load(76) + 2)
         var found = 0
@@ -190,7 +190,7 @@ sharedItem: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // Bound both depth and total source processed, including repeated
 // expansions of empty words. Never scan bytes just written as input.
 expandWord: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (item, depth, writing) in (Integer, Integer, Integer) => {
+    (item, depth, writing) => {
         let span = load(item + 1)
         if span <= 0 or depth >= 32 or supportBlock(span) == 1 { return fail(40) }
         var p = atomStart(span)
@@ -225,7 +225,7 @@ expandWord: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // A field mapping for a quoted, literal input remains a literal
 // substitution. The escape table is likewise always plain data.
 mappedWord: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (item, key, writing) in (Integer, Integer, Integer) => {
+    (item, key, writing) => {
         let mark = sourceByte(quotient(load(item), 2000000))
         if key > 0 and (mark == 34 or mark == 39) { return renderAtom(load(item + 1), writing) }
         return expandWord(item, 0, writing)
@@ -233,7 +233,7 @@ mappedWord: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 renderShared: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (first, last, writing) in (Integer, Integer, Integer) => {
+    (first, last, writing) => {
         let item = sharedItem(first, last)
         if item == 0 { return 0 }
         if writing == 1 {
@@ -245,7 +245,7 @@ renderShared: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
 
 // Walk unused entries too. Validation is local to the current destination.
 checkWords: Integer -> Integer ! {Terminal, Storage} = {
-    base in Integer => {
+    base => {
         var group = load(base + 2)
         while group != 0 {
             if load(group) != 0 {
@@ -268,14 +268,14 @@ checkWords: Integer -> Integer ! {Terminal, Storage} = {
 // same input cursor, so comparing physical ends gives the same order.
 // A replacement goes directly to the output and is never scanned again.
 renderEscaped: Integer -> Integer ! {Terminal, Storage} = {
-    span in Integer => {
+    span => {
         if viewExpand(span, 0, 0) == 1 { return 0 }
         return escapeBytes(span)
     }
 }
 
 escapeBytes: Integer -> Integer ! {Terminal, Storage} = {
-    span in Integer => {
+    span => {
         let group = wordGroup(load(76), 0)
         if group == 0 { return renderAtom(span, 1) }
         var p = atomStart(span)

@@ -15,19 +15,19 @@ import { nameEnd, spaceWidth } from "./unicode.ax"
 // scratch. The spelling table at [200000, 250000) compares every name
 // byte for byte, including when the hash collides.
 target: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         return load(0)
     }
 }
 
 token: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         return load(1)
     }
 }
 
 fail: Integer -> Integer ! {Terminal, Storage} = {
-    reason in Integer => {
+    reason => {
         if load(19) != 0 {
             if load(19) == 49 and reason == 42 { return explain(49) }
             return explain(reason)
@@ -44,7 +44,7 @@ fail: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 digit: Integer -> Integer ! {} = {
-    c in Integer => {
+    c => {
         if c < 48 {
             return 0
         }
@@ -56,17 +56,17 @@ digit: Integer -> Integer ! {} = {
 }
 
 letter: Integer -> Integer ! {} = {
-    c in Integer => { return sourceName(c, 0, 0) }
+    c => { return sourceName(c, 0, 0) }
 }
 
 wordByte: Integer -> Integer ! {} = {
-    c in Integer => { return sourceName(c, 0, 1) }
+    c => { return sourceName(c, 0, 1) }
 }
 
 // For a complete five-byte window the high part comes from the
 // next cell only if the first byte is unaligned. The result fits 40 bits.
 packedFive: Integer -> Integer ! {Storage} = {
-    p in Integer => {
+    p => {
         let relative = p - 1024
         let index = quotient(relative, 5)
         let scale = load(498 + relative - 5 * index)
@@ -79,7 +79,7 @@ packedFive: Integer -> Integer ! {Storage} = {
 }
 
 sameBytes: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (a, b, size) in (Integer, Integer, Integer) => {
+    (a, b, size) => {
         var i = 0
         if size >= 5 and load(0) != 0 and a >= 1024 and b >= 1024 and size <= load(25) - a and size <= load(25) - b {
             while i + 5 <= size {
@@ -98,7 +98,7 @@ sameBytes: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 spellingSlot: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (start, size) in (Integer, Integer) => {
+    (start, size) => {
         var hash = 0
         var i = 0
         if size >= 5 and load(0) != 0 and start >= 1024 and size <= load(25) - start {
@@ -133,13 +133,13 @@ spellingSlot: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 
 // Lookahead never allocates an ID or changes a spelling.
 knownSpelling: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (first, last) in (Integer, Integer) => {
+    (first, last) => {
         return load(spellingSlot(first, last - first) + 2)
     }
 }
 
 intern: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (start, size) in (Integer, Integer) => {
+    (start, size) => {
         let slot = spellingSlot(start, size)
         if load(slot) != 0 { return load(slot + 2) }
         let id = load(5) + 1
@@ -157,7 +157,7 @@ intern: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // IDs 301..320 are grammar names. 321..330 are the small host interface.
 // One table serves both the scanner and the native compiler's own source.
 vocabulary: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         // The composite list table ends at 497. Vocabulary bytes begin at 512.
         var scale = 1
         for lane in 0..4 {
@@ -168,11 +168,13 @@ vocabulary: Integer -> Integer ! {Terminal, Storage} = {
         var i = 0
         var start = 512
         while i < 510 {
-            let c = byteAt("Integer main in let var if else while return Terminal Storage Natural Bool true false and or not pass for get put load store stop decimal out line byteAt quotient effect import from by match Text count Process argumentByte machine Files fileInput List Number sqrt floor ceil round abs min max width height grid Grid each workspaceInput join regex matches find Json Snippet workspaceDirectory .", i)
+            let c = byteAt("Integer main in let var if else while return Terminal Storage Natural Bool true false and or not pass for get put load store stop decimal out line byteAt quotient effect import from by match Text count Process argumentByte machine Files fileInput List Number sqrt floor ceil round abs min max width height grid Grid each workspaceInput join matches find Json Snippet workspaceDirectory .", i)
             if c == 46 {
                 return 0
             }
             if c == 32 {
+                // 359 belongs to the attached language tag, never a name.
+                if load(5) == 358 { store(5, 359) }
                 intern(start, 512 + i - start)
                 start = 513 + i
             }
@@ -188,7 +190,7 @@ vocabulary: Integer -> Integer ! {Terminal, Storage} = {
 // cell per byte. Structural bytes may share a cell with a token. The
 // executable input always has two additional zero bytes for lookahead.
 sourceByte: Integer -> Integer ! {Terminal, Storage} = {
-    offset in Integer => {
+    offset => {
         if load(0) == 0 {
             return treeByte(offset)
         }
@@ -206,7 +208,7 @@ sourceByte: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 readSource: Integer -> Integer ! {Terminal, Storage} = {
-    first in Integer => {
+    first => {
         let platform = load(0)
         store(2, first)
         if first > 1941020 {
@@ -250,7 +252,7 @@ readSource: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 skipSpace: Integer -> Integer ! {Terminal, Storage} = {
-    offset in Integer => {
+    offset => {
         var p = offset
         while p < load(25) {
             let c = sourceByte(p)
@@ -296,7 +298,7 @@ skipSpace: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 pairCode: (Integer, Integer) -> Integer ! {} = {
-    (c, next) in (Integer, Integer) => {
+    (c, next) => {
         if c == 46 and next == 46 { return 262 }
         return sourcePair(c, next)
     }
@@ -304,7 +306,7 @@ pairCode: (Integer, Integer) -> Integer ! {} = {
 
 // A token is either a sign, a pair of signs, a literal or an interned name.
 scan: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         let start = skipSpace(load(3))
         store(2, start)
         let c = sourceByte(start)
@@ -316,7 +318,8 @@ scan: Integer -> Integer ! {Terminal, Storage} = {
             store(3, p)
             let after = sourceByte(p)
             if after == 34 or after == 39 {
-                if taggedName(start, p, "regex") == 0 and taggedName(start, p, "import") == 0 and taggedName(start, p, "from") == 0 and taggedName(start, p, "doc") == 0 and taggedName(start, p, "todo") == 0 {
+                if taggedName(start, p, "regex") == 1 { return 359 }
+                if taggedName(start, p, "import") == 0 and taggedName(start, p, "from") == 0 and taggedName(start, p, "doc") == 0 and taggedName(start, p, "todo") == 0 {
                     return taggedToken(start, p)
                 }
             }
@@ -397,7 +400,7 @@ scan: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 advance: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+    unused => {
         store(99, load(3))
         let kind = scan(0)
         if load(90) != 0 or load(98) != 0 {
@@ -417,7 +420,7 @@ advance: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 accept: Integer -> Integer ! {Terminal, Storage} = {
-    kind in Integer => {
+    kind => {
         if token(0) != kind {
             return 0
         }
@@ -427,7 +430,7 @@ accept: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 expect: Integer -> Integer ! {Terminal, Storage} = {
-    kind in Integer => {
+    kind => {
         if accept(kind) == 0 {
             return fail(1000 + kind)
         }

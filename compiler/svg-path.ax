@@ -2,10 +2,10 @@ import { Terminal } from "axiom:effects"
 import { Storage } from "./host.ax"
 import { deltaCharacter } from "./delta-keys.ax"
 import { svgByte } from "./inline-svg.ax"
-import { digit, letter } from "./scan.ax"
+import { digit } from "./scan.ax"
 import { treeByte, treeKind, treeTo } from "./structure-lex.ax"
 import { treeNext } from "./structure.ax"
-import { svgDigits } from "./svg-number.ax"
+import { pathStep } from "./source-scanner.ax"
 import { svgError, svgField, svgValue } from "./svg-shapes.ax"
 import { pathEquals } from "./workspace-paths.ax"
 
@@ -13,7 +13,7 @@ import { pathEquals } from "./workspace-paths.ax"
 // single-byte characters here. No path is emitted until the complete
 // shape graph, every literal and the expansion budget have passed.
 svgString: Integer -> Integer ! {Terminal, Storage} = {
-    start in Integer => {
+    start => {
         let quote = treeByte(start)
         var end = treeTo(start)
         if end - start >= 6 and treeByte(start + 1) == quote and treeByte(start + 2) == quote {
@@ -36,7 +36,7 @@ svgString: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 svgLiteral: Integer -> Integer ! {Terminal, Storage} = {
-    field in Integer => {
+    field => {
         let p = svgValue(field)
         let end = load(field + 4)
         if treeKind(p) != 257 or treeNext(treeTo(p), end) != end {
@@ -47,7 +47,7 @@ svgLiteral: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 svgFill: Integer -> Integer ! {Terminal, Storage} = {
-    icon in Integer => {
+    icon => {
         let field = svgField(icon, "fill")
         if field == 0 { return 0 }
         let start = svgLiteral(field)
@@ -69,21 +69,8 @@ svgFill: Integer -> Integer ! {Terminal, Storage} = {
     }
 }
 
-svgArity: Integer -> Integer ! {} = {
-    byte in Integer => {
-        var c = byte
-        if c >= 97 and c <= 122 { c = c - 32 }
-        if c == 72 or c == 86 { return 1 }
-        if c == 77 or c == 76 or c == 84 { return 2 }
-        if c == 83 or c == 81 { return 4 }
-        if c == 67 { return 6 }
-        if c == 90 { return 0 }
-        return -1
-    }
-}
-
 svgWrite: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (start, end) in (Integer, Integer) => {
+    (start, end) => {
         var p = start
         while p < end {
             svgByte(treeByte(p))
@@ -94,59 +81,22 @@ svgWrite: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 svgPath: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (location, writing) in (Integer, Integer) => {
+    (location, writing) => {
         let end = svgString(location)
         var p = 1975010
-        var first = 1
-        var comma = 0
-        var countArgs = 0
-        var arity = 0
-        while p < end {
-            let c = load(p)
-            if c == 32 or c == 9 or c == 10 or c == 12 or c == 13 {
-                p = p + 1
-            } else {
-                if c == 44 {
-                    if comma == 1 or countArgs == 0 or arity == 0 {
-                        return svgError("Unexpected comma in path")
-                    }
-                    comma = 1
-                    p = p + 1
-                } else {
-                    let start = p
-                    if letter(c) == 1 {
-                        if first == 1 and c != 77 and c != 109 {
-                            return svgError("Path must begin with M or m")
-                        }
-                        if comma == 1 or (arity != 0 and (countArgs == 0 or countArgs % arity != 0)) {
-                            return svgError("Incomplete path command")
-                        }
-                        arity = svgArity(c)
-                        if arity < 0 { return svgError("Unsupported path command") }
-                        countArgs = 0
-                        p = p + 1
-                    } else {
-                        if first == 1 or arity == 0 {
-                            return svgError("Missing path command")
-                        }
-                        if c == 45 or c == 43 { p = p + 1 }
-                        p = svgDigits(p, end, 1948120)
-                        if p == 0 { return svgError("Invalid path coordinate") }
-                        countArgs = countArgs + 1
-                    }
-                    if writing == 1 {
-                        if first == 0 {
-                            svgByte(32)
-                        }
-                        svgWrite(start, p)
-                    }
-                    comma = 0
-                    first = 0
-                }
+        var arity = -1
+        var used = 0
+        while true {
+            let step = pathStep(p, end, arity, used)
+            if step.issue != "" { return svgError(step.issue) }
+            if step.first == end { return 0 }
+            if writing == 1 {
+                if arity >= 0 { svgByte(32) }
+                svgWrite(step.first, step.after)
             }
-        }
-        if first == 1 or comma == 1 or (arity != 0 and (countArgs == 0 or countArgs % arity != 0)) {
-            return svgError("Incomplete path")
+            arity = step.arity
+            used = step.used
+            p = step.after
         }
         return 0
     }
@@ -156,7 +106,7 @@ svgPath: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // either side and remove only the indentation shared by nonblank lines.
 // Measure the decoded content before writing past the scratch region.
 svgBlock: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (start, limit) in (Integer, Integer) => {
+    (start, limit) => {
         var first = start
         var end = limit
         var indent = limit - start

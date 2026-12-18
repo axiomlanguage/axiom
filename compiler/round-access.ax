@@ -1,0 +1,272 @@
+// Nonnegative codes are sets of parity terms. Bit zero is the
+// constant, bit one is the round, and higher bits are invariant slots.
+invariantParity: Integer -> Integer ! {} = {
+    slot => {
+        if slot < 0 or slot >= 61 { return -1 }
+        var bit = 4
+        for i in 1..slot { bit = bit * 2 }
+        return bit
+    }
+}
+
+// Symmetric difference. At most 63 digits, with no sign bit.
+combineParity: (Integer, Integer) -> Integer ! {} = {
+    (a, b) => {
+        if a < 0 or b < 0 { return -1 }
+        if a == b { return 0 }
+        if a == 0 { return b }
+        if b == 0 { return a }
+        let higher = combineParity(quotient(a, 2), quotient(b, 2))
+        return higher * 2 + (a % 2 + b % 2) % 2
+    }
+}
+
+// Operator numbers come from infixCode. A product of two different
+// nonconstant forms need not be expressible as a sum of terms.
+indexParity: (Integer, Integer, Integer, Bool) -> Integer ! {} = {
+    (op, a, b, divisorTwo) => {
+        if op == 43 or op == 45 { return combineParity(a, b) }
+        if op == 37 and divisorTwo { return a }
+        if op != 42 { return -1 }
+        if a == 0 or b == 0 { return 0 }
+        if a == 1 { return b }
+        if b == 1 or a == b { return a }
+        return -1
+    }
+}
+
+strideParity: (Integer, Integer) -> Integer ! {} = {
+    (start, step) => {
+        if step == 0 { return start }
+        return -1
+    }
+}
+
+opposite: (Integer, Integer) -> Bool ! {} = {
+    (a, b) in (Integer, Integer) => {
+        if a < 0 or b < 0 { return false }
+        if a % 4 >= 2 or b % 4 >= 2 { return false }
+        return combineParity(a, b) == 1
+    }
+}
+
+Touch = {readCell, writeCell, dimension, foldMin, foldMax, replaceValue}
+Access {
+    action: Touch
+    column: Bool
+    row: Bool
+    colour: Integer
+}
+Schedule = {serial, byRow, byColumn, takeMin, takeMax, fixedCell, mixedAxes, invalidFold, mixedFold, exposedFold}
+
+// Colour -2 is an empty group, -1 is unknown. Only a nonempty
+// group of identical known colours can prove a separation.
+commonColour: (Integer, Integer) -> Integer ! {} = {
+    (previous, incoming) => {
+        if incoming < 0 { return -1 }
+        if previous == -2 or previous == incoming { return incoming }
+        return -1
+    }
+}
+
+RoundState {
+    rows: Bool
+    columns: Bool
+    writes: Integer
+    offRow: Integer
+    offColumn: Integer
+    fold: Schedule
+    uses: Integer
+}
+
+emptyRound: Integer -> RoundState ! {} = {
+    unused => RoundState(rows: true, columns: true, writes: -2, offRow: -2, offColumn: -2, fold: serial, uses: 0)
+}
+
+observeRound: (RoundState, Access) -> RoundState ! {} = {
+    (state, use) => {
+        var fold = state.fold
+        if fold == invalidFold or fold == fixedCell or fold == mixedAxes { return state }
+        var rows = state.rows
+        var columns = state.columns
+        var writes = state.writes
+        var offRow = state.offRow
+        var offColumn = state.offColumn
+        if use.action == writeCell {
+            rows = rows and use.row
+            columns = columns and use.column
+            if not rows and not columns { fold = mixedAxes }
+            if not use.row and not use.column { fold = fixedCell }
+            writes = commonColour(writes, use.colour)
+        }
+        if use.action == readCell {
+            if not use.row { offRow = commonColour(offRow, use.colour) }
+            if not use.column { offColumn = commonColour(offColumn, use.colour) }
+        }
+        if use.action == replaceValue { fold = invalidFold }
+        if use.action == foldMin {
+            if fold == takeMax { fold = mixedFold }
+            if fold == serial { fold = takeMin }
+        }
+        if use.action == foldMax {
+            if fold == takeMin { fold = mixedFold }
+            if fold == serial { fold = takeMax }
+        }
+        return RoundState(rows: rows, columns: columns, writes: writes, offRow: offRow, offColumn: offColumn, fold: fold, uses: state.uses + 1)
+    }
+}
+
+roundDecision: (RoundState, Integer) -> Schedule ! {} = {
+    (state, mentions) => {
+        if state.fold == takeMin or state.fold == takeMax {
+            if mentions != state.uses { return exposedFold }
+        }
+        if state.fold != serial { return state.fold }
+        if state.writes == -2 or mentions != state.uses { return serial }
+        if state.rows and (state.offRow == -2 or opposite(state.writes, state.offRow)) { return byRow }
+        if state.columns and (state.offColumn == -2 or opposite(state.writes, state.offColumn)) { return byColumn }
+        return serial
+    }
+}
+
+schedule: (List(Access), Integer) -> Schedule ! {} = {
+    (uses, mentions) => {
+        var state = emptyRound(0)
+        for use in uses { state = observeRound(state, use) }
+        return roundDecision(state, mentions)
+    }
+}
+
+scheduleIssue: (Schedule, Text, Text) -> Text ! {} = {
+    (decision, item, name) in (Schedule, Text, Text) => {
+        let loopName = join(join("`each ", item), "`")
+        let every = join("every round of ", loopName)
+        if decision == fixedCell {
+            let cell = join(join(" may write the same cell of ", name), ": one index must be `")
+            return join(join(every, cell), join(item, "`"))
+        }
+        if decision == mixedAxes {
+            let place = join(join("the rounds of ", loopName), join(" write ", name))
+            return join(place, " by row and by column; write it one way")
+        }
+        if decision == mixedFold {
+            return join(name, join(" is folded with both `max` and `min` in ", loopName))
+        }
+        if decision == exposedFold {
+            return join(join(name, " is read in "), join(loopName, " while its rounds fold it; read it after the loop"))
+        }
+        let fold = join(join(name, " = max("), join(name, ", …)` or `min` can fold them"))
+        return join(join(every, join(" gives ", name)), join(" a value; only `", fold))
+    }
+}
+// Both backends use the same ownership and reduction decisions.
+RoundOutput {
+    name: Text
+    mode: Schedule
+    floating: Bool
+}
+
+RoundTarget {
+    name: Text
+    state: RoundState
+    mentions: Integer
+    writable: Bool
+    floating: Bool
+}
+
+RoundPlan {
+    concurrent: Bool
+    outputs: List(RoundOutput)
+    issue: Text
+}
+
+planRounds: (Text, Bool, List(RoundTarget)) -> RoundPlan ! {} = {
+    (item, shadowed, targets) => {
+        var outputs: List(RoundOutput) = []
+        var concurrent = not shadowed
+        for target in targets {
+            let mode = roundDecision(target.state, target.mentions)
+            if mode == serial {
+                concurrent = false
+            } else {
+                if mode != byRow and mode != byColumn and mode != takeMin and mode != takeMax {
+                    return RoundPlan(concurrent: false, outputs: [], issue: scheduleIssue(mode, item, target.name))
+                }
+                if not target.writable {
+                    return RoundPlan(concurrent: false, outputs: [], issue: join("no outer variable ", target.name))
+                }
+                outputs = outputs + [RoundOutput(name: target.name, mode: mode, floating: target.floating)]
+            }
+        }
+        if not concurrent { return RoundPlan(concurrent: false, outputs: [], issue: "") }
+        return RoundPlan(concurrent: true, outputs: outputs, issue: "")
+    }
+}
+
+parallelHead: (Text, Text, Text, List(RoundOutput)) -> List(Text) ! {} = {
+    (first, last, step, outputs) in (Text, Text, Text, List(RoundOutput)) => {
+        var pragma = "#pragma omp parallel for schedule(static)"
+        for result in outputs {
+            if result.mode == takeMax or result.mode == takeMin {
+                var operation = "max"
+                if result.mode == takeMin { operation = "min" }
+                let fold = join(operation, join(": ", result.name))
+                pragma = join(pragma, join(" reduction(", join(fold, ")")))
+            }
+        }
+        return [
+            join("const std::int64_t each_from = ", join(first, ";")),
+            join("const std::int64_t each_to = ", join(last, ";")),
+            join("const std::int64_t each_step = ", join(step, ";")),
+            "const std::int64_t each_count = axiom_each::axiom::roundCount(each_from, each_to, each_step);",
+            "const axiom_each::Rounds each_mine = axiom_each::rounds_of(each_count);",
+            "#if defined(_OPENMP)",
+            pragma,
+            "#endif",
+            "for (std::int64_t each_k = each_mine.first; each_k < each_mine.last; ++each_k) {"
+        ]
+    }
+}
+
+parallelItem: Text -> Text ! {} = {
+    name in Text => join(join("[[maybe_unused]] const std::int64_t ", name), " = axiom_each::axiom::roundValue(each_from, each_step, each_k);")
+}
+
+exchangeLine: RoundOutput -> Text ! {} = {
+    result in RoundOutput => {
+        if result.mode == byRow or result.mode == byColumn {
+            var axis = "true"
+            if result.mode == byColumn { axis = "false" }
+            let place = join(result.name, join(", ", axis))
+            return join("axiom_each::share(", join(place, ", each_from, each_step, each_count);"))
+        }
+        var field = "MPI_INT64_T"
+        if result.floating { field = "MPI_DOUBLE" }
+        var operation = "MPI_MAX"
+        if result.mode == takeMin { operation = "MPI_MIN" }
+        let start = join("MPI_Allreduce(MPI_IN_PLACE, &", join(result.name, ", 1, "))
+        let fold = join(field, join(", ", operation))
+        return join(start, join(fold, ", MPI_COMM_WORLD);"))
+    }
+}
+
+// Exchange grid lines before reducing scalars. Preserve source order
+// within each group even if the first assignment was a reduction.
+parallelTail: List(RoundOutput) -> List(Text) ! {} = {
+    outputs => {
+        var lines: List(Text) = []
+        if count(outputs) == 0 { return lines }
+        lines = lines + ["#if defined(AXIOM_MPI)"]
+        for result in outputs {
+            if result.mode == byRow or result.mode == byColumn {
+                lines = lines + [exchangeLine(result)]
+            }
+        }
+        for result in outputs {
+            if result.mode == takeMin or result.mode == takeMax {
+                lines = lines + [exchangeLine(result)]
+            }
+        }
+        return lines + ["#endif"]
+    }
+}

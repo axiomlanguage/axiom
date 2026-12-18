@@ -1,0 +1,34 @@
+residue: (Integer, Integer) -> Integer ! {} = {
+    (a, b) in (Integer, Integer) => a % b
+}
+
+guarded: Integer -> Bool ! {} = {
+    n in Integer => n == 0 or 17 % n == 2 and n < 0
+}
+
+subtract: Integer -> Integer ! {} = {
+    n in Integer => n - 4 - 2 * -3
+}
+
+frozen: Integer -> Integer ! {} = {
+    n in Integer => {
+        var bound = n
+        var step = 2
+        var sum = 0
+        for i in 1..bound by step {
+            sum = sum + i
+            bound = 1
+            step = 1
+        }
+        if n >= 1 and (bound != 1 or step != 1) { return -1 }
+        return sum
+    }
+}
+
+rounds: (Integer, Integer, Integer) -> Integer ! {} = {
+    (start, last, step) in (Integer, Integer, Integer) => {
+        var total = 0
+        for unused in start..last by step { total = total + 1 }
+        return total
+    }
+}

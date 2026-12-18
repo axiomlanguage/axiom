@@ -15,7 +15,7 @@ import { fail } from "./scan.ax"
 import { taggedName } from "./tagged.ax"
 
 viewSelection: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (base, title) in (Integer, Integer) => {
+    (base, title) => {
         let start = load(208)
         stateMarker(0)
         dataAppend(load(base + 8))
@@ -27,7 +27,7 @@ viewSelection: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 viewMarker: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (span, p, last) in (Integer, Integer, Integer) => {
+    (span, p, last) => {
         if span >= 0 or p + 3 > last { return 0 }
         if atomStep(span, p) % 256 != 238 or atomStep(span, p + 1) % 256 != 128 { return 0 }
         let c = atomStep(span, p + 2) % 256
@@ -37,14 +37,14 @@ viewMarker: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 viewSlice: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (first, last) in (Integer, Integer) => {
+    (first, last) => {
         if first < 0 or first > last or last > load(208) { return fail(39) }
         return 0 - (first * 2000000 + last + 1)
     }
 }
 
 viewFlag: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (group, yes) in (Integer, Integer) => {
+    (group, yes) => {
         if group != 0 {
             var row = load(group + 1)
             var flag = "off"
@@ -66,7 +66,7 @@ viewFlag: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // Only an actual finite member selects a word. Put the last
 // alternative after the final conditional.
 viewChoice: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (name, title, group) in (Integer, Integer, Integer) => {
+    (name, title, group) => {
         renderByte(40)
         if title != 0 {
             viewTemplate(0 - 3, name, 0, 0)
@@ -101,7 +101,7 @@ viewChoice: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // A trailing default can stand for the last finite member only if
 // there is no other possible member that could reach it.
 viewChoiceWords: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (group, ty) in (Integer, Integer) => {
+    (group, ty) => {
         if finiteType(ty) == 0 { return fail(40) }
         let base = signature(ty)
         var member = load(base + 2)
@@ -115,7 +115,7 @@ viewChoiceWords: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 viewInsert: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (name, title, group, quoted) in (Integer, Integer, Integer, Integer) => {
+    (name, title, group, quoted) => {
         let start = load(75)
         if title != 0 or group != 0 {
             viewChoice(name, title, group)
@@ -130,7 +130,7 @@ viewInsert: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage
 }
 
 viewExpand: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (span, key, ty) in (Integer, Integer, Integer) => {
+    (span, key, ty) => {
         if load(2048524) != 2 or span >= 0 { return 0 }
         let first = atomStart(span)
         let last = atomEnd(span)

@@ -1,0 +1,46 @@
+// The bounded rounding example from https://axlang.dev/#ideas.
+// Compare two placements of a single bit flip on input 25.
+import { Terminal } from "axiom:effects"
+
+InputByte = 0..255
+Bucket = 0..64 by 8
+Boundary = {beforeRounding, afterRounding}
+
+roundSample: InputByte -> Bucket ! {} = {
+    sample in InputByte => {
+        if sample > 63 {
+            return 64
+        }
+        return quotient(sample + 4, 8) * 8
+    }
+}
+
+flipLowest: InputByte -> InputByte ! {} = {
+    sample in InputByte => {
+        if sample % 2 == 0 {
+            return sample + 1
+        }
+        return sample - 1
+    }
+}
+
+changed: Boundary -> InputByte ! {} = {
+    beforeRounding => roundSample(flipLowest(25))
+    afterRounding => flipLowest(roundSample(25))
+}
+
+main: Integer -> Integer ! {Terminal} = {
+    unused in Integer => {
+        let samples = [16, 18, 25, 59]
+        for sample in samples {
+            decimal(roundSample(sample))
+            put(32)
+        }
+        put(10)
+        decimal(changed(beforeRounding))
+        put(32)
+        decimal(changed(afterRounding))
+        put(10)
+        return 0
+    }
+}

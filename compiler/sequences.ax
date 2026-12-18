@@ -15,8 +15,8 @@ import { block } from "./lowering.ax"
 // 8193. Composite elements use the disjoint range 18200..18327 with an
 // interned type table at 370..497. The table holds types, never values.
 // This keeps list and grid tags separate even for List(List(Grid(T))).
-listDomain: Integer -> Integer ! {Terminal, Storage} = {
-    unused in Integer => {
+readListType: Integer -> Integer ! {Terminal, Storage} = {
+    unused => {
         enterSyntax(0)
         expect(40)
         let element = domain(0)
@@ -26,7 +26,7 @@ listDomain: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 listOf: Integer -> Integer ! {Terminal, Storage} = {
-    element in Integer => {
+    element => {
         if element < 10000 {
             if element <= 0 or element >= 8194 { return fail(6) }
             return 10000 + element
@@ -45,7 +45,7 @@ listOf: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 listElementType: Integer -> Integer ! {Terminal, Storage} = {
-    ty in Integer => {
+    ty => {
         if ty >= 18200 and ty < 18328 {
             let element = load(370 + ty - 18200)
             if element >= 10000 {
@@ -60,7 +60,7 @@ listElementType: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 buildSequence: Integer -> Integer ! {Terminal, Storage} = {
-    element in Integer => {
+    element => {
         enterSyntax(0)
         expect(91)
         if accept(93) == 1 { return exitSyntax(instruction(20, 0, 0, 1)) }
@@ -74,7 +74,7 @@ buildSequence: Integer -> Integer ! {Terminal, Storage} = {
 // two adjacent groups of equal size. The last group may be shorter.
 // The remaining handles lie in source order, largest first.
 sequenceTail: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (element, initial) in (Integer, Integer) => {
+    (element, initial) => {
         var size = initial
         var groups = 0
         var pending = 0
@@ -105,7 +105,7 @@ sequenceTail: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 }
 
 promoteList: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (slot, element) in (Integer, Integer) => {
+    (slot, element) => {
         let size = listSize(slot)
         numeric(element)
         var i = 0
@@ -114,13 +114,39 @@ promoteList: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
             fits(301, element)
             i = i + 1
         }
-        advance(0)
         return instruction(20, size, 0, 1 - size)
     }
 }
 
+// The destination supplies the element type for literals and checked
+// frame copies. Other expressions already carry their own list type.
+sequenceOperand: Integer -> Bool ! {Terminal, Storage} = {
+    ty => {
+        if token(0) == 91 {
+            buildSequence(listElementType(ty))
+            return true
+        }
+        let slot = slotOf(token(0))
+        if slot >= 0 and load(164 + slot) < 0 and load(164 + slot) >= -32 {
+            advance(0)
+            promoteList(slot, listElementType(ty))
+            return true
+        }
+        return false
+    }
+}
+
+sequenceSum: Integer -> Integer ! {Terminal, Storage} = {
+    ty => {
+        while accept(43) == 1 {
+            appendRight(ty)
+        }
+        return 0
+    }
+}
+
 argumentValue: Integer -> Integer ! {Terminal, Storage} = {
-    required in Integer => {
+    required => {
         if finiteType(required) == 1 {
             return fits(expectedExpression(required, 1), required)
         }
@@ -129,27 +155,15 @@ argumentValue: Integer -> Integer ! {Terminal, Storage} = {
             languageOperand(required)
             return 0
         }
-        if required >= 10000 and required < 20000 {
-            if token(0) == 91 {
-                buildSequence(listElementType(required))
-                while accept(43) == 1 {
-                    appendRight(required)
-                }
-                return 0
-            }
-            let slot = slotOf(token(0))
-            if slot >= 0 {
-                if load(164 + slot) < 0 and load(164 + slot) >= -32 {
-                    return promoteList(slot, listElementType(required))
-                }
-            }
+        if required >= 10000 and required < 20000 and sequenceOperand(required) {
+            return sequenceSum(required)
         }
         return fits(expression(1), required)
     }
 }
 
 sequenceElement: Integer -> Integer ! {Terminal, Storage} = {
-    ty in Integer => {
+    ty => {
         numeric(expression(1))
         expect(41)
         instruction(22, 0, 0, -1)
@@ -158,7 +172,7 @@ sequenceElement: Integer -> Integer ! {Terminal, Storage} = {
 }
 
 forSequence: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
-    (id, ty) in (Integer, Integer) => {
+    (id, ty) => {
         let enclosing = load(9)
         let sequence = reserve(-1, 0, ty)
         setLocal(sequence)
@@ -193,12 +207,8 @@ forSequence: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
 // Evaluate the left list before the right. Only the resulting list
 // receives fresh storage, and existing list handles keep their contents.
 appendRight: Integer -> Integer ! {Terminal, Storage} = {
-    ty in Integer => {
-        if token(0) == 91 {
-            buildSequence(listElementType(ty))
-        } else {
-            fits(expression(5), ty)
-        }
+    ty => {
+        if not sequenceOperand(ty) { fits(expression(5), ty) }
         return instruction(23, 0, 0, -1)
     }
 }
