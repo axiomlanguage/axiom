@@ -1,8 +1,6 @@
 // The installer of Axiom for the Mac: a window written in Axiom and drawn
-// by axiom:swiftui, as Canvas is.
-
-// numbered rows between hairlines, small monospaced words, the command as a
-// chip and one light button.
+// by axiom:swiftui, as Canvas is. It shows numbered rows between hairlines,
+// small monospaced words, the command as a chip and one light button.
 //
 //     apps/installer/build.sh
 import { Row, Column, Spacer, Divider, Box, Title, Label, Button, Switch, Spinner, Symbol } from "axiom:ui"
