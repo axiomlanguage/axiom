@@ -1,0 +1,116 @@
+// What `axiom gen` makes of a file. Every form below becomes source code of
+// another programming language:
+//
+//     axiom gen examples/gen.axiom --to typescript
+//     axiom gen examples/gen.axiom --to rust
+//
+// Nothing here is written for a target: the same text gives both. What is
+// left open or is not generated is named on standard error, each at its
+// place.
+
+// A set whose members are listed: a closed choice.
+Tone = {plain, loud, quiet}
+Order = {small, large}
+
+// A set of numbers: a range, and a step that is counted from its lowest
+// number. The generated check counts the same way the checker does.
+Width = 10..120 by 2
+Angle = -180..180 by 0.5
+
+// A record, the values it gives its fields, and a list.
+Card {
+    tone: Tone = plain
+    width: Width = 80
+    title: Text
+    tags: List(Tone)
+}
+
+// Open: a type and an effect with nothing behind them. They are generated
+// as something nothing can be said about, and noted.
+Receipt
+effect Bank
+
+// A union: a type, or one of the members listed beside it.
+Answer = Receipt | {declined}
+
+// Values of the file are constants of their type. A pointer is followed to
+// the value it means.
+columns: Number = 3
+accent: Text = "#86d9ea"
+turn: Angle = -22.5
+first: Tone = loud
+again: Tone = -> first
+
+// A contract without a body is open as well: only its signature is
+// generated, and a function that calls it is given it.
+charge: Order -> Answer ! {Bank}
+
+// A body that routes what comes in: one case for each member.
+price: Order -> {cheap, dear} ! {} = {
+    small => cheap
+    large => dear
+}
+
+// A body that names what comes in, calls a contract and matches on what it
+// gives. The last case calls `ask`, which is declared nowhere: that step is
+// not generated. Its text is kept in a comment, and the generated code fails
+// there when it is run.
+//
+// `axiom verify` does not pass this file, and that is expected today: it
+// reports each function with a body as `unverified-expression`, and the
+// list and the union of a type and a member as `unverified-...` too. They
+// are outside the verified subset; `axiom check` reports no error.
+pay: Order -> {paid, refused, waiting} ! {Bank} = {
+    order in Order => match charge(order): Answer {
+        declined => return refused
+        receipt in Receipt => match price(order): {cheap, dear} {
+            cheap => return paid
+            dear => {
+                let limit = ask(receipt)
+                return waiting
+            }
+        }
+    }
+}
+
+// Steps one after the other: a name bound with
+// `let` or `var` and given a new value, a loop over a list, a condition with
+// `and`, `or` and `not`, a field, and a record and a list written out.
+titles: List(Card) -> List(Text) ! {} = {
+    cards in List(Card) => {
+        var found: List(Text) = []
+        for card in cards {
+            let wide = card.width >= 40
+            if card.tone == loud and wide or not (card.tone != quiet) {
+                found = found + [card.title]
+            }
+        }
+        return found
+    }
+}
+
+// A record from some of its fields: the others take the value the type
+// gives them.
+card: Text -> Card ! {} = {
+    title in Text => {
+        if title == "" {
+            return Card(title: "untitled", tags: [])
+        } else {
+            return Card(title: title, tags: [loud])
+        }
+    }
+}
+
+// Numbers multiplied and divided, and `floor` and `round`, which the
+// language has without a declaration (`round` takes a half up).
+Area {
+    wide: Number
+    high: Number
+}
+
+share: Area -> Number ! {} = {
+    area in Area => {
+        let whole = area.wide * area.high
+        return round(floor(whole / 3) + 0.5)
+    }
+}

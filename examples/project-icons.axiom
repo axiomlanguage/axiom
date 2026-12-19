@@ -1,0 +1,14 @@
+import { Svg } from "axiom:languages"
+import { Icons, ActivityIcons, ControlIcons } from "axiom:icons"
+
+project ReminderBoard {
+    config signs {
+        overview: Svg = -> Icons.home
+        reminder: Svg = -> Icons.bell
+        timer: Svg = -> ActivityIcons.timer
+        respond: Svg = -> ActivityIcons.reply
+        datePicker: Svg = -> Icons.calendar
+        tasks: Svg = -> Icons.checklist
+        filter: Svg = -> ControlIcons.listFilter
+    }
+}

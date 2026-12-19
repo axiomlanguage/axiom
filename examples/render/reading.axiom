@@ -1,0 +1,12 @@
+Reading { amount: Number }
+
+Reading sample { amount = 42 }
+
+render: Reading -> Column ! {} = {
+    r => Column {
+        padding = lg
+        gap = md
+        Label "Level: $r.amount%"
+        Progress("Output", r.amount)
+    }
+}

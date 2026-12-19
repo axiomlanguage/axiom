@@ -1,0 +1,28 @@
+// A choice of one of three plans: a RadioGroup and its Radios, which no
+// destination has a text for. Each is written through the function on its
+// type in axiom:ui, from a Row, a Column, Labels and Boxes
+// `selected = plan` selects the Radio
+// named as the value `plan`; pressing another sets `plan` to its name.
+//
+//     axiom render examples/ui/plans.axiom > plans.html
+import { Card, Column, Label, RadioGroup, Radio, Html } from "axiom:ui"
+
+plan: Text = "Premium Plan"
+
+Card Plans {
+    padding = lg
+    RadioGroup "Plan selection" {
+        selected = plan
+        description = "Choose the plan that suits you best"
+        Radio "Basic Plan" {
+            description = "Includes 100 messages per month"
+        }
+        Radio "Premium Plan" {
+            description = "Includes 200 messages per month"
+        }
+        Radio "Business Plan" {
+            description = "Unlimited messages"
+        }
+    }
+    Label "Chosen: $plan" { muted = on, size = sm }
+}

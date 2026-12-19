@@ -1,0 +1,7 @@
+Dial { radius: Number }
+
+Dial wheel { radius = 28 }
+
+build: Dial -> Cylinder ! {} = {
+    d => Cylinder(d.radius, 6)
+}

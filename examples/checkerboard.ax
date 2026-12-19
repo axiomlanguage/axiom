@@ -1,0 +1,14 @@
+// Select one colour of a tile with origin (a, b). Each row writes
+// every other interior cell and reads the two opposite-colour neighbours.
+// Generate with axiom gen examples/checkerboard.ax --to cpp.
+mix: (Grid(Number), Integer, Integer) -> Grid(Number) ! {} = {
+    (p, a, b) in (Grid(Number), Integer, Integer) => {
+        var q = p
+        each j in 1..height(q) - 2 {
+            for i in 1 + (a + b + j) % 2..width(q) - 2 by 2 {
+                q[i, j] = q[i, j - 1] + q[i, j + 1]
+            }
+        }
+        return q
+    }
+}

@@ -1,0 +1,11 @@
+import { ClientServer } from "axiom:project"
+
+ClientServer mobile {
+    bundledServer = true
+    standalone = true
+    defaultServer = local
+    remote = optionalHttps
+    fallback = onUnavailableAtOpen
+    replayWrites = false
+    data = serverBound
+}

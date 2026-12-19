@@ -1,0 +1,31 @@
+// Renderers: a value drawn by a component of a file.
+// Open this file in the editor (`axiom serve .`) and rest the pointer on a
+// name. A function on a type whose result is a component imported from a
+// `.jsx` file, `dial: Angle -> Dial ! {}`, says that the component draws
+// every value of that type; nothing else names it.
+// Outside the editor nothing of it is shown, and the file reads and checks
+// as it is.
+//
+// The component runs alone in a frame without an origin and without a
+// network. It is given the value and `change`, and what it changes is
+// written here only if the set of the value holds it: the dial cannot write
+// an angle that is no step of five.
+import Dial from "./dial.jsx"
+import Stops from "./stops.jsx"
+
+Angle = -180..180 by 5
+Volume = 0..11
+Size = {small, medium, large, huge}
+Level = 0..11
+
+dial: Angle -> Dial ! {}
+loud: Volume -> Dial ! {}
+stops: Size -> Stops ! {}
+
+turn: Angle = 45
+volume: Volume = 7
+size: Size = medium
+
+// A set nothing draws is shown with the control the editor has for a set of
+// that kind.
+level: Level = 3

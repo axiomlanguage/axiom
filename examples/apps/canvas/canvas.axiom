@@ -1,0 +1,78 @@
+// Canvas: a library of pictures for the Mac, written in Axiom and drawn by
+// axiom:swiftui. The places of the
+// sidebar are folders of ~/Library/Application Support/Canvas; pictures dropped, pasted (⌘V) or
+// chosen (⌘O) go into the place that is open. The bar at the bottom lays
+// them out as a Grid, a Canvas or an Infinity wall, and the slider scales
+// them.
+//
+//     examples/apps/canvas/build.sh
+import { Split, Sidebar, NavItem, Heading, Symbol, Layers, Bar, Slider, Gallery } from "axiom:ui"
+import { Row, Spacer, Label, Tabs, Tab } from "axiom:ui"
+
+place: Text = "Inbox"
+layout: Text = "Grid"
+zoom: Number = 1.2
+
+Split Canvas {
+    Sidebar Places {
+        selected = place
+        NavItem All { symbol = "square.on.square" }
+        NavItem Inbox { symbol = "tray" }
+        NavItem iPhone { symbol = "iphone" }
+        NavItem Trash { symbol = "trash" }
+        Heading Collections
+        NavItem "macOS Apps" { symbol = "square.stack" }
+        NavItem "Onboarding screens" { symbol = "square.stack" }
+        NavItem "App Icons" { symbol = "square.stack" }
+        NavItem "Logo & Branding" { symbol = "square.stack" }
+        NavItem Memes { symbol = "square.stack" }
+        NavItem Portfolio { symbol = "square.stack" }
+        Spacer Rest
+        Row Library {
+            gap = sm
+            padding = sm
+            Symbol "books.vertical"
+            Label "My library"
+            Spacer Gap
+            Symbol "chevron.up" { tone = neutral }
+        }
+    }
+    Layers Board {
+        edge = bottom
+        Gallery Pictures {
+            place = place
+            layout = layout
+            zoom = zoom
+        }
+        Bar Views {
+            padding = none
+            Tabs Layout {
+                selected = layout
+                Tab Grid
+                Tab Canvas
+                Tab Infinity
+            }
+        }
+        Row Tools {
+            gap = sm
+            padding = lg
+            Spacer Left
+            Bar Scale {
+                gap = sm
+                padding = sm
+                Symbol "plus.magnifyingglass"
+                Slider Zoom {
+                    value = zoom
+                    min = 0.5
+                    max = 3
+                    step = 0.1
+                }
+                Label "×$zoom" { size = sm, muted = on }
+            }
+            Bar Sort {
+                padding = sm
+                Symbol "line.3.horizontal.decrease"
+            }
+        }
+    }
+}

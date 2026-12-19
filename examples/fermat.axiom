@@ -1,0 +1,70 @@
+// Fermat's little theorem.
+// If p is prime and does not divide a, then a^(p-1) is 1 modulo p.
+// Lean checks the five laws for every natural number
+// (proofs/Axiom/Fermat.lean); `axiom verify` does not decide them.
+
+prime: Integer -> Bool ! {} = {
+    p => {
+        var yes = p > 1
+        for t in 2..p - 1 {
+            if p % t == 0 { yes = false }
+        }
+        return yes
+    }
+}
+
+// What the theorem asks of p and a.
+admits: (Integer, Integer) -> Bool ! {} = {
+    (p, a) => prime(p) and a % p != 0
+}
+
+// The product of the residues 1..p-1, each multiplied by a first.
+// With a = 1 it is (p-1)!.
+product: (Integer, Integer) -> Integer ! {} = {
+    (p, a) => {
+        var q = 1
+        for x in 1..p - 1 {
+            q = q * (a * x % p) % p
+        }
+        return q
+    }
+}
+
+// a^(p-1) modulo p.
+power: (Integer, Integer) -> Integer ! {} = {
+    (p, a) => {
+        var q = 1
+        for x in 1..p - 1 {
+            q = q * a % p
+        }
+        return q
+    }
+}
+
+// Lemma: what p does not divide can be cancelled. From k*c = k*d follows
+// p | k*(c - d), and since p is prime and does not divide k, p | c - d.
+cancel: (Integer, Integer, Integer, Integer) -> {true} ! {} = {
+    (p, k, c, d) => not admits(p, k) or k * c % p != k * d % p or c % p == d % p
+}
+
+// 1. Multiplying by a only permutes the residues 1..p-1: by the lemma
+//    (k = a) it hits none twice and none lands on 0. The product stays.
+permuted: (Integer, Integer) -> {true} ! {} = {
+    (p, a) => not admits(p, a) or product(p, a) == product(p, 1)
+}
+
+// 2. The a taken out of every factor: a^(p-1) * (p-1)!.
+factored: (Integer, Integer) -> {true} ! {} = {
+    (p, a) => product(p, a) % p == power(p, a) * product(p, 1) % p
+}
+
+// 3. p divides no factor of (p-1)!, so it does not divide (p-1)!.
+nonzero: Integer -> {true} ! {} = {
+    p => not prime(p) or product(p, 1) != 0
+}
+
+// The theorem: 1 and 2 give a^(p-1) * (p-1)! = 1 * (p-1)!.
+// By 3 the lemma (k = (p-1)!) may cancel.
+fermat: (Integer, Integer) -> {true} ! {} = {
+    (p, a) => not admits(p, a) or power(p, a) == 1
+}

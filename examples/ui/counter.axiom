@@ -1,0 +1,41 @@
+// A button that does something. The state is
+// the values of the file; a control says what pressing it changes in a block
+// named `press`. Open it in the editor and put the caret in Counter: the
+// picture draws it in its tab Html. Add counts up, Reset goes back, and the
+// text and the bar follow. Nothing is written
+// into this file; the preview holds the values while it is open.
+import { Column, Row, Title, Label, Button, Progress, plus } from "axiom:ui"
+
+count: Number = 0
+step: Number = 10
+
+Column Counter {
+    gap = md
+    padding = md
+    Title "Pressed $count times"
+    Progress Filled {
+        value = count
+    }
+    Row Keys {
+        Button Add {
+            icon = plus
+            tone = accent
+            press {
+                count = count + step
+            }
+        }
+        Button Less {
+            variant = soft
+            press {
+                count = count - step
+            }
+        }
+        Button Reset {
+            variant = ghost
+            press {
+                count = 0
+            }
+        }
+    }
+    Label "One step is $step."
+}
