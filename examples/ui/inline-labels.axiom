@@ -1,0 +1,13 @@
+// Render with: axiom render examples/ui/inline-labels.axiom Receipt
+import { Column, Label, Html } from "axiom:ui"
+
+User { name: Text }
+User user { name = "Alex" }
+temperature: Number = 21
+price: Number = 42
+
+Column Receipt {
+    Label "Hello " user.name
+    Label "Temperature: " temperature " °C"
+    Label "Price: " price " CHF"
+}

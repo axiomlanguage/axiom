@@ -1,0 +1,42 @@
+// A demo of routes: which states are wired, which are open.
+Port = {hdmi, usbC, aux, usbA}
+Draft
+effect Storage
+
+project Desk {
+    config setup {
+        // Decided: one member chosen.
+        plugged: Port = hdmi
+        // Open: no member chosen yet.
+        spare: Port
+    }
+
+    namespace Signal {
+        // Every port is routed, nothing is kept: stateless.
+        kind: Port -> {picture, sound, data} ! {} = {
+            hdmi => picture
+            usbC => picture
+            aux => sound
+            usbA => data
+        }
+    }
+
+    namespace Hub {
+        // usbA has no case yet: an open state.
+        route: Port -> {shown, ignored} ! {} = {
+            hdmi => shown
+            usbC => {
+                match kind(usbC): {picture, sound, data} {
+                    picture => return shown
+                    data => return ignored
+                }
+            }
+            aux => ignored
+        }
+    }
+
+    namespace Keep {
+        // State lives at an end: the storage.
+        save: Draft -> {saved, unavailable} ! {Storage}
+    }
+}

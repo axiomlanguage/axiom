@@ -1,0 +1,27 @@
+// A workflow is a function with a body: what comes in, what is done with it
+// and what it ends in. `axiom serve` draws it as a canvas (the picture, then
+// Workflow), and a change made there is written back into this text.
+Order = {small, large}
+Payment = {paid, declined}
+Stock = {ready, missing}
+Result = {shipped, refused, waiting}
+effect Bank
+effect Post
+
+project Shop {
+    // What the workflow can call: each a contract, nothing more.
+    charge: Order -> Payment ! {Bank}
+    reserve: Order -> Stock ! {}
+    ship: Order -> {shipped, waiting} ! {Post}
+
+    // One order: paid for, looked up, sent.
+    handle: Order -> Result ! {Bank, Post} = {
+        order in Order => match charge(order): Payment {
+            declined => refused
+            paid => match reserve(order): Stock {
+                ready => return ship(order)
+                missing => waiting
+            }
+        }
+    }
+}

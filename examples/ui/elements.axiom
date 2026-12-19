@@ -1,0 +1,35 @@
+// The words a user interface is written with. Each is a type, so a set of
+// states: a button is on or off, a column has one of four gaps. Nothing here
+// says HTML or SwiftUI; a destination says what each word is swapped for
+// (html.axiom, swiftui.axiom).
+Space = {none, sm, md, lg}
+Tone = {plain, muted, success, danger}
+Switch = {on, off}
+
+// A page is the outermost part; its name is the title.
+Page
+
+// The parts inside a column stand under each other, in a row beside each other.
+Column {
+    gap: Space = md
+}
+Row {
+    gap: Space = sm
+}
+
+// The name of an instance is the text it shows: `Title "Fallback"`.
+Title
+Label {
+    tone: Tone = plain
+}
+Badge {
+    tone: Tone = plain
+}
+Button {
+    enabled: Switch = on
+}
+
+// What a destination is written as: one text per word above, a block of
+// words per set, and the block `escape`.
+Destination
+Words

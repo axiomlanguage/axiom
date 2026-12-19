@@ -1,0 +1,60 @@
+// A destination: what each word of elements.axiom is swapped for when a
+// structure is written as HTML and CSS. `$name` is the name of the instance,
+// `$children` what is written inside it, `$gap` a field of it; `$$` is a
+// dollar sign.
+import { Destination, Words } from "./elements.axiom"
+
+Destination Html {
+    Page = """
+    <!doctype html>
+    <html lang="en">
+    <head>
+    <meta charset="utf-8">
+    <title>$name</title>
+    <style>
+    body { margin: 32px; background: #0b0b0c; color: #f2f2f2; font: 15px/1.4 ui-sans-serif, system-ui, sans-serif; }
+    .column { display: flex; flex-direction: column; align-items: flex-start; }
+    .row { display: flex; align-items: center; }
+    h1 { margin: 0; font-size: 28px; }
+    .muted { color: #a8a8a8; }
+    .success { color: #8fdcae; }
+    .danger { color: #ff7a98; }
+    .badge { padding: 2px 10px; border-radius: 999px; font-size: 12px; background: color-mix(in srgb, currentColor 18%, transparent); }
+    button { padding: 6px 14px; border: 1px solid #3a3a3a; border-radius: 8px; background: #1b1b1d; color: inherit; font: inherit; }
+    button:disabled { opacity: 0.45; }
+    </style>
+    </head>
+    <body>
+      $children
+    </body>
+    </html>
+    """
+    Column = """
+    <div class="column" style="gap: $gap">
+      $children
+    </div>
+    """
+    Row = """
+    <div class="row" style="gap: $gap">
+      $children
+    </div>
+    """
+    Title = '<h1>$name</h1>'
+    Label = '<span class="$tone">$name</span>'
+    Badge = '<span class="badge $tone">$name</span>'
+    Button = '<button$enabled>$name</button>'
+
+    // The word for each member of a set, by the name of the set or of the
+    // field. A member without a word is written as it is: `muted`.
+    Words Space {
+        none = "0", sm = "8px", md = "16px", lg = "32px"
+    }
+    Words enabled {
+        on = "", off = " disabled"
+    }
+
+    // What a text is replaced with before it is put into the page.
+    Words escape {
+        "&" = "&amp;", "<" = "&lt;", ">" = "&gt;", "\"" = "&quot;"
+    }
+}

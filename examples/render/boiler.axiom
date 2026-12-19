@@ -1,0 +1,11 @@
+import { Reading, Point } from "./gauge.axiom"
+
+// `Reading` is drawn by `gauge` of gauge.axiom, the file that writes it.
+// Rest the pointer on `boiler`: the fields the structure names as they are,
+// `level` and `place.x`, can be changed under it.
+Reading boiler {
+    level = 7
+    place = Point {
+        x = 3
+    }
+}

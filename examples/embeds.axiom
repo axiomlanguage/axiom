@@ -1,0 +1,225 @@
+// Embeds: the value of a name, shown while the pointer rests on it
+// Open this file
+// in the editor (`axiom serve .`) and rest the pointer on a name: its value
+// is shown under it, drawn as its type says. Nothing in the text asks for
+// it, and outside the editor nothing of it is shown.
+
+Colour
+Link
+Angle
+Tone = {plain, loud, quiet}
+Solid = {cube, pyramid, ball}
+
+Badge {
+    tone: Tone = plain
+}
+
+// A type nothing is written for is drawn by its shape: a colour with its
+// tones, an address as a link, a set as its members, a number with steps.
+// A click writes the value into the text.
+accent: Colour = "#86d9ea"
+
+issue: Link = "https://github.com/octocat/Hello-World/issues/29"
+
+tone: Tone = loud
+
+columns: Number = 3
+
+// A destination with a text for a type draws every value of that type: the
+// text is the visualiser of the type, and nothing names it. The editor shows
+// what it writes as a document of its own, in a frame without an origin and
+// without a network. In it `axiom` holds the value (`axiom.value`,
+// `axiom.choices`), and `axiom.set(value)` writes a new one into the text.
+Visualiser
+Words
+
+Visualiser Cards {
+    // What the function on a reading gives, further down.
+    Gauge = '<b class="badge $tone">$name: $children</b>'
+    Badge = """
+    <style>
+    .badge { display: inline-block; margin: 6px 0; padding: 3px 12px; border: 1px solid var(--line); color: var(--muted); }
+    .loud { color: var(--ground); background: var(--fg); border-color: var(--fg); }
+    .quiet { color: var(--faint); border-style: dashed; }
+    </style>
+    <span class="badge $tone">$name</span>
+    """
+
+    // A solid turns; a drag turns it by hand, a word under it changes the value.
+    Solid = """
+    <canvas id="solid" width="440" height="240" style="display:block;width:220px;height:120px;cursor:grab;touch-action:none"></canvas>
+    <div id="names" style="display:flex;gap:14px;padding:2px 0 6px;font-size:11px;text-transform:uppercase;letter-spacing:.08em"></div>
+    <script>
+    const canvas = document.getElementById("solid"), pen = canvas.getContext("2d");
+    const ink = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+    const edges = points => {
+      const found = [];
+      points.forEach((a, i) => points.slice(i + 1).forEach(b => {
+        if (a.filter((n, k) => n !== b[k]).length === 1) found.push([a, b]);
+      }));
+      return found;
+    };
+    const ring = at => {
+      const points = [];
+      for (let i = 0; i <= 32; i++) points.push(at(i / 32 * Math.PI * 2));
+      return points.slice(1).map((point, i) => [points[i], point]);
+    };
+    const corners = [];
+    for (const x of [-1, 1]) for (const y of [-1, 1]) for (const z of [-1, 1]) corners.push([x, y, z]);
+    const base = corners.filter(corner => corner[1] === 1);
+    const solids = {
+      cube: edges(corners),
+      pyramid: [...edges(base), ...base.map(corner => [corner, [0, -1, 0]])],
+      ball: [
+        ...ring(a => [Math.cos(a) * 1.2, Math.sin(a) * 1.2, 0]),
+        ...ring(a => [Math.cos(a) * 1.2, 0, Math.sin(a) * 1.2]),
+        ...ring(a => [0, Math.cos(a) * 1.2, Math.sin(a) * 1.2]),
+      ],
+    };
+    let current = axiom.value, spin = 0.6, tilt = 0.5, held = null;
+    const place = point => {
+      const x = point[0] * Math.cos(spin) + point[2] * Math.sin(spin), depth = point[2] * Math.cos(spin) - point[0] * Math.sin(spin);
+      const y = point[1] * Math.cos(tilt) - depth * Math.sin(tilt), z = point[1] * Math.sin(tilt) + depth * Math.cos(tilt);
+      const scale = 230 / (4 - z);
+      return [220 + x * scale, 120 + y * scale];
+    };
+    const draw = () => {
+      pen.clearRect(0, 0, 440, 240);
+      pen.strokeStyle = ink("--c-set") || "#86d9ea";
+      pen.lineWidth = 2;
+      pen.beginPath();
+      for (const edge of solids[current] || []) {
+        const from = place(edge[0]), to = place(edge[1]);
+        pen.moveTo(from[0], from[1]);
+        pen.lineTo(to[0], to[1]);
+      }
+      pen.stroke();
+      if (!held) spin += 0.008;
+      requestAnimationFrame(draw);
+    };
+    canvas.addEventListener("pointerdown", event => { held = [event.clientX, event.clientY]; canvas.setPointerCapture(event.pointerId); });
+    canvas.addEventListener("pointermove", event => {
+      if (!held) return;
+      spin += (event.clientX - held[0]) / 60;
+      tilt += (event.clientY - held[1]) / 60;
+      held = [event.clientX, event.clientY];
+    });
+    canvas.addEventListener("pointerup", () => { held = null; });
+    const names = document.getElementById("names");
+    const mark = () => { for (const word of names.children) word.style.color = word.textContent === current ? "var(--fg)" : "var(--faint)"; };
+    for (const name of axiom.choices) {
+      const word = document.createElement("span");
+      word.textContent = name;
+      word.style.cursor = "pointer";
+      word.addEventListener("click", () => { current = name; mark(); axiom.set(name); });
+      names.append(word);
+    }
+    mark();
+    draw();
+    </script>
+    """
+
+    // An angle is a dial: a press or a drag sets it.
+    Angle = """
+    <canvas id="dial" width="176" height="176" style="display:block;width:88px;height:88px;margin:4px 0;cursor:pointer;touch-action:none"></canvas>
+    <script>
+    const dial = document.getElementById("dial"), pen = dial.getContext("2d");
+    const ink = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+    let angle = Number(axiom.value) || 0;
+    const draw = () => {
+      const turn = angle * Math.PI / 180;
+      pen.clearRect(0, 0, 176, 176);
+      pen.lineWidth = 2;
+      pen.strokeStyle = ink("--line") || "#272727";
+      pen.beginPath();
+      pen.arc(88, 88, 78, 0, Math.PI * 2);
+      pen.stroke();
+      pen.strokeStyle = ink("--c-number") || "#f3a877";
+      pen.beginPath();
+      pen.arc(88, 88, 78, -turn, 0);
+      pen.moveTo(88, 88);
+      pen.lineTo(88 + 78 * Math.cos(turn), 88 - 78 * Math.sin(turn));
+      pen.stroke();
+      pen.fillStyle = ink("--fg") || "#f2f2f2";
+      pen.font = "26px ui-monospace, Menlo, monospace";
+      pen.textAlign = "center";
+      pen.fillText(String(angle), 88, 146);
+    };
+    const turned = event => {
+      const box = dial.getBoundingClientRect();
+      const found = Math.atan2(box.top + box.height / 2 - event.clientY, event.clientX - box.left - box.width / 2) * 180 / Math.PI;
+      angle = Math.round((found + 360) % 360);
+      draw();
+      axiom.set(angle);
+    };
+    dial.addEventListener("pointerdown", event => { dial.setPointerCapture(event.pointerId); turned(event); });
+    dial.addEventListener("pointermove", event => { if (event.buttons) turned(event); });
+    draw();
+    </script>
+    """
+
+    Words escape {
+        "&" = "&amp;", "<" = "&lt;", ">" = "&gt;", "\"" = "&quot;"
+    }
+}
+
+shape: Solid = cube
+
+turn: Angle = 40
+
+Badge ready {
+    tone = loud
+}
+
+// Cards has no text for a link: it is drawn by its shape.
+home: Link = "https://axlang.dev/"
+
+// An instance is shown with its fields, one control each
+// A field the instance writes is changed there;
+// a default of its type is shown and is not written.
+Badge shipped {
+    tone = quiet
+}
+
+// Arithmetic is worked out for the hover and shown with its source; it has
+// no place in the text a change could be written to.
+total: Number = columns * 2 + 1
+
+// A call of a function whose contract says `! {}` is worked out as well,
+// within a bound of steps; a function with an effect is never run.
+Grade = {a, b, c, d}
+Verdict = {pass, fail}
+classify: Grade -> Verdict ! {} = {
+    d => fail
+    g in Grade => pass
+}
+
+result: Verdict = classify(c)
+
+// A function on a type draws it: one input of the type, `! {}`, and a
+// result Cards, the destination of this file, has a text for. Nothing names
+// it. What it gives is looked at, not changed; `level`, which it names as it
+// is (`r.level`), is offered under it and written to its place in the text.
+Reading {
+    level: Number = 0
+}
+Gauge {
+    tone: Tone = plain
+}
+gauge: Reading -> Gauge ! {} = {
+    r in Reading => {
+        if r.level > 5 {
+            return Gauge "high" {
+                tone = loud
+                r.level
+            }
+        }
+        return Gauge "low" {
+            r.level
+        }
+    }
+}
+
+Reading boiler {
+    level = 7
+}
