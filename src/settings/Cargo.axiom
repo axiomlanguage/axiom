@@ -15,7 +15,6 @@ BuildFile settings {
     Table "workspace.dependencies" {
         Library "serde" { version = "1", Features { value1 = "derive" } }
         Library "serde_json" { version = "1", Features { value1 = "raw_value" } }
-        Property "regex" { text = "1" }
         Property "url" { text = "2" }
     }
     Space

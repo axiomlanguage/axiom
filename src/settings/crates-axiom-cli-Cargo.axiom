@@ -1,0 +1,23 @@
+import { BuildFile, Table, Property, Flag, TableList, Dependency, Features, Library, TomlOutput } from "./toml.axiom"
+
+BuildFile settings {
+    Table "package" {
+        Property "name" { text = "axiom-cli" }
+        Flag "version.workspace" { active = yes }
+        Flag "edition.workspace" { active = yes }
+        Flag "license.workspace" { active = yes }
+    }
+    TableList "bin" {
+        Property "name" { text = "axiom" }
+        Property "path" { text = "src/main.rs" }
+    }
+    Table "dependencies" {
+        Dependency "axiom-core" { path = "../axiom-core" }
+        Library "serde" { version = "1", Features { value1 = "derive" } }
+        Property "serde_json" { text = "1" }
+        Property "url" { text = "2" }
+    }
+    Table "target.'cfg(unix)'.dependencies" {
+        Property "libc" { text = "0.2" }
+    }
+}

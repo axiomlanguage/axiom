@@ -1,0 +1,21 @@
+import { BuildFile, Table, Property, Flag, Space, Items, TomlOutput } from "./toml.axiom"
+
+BuildFile settings {
+    Table "package" {
+        Property "name" { text = "axiom-core" }
+        Flag "version.workspace" { active = yes }
+        Flag "edition.workspace" { active = yes }
+        Flag "license.workspace" { active = yes }
+    }
+    Space
+    Table "lib" {
+        Items "crate-type" { value1 = "rlib", value2 = "cdylib" }
+    }
+    Space
+    Table "dependencies" {
+        Flag "serde.workspace" { active = yes }
+        Flag "serde_json.workspace" { active = yes }
+        Flag "url.workspace" { active = yes }
+    }
+    Space
+}

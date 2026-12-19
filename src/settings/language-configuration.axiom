@@ -1,0 +1,78 @@
+import { Manifest, ObjectKey, StringKey, ListKey, StringItem, ListItem, ObjectItem, JsonOutput } from "./json.axiom"
+
+Manifest settings {
+    ObjectKey "comments" {
+        StringKey "lineComment" { text = "//" }
+        ListKey "blockComment" {
+            StringItem { text = "/*" }
+            StringItem { text = "*/" }
+        }
+    }
+    ListKey "brackets" {
+        ListItem {
+            StringItem { text = "{" }
+            StringItem { text = "}" }
+        }
+        ListItem {
+            StringItem { text = "[" }
+            StringItem { text = "]" }
+        }
+        ListItem {
+            StringItem { text = "(" }
+            StringItem { text = ")" }
+        }
+    }
+    ListKey "autoClosingPairs" {
+        ObjectItem {
+            StringKey "open" { text = "{" }
+            StringKey "close" { text = "}" }
+            ListKey "notIn" {
+                StringItem { text = "string" }
+                StringItem { text = "comment" }
+            }
+        }
+        ObjectItem {
+            StringKey "open" { text = "[" }
+            StringKey "close" { text = "]" }
+            ListKey "notIn" {
+                StringItem { text = "string" }
+                StringItem { text = "comment" }
+            }
+        }
+        ObjectItem {
+            StringKey "open" { text = "(" }
+            StringKey "close" { text = ")" }
+            ListKey "notIn" {
+                StringItem { text = "string" }
+                StringItem { text = "comment" }
+            }
+        }
+        ObjectItem {
+            StringKey "open" { text = "\"" }
+            StringKey "close" { text = "\"" }
+            ListKey "notIn" {
+                StringItem { text = "string" }
+                StringItem { text = "comment" }
+            }
+        }
+    }
+    ListKey "surroundingPairs" {
+        ListItem {
+            StringItem { text = "{" }
+            StringItem { text = "}" }
+        }
+        ListItem {
+            StringItem { text = "[" }
+            StringItem { text = "]" }
+        }
+        ListItem {
+            StringItem { text = "(" }
+            StringItem { text = ")" }
+        }
+        ListItem {
+            StringItem { text = "\"" }
+            StringItem { text = "\"" }
+        }
+    }
+    StringKey "wordPattern" { text = "[A-Za-z_\\u00C0-\\uFFFF][A-Za-z_0-9\\u00C0-\\uFFFF]*" }
+}

@@ -1,0 +1,60 @@
+// Where the debugger stops in a recording. The recording itself comes from
+// crates/axiom-core/src/trace.rs. The protocol belongs to the host.
+
+// One moment of the recording beside the one the debugger stands at. A
+// call has its own frame. `outermost` says that no caller is recorded.
+StepFacts {
+    command: Text
+    sameFrame: Bool
+    depth: Integer
+    from: Integer
+    outermost: Bool
+}
+
+// Forward and back use the same rule: a step over stays in its call or
+// leaves it, so it never enters the next call of the same caller. Two
+// calls without a recorded caller follow each other.
+stepLands: StepFacts -> Bool ! {} = {
+    step in StepFacts => {
+        if step.command == "stepIn" { return true }
+        if step.depth < step.from { return true }
+        if step.command == "stepOut" { return false }
+        return step.sameFrame or (step.outermost and step.depth == step.from)
+    }
+}
+
+// A breakpoint takes the moment its line is reached. `before` is what the
+// same call did last, when that was on the same line, and empty otherwise.
+// A return runs nothing, so it is no arrival.
+Arrival { what: Text, before: Text, marked: Bool }
+arrives: Arrival -> Bool ! {} = {
+    moment in Arrival => {
+        if not moment.marked or moment.what == "return" or moment.what == "stop" { return false }
+        return moment.before == ""
+    }
+}
+
+// The line a breakpoint moves to: the next one with a statement in the
+// same function, or 0. `stops` are the lines of that function in any order.
+Wanted { line: Integer, first: Integer, last: Integer }
+breakpointLine: (Wanted, List(Integer)) -> Integer ! {} = {
+    (wanted, stops) => {
+        if wanted.line < wanted.first or wanted.line > wanted.last { return 0 }
+        var best = 0
+        for stop in stops {
+            if stop >= wanted.line and (best == 0 or stop < best) { best = stop }
+        }
+        return best
+    }
+}
+
+// The word the protocol has for why the debugger stands still.
+Stand { command: Text, what: Text, breakpoint: Bool }
+stopReason: Stand -> Text ! {} = {
+    stand in Stand => {
+        if stand.what == "stop" { return "exception" }
+        if stand.breakpoint { return "breakpoint" }
+        if stand.command == "launch" or stand.command == "reverseContinue" { return "entry" }
+        return "step"
+    }
+}

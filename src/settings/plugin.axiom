@@ -1,0 +1,120 @@
+// The two registries publish different descriptions of the same plugin.
+Plugin {
+    identifier: Text
+    version: Text = "0.6.3"
+    schema: Text = "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json"
+    description: Text = "Write Axiom feature contracts, algorithm logic, architecture, configuration and plans inside existing projects. Two skills: axiom, and problem-model, a way of working that stands on it."
+    claudeDescription: Text = "Write Axiom feature contracts, algorithm logic, architecture, configuration and plans inside existing projects, and have them checked by the axiom command. Two skills: axiom, for writing Axiom, and problem-model, a way of working that stands on it."
+    marketplaceDescription: Text = "Axiom: the authoring skill, the skill problem-model and the MCP server of the axiom command."
+    listing: Text = "The skills axiom and problem-model and the axiom MCP server: guide, check, show and format for Axiom texts."
+    owner: Text
+    license: Text = "MIT"
+    skills: Text = "./skills/"
+    servers: Text = "./mcp.json"
+}
+Keyword
+
+Plugin settings {
+    identifier = "axiom"
+    owner = "axiomlanguage"
+    Keyword "axiom"
+    Keyword "agent-skill"
+    Keyword "architecture"
+    Keyword "planning"
+    Keyword "specification"
+    Keyword "algorithms"
+    Keyword "contracts"
+    Keyword "mcp"
+}
+
+Destination
+Words
+
+Destination AgentPlugin {
+    BetweenChildren = ",\n"
+    Plugin = """
+    {
+      "$$schema": "$schema",
+      "name": "$identifier",
+      "version": "$version",
+      "description": "$description",
+      "author": {
+        "name": "$owner",
+        "url": "https://github.com/$owner"
+      },
+      "homepage": "https://github.com/$owner/$identifier",
+      "repository": "https://github.com/$owner/$identifier",
+      "license": "$license",
+      "keywords": [
+        $children
+      ]
+    }
+    """
+    Keyword = '"$name"'
+    Words escape {
+        "\\" = "\\\\",
+        "\"" = "\\\"",
+        "\n" = "\\n",
+        "\r" = "\\r",
+        "\t" = "\\t"
+    }
+}
+
+Destination ClaudePlugin {
+    BetweenChildren = ",\n"
+    Plugin = """
+    {
+      "name": "$identifier",
+      "description": "$claudeDescription",
+      "author": {
+        "name": "$owner",
+        "url": "https://github.com/$owner"
+      },
+      "homepage": "https://github.com/$owner/$identifier",
+      "repository": "https://github.com/$owner/$identifier",
+      "license": "$license",
+      "keywords": [
+        $children
+      ],
+      "skills": "$skills",
+      "mcpServers": "$servers"
+    }
+    """
+    Keyword = '"$name"'
+    Words escape {
+        "\\" = "\\\\",
+        "\"" = "\\\"",
+        "\n" = "\\n",
+        "\r" = "\\r",
+        "\t" = "\\t"
+    }
+}
+
+Destination Marketplace {
+    BetweenChildren = ""
+    Plugin = """
+    {
+      "name": "$identifier",
+      "owner": {
+        "name": "$owner",
+        "url": "https://github.com/$owner"
+      },
+      "description": "$marketplaceDescription",
+      "plugins": [
+        {
+          "name": "$identifier",
+          "source": "./",
+          "description": "$listing"
+        }
+      ]
+    }$children
+    """
+    Keyword = ""
+    Words escape {
+        "\\" = "\\\\",
+        "\"" = "\\\"",
+        "\n" = "\\n",
+        "\r" = "\\r",
+        "\t" = "\\t"
+    }
+}

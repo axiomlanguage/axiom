@@ -1,0 +1,23 @@
+import { Manifest, ObjectKey, StringKey, ListKey, StringItem, SwitchKey, EmptyList, JsonOutput } from "./json.axiom"
+
+Manifest settings {
+    ObjectKey "compilerOptions" {
+        StringKey "target" { text = "ES2022" }
+        StringKey "module" { text = "ES2022" }
+        StringKey "moduleResolution" { text = "Bundler" }
+        ListKey "lib" {
+            StringItem { text = "ES2022" }
+            StringItem { text = "DOM" }
+        }
+        StringKey "rootDir" { text = "src" }
+        StringKey "outDir" { text = "../out/web" }
+        SwitchKey "strict" { value = enabled }
+        SwitchKey "noUnusedLocals" { value = enabled }
+        SwitchKey "noUnusedParameters" { value = enabled }
+        SwitchKey "skipLibCheck" { value = enabled }
+        EmptyList "types"
+    }
+    ListKey "include" {
+        StringItem { text = "src/**/*.ts" }
+    }
+}

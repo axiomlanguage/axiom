@@ -1,0 +1,13 @@
+import { Selection, Exclude, Include, Patterns } from "./selection.axiom"
+
+Selection settings {
+    Exclude "**/*"
+    Include "package.json"
+    Include "README.md"
+    Include "LICENSE"
+    Include "language-configuration.json"
+    Include "examples/notes.axiom"
+    Include "syntaxes/axiom.tmLanguage.json"
+    Include "out/src/*.js"
+    Include "out/src/axiom_core.wasm"
+}

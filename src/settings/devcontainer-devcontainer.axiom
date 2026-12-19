@@ -1,0 +1,25 @@
+import { Manifest, StringKey, ObjectKey, JsonOutput } from "./json.axiom"
+
+Manifest settings {
+    StringKey "name" { text = "Axiom" }
+    ObjectKey "build" {
+        StringKey "dockerfile" { text = "Dockerfile" }
+    }
+    StringKey "remoteUser" { text = "vscode" }
+    ObjectKey "remoteEnv" {
+        StringKey "PATH" { text = "${containerEnv:PATH}:${containerWorkspaceFolder}/target/debug" }
+    }
+    StringKey "postCreateCommand" { text = "bash .devcontainer/setup.sh build" }
+    StringKey "postAttachCommand" { text = "bash .devcontainer/setup.sh attach" }
+    StringKey "waitFor" { text = "postCreateCommand" }
+    ObjectKey "customizations" {
+        ObjectKey "vscode" {
+            ObjectKey "settings" {
+                ObjectKey "files.associations" {
+                    StringKey "*.ax" { text = "axiom" }
+                    StringKey "*.axiom" { text = "axiom" }
+                }
+            }
+        }
+    }
+}
