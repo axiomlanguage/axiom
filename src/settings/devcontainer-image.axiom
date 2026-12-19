@@ -1,0 +1,14 @@
+import { Image, Stage, Base, Blank, User, Transfer, Run, Docker } from "./container.axiom"
+
+Image settings {
+    Stage "node:24-bookworm-slim" { alias = "node" }
+    Base "mcr.microsoft.com/devcontainers/rust:2-bookworm"
+    Blank
+    User "root"
+    Transfer "/usr/local/bin/node" { stage = "node", target = "/usr/local/bin/node" }
+    Transfer "/usr/local/lib/node_modules/npm" { stage = "node", target = "/usr/local/lib/node_modules/npm" }
+    Run "ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \\\n && ln -s ../lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx \\\n && apt-get update \\\n && apt-get install -y --no-install-recommends gh python3 \\\n && rm -rf /var/lib/apt/lists/* \\\n && rustup target add wasm32-unknown-unknown"
+    Blank
+    User "vscode"
+    Run "node --version && npm --version && gh --version && rustc --version \\\n && test -d \"$(rustc --print target-libdir --target wasm32-unknown-unknown)\""
+}

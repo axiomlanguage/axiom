@@ -1,0 +1,16 @@
+import { Manifest, StringKey, ListKey, ObjectItem, ObjectKey, SwitchKey, JsonOutput } from "./json.axiom"
+
+Manifest settings {
+    StringKey "version" { text = "2.0.0" }
+    ListKey "tasks" {
+        ObjectItem {
+            StringKey "type" { text = "npm" }
+            StringKey "script" { text = "build" }
+            StringKey "problemMatcher" { text = "$tsc" }
+            ObjectKey "group" {
+                StringKey "kind" { text = "build" }
+                SwitchKey "isDefault" { value = enabled }
+            }
+        }
+    }
+}

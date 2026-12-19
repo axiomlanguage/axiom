@@ -1,0 +1,1968 @@
+// Serialized records and the internal model shared by the code generators.
+// Required, nullable and omitted fields have different wire contracts.
+// Keep names local to each module. Two modules can both define a Node.
+Schema
+Module
+Description
+Access = {outputOnly, roundTrip}
+Equality = {unchecked, partialEquality, totalEquality, keyEquality}
+Initial = {explicitValue, defaultValue}
+Spelling = {unchanged, camelCase}
+Record {
+    access: Access = outputOnly
+    equality: Equality = unchecked
+    initial: Initial = explicitValue
+    spelling: Spelling = unchanged
+}
+Domain = {
+    Action, Block, Bounds, Case, CaseSource,
+    Conversion, Declaration, DocumentFormat, Embed, Extra,
+    FileLink, Finding, Flow, Foreign, Function,
+    ImplementationAnchor, ImplementationLink, ImplementationSource, ImportBinding, ImportDeclaration,
+    Item, Light, Link, Mark, Material,
+    Member, Name, Node, Note, Parameter,
+    Part, Port, Reference, Root, Route,
+    ScopeRegion, ScopeState, Shown, Solid, Source,
+    Span, Step, Target, Token, Type,
+    TypeDeclaration, Value, Way, findingsByFile, fixedWord,
+    inlinePreview, interval, offset, operationEntry, pairedPositions,
+    realValue, signedValue, textData, triple, truthValue
+}
+TreeDomain = {
+    Function, Member, Name, Span, Step, Value, offset, textData, truthValue,
+    Constant, Effect, EffectId, Field, Param, Pattern, Shape, TypeDef, TypeId, TypeRef,
+    Variant, numericGrid, roundResult,
+    Block, E, GivenValue, Item, Line, Named, Node, Place, Shown, Tree, Type,
+    realValue, triple, namedValue, unsignedWord
+}
+Wire = {sameKey, typeKey, setKey, setsKey}
+One { of: Domain, wire: Wire = sameKey }
+Nullable { of: Domain }
+Optional { of: Domain }
+Many { of: Domain, wire: Wire = sameKey }
+Nonempty { of: Domain }
+OptionalMany { of: Domain }
+NullableMany { of: Domain }
+ManyNullable { of: Domain }
+NonemptyMatrix { of: Domain }
+Local { of: Domain }
+WhenTrue
+
+// The code generators also need recursive choices and private payloads.
+Copying = {moveOnly, cloneValue, copyValue}
+Data { copying: Copying = cloneValue, equality: Equality = unchecked, initial: Initial = explicitValue }
+ParameterKind = {monomorphic, errorType}
+Encoding = {kindCamel, kindLower, bareCamel}
+Choice {
+    equality: Equality = unchecked
+    copying: Copying = cloneValue
+    parameter: ParameterKind = monomorphic
+}
+WireChoice {
+    encoding: Encoding
+    equality: Equality = unchecked
+    copying: Copying = cloneValue
+    access: Access = outputOnly
+}
+SparseProperties { of: TreeDomain }
+Property { of: TreeDomain }
+Properties { of: TreeDomain }
+MaybeProperty { of: TreeDomain }
+AliasName { of: TreeDomain }
+ListAlias { of: TreeDomain }
+UnitCase
+SingleCase { of: TreeDomain }
+ListCase { of: TreeDomain }
+// The type walk shares its constructor order with the stored tree.
+// Notation fields belong to a closed vocabulary, independent of target.
+ScalarWord = {text_name, bool_name, number_name, integer_name, natural_name, unit_name}
+TypeTree { about: Text }
+TypeReference
+ScalarType { word: ScalarWord }
+SequenceType
+ProductType
+GridType
+NamedCase
+Slot { of: TreeDomain }
+Slots { of: TreeDomain }
+MaybeSlot { of: TreeDomain }
+BoxSlot { of: TreeDomain }
+MaybeBoxSlot { of: TreeDomain }
+
+// A tree case supplies both its storage and its traversal. Metadata
+// cannot hold an expression or a statement.
+Traversal = {expressions, statements, containedTypes}
+Outcome = {visited, advanceLine, stopLine, bindLocal, loopWithItem, loopWithoutItem, branchArms}
+Metadata = {FunctionId, TypeId, TypeRef, Builtin, Op, offset, textData, truthValue}
+TreeChoice { walk: Traversal, about: Text, equality: Equality = unchecked }
+ListedShape
+NumericShape
+RecordShape
+UnionShape
+AliasShape
+OpenShape
+Branch { outcome: Outcome = visited }
+Detail { of: Metadata }
+Offsets
+ParallelPlan
+LeafValue
+Unary
+Child
+OptionalChild
+Children
+RecordArguments
+Operand
+OptionalOperand
+Binding
+Receiver
+NestedBody
+Arms
+ValueStep { outcome: Outcome }
+BlockStep
+ConditionalStep
+
+Schema messages {
+    Module "generator" {
+        AliasName "TypeId" { of = offset }
+        AliasName "FunctionId" { of = offset }
+        AliasName "EffectId" { of = offset }
+        Data "Model" {
+            initial = defaultValue
+            Description "The name of the file the model was read from."
+            Property "file" { of = textData }
+            Description "The SHA-256 of its text, in hex."
+            Property "hash" { of = textData }
+            Properties "types" { of = TypeDef }
+            Properties "effects" { of = Effect }
+            Properties "constants" { of = Constant }
+            Properties "functions" { of = Function }
+            Properties "runs_each" { of = truthValue }
+        }
+        Description "What something is called in Axiom. An emitter turns it into a name of its"
+        Description "language (names.rs)."
+        Data "Name" {
+            equality = partialEquality
+            Description "The words the name is made of: `[Tone]`, or `[save, Output]` for a"
+            Description "set that is written inside a contract and has no name of its own."
+            Properties "words" { of = textData }
+            Description "The blocks around it. They are put in front only when the short name"
+            Description "is taken."
+            Properties "scope" { of = textData }
+            Description "How a note names it: `Desk.Hub.route`, or the text it was read from."
+            Property "axiom" { of = textData }
+            Description "The author wrote this name for this thing, so it is kept as written"
+            Description "where the target takes it. A name that was put together is not."
+            Property "own" { of = truthValue }
+        }
+        Data "TypeDef" {
+            Property "name" { of = Name }
+            Description "The Axiom text it was read from, on one line."
+            Property "written" { of = textData }
+            Property "at" { of = Span }
+            Description "The file it was imported from, when it is not declared in this one."
+            MaybeProperty "from" { of = textData }
+            Property "shape" { of = Shape }
+        }
+        TreeChoice "Shape" {
+            walk = containedTypes
+            about = "The structure behind a type declaration."
+            equality = partialEquality
+            Description "A set whose members are listed."
+            ListedShape "Members"
+            Description "A set of numbers: a range, a step, or both."
+            NumericShape "Numbers"
+            RecordShape "Record"
+            Description "One of several: members, types, or both."
+            UnionShape "Union"
+            Description "Another name for a type."
+            AliasShape "Alias"
+            Description "Declared, and nothing says what is behind it."
+            OpenShape "Open"
+        }
+        Data "Field" {
+            equality = partialEquality
+            Property "name" { of = textData }
+            Property "ty" { of = TypeRef }
+            Description "The value the type gives the field, where one is written."
+            MaybeProperty "default" { of = Value }
+            Property "at" { of = Span }
+        }
+        Choice "Variant" {
+            equality = partialEquality
+            SingleCase "Member" { of = Member }
+            SingleCase "Type" { of = TypeRef }
+        }
+        TypeTree "TypeRef" {
+            about = "A type where it is used."
+            TypeReference "Named"
+            ScalarType "Text" { word = text_name }
+            ScalarType "Bool" { word = bool_name }
+            ScalarType "Number" { word = number_name }
+            ScalarType "Integer" { word = integer_name }
+            ScalarType "Natural" { word = natural_name }
+            ScalarType "Unit" { word = unit_name }
+            SequenceType "List"
+            ProductType "Tuple"
+            Description "`Grid(T)`: a table of values in columns and rows, read and written at"
+            Description "a column and a row, both counted from 0."
+            GridType "Grid"
+        }
+        Description "A value that is written in the file, held against its type."
+        Choice "Value" {
+            equality = partialEquality
+            Description "A member of a set that is listed."
+            NamedCase "Member" {
+                Slot "ty" { of = TypeId }
+                Slot "index" { of = offset }
+            }
+            Description "One option of a union: a member of it, or a value of one of its types."
+            NamedCase "Variant" {
+                Slot "ty" { of = TypeId }
+                Slot "index" { of = offset }
+                MaybeBoxSlot "inner" { of = Value }
+            }
+            Description "A number in plain decimal digits, of a set of numbers or a builtin one."
+            NamedCase "Number" {
+                Slot "ty" { of = TypeRef }
+                Slot "text" { of = textData }
+            }
+            SingleCase "Text" { of = textData }
+            SingleCase "Bool" { of = truthValue }
+            ListCase "List" { of = Value }
+        }
+        Data "Constant" {
+            Property "name" { of = Name }
+            Property "written" { of = textData }
+            Property "at" { of = Span }
+            Property "ty" { of = TypeRef }
+            Property "value" { of = Value }
+        }
+        Description "An effect: what a function that names it after `!` is given to do it with."
+        Data "Effect" {
+            Property "name" { of = Name }
+            Property "at" { of = Span }
+            MaybeProperty "from" { of = textData }
+        }
+        Data "Param" {
+            Property "name" { of = textData }
+            Property "ty" { of = TypeRef }
+        }
+        Data "Function" {
+            Property "name" { of = Name }
+            Description "Its contract as it is written, on one line."
+            Property "written" { of = textData }
+            Property "at" { of = Span }
+            MaybeProperty "from" { of = textData }
+            Properties "params" { of = Param }
+            Property "output" { of = TypeRef }
+            Properties "effects" { of = EffectId }
+            Description "`None`: a contract without a body, which is open."
+            MaybeProperty "body" { of = Step }
+            Description "It calls a function without a body, itself or through another one,"
+            Description "so it has to be given the open contracts."
+            Property "needs_open" { of = truthValue }
+        }
+        TreeChoice "Step" {
+            walk = statements
+            about = "One step of a body."
+            Description "One arm for every member or option of the type, in its order."
+            Branch "Switch" {
+                outcome = branchArms
+                Operand "subject"
+                Detail "ty" { of = TypeId }
+                Arms "arms"
+            }
+            ValueStep "Return" { outcome = stopLine }
+            Description "Run a call once for its effects and discard its result."
+            ValueStep "Call" { outcome = advanceLine }
+            Description "Steps one after the other."
+            BlockStep "Block"
+            Description "`let name = value` (`mutable` false) or `var name: Type = value`."
+            Branch "Let" {
+                outcome = bindLocal
+                Binding "name"
+                Detail "ty" { of = TypeRef }
+                Detail "mutable" { of = truthValue }
+                Operand "value"
+            }
+            Description "`name = value`, to a name a `var` bound; `ty` is the type of the name."
+            Branch "Assign" {
+                outcome = advanceLine
+                Detail "name" { of = textData }
+                Detail "ty" { of = TypeRef }
+                Operand "value"
+            }
+            Description "`name[column, row] = value`, into a grid a `var` bound."
+            Branch "Put" {
+                outcome = advanceLine
+                Receiver "name"
+                Operand "column"
+                Operand "row"
+                Operand "value"
+            }
+            Description "`for item in from..to by step { … }`: whole numbers from `from` up to"
+            Description "and with `to`, `step` apart (1 when no step is written). Written with"
+            Description "`each` instead of `for`, the rounds do not depend on one another and"
+            Description "may run at once (`parallel`): every name a round gives a value is its"
+            Description "own, a grid outside is written only in a cell one of whose indices is"
+            Description "`item`, and a name outside only as `x = max(x, …)` or `min`, the"
+            Description "reductions listed here."
+            Branch "Range" {
+                outcome = loopWithItem
+                Binding "item"
+                Operand "from"
+                Operand "to"
+                OptionalOperand "step"
+                NestedBody "body"
+                ParallelPlan "parallel"
+            }
+            Description "`while condition { … }`."
+            Branch "While" {
+                outcome = loopWithoutItem
+                Operand "condition"
+                NestedBody "body"
+            }
+            Description "`for item in list { … }`."
+            Branch "For" {
+                outcome = loopWithItem
+                Binding "item"
+                Operand "list"
+                NestedBody "body"
+            }
+            Description "A flat chain. Only a final `else` has no condition."
+            ConditionalStep "If"
+            Description "A step that is not generated: the Axiom text it stands for (empty"
+            Description "when there is none) and what the generated code says when it is run."
+            Branch "NotGenerated" {
+                outcome = stopLine
+                Detail "text" { of = textData }
+                Detail "message" { of = textData }
+            }
+        }
+        Description "Outputs in source order, with ownership determined by Axiom."
+        ListAlias "Parallel" { of = roundResult }
+        Data "Arm" {
+            Property "pattern" { of = Pattern }
+            Property "body" { of = Step }
+        }
+        Choice "Pattern" {
+            Description "The member at this place of a listed set, or of the options of a union."
+            SingleCase "Member" { of = offset }
+            Description "The option of a union that is a type, and the name its value gets."
+            NamedCase "Type" {
+                Slot "variant" { of = offset }
+                MaybeSlot "bind" { of = textData }
+            }
+        }
+        TreeChoice "Expr" {
+            walk = expressions
+            about = "One expression in evaluation order."
+            Description "A name the body binds: a parameter, or the value of a case."
+            Branch "Name" {
+                Detail "name" { of = textData }
+                Detail "copy" { of = truthValue }
+            }
+            LeafValue "Value"
+            Branch "Call" {
+                Detail "function" { of = FunctionId }
+                Children "args"
+            }
+            Description "A value given as one option of a union."
+            Branch "Wrap" {
+                Child "value"
+                Detail "to" { of = TypeId }
+                Detail "variant" { of = offset }
+            }
+            Description "A field of a record: `entry.path`."
+            Branch "Field" {
+                Detail "copy" { of = truthValue }
+                Child "value"
+                Detail "ty" { of = TypeId }
+                Detail "index" { of = offset }
+            }
+            Description "Each field once, in evaluation order, paired with its declaration index."
+            Branch "Record" {
+                Detail "ty" { of = TypeId }
+                RecordArguments "fields"
+            }
+            Description "A list written with its items."
+            Branch "List" {
+                Children "items"
+                Detail "element" { of = TypeRef }
+            }
+            Description "Two values and what is done with them. `ty` is the type of the left"
+            Description "one: `+` joins two lists or two texts and adds two numbers."
+            Branch "Binary" {
+                Detail "op" { of = Op }
+                Child "left"
+                Child "right"
+                Detail "ty" { of = TypeRef }
+            }
+            Unary "Not"
+            Description "`-x`."
+            Unary "Negate"
+            Description "A function the language has, with its arguments; `whole`: it works"
+            Description "on whole numbers (`abs`, `min`, `max`)."
+            Branch "Builtin" {
+                Detail "builtin" { of = Builtin }
+                Children "args"
+                Detail "whole" { of = truthValue }
+            }
+            Description "A checked Natural to Integer conversion or promotion to Number."
+            Branch "Cast" {
+                Detail "integer" { of = truthValue }
+                Child "value"
+            }
+            Description "`grid(width, height, value)`: a grid with every cell `value`."
+            Branch "Grid" {
+                Child "width"
+                Child "height"
+                Child "value"
+                Detail "cell" { of = TypeRef }
+            }
+            Description "Length or selection, measured in items for lists and UTF-8 bytes for text."
+            Branch "Sequence" {
+                Detail "copy" { of = truthValue }
+                Detail "bytes" { of = truthValue }
+                Child "list"
+                OptionalChild "index"
+            }
+            Description "`grid[column, row]`: the value of one cell."
+            Branch "At" {
+                Child "grid"
+                Child "column"
+                Child "row"
+            }
+            Description "A value of a smaller type given as one of a larger: every member or"
+            Description "option of `from` with its place in `to`."
+            Branch "Widen" {
+                Child "value"
+                Detail "from" { of = TypeId }
+                Detail "to" { of = TypeId }
+                Offsets "destinations"
+            }
+        }
+    }
+    Module "evaluate" {
+        Description "A value that was worked out."
+        Choice "Value" {
+            equality = partialEquality
+            SingleCase "Number" { of = realValue }
+            Description "A member of a set, such as `pass` or `c`."
+            SingleCase "Name" { of = textData }
+            SingleCase "Text" { of = textData }
+            SingleCase "Truth" { of = truthValue }
+            Description "An instance of a type, as a body builds it (`Row \"turn\" { v.turn }`)"
+            Description "or as the text declares it: its fields, then what is written inside."
+            NamedCase "Instance" {
+                Slot "ty" { of = textData }
+                Description "Where the type is declared, when it is one set the files declare."
+                MaybeSlot "set" { of = Place }
+                MaybeSlot "name" { of = textData }
+                Slots "fields" { of = namedValue }
+                Slots "children" { of = Value }
+            }
+            Description "What is written inside a part, in the order of the text: `g.children`."
+            Description "Written inside an instance a body"
+            Description "builds, each of them stands there."
+            ListCase "List" { of = Value }
+            Description "An event of a part, `r.press`: the path of the part and the name of"
+            Description "the event. The path is empty where the part does not say what the"
+            Description "event does."
+            NamedCase "Event" {
+                Slot "at" { of = textData }
+                Slot "name" { of = textData }
+            }
+            Description "An icon a file declares, handed on as it is and not worked into:"
+            Description "the file and the path of it."
+            NamedCase "Icon" {
+                Slot "uri" { of = textData }
+                Slot "path" { of = textData }
+            }
+            Description "An explicitly tagged and validated SVG fragment in a UiIcon field."
+            SingleCase "SvgIcon" { of = textData }
+            Description "A part a file declares, named alone inside a part a body builds: it"
+            Description "stands there as the part it is and is not worked into, so whoever"
+            Description "writes the structure writes it as it would where it is declared."
+            NamedCase "Part" {
+                Slot "uri" { of = textData }
+                Slots "path" { of = textData }
+            }
+        }
+        Description "Where a set is declared: its file and where it starts there."
+        Data "Place" {
+            equality = partialEquality
+            Property "uri" { of = textData }
+            Property "start" { of = offset }
+        }
+        Description "What working out a value gave."
+        Choice "Outcome" {
+            copying = moveOnly
+            equality = partialEquality
+            SingleCase "Worked" { of = Value }
+            Description "The value is written in a way that is not worked out: nothing is said."
+            UnitCase "NotWorked"
+            Description "It could be worked out and was not reached; the text says why."
+            SingleCase "Stopped" { of = textData }
+        }
+    }
+    Module "format" {
+        Choice "FormatError" {
+            copying = moveOnly
+            equality = totalEquality
+            Description "`@draft` files contain syntax the language does not understand yet."
+            UnitCase "Draft"
+            Description "Carriage returns are not normalized because they may be part of strings."
+            UnitCase "CarriageReturn"
+            Description "The source is not structurally complete enough to format safely."
+            SingleCase "Incomplete" { of = textData }
+        }
+    }
+    Module "reliability" {
+        Description "A rational probability in [0, 1], in reduced form."
+        Data "Probability" {
+            copying = copyValue
+            equality = totalEquality
+            Slot "numerator" { of = unsignedWord }
+            Slot "denominator" { of = unsignedWord }
+        }
+        Choice "DistributionError" {
+            copying = copyValue
+            equality = totalEquality
+            UnitCase "ZeroTotal"
+            UnitCase "WeightOverflow"
+        }
+        Choice "Integrity" {
+            copying = copyValue
+            equality = totalEquality
+            UnitCase "Clean"
+            UnitCase "Corrected"
+        }
+        Description "Distinguishes corrupted input, caller constraints, and a backend failure."
+        Choice "EffectError" {
+            parameter = errorType
+            copying = copyValue
+            equality = totalEquality
+            UnitCase "UncorrectableInput"
+            UnitCase "RejectedInput"
+            SingleCase "Backend" { of = E }
+        }
+    }
+    Module "analysis" {
+        Description "What a control for a number of a set needs to know about the set."
+        Record "Bounds" {
+            equality = partialEquality
+            Nullable "low" { of = realValue }
+            Nullable "high" { of = realValue }
+            Description "Only every `step`th number belongs to the set, counted from `from`."
+            Nullable "step" { of = realValue }
+            One "from" { of = realValue }
+            Description "Numbers between the bounds may be missing from the set all the same"
+            Description "(something was taken away, or two steps do not fit one grid)."
+            One "gaps" { of = truthValue }
+        }
+    }
+    Module "deltas" {
+        Description "One field a target states: what it is now and what it shall be."
+        Record "Step" {
+            One "field" { of = textData }
+            Description "What the field is now; `None` when no `now` says it."
+            Nullable "from" { of = textData }
+            One "to" { of = textData }
+            Description "`now` has this value already."
+            One "reached" { of = truthValue }
+            Description "The field in the text of the target."
+            One "start" { of = offset }
+            One "end" { of = offset }
+            Local "key" { of = textData }
+        }
+        Description "A field a part sets that the target it belongs to does not state."
+        Record "Extra" {
+            One "part" { of = textData }
+            One "field" { of = textData }
+            One "to" { of = textData }
+            One "start" { of = offset }
+            One "end" { of = offset }
+        }
+        Description "A target, or a part of one."
+        Record "Target" {
+            One "name" { of = textData }
+            Description "Its place in the text, as a dotted path."
+            One "path" { of = textData }
+            Description "The type it is a state of, as written."
+            One "of" { of = textData }
+            Description "Its name in the text."
+            One "start" { of = offset }
+            One "end" { of = offset }
+            Description "`done`, `next` or `later`."
+            One "state" { of = fixedWord }
+            Description "The fields it states itself."
+            Many "steps" { of = Step }
+            Many "parts" { of = Target }
+            Description "The targets it `uses`: they come first."
+            Many "after" { of = textData }
+            Description "Steps it states that no part gives and `now` does not have."
+            Many "gaps" { of = Step }
+            Description "What its parts set beyond it."
+            Many "surplus" { of = Extra }
+            Description "Steps that more than one of its parts gives."
+            Many "twice" { of = textData }
+        }
+        Record "Deltas" {
+            initial = defaultValue
+            Many "targets" { of = Target }
+        }
+    }
+    Module "docs" {
+        Record "Doc" {
+            equality = partialEquality
+            Description "The declaration the text stands in, empty at the top of the file."
+            One "path" { of = textData }
+            Description "Where the text is written."
+            One "start" { of = offset }
+            One "end" { of = offset }
+            Description "The text written out as HTML (crates/axiom-core/src/markdown.rs)."
+            One "html" { of = textData }
+        }
+    }
+    Module "embed" {
+        Record "Embed" {
+            One "name" { of = textData }
+            One "path" { of = textData }
+            Description "The preview request, separate from the displayed declaration."
+            One "at" { of = Span }
+            Description "The declaration the request selects."
+            One "start" { of = offset }
+            One "end" { of = offset }
+            Description "The type of the declaration, as it is written."
+            One "ty" { of = textData, wire = typeKey }
+            Description "What it holds, when that is one text, number or name, and where: an"
+            Description "editor that lets a person change the value writes it there."
+            Nullable "value" { of = textData }
+            Nullable "value_at" { of = Span }
+            Description "The value is written in quotes."
+            One "quoted" { of = truthValue }
+            Description "Every value the type allows, as it is written, when they can be listed:"
+            Description "an editor can offer them."
+            Many "choices" { of = textData }
+            Description "Where the numbers of the type lie, when it is a set of numbers that"
+            Description "are not listed: an editor can offer a slider or a field that holds"
+            Description "only what the set holds."
+            Nullable "bounds" { of = Bounds }
+            Description "The destination or the renderer the decorator names."
+            Nullable "through" { of = textData }
+            Description "The file of the renderer, as its import writes it, when the name is"
+            Description "that of an imported `.jsx` file: an editor draws the value with the"
+            Description "component the file gives. The core reads nothing of that file."
+            Nullable "renderer" { of = textData }
+            Description "The file whose import names the renderer, when it is not the file"
+            Description "of the request: `renderer` is relative to it."
+            Optional "renderer_from" { of = textData }
+            Description "What that destination writes for the declaration."
+            Nullable "shown" { of = textData }
+            Description "Source preview, not a computed value or an editable control."
+            Optional "expression" { of = textData }
+            Description "Source of a LaTeX literal; the frontend owns rendering."
+            Optional "math" { of = textData }
+            Description "The fields of an instance that nothing else shows, one embed each."
+            Nonempty "fields" { of = Embed }
+            Description "The value was worked out from `expression`: it is shown and is not"
+            Description "written from here."
+            WhenTrue "worked_out"
+            Description "What could not be written out, or why nothing is shown."
+            Many "notes" { of = textData }
+        }
+        Description "A value that a function on its type or a destination with a text for it"
+        Description "draws. The editor puts a sign at its line; a press on the sign opens the"
+        Description "drawing under the line, which `value_at` works out at `at`."
+        Record "Drawn" {
+            equality = partialEquality
+            One "name" { of = textData }
+            One "path" { of = textData }
+            Description "The name where the value is given."
+            One "at" { of = Span }
+            Description "The function or the destination that draws it."
+            One "by" { of = textData }
+        }
+    }
+    Module "events" {
+        Description "How a control changes the value its field names when its event happens:"
+        Description "the type says which field an"
+        Description "event changes (`press: Event = checked`), and the part names a value of"
+        Description "its file in that field (`checked = dark`), or its parent does"
+        Description "(`Tabs { selected = view }` for each `Tab`)."
+        Choice "Change" {
+            equality = partialEquality
+            Description "A Flag or a truth turns: `on` and `off`, `true` and `false`."
+            UnitCase "Flip"
+            Description "The text the event carries: what was typed."
+            UnitCase "Take"
+            Description "The name of the part that was chosen, for the value its parent names."
+            SingleCase "Choose" { of = textData }
+        }
+        Description "One value of the state, as it is written: `count` is `3`."
+        Record "Held" {
+            access = roundTrip, equality = partialEquality
+            One "name" { of = textData }
+            One "value" { of = textData }
+        }
+    }
+    Module "flow" {
+        Description "Where a node goes on: one case of it, or what follows it."
+        Record "Port" {
+            Description "The label of the case; empty for what simply follows."
+            One "name" { of = textData }
+            Description "The label in the text."
+            Nullable "at" { of = Span }
+            Description "What the case does, as one place in the text: a new target replaces it."
+            Nullable "body" { of = Span }
+            Description "The node it leads to."
+            Nullable "to" { of = textData }
+            Description "A member no case takes yet."
+            One "open" { of = truthValue }
+        }
+        Record "Node" {
+            initial = defaultValue
+            Description "The way to the node by the labels of its cases. It does not change"
+            Description "when text is written above it."
+            One "id" { of = textData }
+            Description "`trigger`, `action`, `decision`, `end` or `source`."
+            One "kind" { of = fixedWord }
+            One "label" { of = textData }
+            Description "The arguments of an action, the set of a decision, the input of a trigger."
+            One "detail" { of = textData }
+            Description "What a click selects in the text."
+            One "start" { of = offset }
+            One "end" { of = offset }
+            Description "What a change of the node replaces: the call, or the result."
+            Nullable "edit" { of = Span }
+            Description "The whole step, as it is written again when another branch is wired to it."
+            Nullable "step" { of = Span }
+            Description "The block of its cases: a new case is written at its end."
+            Nullable "block" { of = Span }
+            Many "ports" { of = Port }
+            Description "Of an action: what the function it calls takes, gives and touches."
+            One "input" { of = textData }
+            One "output" { of = textData }
+            Many "effects" { of = textData }
+            Description "What does not fit: an input of another type, a branch no case takes."
+            Many "notes" { of = textData }
+        }
+        Description "One workflow: a function with a body."
+        Record "Flow" {
+            One "name" { of = textData }
+            One "path" { of = textData }
+            One "start" { of = offset }
+            One "end" { of = offset }
+            One "input" { of = textData }
+            One "output" { of = textData }
+            Description "The members of its output, when they can be listed."
+            Many "results" { of = textData }
+            Description "The names its cases and lines bind: what an action can be given."
+            Many "names" { of = textData }
+            Description "The trigger first."
+            Many "nodes" { of = Node }
+        }
+        Description "A function as something a workflow can call."
+        Record "Action" {
+            One "name" { of = textData }
+            One "path" { of = textData }
+            One "input" { of = textData }
+            One "output" { of = textData }
+            Many "effects" { of = textData }
+            Description "The members of its output, when they can be listed."
+            Many "gives" { of = textData }
+            One "start" { of = offset }
+            One "end" { of = offset }
+            Description "Where its contract is written, from what it takes to the last effect:"
+            Description "an editor that changes the contract writes it there."
+            Nullable "contract" { of = Span }
+            Description "The contract says what it touches, be it nothing: it has a `!`."
+            One "says_effects" { of = truthValue }
+        }
+        Record "Flows" {
+            initial = defaultValue
+            Many "flows" { of = Flow }
+            Many "actions" { of = Action }
+        }
+    }
+    Module "generate" {
+        Description "Something that was not generated, or was generated as less than the text"
+        Description "says: where it stands in the file, and what it is."
+        Record "Note" {
+            equality = partialEquality
+            One "start" { of = offset }
+            One "end" { of = offset }
+            One "message" { of = textData }
+        }
+        Record "Generated" {
+            One "language" { of = textData }
+            One "text" { of = textData }
+            Many "notes" { of = Note }
+        }
+    }
+    Module "hierarchy" {
+        Record "Hierarchy" {
+            Description "The instances the file stands inside, outermost first (`infra`,"
+            Description "`lab` for `infra/lab/pc.axiom`), as far as their files are read."
+            Many "around" { of = textData }
+            Description "The instances at the top of the file, with what stands inside them."
+            Many "parts" { of = Part }
+            Description "Fields whose value names another instance."
+            Many "links" { of = Link }
+            Description "The diagram stopped at `DEEPEST` or `MOST`: it is not all there is."
+            One "cut" { of = truthValue }
+            Description "Every statement of the file, in the order of the text, each in the"
+            Description "box it is written in."
+            Many "operations" { of = operationEntry }
+        }
+        Description "One instance: a box."
+        Record "Part" {
+            Description "The whole dotted name, the files above it included"
+            Description "(`infra.lab.pc.node_a`): the same box has the same id from every file."
+            One "id" { of = textData }
+            One "name" { of = textData }
+            Description "The type it is one of, as it is written (`Host`)."
+            One "ty" { of = textData, wire = typeKey }
+            Description "The file it is written in and where."
+            One "uri" { of = textData }
+            One "start" { of = offset }
+            One "end" { of = offset }
+            Description "Its `description`, when it writes one as a text."
+            Nullable "description" { of = textData }
+            Description "What it writes for its other fields, as written: name and text."
+            Many "fields" { of = Value }
+            Description "Where its type's `in` does not allow it to stand: the message of"
+            Description "`axiom check`'s `invalid-nesting`."
+            Nullable "misplaced" { of = textData }
+            Description "The picture of its icon, an SVG: the value of a field of type `Icon`,"
+            Description "written in the instance or given by its type (point 9)."
+            Nullable "icon" { of = textData }
+            Description "What the `show` line of its type draws for it (point 7): the face of"
+            Description "the box. `None` keeps the face of the page."
+            Nullable "face" { of = Embed }
+            Description "What stands inside it: written inside it, or in the folder of its name."
+            Many "parts" { of = Part }
+        }
+        Record "Value" {
+            One "name" { of = textData }
+            One "text" { of = textData }
+            One "start" { of = offset }
+            One "end" { of = offset }
+        }
+        Description "A field that names an instance: from the box that writes it to the box it names."
+        Record "Link" {
+            One "from" { of = textData }
+            One "to" { of = textData }
+            Description "The field (`networks`)."
+            One "field" { of = textData }
+            Description "Where the name is written, in the file of `from`."
+            One "uri" { of = textData }
+            One "at" { of = Span }
+            Description "The instance named is not in the diagram (it stands outside the file"
+            Description "and its folder): the link is drawn as text in its box."
+            One "outside" { of = truthValue }
+        }
+    }
+    Module "inline" {
+        Record "Preview" {
+            One "start" { of = offset }
+            One "end" { of = offset }
+            Nullable "text" { of = textData }
+            Many "references" { of = Conversion }
+        }
+        Record "Conversion" {
+            One "start" { of = offset }
+            One "end" { of = offset }
+            One "detail" { of = textData }
+        }
+    }
+    Module "marks" {
+        Record "Mark" {
+            equality = partialEquality
+            One "start" { of = offset }
+            One "end" { of = offset }
+            Description "`comment`, `string`, `number`, `keyword`, `operator`, `decorator`,"
+            Description "`namespace`, `type`, `function`, `constant` (a member of a set),"
+            Description "`variable` (an instance, a parameter, a name of a body) or `field`."
+            One "kind" { of = fixedWord }
+            Description "The declaration this name is, or points at: a place in `Marks::names`."
+            Optional "name" { of = offset }
+            Description "The name stands where it is declared; otherwise it points there."
+            WhenTrue "declared"
+        }
+        Description "A declaration that a name of the text is or points at."
+        Record "Name" {
+            equality = partialEquality
+            One "path" { of = textData }
+            Description "What the declaration is, as the parser says it (`function`, `instance`, `value`, ...)."
+            One "kind" { of = textData }
+            Description "Where its name stands, and where its text ends: its body, its fields or its value."
+            One "start" { of = offset }
+            One "end" { of = offset }
+            One "to" { of = offset }
+            Description "The file it is in, when that is another one than the text read."
+            Optional "uri" { of = textData }
+            Description "The text of its `doc`, when it has one of its own: the place of the words between the quotes."
+            Optional "doc" { of = interval }
+        }
+        Record "Marks" {
+            initial = defaultValue
+            Description "In the order of the text; no two overlap."
+            Many "marks" { of = Mark }
+            Nonempty "previews" { of = inlinePreview }
+            Many "names" { of = Name }
+            Description "Where the text is written in another language than Axiom: the inside"
+            Description "of a tagged text (`html\"…\"`) and the texts of a destination, which"
+            Description "are what it writes, in a language the core does not colour"
+            Description "(crates/axiom-core/src/colours.rs says which it does); an editor may."
+            Many "languages" { of = Foreign }
+            Description "The files the imports of the text name: where the path is written and"
+            Description "the file it reads, so an editor can open it from there."
+            Many "files" { of = FileLink }
+        }
+        Description "The path an import names, and the file it reads."
+        Record "FileLink" {
+            equality = partialEquality
+            Description "The words of the path, between its quotes."
+            One "start" { of = offset }
+            One "end" { of = offset }
+            Description "The whole import, from `import` to its end: the names it brings in stand inside."
+            One "from" { of = offset }
+            One "to" { of = offset }
+            Description "The address of the file it reads (crates/axiom-core/src/imports.rs, `import_uri`)."
+            One "uri" { of = textData }
+        }
+        Description "A part of the text written in another language."
+        Record "Foreign" {
+            equality = partialEquality
+            Description "The words between the quotes."
+            One "start" { of = offset }
+            One "end" { of = offset }
+            Description "The tag that names the language (`markdown`, `sql`), or for a text"
+            Description "of a destination the name of the destination (`swiftui`, `terminal`)."
+            Optional "language" { of = textData }
+        }
+    }
+    Module "model" {
+        Record "Span" {
+            access = roundTrip, equality = totalEquality, initial = defaultValue
+            One "start" { of = offset }
+            One "end" { of = offset }
+        }
+        Record "Source" {
+            access = roundTrip
+            One "uri" { of = textData }
+            One "text" { of = textData }
+            Optional "group" { of = textData }
+        }
+        Record "Finding" {
+            access = roundTrip
+            One "start" { of = offset }
+            One "end" { of = offset }
+            One "code" { of = textData }
+            One "message" { of = textData }
+            One "severity" { of = textData }
+        }
+        Record "Token" {
+            access = roundTrip, spelling = camelCase
+            One "start" { of = offset }
+            One "end" { of = offset }
+            One "kind" { of = textData }
+            One "text" { of = textData }
+            Optional "content_start" { of = offset }
+            Optional "content_end" { of = offset }
+        }
+        Record "Declaration" {
+            access = roundTrip
+            One "start" { of = offset }
+            One "end" { of = offset }
+            One "name" { of = textData }
+            Many "path" { of = textData }
+            Many "scope" { of = textData }
+            One "kind" { of = textData }
+            One "uri" { of = textData }
+            One "group" { of = textData }
+            OptionalMany "annotation" { of = Token }
+            OptionalMany "value" { of = Token }
+        }
+        Record "Reference" {
+            access = roundTrip
+            One "start" { of = offset }
+            One "end" { of = offset }
+            Many "path" { of = textData }
+            Many "scope" { of = textData }
+            One "uri" { of = textData }
+            One "group" { of = textData }
+            Optional "role" { of = textData }
+        }
+        Record "ScopeRegion" {
+            access = roundTrip
+            One "start" { of = offset }
+            One "end" { of = offset }
+            Many "scope" { of = textData }
+        }
+        Record "DocumentFormat" {
+            access = roundTrip
+            One "format" { of = textData }
+        }
+        Record "DocumentModel" {
+            access = roundTrip
+            One "source" { of = Source }
+            Many "declarations" { of = Declaration }
+            Many "references" { of = Reference }
+            Many "findings" { of = Finding }
+            Many "tokens" { of = Token }
+            Many "comments" { of = Span }
+            Many "regions" { of = ScopeRegion }
+            Many "imports" { of = ImportDeclaration }
+            Optional "document" { of = DocumentFormat }
+            Optional "draft" { of = truthValue }
+        }
+        Record "ImportBinding" {
+            access = roundTrip, spelling = camelCase
+            One "kind" { of = textData }
+            Optional "imported" { of = textData }
+            One "local" { of = textData }
+            One "imported_span" { of = Span }
+            One "local_span" { of = Span }
+        }
+        Record "ImportDeclaration" {
+            access = roundTrip, spelling = camelCase
+            One "start" { of = offset }
+            One "end" { of = offset }
+            Many "bindings" { of = ImportBinding }
+            Many "scope" { of = textData }
+            Optional "specifier" { of = textData }
+            Optional "specifier_span" { of = Span }
+            Optional "path_prefix" { of = textData }
+            Optional "list_span" { of = Span }
+            One "complete" { of = truthValue }
+        }
+        Record "Candidate" {
+            access = roundTrip
+            One "name" { of = textData }
+            Many "definitions" { of = Declaration }
+        }
+    }
+    Module "operations" {
+        Record "Operation" {
+            Description "The box id for an instance (`infra.lab.pc.node_a`), so the"
+            Description "operation that makes an instance and its box are one; otherwise the"
+            Description "kind and the whole name (`value:node_a.hostname`), or the kind and"
+            Description "the place for what has no name."
+            One "id" { of = textData }
+            Description "`import`, `set`, `field`, `instance`, `value`, `now`, `target`,"
+            Description "`function`, the kind of another declaration, or for a line that"
+            Description "declares nothing the word it starts with (`show`, `rule`, `open`,"
+            Description "`todo`, `doc`) or `text`."
+            One "kind" { of = textData }
+            Description "What it names: the name declared, the names imported, the word."
+            One "name" { of = textData }
+            Description "What is written after the name: the type, the value, the contract,"
+            Description "the file imported from; cut at `SHOWN` characters."
+            One "detail" { of = textData }
+            Description "The whole statement, its block included."
+            One "start" { of = offset }
+            One "end" { of = offset }
+            Description "The operation whose block holds it; none at the top of the file."
+            Nullable "inside" { of = textData }
+            Description "The boxes whose instances its value names: what it reads."
+            Many "reads" { of = textData }
+            Description "A function with a body: the path of its workflow (flow.rs)."
+            Nullable "flow" { of = textData }
+        }
+    }
+    Module "preview" {
+        Description "One instance at the top of the file that can be drawn."
+        Record "Root" {
+            equality = partialEquality
+            One "name" { of = textData }
+            Description "The type it is one of, as it is written."
+            One "type_name" { of = textData, wire = typeKey }
+            One "start" { of = offset }
+            One "end" { of = offset }
+        }
+        Record "Preview" {
+            Description "Every instance at the top of the file that something draws, in"
+            Description "the order of the text."
+            Many "roots" { of = Root }
+            Description "Which of them is drawn: the first that ends at or after `at`, so the"
+            Description "caret on the type word before a name or in a comment above it counts"
+            Description "for that instance; after the last one, the last."
+            Nullable "chosen" { of = offset }
+            Description "How it is drawn: the destination or the component, what the"
+            Description "destination wrote (`shown`) and what could not be written (`notes`)."
+            Nullable "embed" { of = Embed }
+        }
+        Description "One way to draw a part: a destination or a function that draws its type,"
+        Description "or a view the editor has built in (lib/views.axiom, `axiom:views`)."
+        Record "Way" {
+            equality = partialEquality
+            One "name" { of = textData }
+            Description "`destination`, `function` or `editor`."
+            One "by" { of = fixedWord }
+        }
+        Description "The part at the caret and every way that draws it: the tabs of the"
+        Description "editor's picture."
+        Record "Ways" {
+            Nullable "part" { of = Root }
+            Many "ways" { of = Way }
+        }
+    }
+    Module "render" {
+        Description "A field a program gives an instance for one render, over what the text"
+        Description "writes: a screen is written in Axiom, and"
+        Description "the program that shows it says which part is chosen and where the cursor"
+        Description "stands. Nothing is worked out: the value is put in as a member or a text."
+        Data "Given" {
+            equality = partialEquality
+            Description "The path of the instance in its file, `choose.skill`."
+            Property "at" { of = textData }
+            Property "field" { of = textData }
+            Property "value" { of = GivenValue }
+        }
+        Choice "GivenValue" {
+            equality = partialEquality
+            Description "A member of the set of the field, as `on` is written."
+            SingleCase "Member" { of = textData }
+            Description "A text, as `\"~/.local/bin\"` is written."
+            SingleCase "Text" { of = textData }
+        }
+        Description "Something that could not be written out, and where it was asked for."
+        Record "Note" {
+            equality = partialEquality
+            One "uri" { of = textData }
+            One "start" { of = offset }
+            One "end" { of = offset }
+            Description "`render-missing`: the destination has no text for a type."
+            Description "`render-open`: a text asks for a field that has no value."
+            Description "`render-unknown`: a text asks for something the type does not have."
+            Description "`render-value`: a value is not one text, number or name, or the"
+            Description "function that draws a part could not be worked out."
+            One "code" { of = fixedWord }
+            One "message" { of = textData }
+        }
+        Record "Rendered" {
+            One "text" { of = textData }
+            Many "notes" { of = Note }
+        }
+    }
+    Module "routes" {
+        Description "One place where a set of states is routed, or left open."
+        Record "Route" {
+            Description "`input` (the cases of a function), `match`, or `choice` (a value)."
+            One "kind" { of = fixedWord }
+            Description "The declaration the route belongs to, as a dotted path."
+            One "owner" { of = textData }
+            Description "Where an open state is shown: the domain, or the name of a value."
+            One "start" { of = offset }
+            One "end" { of = offset }
+            Many "members" { of = Member }
+            Many "rows" { of = CaseSource }
+            Description "Each fibre contains source row numbers. The first represents its result."
+            NonemptyMatrix "image" { of = signedValue }
+            Nullable "subject" { of = Span }
+            Description "The members that no case takes."
+            Many "open" { of = textData }
+            Description "The members that more than one case takes."
+            Many "twice" { of = textData }
+            Description "A case or the domain could not be read, so `open` may be incomplete."
+            One "unclear" { of = truthValue }
+        }
+        Description "One member of a routed set: where it is named, and the case that takes it."
+        Record "Member" {
+            One "name" { of = textData }
+            Description "In the domain, when its members are written in this place."
+            Nullable "at" { of = Span }
+            Description "The label of the case that takes it."
+            Nullable "case" { of = Span }
+        }
+        Description "The state of one project, namespace or component."
+        Record "ScopeState" {
+            One "path" { of = textData }
+            One "kind" { of = textData }
+            Description "The name in its header."
+            One "start" { of = offset }
+            One "end" { of = offset }
+            Description "`stateless`, `effects`, `open` or `unclear`."
+            One "state" { of = fixedWord }
+            One "open" { of = offset }
+            Many "effects" { of = textData }
+            Description "Functions whose effects are not said, and routes that could not be read."
+            Many "unclear" { of = textData }
+            One "message" { of = textData }
+        }
+        Record "Routes" {
+            initial = defaultValue
+            Many "routes" { of = Route }
+            Many "scopes" { of = ScopeState }
+        }
+    }
+    Module "solid" {
+        WireChoice "Node" {
+            equality = partialEquality
+            encoding = kindLower
+            Description "`id` names the instance the shape is written as (`Solids::sources`)."
+            NamedCase "Box" {
+                Slot "id" { of = offset }
+                Slot "size" { of = triple }
+                Slot "round" { of = realValue }
+            }
+            Description "Its axis is z."
+            NamedCase "Cylinder" {
+                Slot "id" { of = offset }
+                Slot "radius" { of = realValue }
+                Slot "high" { of = realValue }
+                Slot "round" { of = realValue }
+            }
+            NamedCase "Ball" {
+                Slot "id" { of = offset }
+                Slot "radius" { of = realValue }
+            }
+            Description "Its axis is z: `radius` at the bottom, `top` at the top."
+            NamedCase "Cone" {
+                Slot "id" { of = offset }
+                Slot "radius" { of = realValue }
+                Slot "top" { of = realValue }
+                Slot "high" { of = realValue }
+            }
+            NamedCase "Move" {
+                Slot "by" { of = triple }
+                BoxSlot "part" { of = Node }
+            }
+            Description "Degrees about x, then y, then z, through the origin."
+            NamedCase "Turn" {
+                Slot "by" { of = triple }
+                BoxSlot "part" { of = Node }
+            }
+            Description "`count` copies, each `step` further than the one before."
+            NamedCase "Row" {
+                Slot "count" { of = offset }
+                Slot "step" { of = triple }
+                BoxSlot "part" { of = Node }
+            }
+            Description "`count` copies, turned evenly about an axis (0 x, 1 y, 2 z)."
+            NamedCase "Ring" {
+                Slot "count" { of = offset }
+                Slot "about" { of = offset }
+                BoxSlot "part" { of = Node }
+            }
+            Description "The part and its image on the other side of the plane through the origin."
+            NamedCase "Mirror" {
+                Slot "across" { of = offset }
+                BoxSlot "part" { of = Node }
+            }
+            NamedCase "Union" {
+                Slots "parts" { of = Node }
+            }
+            NamedCase "Common" {
+                Slots "parts" { of = Node }
+            }
+            NamedCase "Without" {
+                Slots "parts" { of = Node }
+            }
+        }
+        Description "The instance a shape is written as."
+        Record "Source" {
+            equality = partialEquality
+            One "name" { of = textData }
+            One "ty" { of = textData, wire = setKey }
+            One "start" { of = offset }
+            One "end" { of = offset }
+            Description "What its faces are made of, as a place in `Solids::materials`; none is"
+            Description "the plain face the page draws."
+            Nullable "material" { of = offset }
+        }
+        Description "What a face is made of."
+        Record "Material" {
+            equality = partialEquality
+            One "name" { of = textData }
+            One "start" { of = offset }
+            One "end" { of = offset }
+            Description "Red, green and blue from 0 to 1; none is the colour of the page's text."
+            Nullable "colour" { of = triple }
+            Description "From 0 (it scatters light in its own colour) to 1 (it mirrors, as a metal does)."
+            One "metal" { of = realValue }
+            Description "From 0 (a mirror) to 1 (chalk)."
+            One "rough" { of = realValue }
+            Description "How much it shines by itself, in its colour."
+            One "glow" { of = realValue }
+        }
+        Description "A light: it stands at `from` and shines at the solid that is drawn."
+        Record "Light" {
+            equality = partialEquality
+            One "name" { of = textData }
+            One "start" { of = offset }
+            One "end" { of = offset }
+            One "from" { of = triple }
+            One "colour" { of = triple }
+            One "strength" { of = realValue }
+        }
+        Description "A parameter as written in the text. Only a literal may be changed by a slider."
+        Record "Parameter" {
+            One "name" { of = textData }
+            One "start" { of = offset }
+            One "end" { of = offset }
+            One "value_start" { of = offset }
+            One "value_end" { of = offset }
+            One "shown" { of = textData }
+            Nullable "number" { of = realValue }
+            Description "If written with a constraint, only finite numeric choices can be edited here."
+            One "constrained" { of = truthValue }
+            Many "choices" { of = realValue }
+            Description "Where the numbers of its set lie, when they are not listed one by one."
+            Nullable "bounds" { of = Bounds }
+        }
+        Record "Solid" {
+            One "name" { of = textData }
+            One "path" { of = textData }
+            One "start" { of = offset }
+            One "end" { of = offset }
+            Description "Where its text ends: the last of its fields or of its value."
+            One "to" { of = offset }
+            Description "The shape itself, or how it is made: the name of its type, or `set`"
+            Description "for a solid said with the operators of sets."
+            One "made" { of = textData }
+            Description "What it is, when all of it could be read."
+            Nullable "tree" { of = Node }
+            Description "The box it stands in, along the axes: its lowest and its highest corner."
+            Nullable "low" { of = triple }
+            Nullable "high" { of = triple }
+            Description "The shapes it is made of, as places in `Solids::sources`."
+            Many "ids" { of = offset }
+            Many "parameters" { of = Parameter }
+            Many "notes" { of = textData }
+        }
+        Record "Solids" {
+            initial = defaultValue
+            Many "solids" { of = Solid }
+            Many "sources" { of = Source }
+            Description "The materials the shapes name, in the order they were first named."
+            Many "materials" { of = Material }
+            Description "The lights of the file, in the order of the text."
+            Many "lights" { of = Light }
+        }
+    }
+    Module "stamp" {
+        Description "What a stamp line says, and what the text under it says about it."
+        Record "Stamp" {
+            equality = totalEquality
+            Description "`none`: no stamp. `draft`: the first line is `@draft`. `changed`: the"
+            Description "text is not the one the stamp names. `unverified`: it is, and the"
+            Description "signature is not checked. `unreadable`: an `@approved` line that"
+            Description "names no hash."
+            One "state" { of = fixedWord }
+            Nullable "by" { of = textData }
+            Nullable "at" { of = textData }
+            Nullable "commit" { of = textData }
+            Description "The hash the stamp names, as written (`sha256:9f2c41d0`)."
+            Nullable "hash" { of = textData }
+            Nullable "sig" { of = textData }
+            Description "The SHA-256 of the text under the first line, in hex."
+            One "body" { of = textData }
+            Description "The length of the first line in UTF-16 units, without its line break;"
+            Description "0 when the file has no stamp."
+            One "end" { of = offset }
+        }
+    }
+    Module "structure" {
+        Description "The parts of a type expression."
+        WireChoice "Type" {
+            equality = partialEquality
+            encoding = kindCamel
+            NamedCase "Set" {
+                Slots "members" { of = Named }
+                Slot "start" { of = offset }
+                Slot "end" { of = offset }
+            }
+            NamedCase "Record" {
+                Slots "fields" { of = Field }
+                Slot "start" { of = offset }
+                Slot "end" { of = offset }
+            }
+            NamedCase "Union" {
+                Slots "options" { of = Type }
+                Slot "start" { of = offset }
+                Slot "end" { of = offset }
+            }
+            NamedCase "Of" {
+                Slot "count" { of = offset }
+                BoxSlot "set" { of = Type }
+                Slot "start" { of = offset }
+                Slot "end" { of = offset }
+            }
+            NamedCase "Apply" {
+                Slot "name" { of = textData }
+                Slots "args" { of = Type }
+                Slot "start" { of = offset }
+                Slot "end" { of = offset }
+            }
+            NamedCase "Name" {
+                Slot "name" { of = textData }
+                Slot "start" { of = offset }
+                Slot "end" { of = offset }
+            }
+            NamedCase "Unknown" {
+                Slot "text" { of = textData }
+                Slot "start" { of = offset }
+                Slot "end" { of = offset }
+            }
+        }
+        Description "What a case does."
+        WireChoice "Step" {
+            encoding = kindCamel
+            Description "`match subject: Domain { … }`."
+            NamedCase "Match" {
+                Description "The subject as written, e.g. `switcher(composer(t))`."
+                Slot "subject" { of = textData }
+                Description "Its names from the outside in: `switcher`, `composer`, `t`."
+                Slots "path" { of = textData }
+                MaybeSlot "domain" { of = Type }
+                Slot "block" { of = Block }
+                Slot "start" { of = offset }
+                Slot "end" { of = offset }
+            }
+            Description "`return value`: the value as written and the names it uses."
+            NamedCase "Return" {
+                Slot "text" { of = textData }
+                Slots "names" { of = textData }
+                Slot "start" { of = offset }
+                Slot "end" { of = offset }
+            }
+            NamedCase "Other" {
+                Slot "text" { of = textData }
+                Slot "start" { of = offset }
+                Slot "end" { of = offset }
+            }
+        }
+        Record "Named" {
+            equality = partialEquality
+            One "name" { of = textData }
+            One "start" { of = offset }
+            One "end" { of = offset }
+        }
+        Description "A field of a record; a tuple's fields have no name."
+        Record "Field" {
+            equality = partialEquality
+            Nullable "name" { of = textData }
+            One "start" { of = offset }
+            One "end" { of = offset }
+            One "ty" { of = Type, wire = setKey }
+        }
+        Description "A named type: `Name = <type>`."
+        Record "TypeDeclaration" {
+            One "name" { of = textData }
+            Many "path" { of = textData }
+            One "start" { of = offset }
+            One "end" { of = offset }
+            One "ty" { of = Type, wire = setKey }
+        }
+        Description "A function `name: In -> Out ! {E} = { … }`."
+        Record "Function" {
+            spelling = camelCase
+            One "name" { of = textData }
+            Many "path" { of = textData }
+            One "start" { of = offset }
+            One "end" { of = offset }
+            Description "The input; a tuple `(A, B)` when it takes several."
+            Nullable "input" { of = Type }
+            Nullable "output" { of = Type }
+            NullableMany "effects" { of = textData }
+            Nullable "body" { of = Block }
+        }
+        Description "A block of cases `{ label => body … }`."
+        Record "Block" {
+            One "start" { of = offset }
+            One "end" { of = offset }
+            Many "cases" { of = Case }
+        }
+        Description "One case: its label, what it binds or takes, and its body."
+        Record "Case" {
+            One "label" { of = textData }
+            Description "The label's place in the text."
+            One "at" { of = Span }
+            Description "From the label's start to the end of its body."
+            One "start" { of = offset }
+            One "end" { of = offset }
+            Description "`x in T` or `(a, b) in (A, B)`: the names it binds."
+            Many "binds" { of = textData }
+            Description "`x in T`: the type the names are taken from."
+            Nullable "within" { of = Type }
+            Description "A label that is one member (`sent`) takes that member."
+            Nullable "member" { of = textData }
+            One "body" { of = Step }
+            Nullable "result" { of = Span }
+        }
+        Description "Source positions for the passive diagram, in written order."
+        Record "CaseSource" {
+            One "at" { of = Span }
+            One "end" { of = offset }
+            Nullable "result" { of = Span }
+        }
+        Record "Structure" {
+            initial = defaultValue
+            Many "types" { of = TypeDeclaration, wire = setsKey }
+            Many "functions" { of = Function }
+        }
+    }
+    Module "surface" {
+        WireChoice "Surface" {
+            copying = copyValue
+            equality = totalEquality
+            encoding = bareCamel
+            access = roundTrip
+            Description "The stored form: blocks in braces, four spaces per level."
+            UnitCase "Braces"
+            Description "The stream form: every line complete, `at <path>` moves the cursor."
+            UnitCase "Lines"
+            Description "Nested bodies marked by a terminal colon (or a function’s terminal equals)."
+            UnitCase "Indent"
+        }
+        WireChoice "Item" {
+            equality = totalEquality
+            encoding = kindCamel
+            access = roundTrip
+            UnitCase "Blank"
+            Description "Anything that is not a block of the canonical shape: a declaration, a"
+            Description "comment, a one-line block `{}`, or a multi-line statement such as a"
+            Description "text block or a list that spans lines."
+            NamedCase "Statement" {
+                Slots "lines" { of = Line }
+            }
+            Description "`head {`, the children one level deeper, and `}` alone on its line."
+            NamedCase "Block" {
+                Slot "head" { of = textData }
+                Slots "children" { of = Item }
+            }
+        }
+        Description "A text read in a surface: its tree, its stored form, and for every stored"
+        Description "line where it came from in the text that was read (`None` for blank lines"
+        Description "the formatter added or for a closing brace)."
+        Data "Parsed" {
+            Property "tree" { of = Tree }
+            Property "stored" { of = textData }
+            SparseProperties "map" { of = Shown }
+        }
+        Description "One physical line of a statement."
+        Record "Line" {
+            access = roundTrip, equality = totalEquality
+            Description "Without the statement's own indentation. A later line keeps the"
+            Description "indentation it has relative to the statement."
+            One "text" { of = textData }
+            Description "The line continues a string or block comment and is kept byte for byte."
+            One "verbatim" { of = truthValue }
+        }
+        Record "Tree" {
+            access = roundTrip, equality = totalEquality, initial = defaultValue
+            Many "items" { of = Item }
+        }
+        Description "Where one line of the stored text is shown in a surface text."
+        Record "Shown" {
+            access = roundTrip, equality = totalEquality, spelling = camelCase
+            Description "Zero-based line in the surface text."
+            One "line" { of = offset }
+            Description "Width of the stored line's indentation."
+            One "stored_indent" { of = offset }
+            Description "Column in the surface line where the same content starts."
+            One "shown_indent" { of = offset }
+        }
+        Description "Why a text cannot be read in a surface. Offsets point into that text."
+        Record "SurfaceError" {
+            access = roundTrip, equality = totalEquality
+            One "start" { of = offset }
+            One "end" { of = offset }
+            One "code" { of = textData }
+            One "message" { of = textData }
+        }
+        Description "A text read in one surface and shown in another, with both maps."
+        Record "Translation" {
+            spelling = camelCase
+            One "stored" { of = textData }
+            ManyNullable "map" { of = Shown }
+            One "target" { of = textData }
+            ManyNullable "target_map" { of = Shown }
+        }
+    }
+    Module "syntax" {
+        Record "Lexed" {
+            access = roundTrip
+            Many "tokens" { of = Token }
+            Many "findings" { of = Finding }
+            One "pairs" { of = pairedPositions }
+            Many "comments" { of = Span }
+        }
+        Description "A sign written anew by `translate`: where it stood in the text, and where it"
+        Description "stands in the text written, both in UTF-16 units, so that a place in one"
+        Description "is a place in the other (the editor's findings on a text shown in words)."
+        Record "Move" {
+            equality = totalEquality, spelling = camelCase
+            One "from_start" { of = offset }
+            One "from_end" { of = offset }
+            One "to_start" { of = offset }
+            One "to_end" { of = offset }
+        }
+        Record "DocReference" {
+            access = roundTrip
+            One "start" { of = offset }
+            One "end" { of = offset }
+            Many "path" { of = textData }
+        }
+    }
+    Module "trace" {
+        Description "A value as a debugger shows it, shortened where it is long."
+        Record "Shown" {
+            equality = partialEquality
+            One "text" { of = textData }
+            Description "`Number`, `Text`, `Bool`, `Member`, `List` or the type of the instance."
+            One "kind" { of = textData }
+            Nonempty "parts" { of = Part }
+            Description "How many parts are left out here."
+            One "more" { of = offset }
+            Description "The text or a part is left out."
+            WhenTrue "cut"
+        }
+        Record "Part" {
+            equality = partialEquality
+            One "name" { of = textData }
+            One "value" { of = Shown }
+        }
+        Description "One moment of working out a value: a statement about to run, a case that was"
+        Description "chosen, a function that returns, or where the work stopped."
+        Record "Step" {
+            equality = partialEquality
+            Description "`value`, `case`, `line`, `return` or `stop`."
+            One "what" { of = fixedWord }
+            One "uri" { of = textData }
+            Description "The function or the value whose text this is."
+            One "name" { of = textData }
+            One "start" { of = offset }
+            One "end" { of = offset }
+            Description "The call this belongs to. A function called twice has two."
+            One "frame" { of = offset }
+            One "depth" { of = offset }
+            Description "The moment of the caller that is still running."
+            Nullable "caller" { of = offset }
+            Description "The names that can be read here, in the order they were bound."
+            Many "locals" { of = Part }
+            Description "What a `return` gives."
+            Nullable "result" { of = Shown }
+            Description "Why the work stopped here."
+            Nullable "reason" { of = textData }
+        }
+        Description "Everything that ran to reach a value, in the order it ran."
+        Record "Recording" {
+            One "name" { of = textData }
+            Many "moments" { of = Step }
+            Nullable "result" { of = Shown }
+            Nullable "reason" { of = textData }
+            Description "The first moment after the ones the recording had no room for."
+            Nullable "gap" { of = offset }
+            Description "A value of some moment is shortened."
+            One "shortened" { of = truthValue }
+        }
+        Description "A function, or a value that calls one, and the places in it that can be"
+        Description "stopped at."
+        Record "Stretch" {
+            One "name" { of = textData }
+            One "start" { of = offset }
+            One "end" { of = offset }
+            Many "stops" { of = Span }
+        }
+    }
+    Module "traceability" {
+        Record "ImplementationSource" {
+            access = roundTrip
+            One "uri" { of = textData }
+            One "text" { of = textData }
+            One "group" { of = textData }
+        }
+        Record "ImplementationAnchor" {
+            access = roundTrip, initial = defaultValue, spelling = camelCase
+            One "start" { of = offset }
+            One "end" { of = offset }
+            Optional "target_span" { of = Span }
+            Optional "target" { of = textData }
+            Optional "specifier" { of = textData }
+            OptionalMany "path" { of = textData }
+        }
+        Record "ImplementationLink" {
+            access = roundTrip
+            One "source" { of = ImplementationSource }
+            One "anchor" { of = ImplementationAnchor }
+            One "target" { of = Declaration }
+        }
+        Record "TraceabilityAnalysis" {
+            access = roundTrip
+            Many "links" { of = ImplementationLink }
+            One "findings" { of = findingsByFile }
+        }
+    }
+}
+
+Destination
+Words
+Destination Rust {
+    Schema = """
+    // Generated by Axiom from src/records.axiom.
+    // Each field produces a declaration and a borrowed pattern together.
+    macro_rules! axiom_types {
+        ($$tree:ident, $$about:literal, $$containers:ident, $$see:ident;
+            $$named:ident;
+            $$($$(#[$$doc:meta])* $$tag:ident $$(($$ty:ty => $$arg:ident))? => $$walk:expr,)*
+        ) => {
+            #[doc = $$about]
+            #[derive(Clone, Debug, PartialEq, Eq, Hash)]
+            pub enum $$tree {
+                $$named(TypeId),
+                $$($$(#[$$doc])* $$tag $$(($$ty))?,)*
+            }
+            impl $$tree {
+                pub(super) fn variant(&self, names: &[String]) -> String {
+                    match self {
+                        Self::$$named(id) => names[*id].clone(),
+                        $$(Self::$$tag { .. } => stringify!($$tag).into(),)*
+                    }
+                }
+                pub(super) fn scan(&self, $$containers: bool, $$see: &mut impl FnMut(TypeEvent) -> bool) -> bool {
+                    use TypeEvent::*;
+                    match self {
+                        Self::$$named(id) => $$see(Reference(*id)),
+                        $$(Self::$$tag $$(($$arg))? => $$walk,)*
+                    }
+                }
+            }
+        };
+    }
+    macro_rules! axiom_tree {
+        ($$tree:ident, $$about:literal, [$$($$traits:ident),*], $$walk:ident($$($$inputs:tt)*) -> $$result:ty;
+            $$(
+                $$(#[$$doc:meta])* $$tag:ident
+                $$(($$value:ty => $$arg:tt $$single:block))?
+                $$({ $$($$key:ident : $$ty:ty => $$bind:tt $$action:block)* })?
+                => $$finish:expr,
+            )*
+        ) => {
+            #[doc = $$about]
+            #[derive($$($$traits),*)]
+            pub enum $$tree {
+                $$($$(#[$$doc])* $$tag $$(($$value))? $$({ $$($$key: $$ty,)* })?,)*
+            }
+            impl $$tree {
+                pub(super) fn $$walk(&self, $$($$inputs)*) -> $$result {
+                    match self {
+                        $$(Self::$$tag $$(($$arg))? $$({ $$($$key: $$bind,)* })? => {
+                            $$($$single)?
+                            $$($$($$action)*)?
+                            $$finish
+                        },)*
+                    }
+                }
+            }
+        };
+    }
+    macro_rules! axiom_records {
+        $children
+    }
+    """
+    Module = """
+    ($name) => {
+        $children
+    };
+    """
+    TreeChoice = """
+    axiom_tree! { $name, "$about", [Clone, Debug$equality], $walk;
+        $children
+    }
+    """
+    Branch = """
+    $name {
+        $children
+    } => $outcome,
+    """
+    Detail = '$name: $of => _ {}'
+    Offsets = '$name: Vec<usize> => _ {}'
+    ParallelPlan = '$name: Option<Parallel> => _ {}'
+    LeafValue = '$name(Value => _ {}) => (),'
+    Unary = '$name(Box<Expr> => child { child.visit(see); }) => (),'
+    Child = '$name: Box<Expr> => $name { $name.visit(see); }'
+    OptionalChild = '$name: Option<Box<Expr>> => $name { if let Some(e) = $name { e.visit(see); } }'
+    Children = '$name: Vec<Expr> => $name { for e in $name { e.visit(see); } }'
+    RecordArguments = '$name: Vec<(usize, Expr)> => $name { for (_, e) in $name { e.visit(see); } }'
+    Operand = '$name: Expr => $name { scan.value($name); }'
+    OptionalOperand = '$name: Option<Expr> => $name { if let Some(e) = $name { scan.value(e); } }'
+    Binding = '$name: String => binding {}'
+    Receiver = '$name: String => receiver { scan.receiver(receiver); }'
+    NestedBody = '$name: Box<Step> => nested {}'
+    Arms = '$name: Vec<Arm> => arms {}'
+    ValueStep = '$name(Expr => value { scan.value(value); }) => $outcome,'
+    BlockStep = '$name(Vec<Step> => steps {}) => scan.block(steps),'
+    ConditionalStep = '$name(Vec<(Option<Expr>, Step)> => tests {}) => scan.conditions(tests),'
+    ListedShape = '$name(Vec<Member> => _ {}) => false,'
+    NumericShape = '$name(crate::number_grid::NumberGrid => _ {}) => false,'
+    RecordShape = '$name(Vec<Field> => fields {}) => fields.iter().any(|f| see(&f.ty, true)),'
+    UnionShape = """
+    $name(Vec<Variant> => choices {}) => choices.iter().any(|v| match v {
+        Variant::Type(ty) => see(ty, true),
+        Variant::Member(_) => false,
+    }),
+    """
+    AliasShape = '$name(TypeRef => ty {}) => see(ty, false),'
+    OpenShape = '$name => false,'
+    Words Traversal {
+        containedTypes = "any_type(see: &mut dyn FnMut(&TypeRef, bool) -> bool) -> bool"
+        expressions = "visit_children(see: &mut dyn FnMut(&Expr)) -> ()"
+        statements = "scan_children(scan: &mut BodyScan<'_>) -> BodyRoute"
+    }
+    Words Outcome {
+        visited = "()"
+        advanceLine = "body_route(StraightLine, false)"
+        stopLine = "body_route(ExitLine, false)"
+        bindLocal = "{ scan.bind(binding); body_route(StraightLine, false) }"
+        loopWithItem = "scan.loop_body(nested, Some(binding))"
+        loopWithoutItem = "scan.loop_body(nested, None)"
+        branchArms = "scan.branches(arms)"
+    }
+    Words Metadata {
+        offset = "usize"
+        textData = "String"
+        truthValue = "bool"
+    }
+    Description = '/// $name'
+    Record = """
+    #[derive(Clone, Debug, serde::Serialize$access$equality$initial)]
+    $spelling struct $name {
+        $children
+    }
+    """
+    Data = """
+    #[derive($copying$equality$initial)]
+    pub struct $name {
+        $children
+    }
+    """
+    SparseProperties = 'pub $name: Vec<Option<$of>>,'
+    Choice = """
+    #[derive($copying$equality)]
+    pub enum $name$parameter {
+        $children
+    }
+    """
+    WireChoice = """
+    #[derive($copying$equality, serde::Serialize$access)]
+    #[serde($encoding)]
+    pub enum $name {
+        $children
+    }
+    """
+    Property = 'pub $name: $of,'
+    Properties = 'pub $name: Vec<$of>,'
+    MaybeProperty = 'pub $name: Option<$of>,'
+    AliasName = 'pub type $name = $of;'
+    ListAlias = 'pub type $name = Vec<$of>;'
+    UnitCase = '$name,'
+    SingleCase = '$name($of),'
+    ListCase = '$name(Vec<$of>),'
+    TypeTree = """
+    axiom_types! { $name, "$about", containers, see;
+        $children
+    }
+    """
+    TypeReference = '$name;'
+    ScalarType = '$name => see(Word(|w| &w.$word)),'
+    SequenceType = """
+    $name(Box<TypeRef> => item) => containers && (
+        see(Word(|w| &w.list_start)) || item.scan(containers, see) || see(Word(|w| &w.list_end))
+    ),
+    """
+    GridType = """
+    $name(Box<TypeRef> => item) => see(GridName) || (containers && (
+        see(Word(|w| &w.grid_start)) || item.scan(containers, see) || see(Word(|w| &w.grid_end))
+    )),
+    """
+    ProductType = """
+    $name(Vec<TypeRef> => items) => {
+        see(Word(|w| &w.tuple_start)) ||
+        items.iter().enumerate().any(|(i, t)| (i > 0 && see(Separator)) || t.scan(containers, see)) ||
+        see(if items.len() == 1 { Word(|w| &w.single_end) } else { Word(|w| &w.tuple_end) })
+    },
+    """
+    NamedCase = """
+    $name {
+        $children
+    },
+    """
+    Slot = '$name: $of,'
+    Slots = '$name: Vec<$of>,'
+    MaybeSlot = '$name: Option<$of>,'
+    BoxSlot = '$name: Box<$of>,'
+    MaybeBoxSlot = '$name: Option<Box<$of>>,'
+    One = '$wire $name: $of,'
+    Nullable = 'pub $name: Option<$of>,'
+    Optional = """
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub $name: Option<$of>,
+    """
+    Many = '$wire $name: Vec<$of>,'
+    Nonempty = """
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub $name: Vec<$of>,
+    """
+    OptionalMany = """
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub $name: Option<Vec<$of>>,
+    """
+    NullableMany = 'pub $name: Option<Vec<$of>>,'
+    ManyNullable = 'pub $name: Vec<Option<$of>>,'
+    NonemptyMatrix = '#[serde(skip_serializing_if = "Vec::is_empty")] pub $name: Vec<Vec<$of>>,'
+    Local = """
+    #[serde(skip)]
+    $name: $of,
+    """
+    WhenTrue = """
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub $name: bool,
+    """
+    Words Access { outputOnly = "", roundTrip = ", serde::Deserialize" }
+    Words Equality { unchecked = "", partialEquality = ", PartialEq", totalEquality = ", PartialEq, Eq", keyEquality = ", PartialEq, Eq, Hash" }
+    Words Initial { explicitValue = "", defaultValue = ", Default" }
+    Words Spelling { unchanged = "pub", camelCase = '#[serde(rename_all = "camelCase")] pub' }
+    Words Wire {
+        sameKey = "pub"
+        typeKey = '#[serde(rename = "type")] pub'
+        setKey = '#[serde(rename = "set")] pub'
+        setsKey = '#[serde(rename = "sets")] pub'
+    }
+    Words Copying { moveOnly = "Debug", cloneValue = "Clone, Debug", copyValue = "Clone, Copy, Debug" }
+    Words ParameterKind { monomorphic = "", errorType = "<E>" }
+    Words Encoding {
+        kindCamel = 'tag = "kind", rename_all = "camelCase"'
+        kindLower = 'tag = "kind", rename_all = "lowercase"'
+        bareCamel = 'rename_all = "camelCase"'
+    }
+    Words TreeDomain {
+        unsignedWord = "u64"
+        namedValue = "(String, Value)"
+        triple = "[f64; 3]"
+        realValue = "f64"
+        offset = "usize"
+        textData = "String"
+        truthValue = "bool"
+        numericGrid = "crate::number_grid::NumberGrid"
+        roundResult = "crate::round_access::RoundOutput"
+    }
+    Words Domain {
+        findingsByFile = "BTreeMap<String, Vec<Finding>>"
+        fixedWord = "&'static str"
+        inlinePreview = "crate::inline::Preview"
+        interval = "[usize; 2]"
+        offset = "usize"
+        operationEntry = "crate::operations::Operation"
+        pairedPositions = "BTreeMap<usize, usize>"
+        realValue = "f64"
+        signedValue = "i64"
+        textData = "String"
+        triple = "[f64; 3]"
+        truthValue = "bool"
+    }
+}

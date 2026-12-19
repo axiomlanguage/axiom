@@ -1,0 +1,40 @@
+// A stage can only copy files already supplied by the build context
+// or an earlier stage. Keep shell continuations inside a single run.
+Image
+Stage { alias: Text }
+Base
+User
+Copy { target: Text }
+Transfer { stage: Text, target: Text }
+Owned { stage: Text, owner: Text, target: Text }
+Run
+Workdir
+Argument { initial: Text }
+ExportArgument { key: Text }
+Metadata { source: Text, revision: Text, license: Text }
+Port
+Entry { action: Text }
+Serve { address: Text, port: Text }
+Note
+Blank
+
+Destination
+Destination Docker {
+    Image = "$children"
+    Stage = "FROM $name AS $alias"
+    Base = "FROM $name"
+    User = "USER $name"
+    Copy = "COPY $name $target"
+    Transfer = "COPY --from=$stage $name $target"
+    Owned = "COPY --from=$stage --chown=$owner $name $target"
+    Run = "RUN $name"
+    Workdir = "WORKDIR $name"
+    Argument = "ARG $name=$initial"
+    ExportArgument = "ENV $key=$$$key"
+    Metadata = "LABEL org.opencontainers.image.source=\"$source\" \\\n      org.opencontainers.image.revision=$revision \\\n      org.opencontainers.image.licenses=\"$license\""
+    Port = "EXPOSE $name"
+    Entry = "ENTRYPOINT [\"$name\", \"$action\"]"
+    Serve = "CMD [\"$name\", \"--bind\", \"$address\", \"--port\", \"$port\"]"
+    Note = "# $name"
+    Blank = ""
+}

@@ -1,0 +1,6 @@
+Toolchain { version: Text }
+Toolchain settings { version = "4.29.1" }
+Destination
+Destination Lean {
+    Toolchain = "leanprover/lean4:v$version"
+}

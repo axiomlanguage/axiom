@@ -1,0 +1,46 @@
+// A property list as Apple's XML. A key is the part's name; items of an
+// array keep their order. The punctuation belongs only to the destination.
+PropertyList
+DictKey
+ArrayKey
+DictItem
+StringItem { text: Text }
+StringKey { text: Text }
+Destination
+Words
+Destination PlistOutput {
+    BetweenChildren = "\n"
+    PropertyList = """
+    <?xml version="1.0" encoding="UTF-8"?>
+    <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+    <plist version="1.0">
+    <dict>
+      $children
+    </dict>
+    </plist>
+    """
+    DictKey = """
+    <key>$name</key>
+    <dict>
+      $children
+    </dict>
+    """
+    ArrayKey = """
+    <key>$name</key>
+    <array>
+      $children
+    </array>
+    """
+    DictItem = """
+    <dict>
+      $children
+    </dict>
+    """
+    StringItem = "<string>$text</string>"
+    StringKey = "<key>$name</key>\n<string>$text</string>"
+    Words escape {
+        "&" = "&amp;",
+        "<" = "&lt;",
+        ">" = "&gt;"
+    }
+}

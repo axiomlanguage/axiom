@@ -1,0 +1,14 @@
+import { Manifest, StringKey, ObjectKey, ListKey, StringItem, JsonOutput } from "./json.axiom"
+
+Manifest settings {
+    StringKey "$schema" { text = "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json" }
+    ObjectKey "mcpServers" {
+        ObjectKey "axiom" {
+            StringKey "type" { text = "stdio" }
+            StringKey "command" { text = "axiom" }
+            ListKey "args" {
+                StringItem { text = "mcp" }
+            }
+        }
+    }
+}

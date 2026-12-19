@@ -1,0 +1,54 @@
+// How large a panel of the editor may be: the second piece of the editor
+// written in Axiom (2026-12-10). It is
+// generated to web/src/panels.ts, which web/src/layout.ts calls when a
+// panel is dragged, stepped with the keys or read back from the browser.
+
+// The panels a person resizes: the file list on the left, the activity
+// under it, the findings under the text.
+Part = {sidebar, activity, findings}
+
+// The smallest and the largest size of a part in pixels, and the share of
+// the room it is in that it may take at most.
+Bounds {
+    least: Number
+    most: Number
+    share: Number
+}
+
+bounds: Part -> Bounds ! {} = {
+    part in Part => match part: Part {
+        sidebar => return Bounds(least: 160, most: 640, share: 0.5)
+        activity => return Bounds(least: 64, most: 900, share: 0.8)
+        findings => return Bounds(least: 48, most: 900, share: 0.7)
+    }
+}
+
+// A size asked for a part, in a room of this many pixels.
+Sizing {
+    part: Part
+    size: Number
+    room: Number
+}
+
+// The size the part gets: within its bounds, and never more than its share
+// of the room, but never less than its least either. Whole pixels.
+clamp: Sizing -> Number ! {} = {
+    asked in Sizing => {
+        let b = bounds(asked.part)
+        var top = floor(asked.room * b.share)
+        if top > b.most {
+            top = b.most
+        }
+        if top < b.least {
+            top = b.least
+        }
+        var size = asked.size
+        if size < b.least {
+            size = b.least
+        }
+        if size > top {
+            size = top
+        }
+        return round(size)
+    }
+}

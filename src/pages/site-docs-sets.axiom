@@ -1,0 +1,62 @@
+import { Manuscript, Article, Blank, Heading, Paragraph, Example, Section, DataTable, TableRow, Markdown } from "./markdown.axiom"
+
+Manuscript page {
+    Article "metadata" { title = "Sets", group = "Language", position = "1", about = "In Axiom a type is a set: the values that may stand in a place." }
+    Blank
+    Heading "A type is a set."
+    Blank
+    Paragraph "A type is the set of values that may stand in a place. The smallest one lists its members."
+    Blank
+    Example "Mode = {fast, safe}\nRetryCount = {0, 1, 2, 3}\n\nconfig SaveOptions {\n    mode: Mode = safe\n    retries: RetryCount = 2\n    enabled: Bool = true\n    label: Text = \"Save notes\"\n}" { language = "axiom options.axiom" }
+    Blank
+    Paragraph "`name: Set = value` says three things: the name, the set it is held to and the member chosen. The set can be named, as `Mode`, or written where it is used."
+    Blank
+    Section "A value outside its set"
+    Blank
+    Example "config SaveOptions {\n    retries: {0, 1, 2, 3} = 7\n    limit: Natural = -1\n    enabled: Bool = \"yes\"\n}" { language = "axiom options.axiom wrong" }
+    Blank
+    Paragraph "Each of the three is refused on its own line. The line stays as it is; nothing is changed for you."
+    Blank
+    Section "The sets that are built in"
+    Blank
+    DataTable {
+        TableRow "| Set | Its values |"
+        TableRow "| --- | --- |"
+        TableRow "| `Text` | a text in quotes |"
+        TableRow "| `Bool` | `true` and `false` |"
+        TableRow "| `Number` | a number |"
+        TableRow "| `Integer` | a whole number |"
+        TableRow "| `Natural` | a whole number from zero up |"
+    }
+    Blank
+    Paragraph "A name alone on a line, such as `Draft`, declares a set without saying what is in it. That is enough to use it in a contract."
+    Blank
+    Section "Sets of numbers"
+    Blank
+    Paragraph "A number is rarely just a number. A width lies between two ends, a count is whole, a size comes in steps. A range says where the numbers lie, and `by` which of them count."
+    Blank
+    Example "Width = 10..120 by 2\nEven = Natural by 2\nShare = 0..1\n\nwide: Width = 80\npairs: Even = 4\npart: Share = 0.25" { language = "axiom sizes.axiom" }
+    Blank
+    DataTable {
+        TableRow "| Written | Holds |"
+        TableRow "| --- | --- |"
+        TableRow "| `10..120` | every number from 10 to 120, both among them |"
+        TableRow "| `0..` | every number from 0 up; `..0` every number up to 0 |"
+        TableRow "| `10..120 by 2` | every second number counted from 10 |"
+        TableRow "| `Natural by 2` | the even numbers; `1.. by 2` the odd ones |"
+    }
+    Blank
+    Paragraph "`by` counts from the lowest number of the set, and from zero where nothing is lowest. `wide: Width = 81` is refused like any value outside its set. In the editor, a number under a line `show(name)` gets the control its set gives it: a slider between two ends, a field with steps otherwise."
+    Blank
+    Section "Sets from sets"
+    Blank
+    Paragraph "A set can be made from others: `A | B` holds what is in either, `A & B` what is in both, `A \\ B` what is in the first and not in the second."
+    Blank
+    Example "Port = {hdmi, usbC, aux, usbA}\nVideo = {hdmi, usbC}\nOther = Port \\ Video\n\nconfig desk {\n    screen: Video = hdmi\n    extra: Other = aux\n}" { language = "axiom ports.axiom" }
+    Blank
+    Section "Not chosen yet"
+    Blank
+    Paragraph "A place may have its set and no member yet. That is not an error. It is open, and it is shown as open until a member is chosen."
+    Blank
+    Example "Port = {hdmi, usbC, aux, usbA}\n\nconfig setup {\n    plugged: Port = hdmi\n    spare: Port\n}" { language = "axiom desk.axiom" }
+}

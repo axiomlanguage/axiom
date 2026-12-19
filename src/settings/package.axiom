@@ -1,0 +1,234 @@
+import { Manifest, StringKey, SwitchKey, ObjectKey, ListKey, StringItem, ObjectItem, JsonOutput } from "./json.axiom"
+
+Manifest settings {
+    StringKey "name" { text = "axiom" }
+    StringKey "displayName" { text = "Axiom" }
+    StringKey "version" { text = "0.6.0" }
+    StringKey "publisher" { text = "axiomlanguage" }
+    SwitchKey "private" { value = enabled }
+    StringKey "license" { text = "MIT" }
+    StringKey "description" { text = "Logic, architecture and configuration as editable text. Consistent, not necessarily complete." }
+    ObjectKey "engines" {
+        StringKey "vscode" { text = "^1.100.0" }
+    }
+    ListKey "categories" {
+        StringItem { text = "Programming Languages" }
+    }
+    ObjectKey "repository" {
+        StringKey "type" { text = "git" }
+        StringKey "url" { text = "https://github.com/axiomlanguage/axiom.git" }
+    }
+    StringKey "main" { text = "./out/src/extension.js" }
+    ListKey "activationEvents" {
+        StringItem { text = "onLanguage:axiom" }
+    }
+    ObjectKey "capabilities" {
+        ObjectKey "untrustedWorkspaces" {
+            SwitchKey "supported" { value = enabled }
+        }
+        ObjectKey "virtualWorkspaces" {
+            SwitchKey "supported" { value = enabled }
+        }
+    }
+    ObjectKey "contributes" {
+        ListKey "languages" {
+            ObjectItem {
+                StringKey "id" { text = "axiom" }
+                ListKey "aliases" {
+                    StringItem { text = "Axiom" }
+                    StringItem { text = "axiom" }
+                }
+                ListKey "extensions" {
+                    StringItem { text = ".axiom" }
+                    StringItem { text = ".ax" }
+                    StringItem { text = ".pseudo" }
+                }
+                StringKey "configuration" { text = "./language-configuration.json" }
+            }
+        }
+        ListKey "grammars" {
+            ObjectItem {
+                StringKey "language" { text = "axiom" }
+                StringKey "scopeName" { text = "source.axiom" }
+                StringKey "path" { text = "./syntaxes/axiom.tmLanguage.json" }
+                ObjectKey "embeddedLanguages" {
+                    StringKey "meta.embedded.block.markdown" { text = "markdown" }
+                    StringKey "meta.embedded.inline.markdown" { text = "markdown" }
+                }
+            }
+        }
+        ListKey "debuggers" {
+            ObjectItem {
+                StringKey "type" { text = "axiom" }
+                StringKey "label" { text = "Axiom" }
+                StringKey "program" { text = "./out/src/debugAdapter.js" }
+                StringKey "runtime" { text = "node" }
+                ListKey "languages" {
+                    StringItem { text = "axiom" }
+                }
+                ObjectKey "configurationAttributes" {
+                    ObjectKey "launch" {
+                        ListKey "required" {
+                            StringItem { text = "program" }
+                        }
+                        ObjectKey "properties" {
+                            ObjectKey "program" {
+                                StringKey "type" { text = "string" }
+                                StringKey "description" { text = "Absolute path of the Axiom file." }
+                                StringKey "default" { text = "${file}" }
+                            }
+                            ObjectKey "expression" {
+                                StringKey "type" { text = "string" }
+                                StringKey "description" { text = "What to work out: a name of the file or a call such as fare(3, 2). Without it the declaration at line, or the first value that calls a function." }
+                            }
+                            ObjectKey "line" {
+                                StringKey "type" { text = "number" }
+                                StringKey "description" { text = "Work out the declaration at this line, counted from 1. Used without an expression." }
+                            }
+                            ObjectKey "stopOnEntry" {
+                                StringKey "type" { text = "boolean" }
+                                StringKey "description" { text = "Stop before the first step." }
+                                SwitchKey "default" { value = disabled }
+                            }
+                        }
+                    }
+                }
+                ListKey "initialConfigurations" {
+                    ObjectItem {
+                        StringKey "type" { text = "axiom" }
+                        StringKey "request" { text = "launch" }
+                        StringKey "name" { text = "Work out a value of this file" }
+                        StringKey "program" { text = "${file}" }
+                        SwitchKey "stopOnEntry" { value = enabled }
+                    }
+                }
+                ListKey "configurationSnippets" {
+                    ObjectItem {
+                        StringKey "label" { text = "Axiom: Work out an expression" }
+                        StringKey "description" { text = "Steps through a call such as fare(3, 2)." }
+                        ObjectKey "body" {
+                            StringKey "type" { text = "axiom" }
+                            StringKey "request" { text = "launch" }
+                            StringKey "name" { text = "Work out ${1:expression}" }
+                            StringKey "program" { text = "^\"\\${file}\"" }
+                            StringKey "expression" { text = "${1:expression}" }
+                        }
+                    }
+                }
+            }
+        }
+        ListKey "breakpoints" {
+            ObjectItem {
+                StringKey "language" { text = "axiom" }
+            }
+        }
+        ListKey "commands" {
+            ObjectItem {
+                StringKey "command" { text = "axiom.newExample" }
+                StringKey "title" { text = "Axiom: New Example Document" }
+            }
+            ObjectItem {
+                StringKey "command" { text = "axiom.inspectProjectConfiguration" }
+                StringKey "title" { text = "Axiom: Inspect Project Configuration" }
+            }
+            ObjectItem {
+                StringKey "command" { text = "axiom.openInMyNotation" }
+                StringKey "title" { text = "Axiom: Open in My Notation" }
+            }
+        }
+        ObjectKey "menus" {
+            ListKey "editor/title" {
+                ObjectItem {
+                    StringKey "command" { text = "axiom.openInMyNotation" }
+                    StringKey "when" { text = "resourceLangId == axiom && resourceScheme == file" }
+                    StringKey "group" { text = "navigation@90" }
+                }
+            }
+        }
+        ObjectKey "configurationDefaults" {
+            ObjectKey "[axiom]" {
+                ObjectKey "editor.unicodeHighlight.allowedCharacters" {
+                    SwitchKey "ℕ" { value = enabled }
+                    SwitchKey "ℤ" { value = enabled }
+                    SwitchKey "ℚ" { value = enabled }
+                    SwitchKey "ℝ" { value = enabled }
+                    SwitchKey "→" { value = enabled }
+                    SwitchKey "∪" { value = enabled }
+                    SwitchKey "∩" { value = enabled }
+                    SwitchKey "∈" { value = enabled }
+                    SwitchKey "⊆" { value = enabled }
+                    SwitchKey "∅" { value = enabled }
+                    SwitchKey "×" { value = enabled }
+                    SwitchKey "↦" { value = enabled }
+                }
+                ObjectKey "editor.unicodeHighlight.allowedLocales" {
+                    SwitchKey "_os" { value = enabled }
+                    SwitchKey "_vscode" { value = enabled }
+                    SwitchKey "de" { value = enabled }
+                }
+                SwitchKey "editor.semanticHighlighting.enabled" { value = enabled }
+                StringKey "editor.tabCompletion" { text = "on" }
+                StringKey "editor.wordBasedSuggestions" { text = "off" }
+            }
+        }
+        ListKey "semanticTokenScopes" {
+            ObjectItem {
+                StringKey "language" { text = "axiom" }
+                ObjectKey "scopes" {
+                    ListKey "namespace" {
+                        StringItem { text = "entity.name.type.axiom" }
+                    }
+                    ListKey "enum" {
+                        StringItem { text = "entity.name.type.axiom" }
+                    }
+                    ListKey "enumMember" {
+                        StringItem { text = "constant.other.enum.axiom" }
+                    }
+                    ListKey "property" {
+                        StringItem { text = "variable.other.property.axiom" }
+                    }
+                    ListKey "keyword" {
+                        StringItem { text = "keyword.control.axiom" }
+                    }
+                }
+            }
+        }
+    }
+    ObjectKey "scripts" {
+        StringKey "build" { text = "node scripts/build-core.cjs && tsc -p . && npm run build:web" }
+        StringKey "build:demo" { text = "node compiler/build-portable.mjs && node compiler/browser/build.mjs" }
+        StringKey "build:portable" { text = "node compiler/build-portable.mjs" }
+        StringKey "build:readers" { text = "node scripts/build-readers.mjs" }
+        StringKey "build:web" { text = "tsc -p web && npm run build:readers && node scripts/build-web.cjs" }
+        StringKey "check" { text = "npm run build && node --test compiler/test-layout.mjs compiler/test-document-walk.mjs compiler/test-import-reader.mjs compiler/test-structure.mjs test/readers.test.mjs out/test/core.test.js out/test/grammar.test.js out/test/editor.test.js out/test/imports.test.js out/test/traceability.test.js out/test/projectConfiguration.test.js out/test/graph.test.js out/test/settings.test.js test/cli.test.mjs test/lifecycle.test.mjs test/uriParity.test.mjs test/resolverLifetime.test.mjs test/page.test.mjs test/settings.test.mjs test/wires.test.mjs test/picture.test.mjs test/workflow.test.mjs test/hierarchy.test.mjs test/ui.test.mjs test/arrangement.test.mjs test/embeds.test.mjs test/latex.test.mjs test/activity.test.mjs test/served-imports.test.mjs test/shell.test.mjs test/file-order.test.mjs test/around.test.mjs test/solid.test.mjs test/site.test.mjs test/marks.test.mjs test/jsx.test.mjs test/mcp-view.test.mjs test/gen.test.mjs test/tree.test.mjs test/docs.test.mjs test/notation.test.mjs test/status.test.mjs test/host-bridge.test.mjs test/features.test.mjs test/lines.test.mjs test/find.test.mjs test/commands.test.mjs test/menu.test.mjs test/room.test.mjs test/live.test.mjs test/filedrawn.test.mjs test/debugAdapter.test.mjs" }
+        StringKey "pack:core" { text = "npm run build && node scripts/pack-core.mjs" }
+        StringKey "test:skill" { text = "npm run build && node --test test/skill.test.mjs test/authoring.test.mjs" }
+        StringKey "test:integration" { text = "npm run build && node scripts/test-extension.cjs" }
+        StringKey "vscode:prepublish" { text = "npm run build" }
+        StringKey "package" { text = "vsce package --no-dependencies" }
+        StringKey "proofs" { text = "cd proofs && lake build" }
+        StringKey "build:site" { text = "node scripts/build-site.mjs" }
+        StringKey "build:public" { text = "mkdir -p target/public && ${AXIOM:-axiom} compile scripts/public.ax > target/public/public.s && ${CC:-cc} target/public/public.s -o target/public/public" }
+        StringKey "test:public" { text = "npm run --silent build:public && target/public/public selftest" }
+        StringKey "public" { text = "npm run --silent build:public && sh -c 'set -eu; t=${AXIOM_PRIVATE_TERMS:-/dev/null}; test -r \"$t\" || exit 2; git rev-parse --verify --quiet \"$1^{commit}\" >/dev/null || exit 2; mkdir \"$2\" || exit 2; if git -C \"$2\" rev-parse --is-inside-work-tree >/dev/null 2>&1; then rmdir \"$2\"; exit 2; fi; feed() { cat \"$t\"; head -c 1 /dev/zero; git archive \"$1\"; }; s=0; feed \"$1\" | target/public/public report \"${3:-0}\" || s=$?; test \"$s\" -le 1 || { rmdir \"$2\"; exit \"$s\"; }; feed \"$1\" | target/public/public tree \"${3:-0}\" | tar -x -C \"$2\"; exit \"$s\"' public" }
+        StringKey "build:find" { text = "mkdir -p target/find && ${AXIOM:-axiom} compile --project . scripts/find.ax > target/find/find.s && ${CC:-cc} target/find/find.s -o target/find/find" }
+        StringKey "test:find" { text = "npm run --silent build:find && target/find/find selftest" }
+        StringKey "find" { text = "npm run --silent build:find && sh -c 'set -eu; for r in ${AXIOM_GRAPH:-.}; do n=$(cd \"$r\" && basename \"$(git rev-parse --show-toplevel)\"); git -C \"$r\" archive --prefix=\"$n/\" HEAD; done | target/find/find \"$@\"' find" }
+    }
+    ObjectKey "devDependencies" {
+        StringKey "@mdx-js/mdx" { text = "3.1.1" }
+        StringKey "@types/node" { text = "24.13.6" }
+        StringKey "@types/vscode" { text = "1.100.0" }
+        StringKey "@vscode/test-electron" { text = "3.1.0" }
+        StringKey "@vscode/vsce" { text = "4.0.0" }
+        StringKey "esbuild" { text = "0.28.2" }
+        StringKey "gpu-lexer" { text = "0.0.7" }
+        StringKey "katex" { text = "0.19.1" }
+        StringKey "preact" { text = "11.3.0" }
+        StringKey "preact-render-to-string" { text = "6.8.3" }
+        StringKey "typescript" { text = "7.0.2" }
+        StringKey "vscode-oniguruma" { text = "2.0.1" }
+        StringKey "vscode-textmate" { text = "9.3.2" }
+        StringKey "yjs" { text = "13.6.33" }
+    }
+}

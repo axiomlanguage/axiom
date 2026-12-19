@@ -44,7 +44,7 @@ editorAssets: Integer -> List(Text) ! {} = {
         "mcp-view.html", "activity.js", "settings.js", "view.js", "host-bridge.js",
         "vim.js", "wires.js", "layout.js", "tabs.js", "standing.js",
         "around.js", "tree.js", "panels.js", "tabset.js", "room.js",
-        "roomview.js", "filedrawn.js", "editor.axiom", "axiom_core.wasm", "FiraCodeNerdFont-SemiBold.woff2",
-        "FiraCodeNerdFont.LICENSE.txt", "JetBrainsMono-Variable.woff2", "JetBrainsMono.LICENSE.txt"
+        "roomview.js", "filedrawn.js", "editor.axiom", "axiom_core.wasm", "FiraCode-SemiBold.woff2",
+        "FiraCode.LICENSE.txt", "JetBrainsMono-Variable.woff2", "JetBrainsMono.LICENSE.txt"
     ]
 }

@@ -61,6 +61,12 @@ The first eight bytes carry a signed two's-complement word in
 little-endian order. The last byte carries seven Hamming checks and
 overall parity. The representation covers every 64-bit pattern.
 
+The encoder groups the 72 positions into nine octets. Each contributes
+eight counts, one per check or parity bit. Each count uses six bits.
+At most four contributions per octet reach any count, so the sum of
+nine octets stays below 64 in each position. The low bit of each count
+gives its parity. This packed sum fits in 48 bits.
+
 `protect` encodes a trusted value. `decodeWord` and `validateWord`
 return the payload and an integrity status. The latter applies an
 inclusive range after correction. Rejection clears the payload. A caller
@@ -94,8 +100,9 @@ calculation only. It says nothing about how often faults occur.
 
 ## Guard one effect
 
-The Rust core provides a `reliability` module that uses no allocation or OS
-APIs. A host can protect a 64-bit word with eight check bits:
+The Rust core calls `protect` and `decodeWord` generated from
+[the Axiom library](../compiler/reliability.ax). The nine-byte codec
+uses no allocation or OS APIs. The host retains its unsigned ticket API. A host can protect a 64-bit word with eight check bits:
 
 1. Encode trusted data with `ProtectedWord::encode` before storage/transfer.
 2. Decode and correct at most one flipped bit with `dispatch_checked`.

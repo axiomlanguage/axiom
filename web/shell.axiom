@@ -1,0 +1,149 @@
+// The editor's page: which parts it has and how they nest, in the words of
+// web/parts.axiom. `axiom render web/shell.axiom > web/index.html` writes it;
+// test/tree.test.mjs keeps the two equal. Open this file in the editor and
+// the UI side draws the page's parts as they are written (without its look,
+// which is web/style.css). The fourth piece of the editor written in Axiom.
+import { Page, Bar, StatusBar, Mark, Toggle, Action, Actions, LiveDialog, Spot, Main, Files, Activity, Sash, Workbench, Pane, Settings, Guide, Divider, Picture, Kinds, Surface, Sides, Tab, Html } from "./parts.axiom"
+
+Page "Axiom editor" {
+    Bar top {
+        Mark axiom
+        Toggle "files-toggle" {
+            label = "Files"
+        }
+        Spot "file-name"
+        Spot "vim-mode" {
+            shown = no
+        }
+        Toggle "copy-link" {
+            label = "Copy link"
+            shown = no
+        }
+        Action reload {
+            label = "Reload"
+            shown = no
+        }
+        // The focus while it is on: its level, and a press turns it off.
+        Action "focus-toggle" {
+            label = "Focus"
+            shown = no
+        }
+        Actions "live-actions" {
+            Action "live-start" {
+                label = "Live"
+                shown = no
+            }
+            Action "live-state" {
+                label = "Connecting…"
+                shown = no
+            }
+            Action "live-peer" {
+                label = "Show cursor"
+                shown = no
+            }
+            Action "live-link" {
+                label = "Copy link"
+                shown = no
+            }
+            Action "live-back" {
+                label = "Return to live"
+                shown = no
+            }
+            Action "live-leave" {
+                label = "Leave"
+                shown = no
+            }
+        }
+        Action "formula-toggle" {
+            label = "Formulas"
+        }
+        Action "grid-toggle" {
+            label = "Grid"
+        }
+        Action "flow-toggle" {
+            label = "Flow"
+        }
+        Toggle "picture-toggle" {
+            label = "Picture"
+            pressed = no
+        }
+        Sides sides {
+            label = "Text or picture"
+            Tab text {
+                label = "Text"
+                pressed = yes
+            }
+            Tab picture {
+                label = "Picture"
+            }
+        }
+        Toggle "settings-toggle" {
+            label = "Settings"
+            pressed = no
+        }
+    }
+    LiveDialog "live-dialog" {
+        label = "Live editing"
+        hint = "Paste a document link to join. A site address creates a private copy of the open file."
+        confirm = "Connect"
+    }
+    Main parts {
+        Files files {
+            Activity "What agents do and what changed"
+        }
+        Sash sidebar {
+            label = "Width of the files"
+        }
+        Workbench text {
+            Pane braces {
+                label = "Nested"
+            }
+            Pane indent {
+                label = "Indented"
+            }
+            Pane lines {
+                label = "Stream"
+            }
+            Settings settings {
+                label = "Settings"
+            }
+            Guide features {
+                label = "What the editor can do"
+            }
+        }
+        Divider between {
+            label = "Width of the picture"
+        }
+        Picture picture {
+            label = "Picture"
+            // The ways that draw the part at the caret, filled in by the
+            // editor.
+            Kinds "What draws the part"
+            Surface boxes
+            Surface canvas
+            Surface model
+            Surface hierarchy
+            Surface ui
+            Surface docs
+            Surface file
+        }
+    }
+    // Under everything, narrow: what was rarely needed in the bar went to the
+    // palette (2026-12-11).
+    StatusBar statusbar {
+        label = "State of the file"
+        Action problems {
+            label = "Problems"
+        }
+        Spot caret
+        Spot language
+        Spot branch
+        Spot status {
+            role = status
+        }
+        // Which Axiom the page runs, from its core (`Axiom 0.6.0 · 1a2b3c4`).
+        Spot "axiom-version" {
+            shown = no
+        }
+    }
+}

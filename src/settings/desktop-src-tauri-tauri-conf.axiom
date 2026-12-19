@@ -1,0 +1,53 @@
+import { Manifest, StringKey, ObjectKey, EmptyList, NullKey, SwitchKey, ListKey, ObjectItem, StringItem, JsonOutput } from "./json.axiom"
+
+Manifest settings {
+    StringKey "$schema" { text = "https://schema.tauri.app/config/2" }
+    StringKey "productName" { text = "Axiom Dev" }
+    StringKey "version" { text = "0.0.0" }
+    StringKey "identifier" { text = "dev.axlang.axiom.dev" }
+    ObjectKey "app" {
+        EmptyList "windows"
+        ObjectKey "security" {
+            NullKey "csp"
+        }
+    }
+    ObjectKey "bundle" {
+        SwitchKey "active" { value = enabled }
+        ListKey "targets" {
+            StringItem { text = "app" }
+        }
+        ListKey "icon" {
+            StringItem { text = "icons/32x32.png" }
+            StringItem { text = "icons/128x128.png" }
+            StringItem { text = "icons/128x128@2x.png" }
+            StringItem { text = "icons/icon.icns" }
+        }
+        StringKey "category" { text = "DeveloperTool" }
+        ListKey "fileAssociations" {
+            ObjectItem {
+                ListKey "ext" {
+                    StringItem { text = "axiom" }
+                    StringItem { text = "ax" }
+                }
+                ListKey "contentTypes" {
+                    StringItem { text = "dev.axlang.axiom-source" }
+                }
+                StringKey "name" { text = "Axiom Source" }
+                StringKey "role" { text = "Editor" }
+                StringKey "rank" { text = "Owner" }
+                ObjectKey "exportedType" {
+                    StringKey "identifier" { text = "dev.axlang.axiom-source" }
+                    ListKey "conformsTo" {
+                        StringItem { text = "public.text" }
+                    }
+                }
+            }
+        }
+        ObjectKey "macOS" {
+            StringKey "minimumSystemVersion" { text = "14.0" }
+            ObjectKey "files" {
+                StringKey "Resources/document.icns" { text = "icons/document.icns" }
+            }
+        }
+    }
+}

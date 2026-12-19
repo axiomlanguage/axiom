@@ -1,0 +1,10 @@
+// Later entries may include paths that an earlier rule excluded.
+Selection
+Exclude
+Include
+Destination
+Destination Patterns {
+    Selection = "$children"
+    Exclude = "$name"
+    Include = "!$name"
+}

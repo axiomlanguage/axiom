@@ -1,0 +1,56 @@
+// Where a file stands in the editor's file list: the first piece of the
+// editor written in Axiom and generated to TypeScript (2026-12-10).
+// The page collects the entries and draws the tree; this
+// says only under which file each one stands.
+
+Kind = {set, instance, other}
+
+// One file as the page sees it: `infra/lab/pc.axiom` has the folder
+// `infra/lab`, which stands in `infra` and is called `lab`; its stem
+// is `pc`, it declares `pc` at its top, and a set file names in `within`
+// the sets after its `in`, in the order written.
+Entry {
+    path: Text
+    folder: Text
+    above: Text
+    folderName: Text
+    stem: Text
+    declares: Text
+    kind: Kind
+    within: List(Text)
+}
+
+// The file an entry stands under; "" at the top.
+Placed {
+    path: Text
+    parent: Text
+}
+
+// A file whose folder goes on with an instance stands under the file of
+// that instance. Otherwise a set file stands under the file of the first
+// set after its `in` that is a set file in the same folder. Otherwise it
+// stands at the top.
+place: List(Entry) -> List(Placed) ! {} = {
+    entries in List(Entry) => {
+        var placed: List(Placed) = []
+        for entry in entries {
+            var parent: Text = ""
+            for other in entries {
+                if parent == "" and entry.folderName != "" and other.folder == entry.above and other.stem == entry.folderName and other.declares == entry.folderName {
+                    parent = other.path
+                }
+            }
+            if parent == "" and entry.kind == set {
+                for name in entry.within {
+                    for other in entries {
+                        if parent == "" and other.path != entry.path and other.folder == entry.folder and other.kind == set and other.declares == name {
+                            parent = other.path
+                        }
+                    }
+                }
+            }
+            placed = placed + [Placed(path: entry.path, parent: parent)]
+        }
+        return placed
+    }
+}

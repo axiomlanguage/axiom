@@ -1,5 +1,5 @@
 import { Checksums, Pin, Sha256 } from "./checksums.axiom"
 
 Checksums settings {
-    Pin "seed.wasm" { digest = "8d987c9c6616369f975e148ed1ee51be48f4223dd3a049627c848a52a660e56a" }
+    Pin "seed.wasm" { digest = "2041dfaf86bb785b5de632cd315769b1cd2f483c52c78e1f825d25f90316e1ac" }
 }

@@ -1,0 +1,62 @@
+// Three snapshots four hours apart, oldest first. Pass two line counts
+// per snapshot, Axiom first. A day has six intervals. The baseline
+// of 106310 product lines is the private main revision e03ecfa.
+import { Process, Terminal } from "axiom:effects"
+
+linesAt: Integer -> Integer ! {Process, Terminal} = {
+    arg in Integer => {
+        var n = 0
+        var i = 0
+        while argumentByte(arg, i) >= 0 {
+            let c = argumentByte(arg, i)
+            if i >= 9 or c < 48 or c > 57 { return stop(2) }
+            n = n * 10 + c - 48
+            i = i + 1
+        }
+        if i == 0 { return stop(2) }
+        return n
+    }
+}
+
+Sample { percent: Number, other: Integer }
+
+sample: Integer -> Sample ! {Process, Terminal} = {
+    arg in Integer => {
+        let own = linesAt(arg)
+        let other = linesAt(arg + 1)
+        if own + other == 0 { stop(2) }
+        return Sample(percent: 100.0 * own / (own + other), other: other)
+    }
+}
+
+rate: (Number, Number) -> Number ! {} = {
+    (before, after) in (Number, Number) => (after - before) * 6.0
+}
+
+report: (Text, Number) -> Integer ! {Terminal} = {
+    (name, value) in (Text, Number) => {
+        out(name)
+        decimal(value)
+        return put(10)
+    }
+}
+
+main: Integer -> Integer ! {Process, Terminal} = {
+    unused in Integer => {
+        if argumentByte(7, 0) != -2 { return 2 }
+        let start = sample(1)
+        let middle = sample(3)
+        let last = sample(5)
+        let previous = rate(start.percent, middle.percent)
+        let current = rate(middle.percent, last.percent)
+        let removed = (middle.other - last.other) * 6.0
+        let earlier = (start.other - middle.other) * 6.0
+        report("percent ", last.percent)
+        report("pointsPerDay ", current)
+        report("pointsPerDaySquared ", rate(previous, current))
+        report("replacedPerDay ", removed)
+        report("replacedPerDaySquared ", rate(earlier, removed))
+        report("baselinePointsPerDay ", 100.0 * removed / 106310)
+        return 0
+    }
+}

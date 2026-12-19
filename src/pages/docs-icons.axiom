@@ -1,0 +1,42 @@
+import { Manuscript, Heading, Blank, Paragraph, Sample, Bullet, Section, Markdown } from "./markdown.axiom"
+
+Manuscript page {
+    Heading "SVG icons"
+    Blank
+    Paragraph "Name the shapes that fill the icon, then combine them the same way as sets.\nSee [the compass example](../examples/icon.axiom)."
+    Blank
+    Sample "Icon plus {\n    shape = vertical | horizontal\n    Rect2 vertical { x = 10, y = 3, width = 4, height = 18 }\n    Rect2 horizontal { x = 3, y = 10, width = 18, height = 4 }\n}" { language = "axiom" }
+    Blank
+    Paragraph "Resting the pointer on `plus` in the editor shows the icon, and its SVG can be\ndownloaded there. The CLI reads the file\nand its imports and produces one standalone SVG:"
+    Blank
+    Sample "axiom svg examples/icon.axiom compass > compass.svg" { language = "sh" }
+    Blank
+    Bullet "Union **|** combines the filled regions. Intersection **&** keeps their overlap."
+    Paragraph "  Difference **\\** cuts the right region out of the left. **&** and **\\** bind\n  before **|**; parentheses override grouping."
+    Bullet "**Icon** defaults to a 24 × 24 view box with origin at the top left. Customize"
+    Paragraph "  width, height and fill. Fill is currentColor or an RGB hex color."
+    Bullet "**Rect2** has x, y, width, height and optional corner radius. **Circle2**"
+    Paragraph "  has centre x and y and a radius. **Path2** takes an SVG path literal with\n  commands M/L/H/V/C/S/Q/T/Z, uppercase or lowercase. Dimensions and positions\n  are finite numeric literals."
+    Bullet "Output uses SVG masks for the set operations and retains curves. It is not"
+    Paragraph "  flattened into a single path; the first slice does not import SVG files,\n  compile arc commands or support multiple fill colors."
+    Bullet "Use each output as a standalone image or SVG file. Inline copies in one"
+    Paragraph "  document need unique IDs. Browser previews read the current file; export via\n  CLI when the shapes come from another file."
+    Blank
+    Section "Native export"
+    Blank
+    Paragraph "The self-hosted compiler exports one named icon. Both commands below\nproduce the same compass. Choose a project root explicitly to allow the\nreader to follow relative imports. The path after the root names the entry.\nThe optional final argument is the full dotted name within that file."
+    Blank
+    Sample "target/native/axiomc svg examples/icon.axiom compass > target/compass.svg\ntarget/native/axiomc svg --project . examples/icon.axiom compass > target/project.svg\ncmp target/compass.svg target/project.svg" { language = "sh" }
+    Blank
+    Paragraph "Use `svg -` to read one source from standard input. Check the exit status\nbefore using the result. Errors also go to standard output. The exporter\nresolves aliases and shape declarations, validates the whole selected\ndrawing, then writes definitions and backward references. It accepts\nliteral path commands, decimal coordinates and allowlisted colors.\nIt never copies user-supplied markup into the output."
+    Blank
+    Paragraph "A drawing has at most 256 nodes, depth 32 and 2,048 nodes when references\nare expanded. Each expression has at most 768 tokens. A depth limit of\n24 covers grouping and name resolution. Paths hold at most 8,192 decoded\nASCII bytes. Geometry is limited to magnitude 1,000,000, at most 64\nsignificant digits and a leading decimal exponent of at least −323 for\nnonzero values. Dimensions preserve the significant decimal digits and\nnormalize either spelling of zero to `0`. The original CLI rounds through\nbinary floating point, so some long numbers and signed zeros print\ndifferently. The native command checks the selected drawing and supported\nentry values. It does not run the full editor analysis."
+    Blank
+    Section "Icons in UI components"
+    Blank
+    Paragraph "`Button`, `Chip` and `Alert` take a `UiIcon`. Use a geometric icon from\n`axiom:ui`, a drawing from `axiom:icons`, or an explicitly tagged SVG\nfragment. Omitting the field uses `none`."
+    Blank
+    Sample "import { Row, Button, plus } from \"axiom:ui\"\nimport { Icons } from \"axiom:icons\"\n\nRow Tools {\n    Button Add { icon = Icons.plus }\n    Button Geometric { icon = plus }\n    Button Plain\n}" { language = "axiom" }
+    Blank
+    Paragraph "The HTML destination displays a fragment as a 24 × 24 stroke drawing in\nthe surrounding text colour. Its SVG image is isolated from the page.\nGeometric icons retain their view box, fills and boolean masks. SwiftUI\nembeds each drawing in the generated source and displays it as a template\nimage in the label. No asset catalogue or network access is required."
+}

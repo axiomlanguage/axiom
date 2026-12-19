@@ -1,0 +1,66 @@
+import { Manuscript, Heading, Blank, Paragraph, Section, DataTable, TableRow, Example, Bullet, Markdown } from "./markdown.axiom"
+
+Manuscript page {
+    Heading "Axiom language and authoring guide"
+    Blank
+    Paragraph "Axiom describes **what a system is, which values and effects are allowed, and how\nits operations behave**, at the level of detail the author needs. It is not only\na list of projects. A feature in an existing application normally becomes a\nmodule or named function, not a new `project`."
+    Blank
+    Section "Read by task"
+    Blank
+    Paragraph "The detailed guides are maintained with the portable skill so the same material\nships inside the Agent Plugin. They can also be read directly from the repository:"
+    Blank
+    DataTable {
+        TableRow "| Task | Guide |"
+        TableRow "| --- | --- |"
+        TableRow "| Understand the idea: models, maps between them, laws, and where a notation or a programming language stands | [The model of Axiom](../.agents/skills/axiom/references/model.md) |"
+        TableRow "| Choose project, feature, component or work-plan structure | [Modeling](../.agents/skills/axiom/references/modeling.md) |"
+        TableRow "| Write actual algorithm logic | [Algorithms and worked paths](../.agents/skills/axiom/references/algorithms.md) |"
+        TableRow "| Look up declarations, sets, imports, docs and configuration | [Current syntax reference](../.agents/skills/axiom/references/syntax.md) |"
+        TableRow "| Implement/review a Axiom description in existing code | [Workflow and evidence](../.agents/skills/axiom/references/workflow.md) |"
+        TableRow "| Distinguish accepted language design from implemented tooling | [Support matrix](../.agents/skills/axiom/references/support.md) |"
+        TableRow "| Inspect repository/deployment configuration | [Project profile and API](project-configuration.md) |"
+        TableRow "| Design a UI and test its events | [Start with axiom:ui](../.agents/skills/axiom/references/workflow.md#design-an-interface) |"
+        TableRow "| Understand the graph data and its limits | [Structural graph](graph.md) |"
+    }
+    Blank
+    Section "Feature-level contract, not another project"
+    Blank
+    Example "Draft\neffect Storage\nSaveInput = Draft | {null}\nSaveResult = {saved, invalid, unavailable}\n\nmodule NoteSaving {\n    save: SaveInput -> SaveResult ! {Storage}\n}" { language = "axiom" }
+    Blank
+    Paragraph "This example supplies the contract for a feature of an existing application.\n`Draft` is its opaque non-null draft domain. No repository, deployment or project\nhas been invented. A work plan for that feature can use `namespace SaveNotePlan`.\nThe enclosing real project can refer to the module through an explicit import."
+    Blank
+    Section "A case can contain a whole algorithm"
+    Blank
+    Paragraph "The accepted design puts sequential steps **inside the input mapping**, not in\nan unrelated project definition. A complete example is available as a file:\n[save.axiom](../.agents/skills/axiom/assets/algorithms/save.axiom)."
+    Blank
+    Example "save: SaveInput -> SaveResult ! {Storage} = {\n    null => invalid\n    draft in Draft => {\n        let normalized = normalize(draft)\n        match validate(normalized): {valid, invalid} {\n            invalid => return invalid\n            valid => pass\n        }\n\n        return persist(normalized)\n    }\n}" { language = "text" }
+    Blank
+    Paragraph "This excerpt is **accepted target syntax, not a newly implemented body checker**.\nThe standalone example has first-line `@draft` and declares the helper contracts.\nAll declared input cases need a path, but helper internals may remain abstract.\nForwarding `persist` results counts as handling them. Local `let`/`var`, conditions,\nloops and early returns make the logic inspectable without requiring a compiler."
+    Blank
+    Paragraph "Each match now shows its own subject result domain directly in its header,\nincluding nested matches. It must agree with the helper's contract, not merely\nrepeat the cases already written. `pass` marks a handled case with no action;\nthe next statement in the normal sequence still runs. Flat early-return checks\navoid unnecessary nesting, while actual alternative subalgorithms remain nested.\nThese are accepted syntax rules; this documentation does not implement them."
+    Blank
+    Paragraph "Read the algorithm guide for a loop accumulator, bounded retry refinement,\nconditional branches, result/effect review, and the explicit workflow marker\n`todo[refine]`. Only requested detail gets that marker; not every abstract helper."
+    Blank
+    Section "Copyable examples and their status"
+    Blank
+    Bullet "[Feature contract and work plan](../.agents/skills/axiom/assets/mini-project/rationale.md):"
+    Paragraph "  checked declarations/imports and one example implementation link; **no new project**."
+    Bullet "[Worked algorithm designs](../.agents/skills/axiom/assets/algorithms/README.md):"
+    Paragraph "  explicit draft sources for saving, accumulation, retries, conditions, flat\n  checks and meaningful nesting; manually review their paths, do not advertise them as executable or automatically proven."
+    Bullet "[Actual project configuration shape](../examples/projects/application.axiom):"
+    Paragraph "  a project owns repo/deployment data, references a host and describes real boundaries."
+    Blank
+    Section "Authoring principles"
+    Blank
+    Paragraph "Use ASCII for new syntax (`->`, `=>`, `in`, set operators and builtin domain\nnames); descriptions can use any language. Do not add a mandatory `spec`/project\nwrapper. Long rationale remains Markdown/MDX; short `doc` belongs near its subject.\nExplicit `$Name` references are links, not string interpolation or behavioral proof."
+    Blank
+    Paragraph "Keep the existing project identity and target-language architecture. Missing refs\nstay visible; a known contradiction and an unavailable definition are different.\n`@draft` disables the whole file's semantic analysis; it must not silently disable\nan existing shared contract just because one new body is being designed."
+    Blank
+    Paragraph "Neither this documentation update nor the plugin version makes the accepted\nalgorithm syntax executable. The 0.6 checker remains bounded; structural graphs\nare not algorithm/control-flow proofs. Real code behavior needs inspection and\nappropriate tests, even when an implementation anchor resolves correctly."
+    Blank
+    Section "Agent Plugin delivery"
+    Blank
+    Paragraph "The installed plugin discovers `skills/axiom/SKILL.md` and its local\n`references/` and `assets/`. `.agents/skills/axiom` is the canonical source;\n`npm run test:skill` verifies complete tree equality and documentation/example\ncontracts. `com.github.copilot/agents/axiom.agent.md` routes the Axiom agent to these\nsame guides. Updating only a standalone home-directory skill would not update\nthe plugin. Updating repository content does not prove an already installed\nplugin cache has refreshed."
+    Blank
+    Paragraph "Plugin version 0.6.2 versions these expanded instructions. The editor extension\nremains 0.6.0; installation/discovery and checker capabilities are separate."
+}

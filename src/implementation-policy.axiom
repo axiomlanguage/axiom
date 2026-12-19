@@ -1,0 +1,45 @@
+// Host URL operations preserve address spelling. The first component,
+// extension and character classes determine which paths can be used.
+AnchorFile { directory: Text, suffix: Text, clean: Bool }
+anchorFileAllowed: AnchorFile -> Bool ! {} = {
+    file in AnchorFile => {
+        if not file.clean or (file.directory != "." and file.directory != "..") { return false }
+        return file.suffix == "axiom" or file.suffix == "ax" or file.suffix == "pseudo"
+    }
+}
+
+// One decision for each explicit comment, in source order. A unique
+// declaration may have any number of independent implementations.
+AnchorFacts {
+    valid: Bool
+    supported: Bool
+    available: Bool
+    draft: Bool
+    matches: Integer
+    specifier: Text
+    path: Text
+}
+AnchorDecision { code: Text, message: Text, detail: Text = "" }
+anchorDecision: AnchorFacts -> AnchorDecision ! {} = {
+    facts in AnchorFacts => {
+        if not facts.valid {
+            return AnchorDecision(code: "invalid-implementation-anchor", message: "Invalid Axiom implementation anchor. Use @axiom implements \"./spec/file.axiom#Element.path\".")
+        }
+        if not facts.supported {
+            return AnchorDecision(code: "unsupported-implementation-target", message: "Axiom implementation anchors use a relative .axiom, .ax or .pseudo file path plus #Element.path.")
+        }
+        if not facts.available {
+            return AnchorDecision(code: "missing-implementation-spec", message: "Axiom spec file is unavailable in this workspace: ", detail: facts.specifier)
+        }
+        if facts.draft {
+            return AnchorDecision(code: "unvalidated-implementation-target", message: "Axiom target cannot be checked while its file is in @draft mode: ", detail: facts.path)
+        }
+        if facts.matches == 0 {
+            return AnchorDecision(code: "missing-implementation-target", message: "Axiom target does not exist: ", detail: facts.path)
+        }
+        if facts.matches != 1 {
+            return AnchorDecision(code: "ambiguous-implementation-target", message: "Axiom target is ambiguous: ", detail: facts.path)
+        }
+        return AnchorDecision(code: "", message: "")
+    }
+}

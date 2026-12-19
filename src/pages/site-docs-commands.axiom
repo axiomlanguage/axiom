@@ -1,0 +1,64 @@
+import { Manuscript, Article, Blank, Heading, Paragraph, DataTable, TableRow, Section, Example, Markdown } from "./markdown.axiom"
+
+Manuscript page {
+    Article "metadata" { title = "Commands", group = "Tools", position = "1", about = "check, verify, fmt, view, serve and say: what each command of axiom does." }
+    Blank
+    Heading "Commands"
+    Blank
+    Paragraph "`axiom` is one program. None of its commands runs what a file says, and only `fmt` writes."
+    Blank
+    DataTable {
+        TableRow "| Command | What it does |"
+        TableRow "| --- | --- |"
+        TableRow "| `axiom check` | reads files together and reports what is wrong or open |"
+        TableRow "| `axiom verify` | the strict reading: what it cannot decide, it reports |"
+        TableRow "| `axiom fmt` | writes files in the one stored form |"
+        TableRow "| `axiom view` | prints a file in another surface (formerly `axiom show`, which still answers) |"
+        TableRow "| `axiom serve` | the editor in the browser |"
+        TableRow "| `axiom say` | tells a running editor what an agent is doing |"
+    }
+    Blank
+    Section "check"
+    Blank
+    Example "axiom check .\naxiom check notes.axiom\naxiom check . --json" { language = "sh" }
+    Blank
+    Paragraph "A finding is printed as `file:line:column: kind [code] message`. An error is something that cannot be true, such as a value outside its set. Information is something still open: a name that points nowhere yet, a block that is not closed, effects that are not said."
+    Blank
+    DataTable {
+        TableRow "| Ends with | Means |"
+        TableRow "| --- | --- |"
+        TableRow "| 0 | no error |"
+        TableRow "| 1 | at least one error |"
+        TableRow "| 2 | it could not read what it was given |"
+    }
+    Blank
+    Section "verify"
+    Blank
+    Example "axiom verify .\naxiom verify model.axiom --json" { language = "sh" }
+    Blank
+    Paragraph "`verify` decides less and promises more. It evaluates sets, holds values to them and follows [pointers](/docs/pointers/). Whatever it cannot decide, such as a body, is reported as not verified instead of passed over. It ends with 0 only when nothing is wrong and nothing is undecided."
+    Blank
+    Section "fmt"
+    Blank
+    Example "axiom fmt .\naxiom fmt . --check" { language = "sh" }
+    Blank
+    Paragraph "`fmt` changes only the layout: four spaces a level, no spaces at the end of a line, at most one empty line in a row. With `--check` it writes nothing and lists the files it would change."
+    Blank
+    Section "show"
+    Blank
+    Example "axiom view notes.axiom --as lines\naxiom view notes.lines --from lines" { language = "sh" }
+    Blank
+    Paragraph "See [two surfaces](/docs/surfaces/)."
+    Blank
+    Section "serve"
+    Blank
+    Example "axiom serve\naxiom serve docs --port 8080" { language = "sh" }
+    Blank
+    Paragraph "See [the editor](/docs/editor/)."
+    Blank
+    Section "say"
+    Blank
+    Example "axiom say \"Writes the docs\" --as wren --for Ada --on work.axiom:155\naxiom say --leave --as wren\naxiom say --hook" { language = "sh" }
+    Blank
+    Paragraph "Tells an editor on the same machine what an agent is doing: one sentence, who it works for, and the file and line. `--leave` takes the agent off the list. `--hook` is for a harness: it reads what the harness hands its hook and says the tool and the file. `say` reads and writes no file of the folder."
+}

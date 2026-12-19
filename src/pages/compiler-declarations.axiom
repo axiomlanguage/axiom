@@ -1,0 +1,55 @@
+import { Manuscript, Heading, Blank, Paragraph, Example, Section, Markdown } from "./markdown.axiom"
+
+Manuscript page {
+    Heading "Checking and implementing Axiom declarations"
+    Blank
+    Paragraph "The compiler can check contracts before the program is complete. From\nthe repository root, try these commands after [building](README.md)."
+    Blank
+    Example "target/native/axiomc check --project . compiler/model.axiom\ntarget/native/axiomc compile --project . compiler/model-report.ax > target/report.s\ncc target/report.s -o target/report\ntarget/report" { language = "sh" }
+    Blank
+    Paragraph "The [model](model.axiom) specifies the compiler's obligations. Its 19\nbare types and 46 functions without bodies are reported as open. A check\ncan validate a call against a signature without running the function.\nThe [report](model-report.ax) calls the model's two complete functions\nand prints the declared state of each of the seven goals. Evidence for\neach state comes from separate tests and proofs."
+    Blank
+    Section "What an open name means"
+    Blank
+    Example "Receipt\neffect Bank\nOrder = {small, large}\ncharge: Order -> Receipt | {declined} ! {Bank}\nlast: Receipt" { language = "axiom" }
+    Blank
+    Paragraph "`Receipt` has a distinct identity. A second bare type cannot stand in\nfor it. `charge` says what a caller must provide and which effects the\ncaller must declare. `last` has a known type and no value. None of the\nthree has an executable definition. The checker lists the three names\nafter it has checked the complete input. A failing check writes only\nits diagnostic. It does not run source, documents or tagged text."
+    Blank
+    Paragraph "An unassigned value can be used symbolically when checking a body.\nCompilation requires a written entry and rejects every read of that\nvalue or call to an open function in any emitted body, including one\non an untaken branch or in an unused function. An unused open contract\nhas no assembly stub. Unknown names, bad argument types, incorrect\neffects and incomplete case coverage are still errors."
+    Blank
+    Example "double: Integer -> Integer ! {}\nmain: Integer -> Integer ! {}\nmain(n) = double(21)\ndouble(number) = number * 2" { language = "axiom" }
+    Blank
+    Paragraph "The program exits with 42. The separate body must follow its declaration\nin the same file and lexical block. Its parameter count must agree.\nThe right side is one expression on a line, a balanced multi-line\nexpression, a match, or a block returning on every path. A separate\n`f(x) = todo \"Implement the conversion.\"` reserves the body position\nbut leaves the function open. Foreign binding and arbitrary untyped\nsource bodies are outside this profile."
+    Blank
+    Section "Names inside blocks"
+    Blank
+    Paragraph "The compiler reads `namespace`, `project`, `module`, `config`, `service`\nand `component` blocks. Plain `config { … }` uses the name `config`.\nA literal `doc` is kept as data. A `uses` path can refer to a later\nsibling. A block alias such as `host = Target` allows `host.name` to\nreach a declared value of the selected block. Local parameters take\nprecedence over block members, and nearer members over outer names.\nAfter a dot only the specified block's own members can resolve.\nNamed imports from other files must still identify top-level declarations."
+    Blank
+    Example "target/native/axiomc compile --project . compiler/editor-settings.ax > target/settings.s\ncc target/settings.s -o target/settings\ntarget/settings" { language = "sh" }
+    Blank
+    Paragraph "This [program](editor-settings.ax) checks two icon identities. It prints\n`Files / Settings`, the numbers `248 16 13.5`, the color `#86d9ea` and\nthe illustrative host name `example-host`. It reads the input files as\ndata. There is no connection to a deployment host. The editor's\nMarkdown-to-HTML contract can remain open because no code calls it."
+    Blank
+    Section "Cases in a signature"
+    Blank
+    Example "score: Integer | Text | {absent} -> Integer ! {} = {\n    n in Integer => n\n    label in Text => count(label)\n    absent => 0\n}\nmain: Integer -> Integer ! {} = { n => score(37) + score(\"hello\") }" { language = "axiom" }
+    Blank
+    Paragraph "A union has up to eight ordered payload types followed by an optional\ngroup of named labels. There are at most 62 cases in total. Reusing\nthe same anonymous type requires the same ordered types and the same\nlabel group. A different group width can change a label's case number.\nOnly literal labels can be translated to the new positions. An existing\nunion value cannot be relabeled as an unrelated type. A set of only\nnumeric alternatives or only regular text constraints retains its\noriginal membership semantics."
+    Blank
+    Paragraph "All labels of a borrowed group must occur in their original order.\nFor anonymous groups the first name must identify one owner.\nPartial reuse of an anonymous group remains unsupported.\nUnqualified names of an imported record's inline field choices may\nresolve in the expected set. This never exports those names to the\nrest of the caller. The [language rules](patterns.md) describe tagged\npayloads and plain contextual literals."
+    Blank
+    Section "When two sets share a label"
+    Blank
+    Example "Pressed = {yes, no, none}\nRole = {none, status}\nToggle { pressed: Pressed = none, role: Role = none }" { language = "axiom" }
+    Blank
+    Paragraph "Here `none` is the third member of `Pressed` and the first member of\n`Role`. The compiler follows the field type in each default. Typed\nconstants, bindings, arguments, returns, case labels and comparisons\nwith a typed operand supply the same information. With no expected\ntype, `let x = none` is ambiguous and fails. A local binder can still\nshadow the name. A spelling can be shared by distinct named finite\nsets in one scope and unit. It cannot be redeclared within the same\nset or used to extend an imported binding."
+    Blank
+    Paragraph "In a project, an annotation such as `{done, failed}` can also\nselect a subset using a direct import of its type `Status`. The\notherwise unbound first name must have a unique imported finite owner.\nA second alias of the same owner is harmless. Further names must belong\nto that owner. An unrelated set or a namespace import cannot supply\nanother label. The native compiler exercises this with the unchanged\n[setup specification](../crates/axiom-cli/src/setup.spec.axiom)."
+    Blank
+    Paragraph "An operation spelling such as `stop` can be a private label in\n`Choice | {go, stop}` and in `Choice | {stop}`. Each selection gets its\nordinal from the expected union. A call to `stop(1)` still requires\nthe terminal effect. File-opening primitive names stay reserved."
+    Blank
+    Section "Representation and verification"
+    Blank
+    Paragraph "The compiler records a positive body offset for an inline implementation\nand a negative pair of offsets for a separate implementation. Zero means\nopen. After checking bodies it marks the written list in the retired\nowner field. The instruction checker compares all definitions in order\nand rejects any call outside that list during compilation. Its symbolic\nvalue operation is permitted only during checking. It has no assembly\nimplementation."
+    Blank
+    Paragraph "The [Lean models](../proofs/README.md) assume the parsed type and owner\ntables faithfully represent the source. The tests also compile the real\nprograms, change model data in a private copy, and reject deliberately\nmalformed streams. A successful check of an open file makes no claim\nabout a missing implementation."
+}

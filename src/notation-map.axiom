@@ -1,0 +1,121 @@
+// Both editors receive the same ordered, disjoint UTF-16 spans.
+// Unchanged gaps preserve their length in either direction.
+Move {
+    fromStart: Integer
+    fromEnd: Integer
+    toStart: Integer
+    toEnd: Integer
+}
+
+// Search [low, high) for the first start strictly after the cursor.
+// Form the midpoint from the distance so the sum cannot overflow.
+middleIndex: (Integer, Integer) -> Integer ! {} = {
+    (low, high) in (Integer, Integer) => low + quotient(high - low, 2)
+}
+
+lineIndex: (List(Integer), Integer) -> Integer ! {} = {
+    (starts, pos) in (List(Integer), Integer) => {
+        var low = 0
+        var high = count(starts)
+        while low < high {
+            let mid = middleIndex(low, high)
+            if starts(mid) <= pos { low = mid + 1 } else { high = mid }
+        }
+        if low == 0 { return 0 }
+        return low - 1
+    }
+}
+
+mapPosition: (List(Move), Integer, Bool) -> Integer ! {} = {
+    (moves, pos, back) in (List(Move), Integer, Bool) => {
+        var low = 0
+        var high = count(moves)
+        while low < high {
+            let mid = middleIndex(low, high)
+            let change = moves(mid)
+            var bound = change.fromStart
+            if back { bound = change.toStart }
+            if bound <= pos { low = mid + 1 } else { high = mid }
+        }
+        if low == 0 { return pos }
+        let m = moves(low - 1)
+        var start = m.fromStart
+        var end = m.fromEnd
+        var dest = m.toStart
+        var limit = m.toEnd
+        if back {
+            start = m.toStart
+            end = m.toEnd
+            dest = m.fromStart
+            limit = m.fromEnd
+        }
+        if pos >= end { return limit + (pos - end) }
+        if pos - start >= limit - dest { return limit }
+        return dest + (pos - start)
+    }
+}
+
+// Inline math is a projection of UTF-16 source ranges. The source textarea
+// owns every edit, selection and undo. A closed item has two distinct edges.
+// Enter or a pointer opens it. Crossing an edge or Escape closes it.
+// Ctrl traverses the entire item even while its source is visible.
+formulaAction: (Text, Bool, Bool, Bool, Bool) -> Text ! {} = {
+    (key, editing, first, last, control) in (Text, Bool, Bool, Bool, Bool) => {
+        if key == "ArrowLeft" {
+            if control or not editing or first { return "before" }
+        }
+        if key == "ArrowRight" {
+            if control or not editing or last { return "after" }
+        }
+        if not control {
+            if key == "Enter" and not editing { return "open" }
+            if editing and (key == "Escape" or key == "Enter") { return "close" }
+        }
+        return "native"
+    }
+}
+
+// A product in the domain of a function is distinct from an argument
+// tuple in a case. Never rewrite the stored spelling.
+domainSeparator: (Bool, Text) -> Text ! {} = {
+    (domain, token) in (Bool, Text) => {
+        if domain and token == "," { return "×" }
+        return token
+    }
+}
+
+// The row, preview and cursor share the same clock in either direction.
+formulaDuration: (Bool, Bool) -> Integer ! {} = {
+    (wasOpen, isOpen) in (Bool, Bool) => {
+        if wasOpen != isOpen { return 600 }
+        if isOpen { return 105 }
+        return 205
+    }
+}
+
+// The moving shape has four mirrored corners. Only its centre and size
+// change. Ease the bar into a fourth-power superellipse, never an oval.
+cornerHandle: Number -> Number ! {} = {
+    progress in Number => 0.55228475 + 0.35677236 * min(1.0, max(0.0, progress * 6.25))
+}
+
+formulaSign: Text -> Text ! {} = {
+    sign in Text => {
+        if sign == "Natural" or sign == "Naturals" { return "ℕ" }
+        if sign == "Integer" { return "ℤ" }
+        if sign == "Rational" { return "ℚ" }
+        if sign == "Real" { return "ℝ" }
+        if sign == "->" { return "→" }
+        if sign == "=>" { return "↦" }
+        if sign == "in" { return "∈" }
+        if sign == "!=" { return "≠" }
+        if sign == "==" { return "=" }
+        if sign == "<=" { return "≤" }
+        if sign == ">=" { return "≥" }
+        if sign == "and" { return "∧" }
+        if sign == "or" { return "∨" }
+        if sign == "not" { return "¬" }
+        if sign == "*" { return "·" }
+        return sign
+    }
+}

@@ -1,0 +1,36 @@
+import { PropertyList, DictKey, ArrayKey, DictItem, StringItem, StringKey, PlistOutput } from "./plist.axiom"
+
+// Tauri merges this over the Info.plist it writes. It repeats the document type of
+// `bundle.fileAssociations` (desktop-src-tauri-tauri-conf.axiom), which cannot name an icon,
+// and adds the icon of a file of the language: icons/document.icns, copied into the bundle's Resources.
+// The type conforms to public.text, not to public.source-code: for a type that is plain text the
+// Finder draws a preview of the text in place of the icon.
+PropertyList settings {
+    ArrayKey "CFBundleDocumentTypes" {
+        DictItem {
+            StringKey "CFBundleTypeName" { text = "Axiom Source" }
+            StringKey "CFBundleTypeRole" { text = "Editor" }
+            StringKey "LSHandlerRank" { text = "Owner" }
+            StringKey "CFBundleTypeIconFile" { text = "document.icns" }
+            ArrayKey "LSItemContentTypes" {
+                StringItem { text = "dev.axlang.axiom-source" }
+            }
+        }
+    }
+    ArrayKey "UTExportedTypeDeclarations" {
+        DictItem {
+            StringKey "UTTypeIdentifier" { text = "dev.axlang.axiom-source" }
+            StringKey "UTTypeDescription" { text = "Axiom Source" }
+            StringKey "UTTypeIconFile" { text = "document.icns" }
+            ArrayKey "UTTypeConformsTo" {
+                StringItem { text = "public.text" }
+            }
+            DictKey "UTTypeTagSpecification" {
+                ArrayKey "public.filename-extension" {
+                    StringItem { text = "axiom" }
+                    StringItem { text = "ax" }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,20 @@
+import { Manifest, StringKey, ListKey, ObjectItem, StringItem, JsonOutput } from "./json.axiom"
+
+Manifest settings {
+    StringKey "version" { text = "0.2.0" }
+    ListKey "configurations" {
+        ObjectItem {
+            StringKey "name" { text = "Axiom Extension" }
+            StringKey "type" { text = "extensionHost" }
+            StringKey "request" { text = "launch" }
+            ListKey "args" {
+                StringItem { text = "--extensionDevelopmentPath=${workspaceFolder}" }
+                StringItem { text = "${workspaceFolder}/examples" }
+            }
+            ListKey "outFiles" {
+                StringItem { text = "${workspaceFolder}/out/**/*.js" }
+            }
+            StringKey "preLaunchTask" { text = "npm: build" }
+        }
+    }
+}

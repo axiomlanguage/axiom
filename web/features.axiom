@@ -1,0 +1,439 @@
+// What the editor can do, and how far each part of it is built: the page
+// the button "What the editor can do" shows. `axiom render web/features.axiom
+// > web/features.html` writes it through the destination below;
+// test/features.test.mjs keeps the two equal and holds every button of the
+// bar (web/shell.axiom) and every row of the settings (web/src/app.ts) to an
+// entry here.
+//
+// A part is `built` when it does what it says, `partial` when it does part
+// of it and the rest is a todo of work.axiom, `open` when it is a todo only.
+
+// How far a part is built.
+Stand = {built, partial, open}
+
+// The page.
+Features
+// A place of the editor: the bar, the text, the picture, the files, the settings.
+Group {
+    label: Text
+}
+// One part of the editor; its name is what one sees. `part` is its name in
+// web/shell.axiom or in the settings, `key` its shortcut, `see` where it is
+// described.
+Feature {
+    about: Text
+    stand: Stand = built
+    part: Text = ""
+    key: Text = ""
+    see: Text = ""
+}
+
+Features "What the editor can do" {
+    Group bar {
+        label = "The bar"
+        Feature Files {
+            part = "files-toggle"
+            key = "Cmd/Ctrl+B"
+            about = "Shows or hides the files on the left."
+        }
+        Feature Playground {
+            about = "A text of your own, checked as you type and saved to no file. In the palette: Open the playground; its own button left the bar in the clean-up, as rarely needed."
+        }
+        Feature "Copy link" {
+            part = "copy-link"
+            about = "In the playground: a link that carries its text."
+        }
+        Feature "File name" {
+            part = "file-name"
+            about = "The bar names only the playground; a file is named by its tab and the line of steps under the tabs."
+        }
+        Feature "Vim mode" {
+            part = "vim-mode"
+            about = "Normal, insert or visual, while the setting Vim is on."
+        }
+        Feature Reload {
+            part = "reload"
+            about = "Only when the file changed on disk while you typed: takes the text on disk."
+            stand = partial
+            see = "work.axiom: Reload a file that changed on disk without losing the text typed since"
+        }
+        Feature Focus {
+            part = "focus-toggle"
+            key = "Cmd/Ctrl+E"
+            about = "While the focus is on, its level; a press turns it off. The key steps through off, 1 and 2."
+        }
+        Feature "Live editing" {
+            part = "live-start"
+            about = "Join a private document with its link. Enter just the site address to create a live copy of the open file. In chat, choose Start live."
+        }
+        Feature "Connection status" {
+            part = "live-state"
+            about = "Live means your changes are synced. Keep the window open while saving. If the connection breaks, press the status to retry."
+        }
+        Feature "Collaborator cursor" {
+            part = "live-peer"
+            about = "Select a name and line number to jump to that person's cursor or an agent's edit."
+        }
+        Feature "Copy live link" {
+            part = "live-link"
+            about = "Copy a link to this document. Opening it requires access to the private site."
+        }
+        Feature "Return to live" {
+            part = "live-back"
+            about = "Resume the shared document after editing a local file. Changes continue to sync while you work in the other tab."
+        }
+        Feature "Leave" {
+            part = "live-leave"
+            about = "Disconnect once your edits have synced. The private document stays available at its link."
+        }
+        Feature Formulas {
+            part = "formula-toggle"
+            about = "Read expressions as math, including fractions, LaTeX between dollar signs and inline colour swatches. Click an item or press Enter to edit its source. Escape closes it. Ctrl+Left and Ctrl+Right cross an item. Available outside Vim mode."
+        }
+        Feature Grid {
+            part = "grid-toggle"
+            about = "Align assignment signs and values in each block. Copying and saving keep the original spacing."
+        }
+        Feature Flow {
+            part = "flow-toggle"
+            about = "See the flow beside the source. Enter a test input and optionally the expected result. Supply sample replies at actions."
+        }
+        Feature Picture {
+            part = "picture-toggle"
+            key = "Cmd/Ctrl+I"
+            about = "Shows or hides the picture of the part at the caret."
+        }
+        Feature "Text | Picture" {
+            part = "sides"
+            about = "Only while the picture is a tab beside files in the same group: which of the two is in front there."
+        }
+        Feature "What the editor can do" {
+            about = "This page, from the palette."
+        }
+        Feature Settings {
+            part = "settings-toggle"
+            key = "Cmd/Ctrl+,"
+            about = "What you set for yourself, kept in this browser."
+        }
+    }
+    Group status {
+        label = "The status bar"
+        Feature Problems {
+            part = "problems"
+            about = "The errors and warnings of the open file, counted; a press opens the findings."
+        }
+        Feature "Line and column" {
+            part = "caret"
+            about = "The line and column of the caret, and how much is selected."
+        }
+        Feature Language {
+            part = "language"
+            about = "The language of the open file: Axiom, or the language its ending names."
+        }
+        Feature Branch {
+            part = "branch"
+            about = "The branch the folder is checked out on, read from .git/HEAD by `axiom serve`."
+        }
+        Feature State {
+            part = "status"
+            about = "A word or two about the open file: Saved, Read only, Not saved, Code. The whole sentence is its tooltip."
+        }
+        Feature Version {
+            part = "axiom-version"
+            about = "Which Axiom the page runs, from its own core: Axiom 0.6.0 · 1a2b3c4. The full commit is its tooltip."
+        }
+    }
+    Group text {
+        label = "The text"
+        Feature Tabs {
+            about = "Each opened file has a tab; a click shows it, the cross or a middle click closes it. The cross shows on pointing and on the tab in front; a dot stands in its place while the file has changes not yet saved; the folder is named only beside a tab of the same name; » at the end of a full row lists all its tabs."
+            stand = partial
+            see = "work.axiom: Panels and tabs (drag a tab, a second group of tabs)"
+        }
+        Feature "Nested, Indented, Stream" {
+            key = "Cmd/Ctrl+."
+            about = "Three forms of the same text, the setting Blocks; the file is saved nested. Every form can be edited."
+            see = "docs/surfaces.md"
+        }
+        Feature Findings {
+            about = "What the checker says, under the text; a click puts the caret there. Side by side they stand under the view typed in."
+        }
+        Feature "Values on hover" {
+            about = "Resting on a name shows its value; arithmetic and functions that say `! {}` are worked out."
+        }
+        Feature "Drawn at the set" {
+            about = "A value that a function on its type or a destination draws has a ring at the start of its line; a click opens the drawing under the line with the hover's controls, which write the text, and a second click closes it."
+            stand = partial
+            see = "Not built: the menu of the sign, a value drawn by a view of the editor (a solid), and `@show`"
+        }
+        Feature "Ghost lines" {
+            about = "A missing case or value shows as a line that is not there yet; Tab writes it."
+            stand = partial
+            see = "work.axiom: Ghost lines for the other open things"
+        }
+        Feature Wiring {
+            about = "One colour per member of a set, wherever it is written."
+            stand = partial
+            see = "work.axiom: The wiring colours by the word, not by the routes"
+        }
+        Feature "Files around" {
+            about = "The other files of an instance above and below the open one, dimmed."
+        }
+        Feature "Follow a name" {
+            about = "Cmd-click and the cables of a name stay inside the open text."
+            stand = partial
+            see = "work.axiom: Follow a name into another file"
+        }
+    }
+    Group editing {
+        label = "Editing"
+        Feature "Undo and redo" {
+            key = "Cmd/Ctrl+Z, Shift+Cmd/Ctrl+Z"
+            about = "Every change, also one made by Tab, a ghost line or the picture, is the browser's own edit and is undone like one."
+        }
+        Feature "Copy, cut, paste, select all" {
+            key = "Cmd/Ctrl+C, X, V, A"
+            about = "As in any text field; Option or Alt with the arrows moves by word."
+        }
+        Feature "Tab" {
+            key = "Tab"
+            about = "Writes the line a ghost offers, else four spaces."
+        }
+        Feature "Shift+Tab" {
+            key = "Shift+Tab"
+            about = "Moves the line or the selected lines one level out; Tab with lines selected moves them in."
+        }
+        Feature "Indent on Enter" {
+            about = "A new line starts at the indentation of the one before, one level deeper after an opening brace."
+        }
+        Feature "Close brackets" {
+            about = "Typing an opening brace, bracket or quote writes its closing one."
+            stand = open
+            see = "work.axiom: Basic editing commands"
+        }
+        Feature "Toggle comment" {
+            key = "Cmd/Ctrl+/"
+            about = "Puts `//` in front of the line or the selected lines, or takes it away."
+        }
+        Feature "Move a line" {
+            key = "Option/Alt+Up, Option/Alt+Down"
+            about = "Moves the line or the selected lines up or down."
+        }
+        Feature "Duplicate a line" {
+            key = "Shift+Option/Alt+Down"
+            about = "Writes the line or the selected lines again below."
+        }
+        Feature "Delete a line" {
+            key = "Shift+Cmd/Ctrl+K"
+            about = "Deletes the line or the selected lines."
+        }
+        Feature "Find and replace" {
+            key = "Cmd/Ctrl+F, Option/Alt+Cmd/Ctrl+F"
+            about = "A bar over the text finds in the open file as you type, Enter goes to the next, Shift+Enter to the one before; Option/Alt+Cmd/Ctrl+F also replaces one match or all of them, which one undo takes back."
+        }
+        Feature "Go to line" {
+            key = "Ctrl+G"
+            about = "Puts the caret on the line typed, or on `line:column`."
+        }
+        Feature "Close the tab" {
+            key = "Cmd/Ctrl+W"
+            about = "Closes the open file's tab, as its cross or a middle click does. In a browser tab the browser keeps Cmd/Ctrl+W for itself: there the palette closes it."
+        }
+        Feature Panels {
+            key = "Cmd/Ctrl+\\"
+            about = "Groups of tabs side by side and one under the other. Drag a tab onto the edge of a group to split it to that side, onto its middle or its row of tabs to move it there; drag the line between two groups, a double click shares evenly. Split right, Split down and Move to other group are in the palette and the menu of a tab. The text is written in one group at a time: another group shows its file still until a click brings the text there. The picture is a tab of its own. The room is kept for each folder."
+            stand = partial
+            see = "Not built: Close group, a view other than the picture in a tab, pinning, keys between groups"
+        }
+        Feature "Next and previous tab" {
+            key = "Ctrl+Tab, Shift+Ctrl+Tab"
+            about = "Shows the tab after or before the open one, round at the ends. In a browser tab the browser keeps Ctrl+Tab for itself: there the palette, a click or the arrow keys in the tab bar do it."
+        }
+        Feature "Command palette" {
+            key = "Shift+Cmd/Ctrl+P"
+            about = "Every command of the editor with its shortcut, found by typing; Up and Down mark one, Enter runs it."
+        }
+        Feature "Context menus" {
+            about = "A right click on the text, a file or folder, a tab or a part of the picture (Boxes, Docs, Html) opens the commands of the palette that act on it, each with its shortcut; a part of the picture jumps to its text or copies it. In the desktop app the menu of the web view is gone."
+        }
+        Feature "Cut, copy, paste" {
+            key = "Cmd/Ctrl+X, Cmd/Ctrl+C, Cmd/Ctrl+V"
+            about = "Through the browser's editing, so undo takes them back; also in the menu of the text."
+        }
+        Feature "Go to definition" {
+            key = "Cmd/Ctrl+click, Ctrl+-"
+            about = "Follows where a value comes from, one step a click: a name goes to its declaration; a name of another file goes first to the import that brings it in, and from the name in the import into that file at its line; the path of an import opens its file. While the key is held, what a click follows is underlined, and the card of a name shows the key (⌘ on a Mac) and where it leads. Go back (Ctrl+-) returns to where the last step left. In the menu of the text and the palette it takes the name at the caret."
+        }
+        Feature "Menu bar of the desktop app" {
+            about = "File, Edit and View in the menu bar of the Mac with the same commands and shortcuts."
+            stand = open
+            see = "work.axiom: Basic editing commands (desktop/src-tauri)"
+        }
+    }
+    Group picture {
+        label = "The picture"
+        Feature Ways {
+            about = "Preview shows the object’s result. Choose an object by name when the file contains several results. Define a pure render or build map to change the result for a type."
+        }
+        Feature Boxes {
+            about = "The part as boxes nested like the text."
+        }
+        Feature Workflow {
+            about = "Follow the branches of a function. Test it with sample data or choose Edit to wire its steps and change its text."
+            stand = partial
+            see = "work.axiom: The keyboard on the canvas"
+        }
+        Feature Model {
+            about = "A solid, turned and measured by its parameters."
+        }
+        Feature Architecture {
+            about = "The instances as boxes and the arrows of their fields."
+        }
+        Feature UI {
+            about = "A part of a type from axiom:ui drawn in the tab Html while the caret is in it; a press on a button changes its state. Beside the views a picker says which component is drawn and moves the caret to another. New UI file is in the plus and the menus; the palette opens the example examples/ui/counter.axiom."
+            stand = partial
+            see = "Not built: events of other controls (typing, a Select, a Slider, a key)"
+        }
+        Feature Canvas {
+            about = "Drag a frame name to arrange it or click to visit its source. H pans and V interacts. Pinch or use Cmd/Ctrl and the wheel to zoom. Fit shows all frames. Theme and Font change the preview across documents. Choose Document to follow the file."
+            stand = partial
+            key = "Shift+1, Shift+2, Shift+0"
+            see = "work.axiom: a click on the preview selects the part under it"
+        }
+        Feature Svg {
+            about = "A file in SVG drawn whole, as the picture it is, anew as it is typed; shown only as a picture, so nothing in it runs. A Markdown file is drawn whole by Docs."
+            stand = partial
+            see = "Not built: an SVG file imported as a value of its language"
+        }
+        Feature Docs {
+            about = "The doc texts of the file as a page."
+            stand = partial
+            see = "work.axiom: Markdown values and .md files in the side Docs"
+        }
+        Feature Arrangement {
+            about = "Where the picture's tab goes when it is shown: in a group beside the text, below it, or as a tab of the text's group; the setting Arrangement. Then it can be dragged anywhere, as every tab."
+        }
+    }
+    Group files {
+        label = "The files"
+        Feature Filter {
+            key = "Cmd/Ctrl+P"
+            about = "Searches file names, paths and text, including abbreviations and small typos. Click a text result or press Enter on the first result to jump to it. Escape clears the search."
+        }
+        Feature "File list" {
+            about = "The files of the served folder, the standard library under axiom:. What the folder's axiom.axiom names in `system`, and axiom:, stand under System at the end, quiet, with the number of its files, closed until it is opened, filtered for or a file of it is shown in the files. Over them the project by its name in README.axiom and the branch."
+        }
+        Feature Activity {
+            about = "What agents say they do and which files changed, under the files."
+        }
+        Feature "New file" {
+            key = "Cmd/Ctrl+N"
+            about = "The plus over the files: a name, and empty or a UI to start with; a new UI file opens with the picture in its tab Html. In a browser tab the browser keeps Cmd/Ctrl+N: the plus or the palette makes one there."
+        }
+        Feature "Rename, delete" {
+            about = "In the menu of a file: a new name below the folder with the same ending, or deleting it after a question; nothing that is there is replaced, nothing outside the folder is touched, the standard library is refused."
+        }
+        Feature "Copy path" {
+            about = "In the menu of a file, a folder or a tab: its path below the folder."
+        }
+        Feature "Show in the files" {
+            about = "In the menu of a tab and in the palette: the file list shows the file, opening System when the file is of it."
+        }
+        Feature "Open a folder" {
+            key = "Cmd/Ctrl+O"
+            about = "In the desktop app, while it runs: the name of the folder over the files opens Open folder… (the dialog makes a new folder too), the folders opened before and Show folder in Finder; the palette has them too. What is typed is saved first, the page starts over on the new folder with its tabs."
+        }
+        Feature "Open a file from the Finder" {
+            about = "In the desktop app: it is the editor of .axiom and .ax files on the Mac, so a file opened in the Finder or with `open` shows in it, in the open folder when the file is in it, else in the project the file belongs to (the nearest folder above it with axiom.axiom or .git, never the home folder or one above it), else in the folder it lies in. What is typed is saved first."
+        }
+        Feature "Show in Finder" {
+            about = "In the desktop app, in the menu of a file: the Finder shows it."
+        }
+    }
+    Group settings {
+        label = "The settings"
+        Feature "Formula preview" {
+            part = "Formula preview"
+            about = "Join the preview to the current line with Roof, float it in a Bubble or show it on its own with Plain."
+        }
+        Feature Caret {
+            part = "Caret"
+            about = "Its shape while you type."
+        }
+        Feature Blink {
+            part = "Blink"
+            about = "The caret blinks."
+        }
+        Feature Vim {
+            part = "Vim"
+            about = "Normal, insert and visual mode."
+        }
+        Feature "Wiring on" {
+            part = "Wiring"
+            about = "Turns the wiring on or off."
+        }
+        Feature "Ghost lines on" {
+            part = "Ghost lines"
+            about = "Turns the ghost lines on or off."
+        }
+        Feature "Values on hover on" {
+            part = "Values on hover"
+            about = "Turns the values on hover on or off."
+        }
+        Feature "Whole lines" {
+            part = "Whole lines"
+            about = "A finding or an open state tints its whole line."
+        }
+        Feature "Focus level" {
+            part = "Focus"
+            about = "Off, 1 or 2, as Cmd/Ctrl+E steps."
+        }
+        Feature Blocks {
+            part = "Blocks"
+            about = "Nested, Indented, Stream, or Nested with the other side by side."
+        }
+        Feature "Arrangement of the picture" {
+            part = "Arrangement"
+            about = "Beside, Below or Tabs."
+        }
+        Feature Notation {
+            part = "Notation"
+            about = "Choose how to read and type operators. Files use the same signs in every view."
+        }
+        Feature "Own words" {
+            part = "Own words"
+            about = "Words of your own for signs."
+        }
+    }
+}
+
+Destination
+Words
+
+Destination Html {
+    Features = """
+    <div class="features">
+      <h2>$name</h2>
+      <p class="about">Built, partly built and still open, as web/features.axiom says.</p>
+      $children
+    </div>
+    """
+    Group = """
+    <section class="feature-group">
+      <h3>$label</h3>
+      <dl>
+        $children
+      </dl>
+    </section>
+    """
+    Feature = '<div class="feature $stand"><dt>$name <span class="stand">$stand</span> <kbd>$key</kbd></dt><dd>$about <span class="see">$see</span></dd></div>'
+
+    Words Stand {
+        built = "built", partial = "partial", open = "open"
+    }
+
+    // What a text is replaced with before it is put into the page.
+    Words escape {
+        "&" = "&amp;", "<" = "&lt;", ">" = "&gt;", "\"" = "&quot;"
+    }
+}

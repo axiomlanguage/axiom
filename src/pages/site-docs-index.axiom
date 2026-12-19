@@ -1,0 +1,42 @@
+import { Manuscript, Article, Blank, Heading, Paragraph, Example, Section, DataTable, TableRow, Bullet, Markdown } from "./markdown.axiom"
+
+Manuscript page {
+    Article "metadata" { title = "Introduction", group = "Start", position = "1", about = "What Axiom is, what it checks today and what is still in design." }
+    Blank
+    Heading "Say what is true."
+    Blank
+    Paragraph "Axiom is a language for saying what is true about a system before, and while, it is built: which values may stand in a place, what a function takes and gives and touches, which parts there are and what they use."
+    Blank
+    Paragraph "A text in Axiom is checked as it is written. A value outside its set is an error on the line that says it. What is not decided yet stays visible as open, instead of being hidden behind a default."
+    Blank
+    Example "Port = {hdmi, usbC, aux, usbA}\n\nproject Desk {\n    config setup {\n        plugged: Port = hdmi\n        spare: Port\n    }\n}" { language = "axiom desk.axiom" }
+    Blank
+    Paragraph "Change the text: the checker answers under it. This is the same core the `axiom` command is built from, running in this page."
+    Blank
+    Section "What is checked today"
+    Blank
+    Paragraph "Axiom is at version 0.6 and in design. These pages say for every part whether it is checked or only read."
+    Blank
+    DataTable {
+        TableRow "| Part | Today |"
+        TableRow "| --- | --- |"
+        TableRow "| Sets and values | Checked: a value has to belong to its set. |"
+        TableRow "| Contracts | Checked: input, result and effects have to name sets and effects. |"
+        TableRow "| Parts of a system | Checked: structure, names, what uses what. |"
+        TableRow "| Pointers | Checked by `axiom verify`: the value it names has to belong to the set. |"
+        TableRow "| Cases and bodies | Read, and shown in the editor as routes. Not proven. |"
+        TableRow "| Solids | Read, and drawn by the editor. The fields of a shape are not checked by `axiom check` yet. |"
+        TableRow "| Stamps and signing | In design. |"
+    }
+    Blank
+    Paragraph "An empty answer is no proof that a text was understood: what the checker does not read, it does not claim."
+    Blank
+    Section "Where to go"
+    Blank
+    Bullet "[Install and a first file](/docs/start/): the command and one text."
+    Bullet "[Sets](/docs/sets/), [contracts](/docs/contracts/), [cases](/docs/cases/), [parts](/docs/parts/): the language, one idea a page."
+    Bullet "[Two surfaces](/docs/surfaces/): the same text nested and as a stream."
+    Bullet "[Solids](/docs/solids/): 3D models, said as sets and drawn from the text."
+    Bullet "[Commands](/docs/commands/) and [the editor](/docs/editor/)."
+    Bullet "[The playground](/play/): one text, checked while you type."
+}

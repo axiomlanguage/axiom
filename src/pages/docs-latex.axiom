@@ -1,0 +1,13 @@
+import { Manuscript, Heading, Blank, Paragraph, Sample, Markdown } from "./markdown.axiom"
+
+Manuscript page {
+    Heading "LaTeX in the Workbench"
+    Blank
+    Paragraph "Use a tagged literal to keep a formula in Axiom; the editor shows it while the\npointer rests on its name:"
+    Blank
+    Sample "heat = latex\"\\frac{\\partial u}{\\partial t} = \\frac{\\partial^2 u}{\\partial x^2}\"" { language = "axiom" }
+    Blank
+    Paragraph "The quotes hold raw LaTeX, so backslashes do not need to be doubled. A\ntriple-quoted literal can span lines. The Workbench uses KaTeX for math\nexpressions and displays the result as native MathML. Unsupported commands or\ninvalid syntax produce a message where the formula is shown."
+    Blank
+    Paragraph "The renderer does not run a TeX engine, read files, follow URLs, or turn a\ntypeset expression into a number. Use Axiom operations for the computation and\nLaTeX for its presentation."
+}

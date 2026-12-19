@@ -1,0 +1,186 @@
+// The tabs above the text and what each step does to them: the third piece
+// of the editor written in Axiom (2026-12-10).
+// It is generated to web/src/tabset.ts, which
+// the class TabSet in web/src/tabs.ts calls. What reads the browser's store,
+// draws the tabs and makes the label of a tab (which cuts a path into its
+// folder and its name) stays TypeScript.
+
+// One tab: the path of its file, and whether that file is gone from the
+// folder (then the tab stays, crossed out).
+Tab {
+    path: Text
+    gone: Bool
+}
+
+// The tabs in their order, and the path of the file shown; "" when none is
+// (the playground).
+Tabs {
+    tabs: List(Tab)
+    current: Text
+}
+
+// A step on the tabs with one path: open it, ask for it, close it.
+Opening {
+    tabs: Tabs
+    path: Text
+}
+
+// Whether a file has a tab.
+has: Opening -> Bool ! {} = {
+    asked in Opening => {
+        var found = false
+        for tab in asked.tabs.tabs {
+            if tab.path == asked.path {
+                found = true
+            }
+        }
+        return found
+    }
+}
+
+// Shows a file: its tab, which is no longer gone, or a new tab right of the
+// one shown (at the end when none is).
+open: Opening -> Tabs ! {} = {
+    asked in Opening => {
+        var tabs: List(Tab) = []
+        if has(asked) {
+            for tab in asked.tabs.tabs {
+                if tab.path == asked.path {
+                    tabs = tabs + [Tab(path: tab.path, gone: false)]
+                } else {
+                    tabs = tabs + [tab]
+                }
+            }
+            return Tabs(tabs: tabs, current: asked.path)
+        }
+        var placed = false
+        for tab in asked.tabs.tabs {
+            tabs = tabs + [tab]
+            if tab.path == asked.tabs.current {
+                tabs = tabs + [Tab(path: asked.path, gone: false)]
+                placed = true
+            }
+        }
+        if not placed {
+            tabs = tabs + [Tab(path: asked.path, gone: false)]
+        }
+        return Tabs(tabs: tabs, current: asked.path)
+    }
+}
+
+// The tabs after one was closed, and the file to show next: the one shown
+// when another tab was closed, else the tab right of the closed one (or
+// left of it); "" when there is none.
+Closed {
+    tabs: Tabs
+    next: Text
+}
+
+close: Opening -> Closed ! {} = {
+    asked in Opening => {
+        let current = asked.tabs.current
+        if not has(asked) {
+            return Closed(tabs: asked.tabs, next: current)
+        }
+        var tabs: List(Tab) = []
+        var seen = false
+        var before = ""
+        var after = ""
+        for tab in asked.tabs.tabs {
+            if tab.path == asked.path {
+                seen = true
+            } else {
+                if seen and after == "" {
+                    after = tab.path
+                }
+                if not seen {
+                    before = tab.path
+                }
+                tabs = tabs + [tab]
+            }
+        }
+        if asked.path != current {
+            return Closed(tabs: Tabs(tabs: tabs, current: current), next: current)
+        }
+        var next = after
+        if next == "" {
+            next = before
+        }
+        return Closed(tabs: Tabs(tabs: tabs, current: next), next: next)
+    }
+}
+
+// A file moved: its tab takes the new path and stays where it was; a tab
+// the new path already had is closed.
+Moving {
+    tabs: Tabs
+    from: Text
+    to: Text
+}
+
+rename: Moving -> Tabs ! {} = {
+    asked in Moving => {
+        if not has(Opening(tabs: asked.tabs, path: asked.from)) {
+            return asked.tabs
+        }
+        var tabs: List(Tab) = []
+        for tab in asked.tabs.tabs {
+            if tab.path == asked.from {
+                tabs = tabs + [Tab(path: asked.to, gone: false)]
+            } else {
+                if tab.path != asked.to {
+                    tabs = tabs + [tab]
+                }
+            }
+        }
+        var current = asked.tabs.current
+        if current == asked.from {
+            current = asked.to
+        }
+        return Tabs(tabs: tabs, current: current)
+    }
+}
+
+// Marks the tab of a file as gone, or as back.
+Marking {
+    tabs: Tabs
+    path: Text
+    gone: Bool
+}
+
+mark: Marking -> Tabs ! {} = {
+    asked in Marking => {
+        var tabs: List(Tab) = []
+        for tab in asked.tabs.tabs {
+            if tab.path == asked.path {
+                tabs = tabs + [Tab(path: tab.path, gone: asked.gone)]
+            } else {
+                tabs = tabs + [tab]
+            }
+        }
+        return Tabs(tabs: tabs, current: asked.tabs.current)
+    }
+}
+
+// The files of the folder now: a tab whose file is not among them is gone,
+// one whose file is back is not.
+Present {
+    tabs: Tabs
+    files: List(Text)
+}
+
+present: Present -> Tabs ! {} = {
+    asked in Present => {
+        var tabs: List(Tab) = []
+        for tab in asked.tabs.tabs {
+            var there = false
+            for file in asked.files {
+                if file == tab.path {
+                    there = true
+                }
+            }
+            tabs = tabs + [Tab(path: tab.path, gone: not there)]
+        }
+        return Tabs(tabs: tabs, current: asked.tabs.current)
+    }
+}
