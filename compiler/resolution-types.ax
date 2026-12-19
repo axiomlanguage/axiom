@@ -1,5 +1,0 @@
-// A declaration result retains its scope and final spelling.
-// Synthetic names keep only their role and never identify a value.
-NameLink { imports: Integer, draft: Bool, whole: Bool, status: Integer, target: Integer, requested: Integer }
-NameKind = {declarationNames, draftName, moduleName, documentName}
-NameResult { kind: NameKind, hits: Integer, owner: Integer, name: Integer }

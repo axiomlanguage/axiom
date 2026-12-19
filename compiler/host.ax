@@ -1,3 +1,0 @@
-// The store is an explicit capability of the native program.
-import { Terminal, Process, Files } from "axiom:effects"
-effect Storage

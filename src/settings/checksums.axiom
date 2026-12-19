@@ -1,8 +1,0 @@
-// Pinned inputs. Review new hashes independently before editing them.
-Checksums
-Pin { digest: Text }
-Destination
-Destination Sha256 {
-    Checksums = "$children"
-    Pin = "$digest  $name"
-}

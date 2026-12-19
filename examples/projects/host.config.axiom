@@ -1,4 +1,0 @@
-// Illustrative target declaration, not discovered machine state.
-config Host {
-    name: Text = "example-host"
-}
