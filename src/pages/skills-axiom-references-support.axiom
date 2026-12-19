@@ -1,0 +1,46 @@
+import { Manuscript, Heading, Blank, Paragraph, DataTable, TableRow, Section, Markdown } from "./markdown.axiom"
+
+Manuscript page {
+    Heading "Support levels: design, parser, editor and implementation"
+    Blank
+    Paragraph "Documentation can describe a valid **design direction** before the checker can\nverify it. Do not omit required algorithm detail merely because the parser is\nsmall; do not claim that documenting a construct implements it either."
+    Blank
+    Paragraph "This matrix is grounded in Axiom source version 0.6.0 as inspected for the authoring\nupdate. The Agent Plugin's 0.6.2 instruction version does not add language runtime\ncapabilities. Later source/tests can supersede these bounds."
+    Blank
+    DataTable {
+        TableRow "| Concern | Existing tooling | Authoring/review obligation |"
+        TableRow "| --- | --- | --- |"
+        TableRow "| Standalone `axiom check` | Native Rust; shared core with editor; exits 0/1/2 | Treat I/O/limit failures separately from language errors; no source execution |"
+        TableRow "| `project`/`module`/`component`/`namespace`/`service`/`config` | Scoped declarations and references | Choose honest roles; a feature is not a new project |"
+        TableRow "| Named input/result/effect contracts | Parsed signatures and referenced domains/effects | State all three; abstract bodies are allowed |"
+        TableRow "| Finite literal assignments/set operations | Bounded scalar consistency checks | Do not infer arbitrary expressions, generics or theorem proving |"
+        TableRow "| Relative Axiom and Markdown imports | Same-workspace resolution and opaque doc modules | Preserve scope; don't execute imported text |"
+        TableRow "| `todo \"...\"` | Informational open description in supported places | Only mark known open work |"
+        TableRow "| ASCII `=>` input mappings, sequential algorithms, loops | Accepted design; not a complete body parser/checker | Use draft design files and manually review cases/order/results |"
+        TableRow "| `axiom gen` of a body to TypeScript, Rust and C++ | `let`/`var`, assignment, `for` over a list or `a..b by s`, `each` over `a..b` (OpenMP in C++, and MPI with `-DAXIOM_MPI`), `while`, `if`, `match`, `return`; `Grid(T)` with `t[i, j]`; `+ - * / %`, `sqrt`, `abs`, `min`, `max`; a step it cannot read is named and fails when run | Generated code that compiles is not a proof of the algorithm; test what it computes |"
+        TableRow "| Explicit `match expression: Domain` header and `pass` | Accepted design; no full parser/domain agreement or no-op flow checks yet | Show contract-derived domains at every match; keep flat checks ordered |"
+        TableRow "| `todo[refine]` | Accepted workflow modifier; no implemented task semantics | Mark selected work, not all abstract operations |"
+        TableRow "| Case exhaustiveness, result coverage and effect propagation | No general proof | Report the review and unproven assumptions separately |"
+        TableRow "| Probability/LLM operators, general effect handlers | Future design | Do not invent callable operators or model guarantees |"
+        TableRow "| Configuration inspection | Source-backed, passive JSON snapshot and profile warnings | Not an installer, export/apply pipeline or live deployment map |"
+        TableRow "| `@axiom implements` | Exact target identity, warnings, F12 and CodeLens | Link existing code, then inspect/test its behavior |"
+        TableRow "| Graph core and custom IDE view | Structural declarations/imports/refs, including explicit uncertainty | Not a control-flow graph, mutable source editor or observed infrastructure |"
+        TableRow "| `@draft` file | Lexical-only view; no checked definitions, completion or semantic tokens | Never advertise a draft body as machine-validated |"
+    }
+    Blank
+    Section "Evidence vocabulary"
+    Blank
+    Paragraph "Use statements such as \"the declared contract accepts null\", \"the parser resolved\nthis import\", \"the proposed paths cover the documented cases under these helper\ncontracts\", or \"the implementation test exercised the unavailable result\".\nThey are different claims, and each needs its own evidence."
+    Blank
+    Paragraph "Do not replace them with \"verified\" merely because a file compiles in another\nlanguage, a graph draws, a field says `verified`, or the checker returns no errors.\nAn anchor that resolves is not a signature/effect/behavior proof. A passing unit\ntest is not a proof of every runtime path either; state what it actually covers."
+    Blank
+    Section "Practical arrangement while algorithm support is pending"
+    Blank
+    Paragraph "Keep checked structural contracts separate from draft algorithm descriptions when\nconsumers need stable completion/navigation. A draft can link/import the checked\ncontract for a human review but contributes no checked exports. Do not claim the\ncurrent implementation merges a draft body into a checked function automatically.\nNo per-expression or per-body `@draft` mode exists."
+    Blank
+    Paragraph "Retain incomplete source even when some later consumer cannot export/apply it.\nThat boundary may require more information, but the editor and design document\nmust not invent or discard open parts to satisfy it."
+    Blank
+    Section "Sources to inspect in a checkout"
+    Blank
+    Paragraph "`crates/axiom-core/src/parser.rs`, `syntax.rs`, and `analysis.rs` define the\nparser/checker subset; `imports.rs` defines exact import/name resolution;\n`traceability.rs` handles anchors and `configuration.rs` reads config profiles.\n`crates/axiom-cli` provides native `axiom check`. The editor uses that same Rust core\nas WebAssembly through typed TypeScript adapters. `src/editor.ts` and\n`src/extension.ts` present editor features; `src/graph.ts` projects structure.\nTheir tests establish narrower capabilities than general language terminology."
+}

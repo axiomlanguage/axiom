@@ -1,0 +1,58 @@
+@draft
+// Sketch 68 (2026-12-10): what draws a set is offered where a value of it stands.
+// Offer the drawing and its controls next to the value, on hover or in a
+// panel (sketch 67). The signature of a function on the set determines when
+// a drawing is available.
+//
+// Built on 2026-12-11 with the scope in AGENTS.md extended to cover the
+// sign. Points 1 and 2 are available without the view tab. The hover
+// drew a value by a function on its type already (sketch 56). The core's
+// `signs` (crates/axiom-core/src/embed.rs) finds, with the check, every value
+// whose set something draws, and works nothing out; the editor puts a ring at
+// the start of its line, in the column of the numbers (web/src/view.ts). A
+// click opens the drawing under the line, worked out as the hover works it
+// out (`value_at`), with the hover's controls, which write the text; it
+// follows the text and a second click closes it (web/src/app.ts, `openRow`).
+// Not built: the menu of the sign and the view tab (sketch 67), a value drawn
+// by a view of the editor (a solid, the cube of examples/solid.axiom), and
+// `@show`, which awaits a decision.
+
+// 1. A set draws its values when something draws it: a function on it
+//    (sketch 56, sketch 64: one input of the set, `! {}`, a result that is
+//    drawn) or a way (sketch 63, a destination with a text for it). The
+//    editor knows it without a word in the file: no `@show` is needed.
+rule "a value whose set has a way that draws it can be drawn where it stands, without `@show`"
+
+// 2. Where a value or an instance of such a set stands (a declaration with
+//    a value, an instance with its block), the line has a small sign. Resting
+//    the pointer on the value draws it in the hover, beside what the hover
+//    says today. A click on the sign opens the drawing under the line, with
+//    the controls the hover has for its fields (a slider for a number of a
+//    range, a choice for a member, a colour for a Color), which change the
+//    text; a second click closes it. The menu of the sign opens it as a view
+//    tab beside the text instead (sketch 67), pinned to that value.
+rule "the hover draws it; the sign opens it under the line or as a view tab; its controls write the text"
+
+// 3. `@show` above a declaration keeps it open: the drawing stands under the
+//    line without a click (sketch 37). Whether to keep `@show` is open.
+rule "`@show` is the drawing always open"
+
+// 4. What is worked out. AGENTS.md says today that the editor works a value
+//    out for the hover and for a press in the preview, and that `axiom
+//    render` and the preview work out the function on the type of a part
+//    without a text in the destination; only arithmetic and calls of
+//    functions whose contract says `! {}`, within a bound of steps and depth.
+//    Drawing at the set has the hover and the sign ask for the function on
+//    the set too. That extension requires explicit approval and an update
+//    to the execution rule in AGENTS.md.
+rule "the hover and the sign call only a function whose contract says `! {}`, within the bounds of sketch 43; `check`, `verify` and `fmt` call none"
+
+// Design choices for this sketch, subject to review:
+//   - the sign at the start of the line, where the editor has room, not a
+//     word in the text
+//   - the hover draws small; the opened drawing takes the width of the text
+//   - the same drawing is used in the hover, under the line and in a tab
+
+// In the order it would be built, after the panels:
+open "opening it as a view tab beside the text (sketch 67), and a sign for a value a view of the editor draws (a solid)"
+open "`@show` as the drawing always open, or gone"

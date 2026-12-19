@@ -1,0 +1,284 @@
+import { Terminal } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { recordNext } from "./values-index.ax"
+import { treeByte, treeKind, treeTo } from "./structure-lex.ax"
+import { treeIsName, treeNext } from "./structure.ax"
+import { unicodeRange } from "./unicode-lookup.ax"
+import { unicodeCased, unicodeIgnorable } from "./unicode-ranges.ax"
+import { wordScalar, wordSimpleLower } from "./word-input.ax"
+import { wordShape, wordWidth } from "./word-reader.ax"
+import { operatorByte, operatorCode, operatorIndex, operatorSlot, settingOperators } from "./workspace-operators.ax"
+import { pathEquals, workLimit } from "./workspace-paths.ax"
+import { findingEnd, findingLine, findingStart, findingText, findingToken } from "./workspace-report.ax"
+import { settingWord } from "./workspace-settings.ax"
+import { workOpen } from "./workspace.ax"
+
+// Validate the shapes of settings words and paths. They do not install a
+// spelling dictionary, grant access to a directory or change the lexer.
+settingQuote: Integer -> Integer ! {Terminal, Storage} = {
+    p in Integer => {
+        if treeKind(p) != 257 {
+            return 0
+        }
+        if treeTo(p) - p >= 6 and treeByte(p) == treeByte(p + 1) and treeByte(p) == treeByte(p + 2) {
+            return 3
+        }
+        return 1
+    }
+}
+
+settingSystemPath: Integer -> Integer ! {Terminal, Storage} = {
+    tokenPos in Integer => {
+        let width = settingQuote(tokenPos)
+        let end = treeTo(tokenPos) - width
+        var part = tokenPos + width
+        var p = part
+        while p <= end {
+            if p == end or treeByte(p) == 47 {
+                if part == p or pathEquals(part, p - part, ".") == 1 or pathEquals(part, p - part, "..") == 1 {
+                    return 0
+                }
+                part = p + 1
+            }
+            p = p + 1
+        }
+        return 1
+    }
+}
+
+settingPlainWord: (Integer, Integer) -> Bool ! {Terminal, Storage} = {
+    (tokenPos, rule) in (Integer, Integer) => {
+        let width = settingQuote(tokenPos)
+        return wordShape(tokenPos + width, treeTo(tokenPos) - width, rule)
+    }
+}
+
+settingItems: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (start, mode) in (Integer, Integer) => {
+        if treeKind(start) == 257 and mode > 0 {
+            if settingPlainWord(start, 5) { return 1 }
+            return 0
+        }
+        if treeKind(start) != 123 {
+            return 0
+        }
+        let end = treeTo(start) - 1
+        var p = treeNext(start + 1, end)
+        while p < end {
+            if treeKind(p) != 44 and treeKind(p) != 10 {
+                if treeIsName(p) == 0 {
+                    return 0
+                }
+                if mode < 0 and settingSystemPath(p) == 0 {
+                    return 0
+                }
+                if mode > 0 and not settingPlainWord(p, 6) { return 0 }
+            }
+            p = treeNext(treeTo(p), end)
+        }
+        return 1
+    }
+}
+
+// Unicode default lowercasing for a list member. Only capital sigma
+// depends on its neighbors. A quoted scalar never looks past its word.
+settingCased: (Integer, Integer, Integer) -> Bool ! {Terminal, Storage} = {
+    (cursor, bound, direction) in (Integer, Integer, Integer) => {
+        var p = cursor
+        while p != bound {
+            if direction < 0 {
+                p = p - 1
+                while p > bound and treeByte(p) >= 128 and treeByte(p) < 192 { p = p - 1 }
+            }
+            let c = wordScalar(p)
+            if not unicodeRange(unicodeIgnorable(0), c) { return unicodeRange(unicodeCased(0), c) }
+            if direction > 0 { p = p + wordWidth(c) }
+        }
+        return false
+    }
+}
+
+settingUnit: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (p, first, end, fold) in (Integer, Integer, Integer, Integer) => {
+        let c = wordScalar(p)
+        if fold == 0 { return c }
+        if c == 931 and settingCased(p, first, -1) and not settingCased(p + 2, end, 1) { return 962 }
+        return wordSimpleLower(c)
+    }
+}
+
+settingSameWord: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (left, lowerLeft, right, lowerRight) in (Integer, Integer, Integer, Integer) => {
+        let a = settingQuote(left)
+        let b = settingQuote(right)
+        var p = left + a
+        var q = right + b
+        let last = treeTo(left) - a
+        let end = treeTo(right) - b
+        while p < last and q < end {
+            if settingUnit(p, left + a, last, lowerLeft) != settingUnit(q, right + b, end, lowerRight) {
+                return 0
+            }
+            p = p + wordWidth(wordScalar(p))
+            q = q + wordWidth(wordScalar(q))
+        }
+        if p == last and q == end {
+            return 1
+        }
+        return 0
+    }
+}
+
+settingEnglishSign: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (tokenPos, fold) in (Integer, Integer) => {
+        if load(1985123) != 2 {
+            return 0
+        }
+        let text = settingOperators(0)
+        let width = settingQuote(tokenPos)
+        let end = treeTo(tokenPos) - width
+        var slot = 1
+        while slot <= load(1985160) {
+            var p = tokenPos + width
+            var i = load(1985160 + slot) % 2000000
+            while p < end and settingUnit(p, tokenPos + width, end, fold) == operatorByte(text, i) {
+                p = p + wordWidth(wordScalar(p))
+                i = i + 1
+            }
+            if p == end and operatorByte(text, i) == 34 {
+                return slot
+            }
+            slot = slot + 1
+        }
+        return 0
+    }
+}
+
+// Hashes only select a starting point. Check the entire normalized word
+// before reporting a duplicate, and allow several words for the same sign.
+// Each temporary slot packs a token position, a sign index and a fold bit.
+settingClaim: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (row, tokenPos, slot, fold) in (Integer, Integer, Integer, Integer) => {
+        var taken = settingEnglishSign(tokenPos, fold)
+        if taken == 0 {
+            let width = settingQuote(tokenPos)
+            let end = treeTo(tokenPos) - width
+            var p = tokenPos + width
+            var hash = 0
+            while p < end {
+                hash = (hash * 131 + settingUnit(p, tokenPos + width, end, fold)) % 3801
+                p = p + wordWidth(wordScalar(p))
+            }
+            var searched = 0
+            while taken == 0 {
+                if searched == 3801 {
+                    return workLimit(0)
+                }
+                let entry = load(1996200 + hash)
+                if entry == 0 {
+                    return store(1996200 + hash, tokenPos * 128 + 2 * slot + fold)
+                }
+                if settingSameWord(tokenPos, fold, quotient(entry, 128), entry % 2) == 1 {
+                    taken = quotient(entry % 128, 2)
+                }
+                hash = (hash + 1) % 3801
+                searched = searched + 1
+            }
+        }
+        if taken != slot {
+            findingStart(row, tokenPos, treeTo(tokenPos), "notation-twice", 1)
+            findingToken(tokenPos)
+            findingText(" stands for two different signs")
+            findingEnd(0)
+            return store(1985115, load(1985115) + 1)
+        }
+        return 0
+    }
+}
+
+settingClaims: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (row, start, slot) in (Integer, Integer, Integer) => {
+        if treeKind(start) == 257 {
+            return settingClaim(row, start, slot, 0)
+        }
+        let end = treeTo(start) - 1
+        var p = treeNext(start + 1, end)
+        while p < end {
+            if treeIsName(p) == 1 {
+                settingClaim(row, p, slot, 1)
+            }
+            p = treeNext(treeTo(p), end)
+        }
+        return 0
+    }
+}
+
+// Negative mode is system, zero is words, positive is a sign index.
+// Validate an entire declaration before registering any of its words.
+settingCollection: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (row, record, mode) in (Integer, Integer, Integer) => {
+        let key = load(record)
+        let end = load(record + 4)
+        var pos = key
+        if load(record + 3) != 0 {
+            let start = treeNext(load(record + 3) + 1, end)
+            if start < end {
+                pos = start
+                if treeNext(treeTo(start), end) == end {
+                    let valid = settingItems(start, mode)
+                    if valid == 1 {
+                        if mode > 0 {
+                            return settingClaims(row, start, mode)
+                        }
+                        return 0
+                    }
+                }
+            }
+        }
+        findingStart(row, pos, treeTo(pos), "settings-value", 1)
+        if mode < 0 {
+            findingText("system expected a set of paths relative to the root")
+        } else {
+            if mode == 0 {
+                findingText("words expected a set of identifiers or quoted words")
+            } else {
+                findingText("signs expected one quoted word or a set of words")
+            }
+        }
+        findingEnd(0)
+        return store(1985115, load(1985115) + 1)
+    }
+}
+
+// The notation can follow the signs block. Process own words only after
+// all of the root settings have been seen, in their original source order.
+settingSigns: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (row, blockId) in (Integer, Integer) => {
+        let recordEnd = load(row + 7)
+        var record = recordNext(blockId, recordEnd)
+        while record != recordEnd {
+            let parent = load(record + 1)
+            let key = load(record)
+            if load(parent + 1) == blockId and settingWord(load(parent), "signs") == 1 and key > 0 and load(record + 7) == 0 {
+                if operatorIndex(settingOperators(0)) == 0 {
+                    findingLine(row, key, treeTo(key), "settings-open", "operator library outside native profile", 0)
+                    return workOpen(0)
+                }
+                let width = settingQuote(key)
+                let code = operatorCode(treeTo(key) - key - 2 * width, treeByte(key + width), treeByte(key + width + 1))
+                let slot = operatorSlot(code)
+                if slot == 0 {
+                    findingStart(row, key, treeTo(key), "settings-value", 1)
+                    findingText("signs unknown sign ")
+                    findingToken(key)
+                    findingEnd(0)
+                    store(1985115, load(1985115) + 1)
+                } else {
+                    settingCollection(row, record, slot)
+                }
+            }
+            record = recordNext(record, recordEnd)
+        }
+        return 0
+    }
+}

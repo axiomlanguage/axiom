@@ -1,0 +1,59 @@
+@draft
+// Sketch 20: one stored form, many ways to read and write it.
+// The tree is the truth. What is saved is the one normal text of that tree.
+// A surface is a way to show and to type the same tree; it is never saved.
+
+syntax {
+    stored "braces"                     // saved and committed: exactly one normal form
+
+    surface "braces" {
+        block = name "{" children "}"
+        indent = 4
+    }
+
+    surface "indent" {                  // colon and indentation
+        block = name ":" indented children
+        indent = 4
+    }
+
+    surface "compact" {                 // for models: as few tokens as possible
+        block = name "{" children "}"
+        separator = ";"
+        indent = 0
+    }
+}
+
+// The same tree three times.
+//
+//   braces                  indent                compact
+//   project "chat" {        project "chat":       project "chat"{channel "dev";uses "auth"}
+//       channel "dev"           channel "dev"
+//       uses "auth"             uses "auth"
+//   }
+
+// Everyone picks the surface they read and write.
+user "sam" {
+    reads "indent"
+}
+assistant "echo" {
+    reads "compact"
+}
+
+// The laws a surface has to keep. They are properties (sketch 8), so a
+// surface that breaks one does not build.
+property for tree in Tree, s in Surface {
+    parse(s, print(s, tree)) = tree                 // nothing is lost on the way there and back
+}
+property for tree in Tree {
+    print("stored", tree) = format(print("stored", tree))   // the stored text is already normal
+}
+property for text in Text {
+    format(format(text)) = format(text)             // formatting twice changes nothing
+}
+
+// What follows from one stored form.
+rule "git only ever sees the stored form"
+rule "a difference is computed on the stored form and may be shown in any surface"
+rule "a finding points into the tree and is shown at the place in the reader's surface"
+rule "the approval hash (sketch 19) is taken from the stored form"
+rule "comments and blank lines belong to the tree"

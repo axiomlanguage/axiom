@@ -1,0 +1,409 @@
+// The page of the Axiom editor, described in Axiom. The page reads this file
+// through its own core when it starts: its look, its icons, the shape of the
+// file list, its words and its keys come from here. A value the page does not
+// find keeps its built-in default, so a broken description never breaks the page.
+//
+// Open this file in the editor and the page follows every valid edit while
+// you type. Saved in the served folder, it is used on the next start too.
+//
+// The structure of the page (which parts exist and how they nest) is
+// web/shell.axiom, in the words of web/parts.axiom, written out by `axiom
+// render` as web/index.html.
+
+// The design system: the sets every value of the look has to be in. A space,
+// a radius, a size, a family or a colour that is not listed here is refused
+// by `axiom verify`, so the page cannot drift into one-off values.
+//
+// The look (from Fable's mockups of the homepage, 2026-12-06): black
+// everywhere, square corners, the parts of the page edge to edge with one
+// 1 px line between each two, controls without a frame, one light accent,
+// JetBrains Mono for the page and labels in spaced capitals. A pane names its
+// view only when both are side by side. Colour is kept for what it means:
+// file types, kinds of code and kinds of finding.
+//
+// Since 2026-12-07 the colours of code and findings are paler,
+// the lines between the parts quieter, the controls and rows lower, the
+// labels smaller. Every line of the text has its number, faint, and the
+// number carries the colour of a finding on its line. One of several (the
+// view) is the light accent with black text; a thing that is on or off (the
+// files, the playground, the picture) is only tinted. The mark stands at
+// the start of the bar.
+//
+// Since 2026-12-11 the page uses the system font and sentence case
+// for labels. Code keeps a monospaced font.
+//
+// Since 2026-12-10 each value has a type. Colours use Hex from axiom:values,
+// fonts use FontStack and keys use Key. Icons from axiom:icons have type
+// Svg from axiom:languages.
+import { Hex } from "axiom:values"
+import { Svg } from "axiom:languages"
+import { Icons, ControlIcons } from "axiom:icons"
+
+Space = {0, 2, 4, 6, 8, 12, 16, 24}
+Height = {24, 28, 32, 36, 40}
+Radius = {0, 8, 12, 20, 28, 999}
+TextSize = {11, 12, 13, 13.5, 14, 15}
+PanelWidth = {200, 248, 296, 344}
+Family = {ui, code}
+// Font weights; the code font is shipped in one weight, SemiBold (600).
+Weight = {400, 500, 600}
+// The spacing of the letters of a label in capitals, in em.
+Tracking = {0, 0.08, 0.22}
+// The contrast a text needs against its surface (WCAG 2): 4.5 for all text,
+// 7 for the main text. Nothing lower can be written.
+Contrast = {4.5, 7}
+// How much of a colour a tint lays over a card, in percent.
+Share = {8, 12, 16, 18, 22}
+Colour = {black, white, ash, smoke, haze, slate, cyan, mint, pink, violet, amber, orange, sky}
+// The value of `font-family` in CSS: names, quoted or not, by commas.
+FontStack = regex"[^;{}<>]+"
+// A key pressed with Ctrl, or Cmd on a Mac.
+Key = regex"[a-z0-9.,;/]"
+
+// What the parts of the page can be told.
+Switch = {on, off}
+View = {braces, indent, lines, both}
+// How the text and the picture stand (docs/sketch/54-arrangement.axiom).
+Arrangement = {beside, below, tabs}
+Shows = {tree, list}
+Folders = {current, open, closed}
+Names = {short, full}
+Hidden = {last, mixed}
+// How often the page asks what happened beside it, in seconds.
+Pace = {1, 2, 5, 10, 30}
+// How long something someone else did counts as a moment ago, in seconds.
+Moment = {60, 180, 300, 600, 1800}
+
+project EditorPage {
+    doc "What the editor page looks like and how it is used."
+
+    config system {
+        doc """
+        What the names of the design system stand for. This is the only
+        place that holds a literal of the look or points to one of the
+        standard library; everything else names a member of a set or points
+        to another value with `->`.
+        """
+
+        config families {
+            ui: FontStack = "-apple-system, BlinkMacSystemFont, system-ui, 'Segoe UI', Roboto, sans-serif"
+            code: FontStack = "'FiraCode Nerd Font', ui-monospace, Menlo, Consolas, monospace"
+        }
+
+        config colours {
+            // The ground, the cards and the controls on them.
+            black: Hex = "#000000"
+            // Text on a card, and the accent.
+            white: Hex = "#f2f2f2"
+            ash: Hex = "#a8a8a8"
+            // The numbers of the lines.
+            smoke: Hex = "#7a7a7a"
+            haze: Hex = "#9aa3b5"
+            slate: Hex = "#7d8598"
+            // The colours of code and findings: pale, so that none shouts.
+            cyan: Hex = "#86d9ea"
+            mint: Hex = "#8fdcae"
+            pink: Hex = "#ff7a98"
+            violet: Hex = "#b9a4ff"
+            amber: Hex = "#ecd08a"
+            orange: Hex = "#f3a877"
+            sky: Hex = "#86b9f2"
+        }
+
+        config icons {
+            doc """
+            The icons of the page, by what they are for, each an icon of the
+            pack axiom:icons (lib/icons.axiom): SVG on a grid of 24 by 24,
+            using the text colour or the page palette. Pick another icon of
+            the pack, or write one here as `svg"<path d='…'/>"`, and the page
+            redraws it.
+            """
+            canvasPointer: Svg = -> ControlIcons.mousePointer2
+            canvasHand: Svg = -> ControlIcons.hand
+            canvasPalette: Svg = -> ControlIcons.palette
+            canvasFont: Svg = -> ControlIcons.type
+            canvasFit: Svg = -> ControlIcons.maximize
+            canvasGrid: Svg = -> ControlIcons.grid3x3
+            files: Svg = -> Icons.sidebar
+            nested: Svg = -> Icons.braces
+            indented: Svg = -> Icons.indent
+            stream: Svg = -> Icons.lines
+            both: Svg = -> Icons.columns
+            // How the text and the picture stand, in the settings.
+            beside: Svg = -> Icons.columns
+            below: Svg = -> Icons.rows
+            tabs: Svg = -> Icons.tab
+            link: Svg = -> Icons.link
+            reload: Svg = -> Icons.reload
+            chevron: Svg = -> Icons.chevronRight
+            close: Svg = -> Icons.close
+            file: Svg = -> Icons.file
+            // File list, search results and tabs all use the same drawings.
+            folder: Svg = -> Icons.directory
+            folderOpen: Svg = -> Icons.directoryOpen
+            axiomFile: Svg = -> Icons.fileAxiom
+            readme: Svg = -> Icons.fileReadme
+            work: Svg = -> Icons.fileWork
+            roadmap: Svg = -> Icons.fileRoadmap
+            sketch: Svg = -> Icons.fileSketch
+            textFile: Svg = -> Icons.fileLines
+            markdownFile: Svg = -> Icons.fileMarkdown
+            typeScript: Svg = -> Icons.fileTypeScript
+            javaScript: Svg = -> Icons.fileJavaScript
+            reactFile: Svg = -> Icons.fileReact
+            vueFile: Svg = -> Icons.fileVue
+            svelteFile: Svg = -> Icons.fileSvelte
+            htmlFile: Svg = -> Icons.fileHtml
+            cssFile: Svg = -> Icons.fileCss
+            svgFile: Svg = -> Icons.fileSvg
+            jsonFile: Svg = -> Icons.fileJson
+            yamlFile: Svg = -> Icons.fileYaml
+            tomlFile: Svg = -> Icons.fileToml
+            configFile: Svg = -> Icons.fileConfig
+            packageFile: Svg = -> Icons.filePackage
+            shellFile: Svg = -> Icons.fileShell
+            rustFile: Svg = -> Icons.fileRust
+            goFile: Svg = -> Icons.fileGo
+            swiftFile: Svg = -> Icons.fileSwift
+            pythonFile: Svg = -> Icons.filePython
+            cFile: Svg = -> Icons.fileC
+            cppFile: Svg = -> Icons.fileCpp
+            javaFile: Svg = -> Icons.fileJava
+            kotlinFile: Svg = -> Icons.fileKotlin
+            nixFile: Svg = -> Icons.fileNix
+            leanFile: Svg = -> Icons.fileLean
+            texFile: Svg = -> Icons.fileTex
+            dataFile: Svg = -> Icons.fileTable
+            sqlFile: Svg = -> Icons.fileDatabase
+            shaderFile: Svg = -> Icons.fileShader
+            buildFile: Svg = -> Icons.fileBuild
+            licenseFile: Svg = -> Icons.fileLicense
+            rubyFile: Svg = -> Icons.fileRuby
+            luaFile: Svg = -> Icons.fileLua
+            juliaFile: Svg = -> Icons.fileJulia
+            zigFile: Svg = -> Icons.fileZig
+            graphFile: Svg = -> Icons.fileGraphql
+            cSharpFile: Svg = -> Icons.fileCSharp
+            rFile: Svg = -> Icons.fileR
+            fortranFile: Svg = -> Icons.fileFortran
+            sourceFile: Svg = -> Icons.fileCode
+            ok: Svg = -> Icons.checkCircle
+            caution: Svg = -> Icons.warning
+            hint: Svg = -> Icons.infoCircle
+            // What the editor can do (web/features.axiom).
+            branch: Svg = -> Icons.gitBranch
+            // A new file (the button over the files, Cmd/Ctrl+N).
+            newFile: Svg = -> Icons.plus
+            problem: Svg = -> Icons.alertCircle
+            locked: Svg = -> Icons.lock
+            saving: Svg = -> Icons.sync
+            search: Svg = -> Icons.search
+            picture: Svg = -> Icons.layout
+            focus: Svg = -> Icons.target
+            settings: Svg = -> Icons.sliders
+        }
+    }
+
+    config look {
+        config text {
+            family: Family = ui
+            codeFamily: Family = code
+            size: TextSize = 13
+            codeSize: TextSize = 13.5
+            codeWeight: Weight = 600
+            small: TextSize = 11
+            // Labels are written as sentences, in the system font: no
+            // capitals, no spacing (2026-12-11). The switch is kept for a page
+            // that wants its labels in spaced capitals.
+            capitals: Switch = off
+            tracking: Tracking = 0
+        }
+
+        config shape {
+            // Rows of the file list and fields.
+            radius: Radius = 0
+            // The parts: the bar, the files and each view. They meet edge
+            // to edge with a line of the colour `tints.line` between them.
+            card: Radius = 0
+            // Buttons, switches and badges.
+            pill: Radius = 0
+            // Every button, switch and field is this high; icon and label sit
+            // in its middle, the label trimmed to the height of its capitals.
+            control: Height = 32
+            badge: Height = 24
+            // Between the things inside a part.
+            gap: Space = 12
+            // Inside a card.
+            inset: Space = 16
+            pad: Space = 8
+        }
+
+        // Surfaces: the only colours that are chosen. The page is black in
+        // both themes; the chosen view in the switch is the light accent
+        // with black text. No text sits on the ground.
+        config light {
+            ground: Colour = black
+            card: Colour = black
+            control: Colour = black
+            accent: Colour = white
+        }
+
+        config dark {
+            ground: Colour = black
+            card: Colour = black
+            control: Colour = black
+            accent: Colour = white
+        }
+
+        // Tints: a colour laid over a card at a share, as the page draws them.
+        config tints {
+            hover: Share = 8
+            line: Share = 16
+            chosen: Share = 16
+            badge: Share = 16
+            mark: Share = 22
+            selection: Share = 22
+        }
+
+        // Text has no colour of its own. Each kind of text names a hue and the
+        // contrast it needs against every surface it can sit on (cards,
+        // controls and every tint); the page computes the colour from both
+        // (web/src/ink.ts). A contrast below 4.5 is not in `Contrast`, and a
+        // hue that cannot reach its contrast on these surfaces makes the whole
+        // description invalid, so an unreadable pair cannot be written down.
+        config ink {
+            config text {
+                hue: Colour = white
+                contrast: Contrast = 7
+            }
+
+            config muted {
+                hue: Colour = ash
+                contrast: Contrast = 4.5
+            }
+
+            // The numbers of the lines.
+            config faint {
+                hue: Colour = smoke
+                contrast: Contrast = 4.5
+            }
+
+            config accent {
+                hue: Colour = white
+                contrast: Contrast = 4.5
+            }
+
+            // Text on the chosen view of the switch, whose surface is the accent.
+            config onAccent {
+                hue: Colour = black
+                contrast: Contrast = 7
+            }
+        }
+
+        config code {
+            doc "The hues of the text in both views; each kind is computed to reach `contrast`."
+            contrast: Contrast = 4.5
+            comment: Colour = slate
+            string: Colour = mint
+            number: Colour = orange
+            constant: Colour = orange
+            keyword: Colour = violet
+            set: Colour = cyan
+            function: Colour = amber
+            operator: Colour = haze
+        }
+
+        config findings {
+            doc "One hue for each kind of finding and for a text that reads; computed to reach `contrast`."
+            contrast: Contrast = 4.5
+            error: Colour = pink
+            warning: Colour = amber
+            info: Colour = sky
+            ok: Colour = mint
+        }
+    }
+
+    config sidebar {
+        doc "The files of the served folder."
+        visible: Switch = on
+        width: PanelWidth = 248
+        shows: Shows = tree
+        // Which folders start open: only the way to the open file, all, or none.
+        folders: Folders = current
+        // A file is shown by its name; its full path is the tooltip.
+        names: Names = short
+        // Folders whose name starts with a dot come after the others.
+        hidden: Hidden = last
+        filter: Switch = on
+        filterHint: Text = "Search names and text"
+        noMatch: Text = "No file matches."
+        // One level of the tree is as wide as the gap between the parts of the page.
+        indent: Space = -> look.shape.gap
+        row: Space = 4
+    }
+
+    config activity {
+        doc "What happens in the folder beside the page: what agents say they do, and the files that change."
+        // The panel under the file list. Off, the open file still follows the disk.
+        visible: Switch = on
+        // How often the page asks while it is seen.
+        asks: Pace = 2
+        // How long a line someone else wrote stays marked, and a file in the list.
+        freshLines: Moment = 180
+        freshFiles: Moment = 600
+        agents: Text = "Agents"
+        changes: Text = "Changes"
+        nobody: Text = "No agent has said anything."
+        nothing: Text = "Nothing changed since the editor started."
+        // The heading over agents that named no person.
+        unnamed: Text = "for nobody named"
+        tooMany: Text = "The folder has more files than are looked at; changes of the others are not seen."
+        // After the number of changes the panel does not show.
+        earlier: Text = "earlier"
+    }
+
+    config views {
+        start: View = braces
+        braces: Text = "Nested"
+        indent: Text = "Indented"
+        lines: Text = "Stream"
+        both: Text = "Side by side"
+        // The picture of the text (boxes nested like the text) to the right of it, at the start.
+        picture: Switch = off
+        // How the text and the picture stand: beside each other or the
+        // picture below, a line between them to drag, or one at a time in
+        // tabs (docs/sketch/54-arrangement.axiom).
+        arrangement: Arrangement = beside
+    }
+
+    config words {
+        files: Text = "Files"
+        playground: Text = "Playground"
+        copyLink: Text = "Copy link"
+        saved: Text = "Saved"
+        saving: Text = "Saving…"
+        notSynced: Text = "not synced"
+        picture: Text = "Picture"
+        focus: Text = "Focus"
+        settings: Text = "Settings"
+        features: Text = "What the editor can do"
+        newFile: Text = "New file"
+        // The heads of the panels under the text and under the files, and the cross of a tab.
+        findings: Text = "Findings"
+        activity: Text = "Activity"
+        closeTab: Text = "Close"
+    }
+
+    config keys {
+        // With Ctrl, or Cmd on a Mac.
+        switchView: Key = "."
+        toggleFiles: Key = "b"
+        filter: Key = "p"
+        // Shows or hides the picture.
+        picture: Key = "i"
+        // The next level of the focus: off, 1, 2.
+        focus: Key = "e"
+        // Shows or hides the settings.
+        settings: Key = ","
+    }
+}

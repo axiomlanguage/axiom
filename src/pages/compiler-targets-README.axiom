@@ -1,0 +1,51 @@
+import { Manuscript, Heading, Blank, Paragraph, Section, Example, Markdown } from "./markdown.axiom"
+
+Manuscript page {
+    Heading "Generate a Swift-compatible binary from Axiom"
+    Blank
+    Paragraph "[domains.ax](domains.ax) defines two predicates on a signed 64-bit\nindex. They accept the indices of the standard and extended Axiom\nstores, with 1,048,576 and 2,097,152 cells. [macho.ax](macho.ax) writes\nthe symbols `AxRange.standard` and `AxRange.extended` as a relocatable\nMach-O object for macOS. The object can be linked into a program.\n[swift.ax](swift.ax) is an independent reference rendering and\n[client.ax](client.ax) emits boundary tests from the signed predicate."
+    Blank
+    Paragraph "The [versioned profile](profile.ax) covers Swift 6 mode in Apple Swift\n6.4.2, SDK 27.2 and macOS 13.0 deployment. It covers just these two\nexports with the Swift signature `(Int64) -> Bool`. Swift runtime types,\nother conventions, debug information, reflection and a complete Swift\nmodule interface remain outside this target. Code sections and symbol\naddresses within the section must agree. Object metadata can differ."
+    Blank
+    Section "Build the object"
+    Blank
+    Paragraph "Run from the repository root on a Mac with Xcode. Set `AXIOMC` to a\nworking native compiler. Use a new directory for each run."
+    Blank
+    Example "set -euo pipefail\nd=$(mktemp -d)\necho \"$d\"\nfor tool in macho live swift client\ndo\n    \"$AXIOMC\" compile --project . \"compiler/targets/$tool.ax\" > \"$d/$tool.s\"\n    cc \"$d/$tool.s\" -o \"$d/$tool\"\ndone\n\"$d/live\" > \"$d/current.sh\"\nbash \"$d/current.sh\" > \"$d/current.o\"\nlipo -info \"$d/current.o\"" { language = "bash" }
+    Blank
+    Paragraph "Building the tools above uses the assembler and linker. The resulting\n`macho` program writes a complete universal object directly from the\nmodel, without starting an assembler, Swift compiler or linker. The\ngenerated launcher reads the latest entry marked `xcode_release` from\n[Swift.org](https://www.swift.org/api/v1/install/releases.json), the SDK\nversion from Xcode and both compiler tags from `swiftc -print-target-info`.\nThe emitter checks the two profiles before its first byte. An unknown\nversion or triple gives status 2. A failed lookup stops the launcher.\nThe caller must check the status before using the output."
+    Blank
+    Section "Compare with Swift and call both functions"
+    Blank
+    Paragraph "Keep the same shell and directory. Both Swift files below are disposable.\nThe compiler supplies the module interface to a separate client. The\nclient links to exactly one implementation at a time. Running the Intel\nprograms on Apple Silicon requires Rosetta."
+    Blank
+    Example "\"$d/swift\" > \"$d/Generated.swift\"\n\"$d/client\" > \"$d/Client.swift\"\nsdk=$(xcrun --sdk macosx --show-sdk-version)\nfor a in arm64 x86_64\ndo\n    dir=\"$d/$a\"\n    mkdir \"$dir\"\n    t=\"$a-apple-macosx13.0\"\n    lipo \"$d/current.o\" -thin \"$a\" -output \"$dir/direct.o\"\n    xcrun swiftc -swift-version 6 -O -target \"$t\" -module-name AxRange -parse-as-library \\\n        -emit-module -emit-module-path \"$dir/AxRange.swiftmodule\" \\\n        -emit-object \"$d/Generated.swift\" -o \"$dir/reference.o\"\n    xcrun swiftc -swift-version 6 -target \"$t\" -I \"$dir\" \\\n        -emit-object \"$d/Client.swift\" -o \"$dir/caller.o\"\n    for impl in reference direct\n    do\n        xcrun swiftc -target \"$t\" \"$dir/caller.o\" \"$dir/$impl.o\" -o \"$dir/test-$impl\"\n        \"$dir/test-$impl\"\n    done\n    xcrun swiftc -target \"$t\" \"$dir/caller.o\" \"$d/current.o\" -o \"$dir/test-universal\"\n    \"$dir/test-universal\"\n    ld -arch \"$a\" -dylib -platform_version macos 13.0 \"$sdk\" \\\n        -syslibroot \"$(xcrun --sdk macosx --show-sdk-path)\" -lSystem \\\n        -o \"$dir/libAxRange.dylib\" \"$dir/direct.o\"\ndone" { language = "bash" }
+    Blank
+    Section "Check the bytes with Lean 4"
+    Blank
+    Paragraph "The artifact check is separate from the ordinary theorem build. For a\ndifferent machine, copy the generated folder with both architecture\nsubdirectories and set `d` to its absolute path on that machine."
+    Blank
+    Example "cd proofs\nlake build\nAXIOM_DARWIN=\"$d\" lake env lean -DwarningAsError=true CheckDarwin.lean" { language = "bash" }
+    Blank
+    Paragraph "[CheckDarwin.lean](../../proofs/CheckDarwin.lean) reads the restricted\nAxiom declarations and the exported symbols of each separate object,\nthe Swift compiler's object, the dynamic library, the linked client,\nthe universal object and the client linked to it. It requires all six\nbodies for each function and architecture. It checks both agreement and\nthe decoded comparison against the signed source model. Altering the\nsame immediate in every copy must still fail."
+    Blank
+    Paragraph "The [instruction model](../../proofs/Axiom/NativeDarwin.lean) accounts\nfor carry and borrow, Boolean return values and stack restoration. It\nconnects accepted indices to the bounds for all eight bytes of a cell.\nThe predicates themselves never dereference a pointer. The two input\nreaders, the ABI, stack space, loading and the interpretation of the ISA\nremain assumptions. This is translation validation of the emitted\nfunctions. A general theorem about the full compiler remains open."
+    Blank
+    Section "Regenerate the gallery functions"
+    Blank
+    Paragraph "[gallery.ax](gallery.ax) is a separate compact Axiom program. Its\noutput is Swift source. Regenerate it from the repository root with"
+    Blank
+    Example "\"$AXIOMC\" gen compiler/targets/gallery.ax --to swift --from compact > target/Gallery.swift" { language = "sh" }
+    Blank
+    Paragraph "Replace only the body of `galleryRules` in\n[swiftui.axiom](../../lib/swiftui.axiom), indenting nonempty lines\nby eight spaces. Regenerate the embedded library with the procedure\nin [the compiler guide](../README.md). Run\n`compiler/test-library.sh \"$AXIOMC\" target` to check both copies and\nexercise the native program at the signed limits."
+    Blank
+    Section "Change the profile"
+    Blank
+    Paragraph "A standalone Swift release and an Xcode release can differ. The live\ncheck tracks only the latter. To qualify a new version, update the\n[profile](profile.ax), its SDK encoding and any affected lowering, then\nrepeat the comparison, client and Lean checks. A new compiler can\nproduce different, equally valid code. Extend the decoder and proofs\nbefore accepting a different instruction sequence."
+    Blank
+    Paragraph "Reproducing the pinned object offline with recorded inputs makes no\nclaim about the latest release. From the build directory run"
+    Blank
+    Example "./macho x86_64-apple-macosx13.0 swiftlang-6.4.2.1.9 27.2 6.4.2 \\\n        arm64-apple-macosx13.0 swiftlang-6.4.2.1.9 27.2 6.4.2 > replay.o\ncmp current.o replay.o" { language = "bash" }
+    Blank
+    Paragraph "The three parts of the binary format are the\n[Mach-O load commands](https://github.com/apple-oss-distributions/xnu/blob/main/EXTERNAL_HEADERS/mach-o/loader.h),\nthe symbol table and the universal directory. The checked calling\nconvention is a small part of the\n[Swift ABI](https://github.com/swiftlang/swift/blob/main/docs/ABI/CallingConvention.rst)."
+}

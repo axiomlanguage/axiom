@@ -1,0 +1,269 @@
+// Each child renders one output path and one argument list for axiomc.
+// Inputs and outputs are relative to the repository root.
+Products
+Rust {
+    source: Text
+}
+Kernel {
+    source: Text
+}
+Table {
+    entry: Text
+    source: Text
+}
+Reader {
+    adapter: Text
+    units: Text
+}
+Flow {
+    source: Text
+}
+TypeScript
+Shared {
+    source: Text
+}
+Page {
+    source: Text
+}
+
+Document { source: Text }
+Configuration { source: Text }
+GitRules
+PluginManifest { format: Text }
+
+Products editor {
+    Rust "import_policy" {
+        source = "compiler/import-policy.ax"
+    }
+    Rust "diagnostic_policy" {
+        source = "compiler/diagnostic-policy.ax"
+    }
+    Rust "implementation_policy" {
+        source = "src/implementation-policy.axiom"
+    }
+    Table "reserved_names" {
+        source = "src/reserved-names.axiom"
+        entry = "targets"
+    }
+    Table "records" {
+        source = "src/records.axiom"
+        entry = "messages"
+    }
+    Kernel "parallel" {
+        source = "compiler/parallel.ax"
+    }
+    Rust "name_policy" {
+        source = "compiler/name-policy.ax"
+    }
+    Rust "reliability_kernel" {
+        source = "compiler/reliability.ax"
+    }
+    Rust "distribution_reader" {
+        source = "compiler/table-check.ax"
+    }
+    Rust "round_access" {
+        source = "compiler/round-access.ax"
+    }
+    Rust "combination_plan" {
+        source = "compiler/combination-plan.ax"
+    }
+    Rust "surface_plan" {
+        source = "compiler/surface-plan.ax"
+    }
+    Rust "target_plan" {
+        source = "compiler/target-plan.ax"
+    }
+    Rust "number_grid" {
+        source = "compiler/number-grid.ax"
+    }
+    Reader "layout" {
+        adapter = "format-input.ax"
+        units = "compiler/format-input.ax compiler/layout.ax"
+    }
+    Reader "digest_core" {
+        adapter = "digest-input.ax"
+        units = "compiler/digest-input.ax compiler/digest-core.ax compiler/stamp-reader.ax"
+    }
+    Reader "dependency_plan" {
+        adapter = "dependency-input.ax"
+        units = "compiler/dependency-input.ax compiler/dependency-plan.ax"
+    }
+    Reader "filename_reader" {
+        adapter = "filename-input.ax"
+        units = "compiler/filename-input.ax compiler/filename-pattern.ax compiler/filename-match.ax"
+    }
+    Reader "markdown_reader" {
+        adapter = "markdown-input.ax"
+        units = "compiler/markdown-input.ax compiler/markdown-reader.ax"
+    }
+    Reader "colour_scanner" {
+        adapter = "colour-input.ax"
+        units = "compiler/colour-types.ax compiler/colour-input.ax compiler/colour-scanner.ax"
+    }
+    Reader "doc_scanner" {
+        adapter = "doc-input.ax"
+        units = "compiler/doc-input.ax compiler/doc-scanner.ax compiler/source-scanner.ax"
+    }
+    Reader "word_reader" {
+        adapter = "word-input.ax"
+        units = "compiler/word-input.ax compiler/word-reader.ax"
+    }
+    Reader "resolution" {
+        adapter = "resolution-input.ax"
+        units = "compiler/resolution-types.ax compiler/resolution-input.ax compiler/resolution.ax"
+    }
+    Reader "domain_reader" {
+        adapter = "domain-input.ax"
+        units = "compiler/domain-input.ax compiler/domain-reader.ax"
+    }
+    Reader "body_reader" {
+        adapter = "body-input.ax"
+        units = "compiler/expression-order.ax compiler/body-types.ax compiler/body-input.ax compiler/body-reader.ax"
+    }
+    Reader "import_reader" {
+        adapter = "import-input.ax"
+        units = "compiler/import-types.ax compiler/import-input.ax compiler/import-reader.ax"
+    }
+    Reader "declaration_shapes" {
+        adapter = "declaration-input.ax"
+        units = "compiler/declaration-types.ax compiler/declaration-input.ax compiler/declaration-shapes.ax compiler/document-walk.ax"
+    }
+    Flow "build_plan" {
+        source = "crates/axiom-cli/src/build.spec.axiom"
+    }
+    Flow "setup_flow" {
+        source = "crates/axiom-cli/src/setup.spec.axiom"
+    }
+    TypeScript "web/src/tree"
+    TypeScript "web/src/panels"
+    TypeScript "web/src/tabset"
+    TypeScript "web/src/flow-layout"
+    TypeScript "web/src/flow-view"
+    TypeScript "web/src/simulation"
+    TypeScript "src/notation-map"
+    Shared "web/src/notation-map" { source = "src/notation-map.axiom" }
+    TypeScript "src/editor-policy"
+    TypeScript "src/implementation-policy"
+    Document ".agents/skills/axiom/SKILL.md" { source = "skills-axiom-SKILL" }
+    Document ".agents/skills/axiom/assets/algorithms/README.md" { source = "skills-axiom-assets-algorithms-README" }
+    Document ".agents/skills/axiom/assets/mini-project/rationale.md" { source = "skills-axiom-assets-mini-project-rationale" }
+    Document ".agents/skills/axiom/references/algorithms.md" { source = "skills-axiom-references-algorithms" }
+    Document ".agents/skills/axiom/references/model.md" { source = "skills-axiom-references-model" }
+    Document ".agents/skills/axiom/references/modeling.md" { source = "skills-axiom-references-modeling" }
+    Document ".agents/skills/axiom/references/support.md" { source = "skills-axiom-references-support" }
+    Document ".agents/skills/axiom/references/syntax.md" { source = "skills-axiom-references-syntax" }
+    Document ".agents/skills/axiom/references/workflow.md" { source = "skills-axiom-references-workflow" }
+    Document ".agents/skills/problem-model/SKILL.md" { source = "skills-problem-model-SKILL" }
+    Document "AGENTS.md" { source = "AGENTS" }
+    Document "CLAUDE.md" { source = "CLAUDE" }
+    Document "README.md" { source = "README" }
+    Document "assets/logo/README.md" { source = "assets-logo-README" }
+    Document "com.github.copilot/agents/axiom.agent.md" { source = "com-github-copilot-agents-axiom-agent" }
+    Document "compiler/README.md" { source = "compiler-README" }
+    Document "compiler/declarations.md" { source = "compiler-declarations" }
+    Document "compiler/patterns.md" { source = "compiler-patterns" }
+    Document "compiler/targets/README.md" { source = "compiler-targets-README" }
+    Document "deploy/README.md" { source = "deploy-README" }
+    Document "deploy/chatgpt/README.md" { source = "deploy-chatgpt-README" }
+    Document "desktop/README.md" { source = "desktop-README" }
+    Document "docs/graph.md" { source = "docs-graph" }
+    Document "docs/icons.md" { source = "docs-icons" }
+    Document "docs/language.md" { source = "docs-language" }
+    Document "docs/latex.md" { source = "docs-latex" }
+    Document "docs/project-configuration.md" { source = "docs-project-configuration" }
+    Document "docs/reliability.md" { source = "docs-reliability" }
+    Document "docs/sketch/README.md" { source = "docs-sketch-README" }
+    Document "docs/surfaces.md" { source = "docs-surfaces" }
+    Document "proofs/README.md" { source = "proofs-README" }
+    Document "research/problem-model/PLAN-2.md" { source = "research-problem-model-PLAN-2" }
+    Document "research/problem-model/PLAN-3.md" { source = "research-problem-model-PLAN-3" }
+    Document "research/problem-model/PLAN.md" { source = "research-problem-model-PLAN" }
+    Document "research/problem-model/skill-under-test.md" { source = "research-problem-model-skill-under-test" }
+    Document "site/docs/cases.mdx" { source = "site-docs-cases" }
+    Document "site/docs/commands.mdx" { source = "site-docs-commands" }
+    Document "site/docs/contracts.mdx" { source = "site-docs-contracts" }
+    Document "site/docs/editor.mdx" { source = "site-docs-editor" }
+    Document "site/docs/files.mdx" { source = "site-docs-files" }
+    Document "site/docs/index.mdx" { source = "site-docs-index" }
+    Document "site/docs/parts.mdx" { source = "site-docs-parts" }
+    Document "site/docs/pointers.mdx" { source = "site-docs-pointers" }
+    Document "site/docs/sets.mdx" { source = "site-docs-sets" }
+    Document "site/docs/solids.mdx" { source = "site-docs-solids" }
+    Document "site/docs/stamp.mdx" { source = "site-docs-stamp" }
+    Document "site/docs/start.mdx" { source = "site-docs-start" }
+    Document "site/docs/surfaces.mdx" { source = "site-docs-surfaces" }
+    Document "site/play.mdx" { source = "site-play" }
+    Document "skills/axiom/SKILL.md" { source = "skills-axiom-SKILL" }
+    Document "skills/axiom/assets/algorithms/README.md" { source = "skills-axiom-assets-algorithms-README" }
+    Document "skills/axiom/assets/mini-project/rationale.md" { source = "skills-axiom-assets-mini-project-rationale" }
+    Document "skills/axiom/references/algorithms.md" { source = "skills-axiom-references-algorithms" }
+    Document "skills/axiom/references/model.md" { source = "skills-axiom-references-model" }
+    Document "skills/axiom/references/modeling.md" { source = "skills-axiom-references-modeling" }
+    Document "skills/axiom/references/support.md" { source = "skills-axiom-references-support" }
+    Document "skills/axiom/references/syntax.md" { source = "skills-axiom-references-syntax" }
+    Document "skills/axiom/references/workflow.md" { source = "skills-axiom-references-workflow" }
+    Document "skills/problem-model/SKILL.md" { source = "skills-problem-model-SKILL" }
+    Document "test/fixtures/grammars/README.md" { source = "test-fixtures-grammars-README" }
+    PluginManifest ".claude-plugin/marketplace.json" { format = "Marketplace" }
+    PluginManifest ".claude-plugin/plugin.json" { format = "ClaudePlugin" }
+    Configuration ".devcontainer/devcontainer.json" { source = "devcontainer-devcontainer" }
+    Configuration ".vscode/launch.json" { source = "vscode-launch" }
+    Configuration ".vscode/tasks.json" { source = "vscode-tasks" }
+    Configuration "deploy/chatgpt/package.json" { source = "deploy-chatgpt-package" }
+    Configuration "desktop/package.json" { source = "desktop-package" }
+    Configuration "desktop/src-tauri/tauri.conf.json" { source = "desktop-src-tauri-tauri-conf" }
+    Configuration "language-configuration.json" { source = "language-configuration" }
+    Configuration "mcp.json" { source = "mcp" }
+    Configuration "package.json" { source = "package" }
+    PluginManifest "plugin.json" { format = "AgentPlugin" }
+    Configuration "research/problem-model/package.json" { source = "research-problem-model-package" }
+    Configuration "site/package.json" { source = "site-package" }
+    Configuration "syntaxes/axiom.tmLanguage.json" { source = "syntaxes-axiom-tmLanguage" }
+    Configuration "tsconfig.json" { source = "tsconfig" }
+    Configuration "web/tsconfig.json" { source = "web-tsconfig" }
+    Configuration "Cargo.toml" { source = "Cargo" }
+    Configuration "crates/axiom-cli/Cargo.toml" { source = "crates-axiom-cli-Cargo" }
+    Configuration "crates/axiom-core/Cargo.toml" { source = "crates-axiom-core-Cargo" }
+    Configuration "desktop/src-tauri/Cargo.toml" { source = "desktop-src-tauri-Cargo" }
+    Configuration "proofs/lakefile.toml" { source = "proofs-lakefile" }
+    Configuration ".devcontainer/vsixignore" { source = "devcontainer-vsixignore" }
+    Configuration ".vscodeignore" { source = "vscodeignore" }
+    Configuration "deploy/Containerfile.dockerignore" { source = "deploy-Containerfile-dockerignore" }
+    Configuration "desktop/.gitignore" { source = "desktop--gitignore" }
+    Configuration "research/problem-model/.gitignore" { source = "research-problem-model--gitignore" }
+    Configuration "proofs/lean-toolchain" { source = "toolchain" }
+    GitRules ".gitignore"
+    Configuration ".gitattributes" { source = "gitattributes" }
+    Configuration "project.yaml" { source = "project" }
+    Configuration "compiler/seed.sha256" { source = "seed" }
+    Configuration "compiler/unicode-data.sha256" { source = "unicode-data" }
+    Configuration ".devcontainer/Dockerfile" { source = "devcontainer-image" }
+    Configuration "deploy/Containerfile" { source = "deploy-image" }
+    Configuration "compiler/units.txt" { source = "units" }
+    Page "style.css" {
+        source = "style"
+    }
+    Page "index.html" {
+        source = "shell"
+    }
+    Page "features.html" {
+        source = "features"
+    }
+}
+
+Destination
+Destination Compiler {
+    Products = "$children"
+    Rust = "crates/axiom-core/src/$name.rs gen $source --to rust"
+    Kernel = "crates/axiom-core/src/$name.cpp gen $source --to cpp"
+    Table = "crates/axiom-core/src/$name.rs render --project . $source $entry"
+    Reader = "crates/axiom-core/src/$name.rs gen --to rust --interface $adapter --units compiler/host.ax $units"
+    Flow = "crates/axiom-cli/src/$name.rs gen --to rust --project . $source"
+    TypeScript = "$name.ts gen $name.axiom --to typescript"
+    Shared = "$name.ts gen $source --to typescript"
+    Document = "$name render --project src/pages $source.axiom page"
+    PluginManifest = "$name render --project src/settings plugin.axiom settings --to plugin.axiom $format"
+    GitRules = "$name render --project . compiler/artifacts.axiom editor --to src/settings/gitignore.axiom Ignore"
+    Configuration = "$name render --project src/settings $source.axiom settings"
+    Page = "web/$name render --project . web/$source.axiom"
+}

@@ -1,0 +1,499 @@
+import { Terminal } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { armCode, libraryCall, pushWord } from "./emit.ax"
+import { target } from "./scan.ax"
+
+// The caller chooses a directory by argument number. Only scalar words
+// cross the Axiom boundary. A privately owned FILE stream is replaced
+// only after all path checks, openat, fstat and fdopen have succeeded.
+workspaceInputOp: Integer -> Integer ! {Terminal, Storage} = {
+    mode in Integer => {
+        if load(69) != 1 or mode < 0 or mode > 1 {
+            return stop(70)
+        }
+        if armCode(0) == 1 {
+            line("    ldr x2, [sp], #16")
+            line("    ldr x1, [sp], #16")
+            line("    ldr x0, [sp], #16")
+            out("    mov w3, #")
+            decimal(mode)
+            put(10)
+            line("    bl AxWorkspaceInput")
+        } else {
+            line("    movq (%rsp), %rdx")
+            line("    movq 16(%rsp), %rsi")
+            line("    movq 32(%rsp), %rax")
+            line("    addq $48, %rsp")
+            out("    movl $")
+            decimal(mode)
+            line(", %edi")
+            line("    call AxWorkspaceInput")
+        }
+        return pushWord(0)
+    }
+}
+
+// These helpers follow the entry's non-returning trap block. No workspace
+// data, imports or changes to ordinary getchar calls are needed otherwise.
+workspaceHeader: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        line(".data")
+        line(".p2align 3")
+        line("AxWorkspaceStream:")
+        line("    .quad 0")
+        line(".text")
+        line(".p2align 2")
+        line("AxWorkspaceInput:")
+        if armCode(0) == 1 {
+            armWorkspacePath(0)
+            armWorkspaceOpen(0)
+            return armWorkspaceStream(0)
+        }
+        x86WorkspacePath(0)
+        x86WorkspaceOpen(0)
+        return x86WorkspaceStream(0)
+    }
+}
+
+// A private 4096-byte buffer holds the components and their terminators.
+// Reject invalid bounds before adding offset and size. Validate each full
+// 64-bit cell before narrowing. A slash and the end of input each require
+// a nonempty component distinct from "." and ".." before writing a NUL.
+armWorkspacePath: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        line("    stp x29, x30, [sp, #-16]!")
+        line("    mov x29, sp")
+        line("    stp x20, x21, [sp, #-16]!")
+        line("    stp x22, x23, [sp, #-16]!")
+        line("    stp x24, xzr, [sp, #-16]!")
+        line("    mov w24, w3")
+        line("    sub sp, sp, #1, lsl #12")
+        if load(196) == 1 {
+            line("    cmp x1, #512, lsl #12")
+        } else {
+            line("    cmp x1, #256, lsl #12")
+        }
+        line("    b.hs AxWorkspaceMiss")
+        line("    cbz x2, AxWorkspaceMiss")
+        line("    cmp x2, #4095")
+        line("    b.hi AxWorkspaceMiss")
+        line("    add x3, x1, x2")
+        if load(196) == 1 {
+            line("    cmp x3, #512, lsl #12")
+        } else {
+            line("    cmp x3, #256, lsl #12")
+        }
+        line("    b.hi AxWorkspaceMiss")
+        if target(0) == 4 {
+            line("    adrp x4, AxCells@PAGE")
+            line("    add x4, x4, AxCells@PAGEOFF")
+        } else {
+            line("    adrp x4, AxCells")
+            line("    add x4, x4, :lo12:AxCells")
+        }
+        line("    mov x21, sp")
+        line("    mov x22, sp")
+        line("    add x23, sp, x2")
+        line("AxWorkspaceCopy:")
+        line("    cmp x22, x23")
+        line("    b.eq AxWorkspaceSeparator")
+        line("    ldr x5, [x4, x1, lsl #3]")
+        line("    add x1, x1, #1")
+        line("    cbz x5, AxWorkspaceMiss")
+        line("    cmp x5, #255")
+        line("    b.hi AxWorkspaceMiss")
+        line("    cmp x5, #92")
+        line("    b.eq AxWorkspaceMiss")
+        line("    cmp x5, #47")
+        line("    b.eq AxWorkspaceSeparator")
+        line("    strb w5, [x22], #1")
+        line("    b AxWorkspaceCopy")
+        line("AxWorkspaceSeparator:")
+        line("    subs x6, x22, x21")
+        line("    b.eq AxWorkspaceMiss")
+        line("    ldrb w5, [x21]")
+        line("    cmp w5, #46")
+        line("    b.ne 1f")
+        line("    cmp x6, #1")
+        line("    b.eq AxWorkspaceMiss")
+        line("    cmp x6, #2")
+        line("    b.ne 1f")
+        line("    ldrb w5, [x21, #1]")
+        line("    cmp w5, #46")
+        line("    b.eq AxWorkspaceMiss")
+        line("1:")
+        line("    strb wzr, [x22]")
+        line("    cmp x22, x23")
+        line("    b.eq AxWorkspaceRoot")
+        line("    add x22, x22, #1")
+        line("    mov x21, x22")
+        return line("    b AxWorkspaceCopy")
+    }
+}
+
+// Flags are O_RDONLY | O_CLOEXEC | O_NOCTTY | O_NONBLOCK | O_NOFOLLOW,
+// plus O_DIRECTORY for every component except a requested file. Directory
+// mode closes the final descriptor without touching the active stream.
+armWorkspaceOpen: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        line("AxWorkspaceRoot:")
+        if target(0) == 4 {
+            line("    adrp x2, AxArguments@PAGE")
+            line("    add x2, x2, AxArguments@PAGEOFF")
+        } else {
+            line("    adrp x2, AxArguments")
+            line("    add x2, x2, :lo12:AxArguments")
+        }
+        line("    ldp x1, x2, [x2]")
+        line("    cbz x0, AxWorkspaceMiss")
+        line("    cmp x0, x1")
+        line("    b.hs AxWorkspaceMiss")
+        line("    ldr x0, [x2, x0, lsl #3]")
+        if target(0) == 4 {
+            line("    mov w1, #0x104")
+            line("    movk w1, #0x112, lsl #16")
+        } else {
+            line("    mov w1, #0xc900")
+            line("    movk w1, #8, lsl #16")
+        }
+        libraryCall(11)
+        line("    tbnz w0, #31, AxWorkspaceMiss")
+        line("    mov w20, w0")
+        line("    mov x21, sp")
+        line("AxWorkspaceWalk:")
+        line("    mov x22, x21")
+        line("1:")
+        line("    ldrb w5, [x22], #1")
+        line("    cbnz w5, 1b")
+        line("    sub x22, x22, #1")
+        line("    mov w0, w20")
+        line("    mov x1, x21")
+        if target(0) == 4 {
+            line("    mov w2, #0x104")
+            line("    movk w2, #0x102, lsl #16")
+            line("    orr w3, w2, #0x100000")
+        } else {
+            line("    mov w2, #0x8900")
+            line("    movk w2, #8, lsl #16")
+            line("    orr w3, w2, #0x4000")
+        }
+        line("    cmp x22, x23")
+        line("    csel w2, w2, w3, eq")
+        line("    cmp w24, #0")
+        line("    csel w2, w2, w3, eq")
+        libraryCall(12)
+        line("    mov w21, w0")
+        line("    mov w0, w20")
+        libraryCall(13)
+        line("    tbnz w21, #31, AxWorkspaceMiss")
+        line("    mov w20, w21")
+        line("    add x21, x22, #1")
+        line("    cmp x22, x23")
+        line("    b.ne AxWorkspaceWalk")
+        // The path is dead. Reuse its aligned storage for struct stat.
+        line("    mov w0, w20")
+        line("    cbnz w24, AxWorkspaceDirectory")
+        line("    mov x1, sp")
+        libraryCall(14)
+        line("    cbnz w0, AxWorkspaceClose")
+        if target(0) == 4 {
+            line("    ldrh w1, [sp, #4]")
+        } else {
+            line("    ldr w1, [sp, #16]")
+        }
+        line("    and w1, w1, #0xf000")
+        line("    cmp w1, #8, lsl #12")
+        line("    b.ne AxWorkspaceClose")
+        line("    mov w0, w20")
+        if target(0) == 4 {
+            line("    adrp x1, AxReadOnly@PAGE")
+            line("    add x1, x1, AxReadOnly@PAGEOFF")
+        } else {
+            line("    adrp x1, AxReadOnly")
+            line("    add x1, x1, :lo12:AxReadOnly")
+        }
+        libraryCall(15)
+        line("    cbz x0, AxWorkspaceClose")
+        line("    bl AxSetWorkspace")
+        line("AxWorkspaceSuccess:")
+        line("    mov x0, #1")
+        line("    b AxWorkspaceReturn")
+        line("AxWorkspaceDirectory:")
+        libraryCall(13)
+        line("    cbz w0, AxWorkspaceSuccess")
+        line("    b AxWorkspaceMiss")
+        line("AxWorkspaceClose:")
+        line("    mov w0, w20")
+        libraryCall(13)
+        line("AxWorkspaceMiss:")
+        line("    mov x0, #0")
+        line("AxWorkspaceReturn:")
+        line("    add sp, sp, #1, lsl #12")
+        line("    ldp x24, xzr, [sp], #16")
+        line("    ldp x22, x23, [sp], #16")
+        line("    ldp x20, x21, [sp], #16")
+        line("    ldp x29, x30, [sp], #16")
+        return line("    ret")
+    }
+}
+
+// On success, install the new stream and release the previous one. The
+// tail call to fclose uses the caller's return address. A null selection
+// restores ordinary stdin after fileInput or at normal program exit.
+armWorkspaceStream: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        line("AxSetWorkspace:")
+        if target(0) == 4 {
+            line("    adrp x1, AxWorkspaceStream@PAGE")
+            line("    add x1, x1, AxWorkspaceStream@PAGEOFF")
+        } else {
+            line("    adrp x1, AxWorkspaceStream")
+            line("    add x1, x1, :lo12:AxWorkspaceStream")
+        }
+        line("    ldr x2, [x1]")
+        line("    str x0, [x1]")
+        line("    cbz x2, 1f")
+        line("    mov x0, x2")
+        if target(0) == 4 {
+            line("    b _fclose")
+        } else {
+            line("    b fclose")
+        }
+        line("1:  ret")
+        line("AxWorkspaceGet:")
+        line("    stp x20, x30, [sp, #-16]!")
+        if target(0) == 4 {
+            line("    adrp x1, AxWorkspaceStream@PAGE")
+            line("    ldr x20, [x1, AxWorkspaceStream@PAGEOFF]")
+            line("    cbnz x20, 1f")
+            line("    adrp x1, ___stdinp@GOTPAGE")
+            line("    ldr x1, [x1, ___stdinp@GOTPAGEOFF]")
+        } else {
+            line("    adrp x1, AxWorkspaceStream")
+            line("    ldr x20, [x1, :lo12:AxWorkspaceStream]")
+            line("    cbnz x20, 1f")
+            line("    adrp x1, :got:stdin")
+            line("    ldr x1, [x1, :got_lo12:stdin]")
+        }
+        line("    ldr x20, [x1]")
+        line("1:  mov x0, x20")
+        libraryCall(16)
+        line("    sxtw x0, w0")
+        line("    tbz x0, #63, 2f")
+        line("    mov x0, x20")
+        libraryCall(7)
+        line("    cbnz w0, AxInputFailure")
+        line("    mov x0, #-1")
+        line("2:  ldp x20, x30, [sp], #16")
+        return line("    ret")
+    }
+}
+
+x86WorkspacePath: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        line("    pushq %rbp")
+        line("    movq %rsp, %rbp")
+        line("    pushq %rbx")
+        line("    pushq %r12")
+        line("    pushq %r13")
+        line("    pushq %r14")
+        line("    subq $4112, %rsp")
+        line("    movl %edi, 4096(%rsp)")
+        if load(196) == 1 {
+            line("    cmpq $2097152, %rsi")
+        } else {
+            line("    cmpq $1048576, %rsi")
+        }
+        line("    jae AxWorkspaceMiss")
+        line("    testq %rdx, %rdx")
+        line("    je AxWorkspaceMiss")
+        line("    cmpq $4095, %rdx")
+        line("    ja AxWorkspaceMiss")
+        line("    movq %rsi, %r8")
+        line("    addq %rdx, %r8")
+        if load(196) == 1 {
+            line("    cmpq $2097152, %r8")
+        } else {
+            line("    cmpq $1048576, %r8")
+        }
+        line("    ja AxWorkspaceMiss")
+        line("    leaq AxCells(%rip), %r8")
+        line("    movq %rsp, %r12")
+        line("    movq %rsp, %r13")
+        line("    movq %rsp, %r14")
+        line("    addq %rdx, %r14")
+        line("AxWorkspaceCopy:")
+        line("    cmpq %r14, %r13")
+        line("    je AxWorkspaceSeparator")
+        line("    movq (%r8,%rsi,8), %rcx")
+        line("    incq %rsi")
+        line("    testq %rcx, %rcx")
+        line("    je AxWorkspaceMiss")
+        line("    cmpq $255, %rcx")
+        line("    ja AxWorkspaceMiss")
+        line("    cmpq $92, %rcx")
+        line("    je AxWorkspaceMiss")
+        line("    cmpq $47, %rcx")
+        line("    je AxWorkspaceSeparator")
+        line("    movb %cl, (%r13)")
+        line("    incq %r13")
+        line("    jmp AxWorkspaceCopy")
+        line("AxWorkspaceSeparator:")
+        line("    movq %r13, %r9")
+        line("    subq %r12, %r9")
+        line("    je AxWorkspaceMiss")
+        line("    cmpb $46, (%r12)")
+        line("    jne 1f")
+        line("    cmpq $1, %r9")
+        line("    je AxWorkspaceMiss")
+        line("    cmpq $2, %r9")
+        line("    jne 1f")
+        line("    cmpb $46, 1(%r12)")
+        line("    je AxWorkspaceMiss")
+        line("1:")
+        line("    movb $0, (%r13)")
+        line("    cmpq %r14, %r13")
+        line("    je AxWorkspaceRoot")
+        line("    incq %r13")
+        line("    movq %r13, %r12")
+        return line("    jmp AxWorkspaceCopy")
+    }
+}
+
+x86WorkspaceOpen: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        line("AxWorkspaceRoot:")
+        line("    testq %rax, %rax")
+        line("    je AxWorkspaceMiss")
+        line("    cmpq AxArguments(%rip), %rax")
+        line("    jae AxWorkspaceMiss")
+        line("    movq AxArguments+8(%rip), %rdx")
+        line("    movq (%rdx,%rax,8), %rdi")
+        if target(0) == 3 {
+            line("    movl $0x1120104, %esi")
+        } else {
+            line("    movl $0xb0900, %esi")
+        }
+        line("    xorl %eax, %eax")
+        libraryCall(11)
+        line("    testl %eax, %eax")
+        line("    js AxWorkspaceMiss")
+        line("    movl %eax, %ebx")
+        line("    movq %rsp, %r12")
+        line("AxWorkspaceWalk:")
+        line("    movq %r12, %r13")
+        line("1:")
+        line("    cmpb $0, (%r13)")
+        line("    je 2f")
+        line("    incq %r13")
+        line("    jmp 1b")
+        line("2:")
+        line("    movl %ebx, %edi")
+        line("    movq %r12, %rsi")
+        if target(0) == 3 {
+            line("    movl $0x1020104, %edx")
+            line("    movl $0x1120104, %ecx")
+        } else {
+            line("    movl $0xa0900, %edx")
+            line("    movl $0xb0900, %ecx")
+        }
+        line("    cmpq %r14, %r13")
+        line("    cmovnel %ecx, %edx")
+        line("    cmpl $0, 4096(%rsp)")
+        line("    cmovnel %ecx, %edx")
+        line("    xorl %eax, %eax")
+        libraryCall(12)
+        line("    movl %eax, %r12d")
+        line("    movl %ebx, %edi")
+        libraryCall(13)
+        line("    testl %r12d, %r12d")
+        line("    js AxWorkspaceMiss")
+        line("    movl %r12d, %ebx")
+        line("    leaq 1(%r13), %r12")
+        line("    cmpq %r14, %r13")
+        line("    jne AxWorkspaceWalk")
+        line("    movl %ebx, %edi")
+        line("    cmpl $0, 4096(%rsp)")
+        line("    jne AxWorkspaceDirectory")
+        line("    movq %rsp, %rsi")
+        libraryCall(14)
+        line("    testl %eax, %eax")
+        line("    jne AxWorkspaceClose")
+        if target(0) == 3 {
+            line("    movzwl 4(%rsp), %eax")
+        } else {
+            line("    movl 24(%rsp), %eax")
+        }
+        line("    andl $0xf000, %eax")
+        line("    cmpl $0x8000, %eax")
+        line("    jne AxWorkspaceClose")
+        line("    movl %ebx, %edi")
+        line("    leaq AxReadOnly(%rip), %rsi")
+        libraryCall(15)
+        line("    testq %rax, %rax")
+        line("    je AxWorkspaceClose")
+        line("    movq %rax, %rdi")
+        line("    call AxSetWorkspace")
+        line("AxWorkspaceSuccess:")
+        line("    movl $1, %eax")
+        line("    jmp AxWorkspaceReturn")
+        line("AxWorkspaceDirectory:")
+        libraryCall(13)
+        line("    testl %eax, %eax")
+        line("    je AxWorkspaceSuccess")
+        line("    jmp AxWorkspaceMiss")
+        line("AxWorkspaceClose:")
+        line("    movl %ebx, %edi")
+        libraryCall(13)
+        line("AxWorkspaceMiss:")
+        line("    xorl %eax, %eax")
+        line("AxWorkspaceReturn:")
+        line("    addq $4112, %rsp")
+        line("    popq %r14")
+        line("    popq %r13")
+        line("    popq %r12")
+        line("    popq %rbx")
+        line("    popq %rbp")
+        return line("    ret")
+    }
+}
+
+x86WorkspaceStream: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        line("AxSetWorkspace:")
+        line("    movq AxWorkspaceStream(%rip), %rax")
+        line("    movq %rdi, AxWorkspaceStream(%rip)")
+        line("    testq %rax, %rax")
+        line("    je 1f")
+        line("    movq %rax, %rdi")
+        if target(0) == 3 {
+            line("    jmp _fclose")
+        } else {
+            line("    jmp fclose")
+        }
+        line("1:  ret")
+        line("AxWorkspaceGet:")
+        line("    pushq %rbx")
+        line("    movq AxWorkspaceStream(%rip), %rbx")
+        line("    testq %rbx, %rbx")
+        line("    jne 1f")
+        if target(0) == 3 {
+            line("    movq ___stdinp@GOTPCREL(%rip), %rbx")
+        } else {
+            line("    movq stdin@GOTPCREL(%rip), %rbx")
+        }
+        line("    movq (%rbx), %rbx")
+        line("1:  movq %rbx, %rdi")
+        libraryCall(16)
+        line("    cltq")
+        line("    testl %eax, %eax")
+        line("    jns 2f")
+        line("    movq %rbx, %rdi")
+        libraryCall(7)
+        line("    testl %eax, %eax")
+        line("    jne AxInputFailure")
+        line("    movq $-1, %rax")
+        line("2:  popq %rbx")
+        return line("    ret")
+    }
+}

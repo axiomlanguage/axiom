@@ -1,0 +1,15 @@
+import { Manuscript, Heading, Blank, Paragraph, Markdown } from "./markdown.axiom"
+
+Manuscript page {
+    Heading "Saving a note in an existing project"
+    Blank
+    Paragraph "This is a feature-level example, not a new application. `NoteSaving` is a module\nand `SaveNotePlan` is a work namespace. Neither introduces a new `project`,\nrepository, deployment, service or component per task. The surrounding existing\nproject may import this feature; the example does not invent that project's identity."
+    Blank
+    Paragraph "`Draft` is an opaque, non-null draft domain for this example. The contract admits\nits values and explicit null, with saved, invalid and unavailable results.\nOnly the supported structural contract is included here. The accepted algorithm\nnotation is taught separately in [the algorithm guide](../../references/algorithms.md)\nand [save.axiom](../algorithms/save.axiom), explicitly unvalidated design examples."
+    Blank
+    Paragraph "Review the contract before implementing persistence. `order`, `status` and `uses`\ndescribe local planning conventions; they do not run a scheduler. The explicit\nimplementation todo is requested work, not a claim that all abstract helpers need\nfurther detail. Only the given work item has that open marker."
+    Blank
+    Paragraph "Acceptance requires inspected code and tests for null/invalid input, storage\nsuccess/failure and avoiding writes on rejected input. This example supplies no\nsuch runtime evidence. The optional TypeScript stub demonstrates only an exact\nanchor to `NoteSaving.save`, not implemented persistence."
+    Blank
+    Paragraph "This document is imported as opaque Markdown; its prose is not evaluated as Axiom."
+}

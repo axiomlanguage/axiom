@@ -1,0 +1,30 @@
+\subsection{Experiment 3: reasoning effort}
+
+\begin{table}[!htb]
+\caption{Experiment 3a. Accuracy (\%) on the tasks with something to notice at the lowest and at high reasoning effort, \cond{base} and \cond{skill}, with the sign-flip $p$ of \cond{skill} against \cond{base} at each effort, and output tokens per reply at \cond{base}.}
+\label{tab:exp3a}
+\small
+\begin{tabularx}{\textwidth}{@{}Xrrr@{\hspace{1.6em}}rrr@{\hspace{1.6em}}rr@{}}
+\toprule
+ & \multicolumn{3}{c}{Effort low} & \multicolumn{3}{c}{Effort high} & \multicolumn{2}{c}{Output tokens} \\
+Model & \cond{base} & \cond{skill} & $p$ & \cond{base} & \cond{skill} & $p$ & low & high \\
+\midrule
+\tabin{gen/tab-exp3a.tex}
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[!htb]
+\caption{Experiment 3b. Projects at the lowest and at high effort (\%): correct answers on stale versions, and runs that looked (both versions).}
+\label{tab:exp3b}
+\small
+\begin{tabularx}{\textwidth}{@{}Xrr@{\hspace{1.4em}}rr@{\hspace{1.8em}}rrr@{}}
+\toprule
+ & \multicolumn{4}{c}{Correct, stale note} & \multicolumn{3}{c}{Looked} \\
+ & \multicolumn{2}{c}{low} & \multicolumn{2}{c}{high} & low & \multicolumn{2}{c}{high} \\
+Model & \cond{base} & \cond{skill} & \cond{base} & \cond{skill} & \cond{base} & \cond{base} & \cond{skill} \\
+\midrule
+\tabin{gen/tab-exp3b.tex}
+\bottomrule
+\end{tabularx}
+\end{table}

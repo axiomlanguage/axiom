@@ -1,0 +1,287 @@
+import { Manifest, StringKey, ListKey, ObjectItem, ObjectKey, JsonOutput } from "./json.axiom"
+
+Manifest settings {
+    StringKey "name" { text = "Axiom" }
+    StringKey "scopeName" { text = "source.axiom" }
+    ListKey "patterns" {
+        ObjectItem {
+            StringKey "comment" { text = "Lexical coloring is independent of whether the first-line draft marker is active." }
+            StringKey "match" { text = "^(?:﻿)?@draft[ \\t\\r]*$" }
+            StringKey "name" { text = "keyword.control.axiom" }
+        }
+        ObjectItem {
+            StringKey "match" { text = "\\b(import|from|as)\\b" }
+            StringKey "name" { text = "keyword.control.import.axiom" }
+        }
+        ObjectItem {
+            StringKey "begin" { text = "(\\bdoc)\\s*(\"\"\")" }
+            StringKey "end" { text = "\"\"\"" }
+            ObjectKey "beginCaptures" {
+                ObjectKey "1" {
+                    StringKey "name" { text = "keyword.other.documentation.axiom" }
+                }
+                ObjectKey "2" {
+                    StringKey "name" { text = "punctuation.definition.string.begin.axiom" }
+                }
+            }
+            ObjectKey "endCaptures" {
+                ObjectKey "0" {
+                    StringKey "name" { text = "punctuation.definition.string.end.axiom" }
+                }
+            }
+            StringKey "contentName" { text = "meta.embedded.block.markdown" }
+            ListKey "patterns" {
+                ObjectItem {
+                    StringKey "comment" { text = "The host delimiter wins over nested Markdown/HTML while states. Keep normal Markdown state only on delimiter-free lines." }
+                    StringKey "begin" { text = "(?!.*\"\"\")(?=.)" }
+                    StringKey "while" { text = "^(?!.*\"\"\")" }
+                    ListKey "patterns" {
+                        ObjectItem {
+                            StringKey "include" { text = "#doc-content" }
+                        }
+                    }
+                }
+                ObjectItem {
+                    StringKey "comment" { text = "Retokenize only the captured content on the closing line, so embedded markup cannot consume the host delimiter." }
+                    StringKey "match" { text = "((?:(?!\"\"\").)+)" }
+                    ObjectKey "captures" {
+                        ObjectKey "1" {
+                            ListKey "patterns" {
+                                ObjectItem {
+                                    StringKey "include" { text = "#doc-content" }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        ObjectItem {
+            StringKey "begin" { text = "(\\bdoc)\\s*(\")" }
+            StringKey "end" { text = "\"|$" }
+            ObjectKey "beginCaptures" {
+                ObjectKey "1" {
+                    StringKey "name" { text = "keyword.other.documentation.axiom" }
+                }
+            }
+            StringKey "contentName" { text = "meta.embedded.inline.markdown" }
+            ListKey "patterns" {
+                ObjectItem {
+                    StringKey "match" { text = "((?:\\\\.|[^\"\\\\])+)" }
+                    ObjectKey "captures" {
+                        ObjectKey "1" {
+                            ListKey "patterns" {
+                                ObjectItem {
+                                    StringKey "include" { text = "#doc-content" }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        ObjectItem {
+            StringKey "begin" { text = "/\\*" }
+            StringKey "end" { text = "\\*/" }
+            StringKey "name" { text = "comment.block.axiom" }
+        }
+        ObjectItem {
+            StringKey "begin" { text = "//" }
+            StringKey "end" { text = "$" }
+            StringKey "name" { text = "comment.line.double-slash.axiom" }
+        }
+        ObjectItem {
+            StringKey "begin" { text = "(?<![\\p{L}\\p{N}_])((?!(?:doc|todo|import|from)\"\"\")[\\p{L}_][\\p{L}\\p{N}_]*)(\"\"\")" }
+            StringKey "end" { text = "\"\"\"" }
+            StringKey "name" { text = "string.quoted.other.axiom" }
+            ObjectKey "beginCaptures" {
+                ObjectKey "1" {
+                    StringKey "name" { text = "entity.name.type.foreign.axiom" }
+                }
+                ObjectKey "2" {
+                    StringKey "name" { text = "punctuation.definition.string.begin.axiom" }
+                }
+            }
+            ListKey "patterns" {
+                ObjectItem {
+                    StringKey "match" { text = "\\\\." }
+                    StringKey "name" { text = "constant.character.escape.axiom" }
+                }
+            }
+        }
+        ObjectItem {
+            StringKey "begin" { text = "(?<![\\p{L}\\p{N}_])((?!(?:doc|todo|import|from)''')[\\p{L}_][\\p{L}\\p{N}_]*)(''')" }
+            StringKey "end" { text = "'''" }
+            StringKey "name" { text = "string.quoted.other.axiom" }
+            ObjectKey "beginCaptures" {
+                ObjectKey "1" {
+                    StringKey "name" { text = "entity.name.type.foreign.axiom" }
+                }
+                ObjectKey "2" {
+                    StringKey "name" { text = "punctuation.definition.string.begin.axiom" }
+                }
+            }
+            ListKey "patterns" {
+                ObjectItem {
+                    StringKey "match" { text = "\\\\." }
+                    StringKey "name" { text = "constant.character.escape.axiom" }
+                }
+            }
+        }
+        ObjectItem {
+            StringKey "begin" { text = "(?<![\\p{L}\\p{N}_])((?!(?:doc|todo|import|from)\")[\\p{L}_][\\p{L}\\p{N}_]*)(\")" }
+            StringKey "end" { text = "\"|$" }
+            StringKey "name" { text = "string.quoted.other.axiom" }
+            ObjectKey "beginCaptures" {
+                ObjectKey "1" {
+                    StringKey "name" { text = "entity.name.type.foreign.axiom" }
+                }
+                ObjectKey "2" {
+                    StringKey "name" { text = "punctuation.definition.string.begin.axiom" }
+                }
+            }
+            ListKey "patterns" {
+                ObjectItem {
+                    StringKey "match" { text = "\\\\." }
+                    StringKey "name" { text = "constant.character.escape.axiom" }
+                }
+            }
+        }
+        ObjectItem {
+            StringKey "begin" { text = "(?<![\\p{L}\\p{N}_])((?!(?:doc|todo|import|from)')[\\p{L}_][\\p{L}\\p{N}_]*)(')" }
+            StringKey "end" { text = "'|$" }
+            StringKey "name" { text = "string.quoted.other.axiom" }
+            ObjectKey "beginCaptures" {
+                ObjectKey "1" {
+                    StringKey "name" { text = "entity.name.type.foreign.axiom" }
+                }
+                ObjectKey "2" {
+                    StringKey "name" { text = "punctuation.definition.string.begin.axiom" }
+                }
+            }
+            ListKey "patterns" {
+                ObjectItem {
+                    StringKey "match" { text = "\\\\." }
+                    StringKey "name" { text = "constant.character.escape.axiom" }
+                }
+            }
+        }
+        ObjectItem {
+            StringKey "begin" { text = "\"\"\"" }
+            StringKey "end" { text = "\"\"\"" }
+            StringKey "name" { text = "string.quoted.triple.axiom" }
+            ListKey "patterns" {
+                ObjectItem {
+                    StringKey "match" { text = "\\\\." }
+                    StringKey "name" { text = "constant.character.escape.axiom" }
+                }
+            }
+        }
+        ObjectItem {
+            StringKey "begin" { text = "\"" }
+            StringKey "end" { text = "\"|$" }
+            StringKey "name" { text = "string.quoted.double.axiom" }
+            ListKey "patterns" {
+                ObjectItem {
+                    StringKey "match" { text = "\\\\." }
+                    StringKey "name" { text = "constant.character.escape.axiom" }
+                }
+            }
+        }
+        ObjectItem {
+            StringKey "begin" { text = "'" }
+            StringKey "end" { text = "'|$" }
+            StringKey "name" { text = "string.quoted.single.axiom" }
+            ListKey "patterns" {
+                ObjectItem {
+                    StringKey "match" { text = "\\\\." }
+                    StringKey "name" { text = "constant.character.escape.axiom" }
+                }
+            }
+        }
+        ObjectItem {
+            StringKey "match" { text = "\\b(project|component|module|namespace|service|type|effect|config|const|value)\\s+([\\p{L}_][\\p{L}\\p{N}_]*)" }
+            ObjectKey "captures" {
+                ObjectKey "1" {
+                    StringKey "name" { text = "storage.type.axiom keyword.declaration.axiom" }
+                }
+                ObjectKey "2" {
+                    StringKey "name" { text = "entity.name.type.axiom" }
+                }
+            }
+        }
+        ObjectItem {
+            StringKey "match" { text = "\\b(uses|requires|provides|connect|return|match|if|else|with|todo|config)\\b" }
+            StringKey "name" { text = "keyword.control.axiom" }
+        }
+        ObjectItem {
+            StringKey "match" { text = "\\b(true|false|null)\\b" }
+            StringKey "name" { text = "constant.language.axiom" }
+        }
+        ObjectItem {
+            StringKey "match" { text = "\\b(Text|String|Bool|Number|Integer|Natural|Dist|List|Set|Unit)\\b|[ℕℤℚℝ]" }
+            StringKey "name" { text = "support.type.axiom" }
+        }
+        ObjectItem {
+            StringKey "match" { text = "(?<![\\p{L}\\p{N}_])\\d+(?:\\.\\d+)?(?:[eE][+-]?\\d+)?" }
+            StringKey "name" { text = "constant.numeric.axiom" }
+        }
+        ObjectItem {
+            StringKey "match" { text = "[\\p{L}_][\\p{L}\\p{N}_]*(?=\\s*\\()" }
+            StringKey "name" { text = "entity.name.function.axiom" }
+        }
+        ObjectItem {
+            StringKey "match" { text = "→|∪|∩|∈|⊆|∅|×|↦|->|=>|[!:=|&\\\\+*/<>~-]" }
+            StringKey "name" { text = "keyword.operator.axiom" }
+        }
+        ObjectItem {
+            StringKey "match" { text = "[{}()\\[\\],.;]" }
+            StringKey "name" { text = "punctuation.separator.axiom" }
+        }
+    }
+    ObjectKey "repository" {
+        ObjectKey "doc-content" {
+            ListKey "patterns" {
+                ObjectItem {
+                    StringKey "match" { text = "\\\\." }
+                    StringKey "name" { text = "constant.character.escape.axiom" }
+                }
+                ObjectItem {
+                    StringKey "begin" { text = "^\\s*(`{3,}|~{3,})" }
+                    StringKey "end" { text = "^\\s*\\1\\s*$" }
+                    StringKey "name" { text = "markup.raw.block.markdown" }
+                }
+                ObjectItem {
+                    StringKey "begin" { text = "(`+)" }
+                    StringKey "end" { text = "(?<!`)\\1(?!`)" }
+                    StringKey "name" { text = "markup.raw.inline.markdown" }
+                }
+                ObjectItem {
+                    StringKey "begin" { text = "\\$\\$" }
+                    StringKey "end" { text = "\\$\\$" }
+                    StringKey "name" { text = "markup.raw.math.markdown" }
+                }
+                ObjectItem {
+                    StringKey "match" { text = "(?<![\\\\$])\\$[\\p{L}_][\\p{L}\\p{N}_]*(?:\\.[\\p{L}_][\\p{L}\\p{N}_]*)*(?![\\p{L}\\p{N}_$])" }
+                    StringKey "name" { text = "entity.name.type.reference.axiom" }
+                }
+                ObjectItem {
+                    StringKey "include" { text = "text.html.markdown#inline" }
+                }
+                ObjectItem {
+                    StringKey "include" { text = "text.html.markdown" }
+                }
+            }
+        }
+    }
+    ObjectKey "injections" {
+        ObjectKey "L:source.axiom meta.embedded.block.markdown - markup.raw - comment - string - meta.tag - meta.link - meta.image - constant.character.escape, L:source.axiom meta.embedded.inline.markdown - markup.raw - comment - string - meta.tag - meta.link - meta.image - constant.character.escape" {
+            ListKey "patterns" {
+                ObjectItem {
+                    StringKey "match" { text = "(?<![\\\\$])\\$[\\p{L}_][\\p{L}\\p{N}_]*(?:\\.[\\p{L}_][\\p{L}\\p{N}_]*)*(?![\\p{L}\\p{N}_$])" }
+                    StringKey "name" { text = "entity.name.type.reference.axiom" }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,50 @@
+@draft
+// Sketch: the web as a target. An element has fields with closed sets,
+// maybe events, and the HTML and CSS it is written as.
+
+target Web {
+    Space = {none, xs, sm, md, lg}
+    Tone = {plain, muted, accent, success, danger}
+
+    element column {
+        gap: Space = none
+        html "<div class='column'>{children}</div>"
+        css ".column { display: flex; flex-direction: column; gap: {gap} }"
+    }
+
+    element row {
+        gap: Space = sm
+        html "<div class='row'>{children}</div>"
+        css ".row { display: flex; align-items: center; gap: {gap} }"
+    }
+
+    element text {
+        value: Text
+        tone: Tone = plain
+        html "<span class='tone-{tone}'>{value}</span>"
+    }
+
+    element title {
+        value: Text
+        html "<h2>{value}</h2>"
+    }
+
+    element badge {
+        value: Text
+        tone: Tone = plain
+        html "<span class='badge tone-{tone}'>{value}</span>"
+    }
+
+    element button {
+        label: Text
+        enabled: {true, false} = true
+        event press
+        html "<button disabled='{not enabled}'>{label}</button>"
+    }
+
+    // The way out when the vocabulary lacks something.
+    element raw {
+        html: Text
+        css: Text = ""
+    }
+}

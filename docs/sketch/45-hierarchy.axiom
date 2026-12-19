@@ -1,0 +1,202 @@
+@draft
+// Sketch 45 (2026-12-10): architecture diagrams are hierarchy diagrams: what stands
+// inside what, drawn as boxes inside boxes.
+// The architecture example nests a cluster inside a host, a host inside a
+// machine, a machine inside a site and a site inside a zone.
+//
+// So there are two kinds of picture of a description, and they do not mix:
+//   logic      a function: its cases, its decisions, its ends. The boxes of
+//              the picture and the workflow canvas (sketches 29 and 36).
+//   structure  instances: what stands inside what, and what refers to what
+//              across. The architecture diagram, this sketch.
+// A flow chart follows a value through a function; a hierarchy diagram
+// follows nothing, it shows where things are. Both are read from the text
+// every time and keep nothing of their own; a click on either goes to the
+// text it was read from.
+//
+// It needs no new word in the language. The model already says all of it.
+
+// Since 2026-12-10 no line asks for a value and none says who draws a type:
+// `show(name)`, `show(name, Name)`, `show Type = Name` and `@show` are
+// `retired-show`. The editor shows a value on hover, drawn by a function on
+// its type or a destination with a text for it (sketch 56). What follows
+// keeps how it was decided.
+
+Zone
+Site
+Network {
+    domain: Text
+}
+Machine
+Host {
+    networks: List(Network)
+    description: Text
+}
+Cluster {
+    agents: List(Host)
+}
+
+// 1. Containment is written in two ways, and both mean the same box:
+//    - an instance written inside another stands inside it:
+Zone private {
+    Network tailnet {
+        domain = "vpn.example.net"
+    }
+    Site home {
+        Machine pc {
+            Host qa_pc {
+                networks = [tailnet]
+                description = "Always-on PC with NixOS."
+                Cluster k3s {
+                    agents = [private.on_the_go.book.qa_book]
+                }
+            }
+        }
+    }
+    Site on_the_go {
+        Machine book {
+            Host qa_book {
+                networks = [tailnet]
+            }
+        }
+    }
+}
+//    - a folder beside a file of its name goes on with the instance of that
+//      name (DotNaos/axiom faf8873): `private/home/pc/qa-pc.axiom` is
+//      `private.home.pc.qa_pc`, and is drawn inside `pc` like the block
+//      above. The core already reads this (`continuations` in
+//      crates/axiom-core/src/analysis.rs); the diagram asks it, so a file
+//      and a folder draw the same picture as the nested text.
+//
+// 2. A box is one instance. It shows its name, the type it is one of, and
+//    its `description` when it writes one as a text, as C4 shows a name, a
+//    kind and a line. What it writes for its other fields is shown when the
+//    box is pointed at. A type is no box: the diagram shows things, not the
+//    sets they belong to. `now` and `target` are no boxes either: they are
+//    states (sketch 34), not things that stand somewhere.
+//
+// 3. A field whose value names other instances crosses the hierarchy, so it
+//    is a link, not a box: `networks = [tailnet, home.lan]`, `agents =
+//    [on_the_go.book.qa_book]`, `rented = ionos`, `operator = ionos`. One
+//    arrow per name, from the box that writes the field to the box it names,
+//    labelled with the field. Nothing in the type decides it: a field is a
+//    link when its value is the name of an instance, as `check` already
+//    holds such a value against the type of the field (sketch 33). A name
+//    outside the diagram (the file is `home/pc.axiom`, the network is
+//    `private.tailnet`) is written in the box as `networks → tailnet`.
+//
+// 4. The id of a box is its whole name, the files above it included
+//    (`private.home.pc.qa_pc`): the same box has the same id whichever file
+//    the diagram is drawn from, so a link can find it and a person can name
+//    it.
+//
+// 5. Where `in` is written (sketch 44, `Machine { in Site, Zone }`), `axiom
+//    check` reports a box that stands where its type does not allow
+//    (`invalid-nesting`). The diagram draws what is written and does not
+//    check it again: it tints that box and writes the finding's message in
+//    it, as the finding stands under the text.
+
+// 6. How it is reached.
+//    - In the editor: the picture beside the text has a fourth side,
+//      Architecture, next to Boxes, Workflow and Model. It draws the open
+//      file with every file the page reads beside it: its imports and the
+//      folder that goes on with it. Open `private.axiom` and the whole zone
+//      is drawn; open `private/home/pc.axiom` and the machine is drawn with
+//      `private › home` above it.
+//    - A click on a box selects its text, also in another file, which is
+//      then opened. The box at the caret is lit, and so are its links.
+//    - Above the diagram, one switch per field that links (`networks`,
+//      `agents`, `rented`): a field that links everything to one box (the
+//      Tailnet) can be hidden. The choice is kept in the browser.
+//    - The core gives the diagram as data: the `hierarchy` operation of the
+//      core in the page (crates/axiom-core/src/hierarchy.rs), the boxes
+//      nested with their place in the text, and the links.
+
+rule "the diagram is read from the text every time; it keeps nothing but which fields are hidden"
+rule "an instance is a box; a box stands inside the instance it is written in or whose folder holds its file"
+rule "a field whose value names an instance is a link from its box to that instance's box"
+rule "a box is named by its whole name, so every file draws the same box with the same id"
+rule "nothing is checked here: whether a box may stand where it stands is `axiom check`'s finding"
+
+// Built (2026-12-10): 1 to 6, in the core (hierarchy.rs, `hierarchy`
+// in the bridge) and the editor (web/src/hierarchy.ts, the side
+// Architecture of the picture). Tried on a deployment model,
+// with `axiom serve model`.
+
+// Design choices for this first cut, subject to review:
+//   - the side is called Architecture, not
+//     Hierarchy
+//   - a box shows its name, its type and its description; the other fields
+//     only when pointed at
+//   - every field that names an instance is a link, shown at first; a person
+//     hides the ones that say too much
+//   - boxes are laid out by the browser (rows that wrap, inside each box);
+//     links are drawn over them. Nothing is placed by hand
+
+// How a box looks is written in Axiom too.
+// Since 2026-12-10 the diagram can reuse a component and display the icon
+// of an instance when it defines one.
+//
+// 7. A box is drawn the way its value is shown: by the `show` line of its
+//    type (sketch 43), found as for `show(name)`, in the file of the instance or
+//    else in the file that writes the type. There is no second word for
+//    the diagram:
+//        show Host = Boxes     a destination: its text for Host is the face
+//        show Host = HostCard  a component of an imported .jsx file
+//        show Host = card      a function `! {}` that gives a structure,
+//                              written out through the destination of its file
+//    What the face is drawn by is the same as under `show(name)`; the diagram
+//    only puts it into the box. A type without a `show` line keeps the face
+//    of the page: name, type, description and icon.
+Icon
+Destination
+Destination Boxes {
+    Host = '<b>$icon $name</b> <small>$hostname</small>'
+}
+show Host = Boxes
+//
+// 8. The page draws the nesting, the face draws one box. In a face
+//    `$children` writes nothing: what stands inside the box is drawn by the
+//    diagram, under the face, as boxes of their own with faces of their own.
+//
+// 9. An icon is a field whose type is `Icon` (docs/icons.md). The set gives
+//    every instance one by a default, and an instance may write its own:
+//        Host {
+//            icon: Icon = server
+//        }
+//        Host qa_laptop {
+//            icon = laptop
+//        }
+//    A box whose instance has an icon shows it before its name in the face
+//    of the page, and `$icon` writes it in a face of a destination, as the
+//    SVG `axiom svg` gives for it. A box without one shows none: nothing is
+//    guessed from the type. A field of type `Icon` is never an arrow.
+rule "a box is drawn by the `show` line of its type, the one `show(name)` uses; without one the page draws its own face"
+rule "a face draws one box: what stands inside it is drawn by the diagram, and `$children` writes nothing there"
+rule "a field of type `Icon` is the icon of the instance: the set gives the default, an instance may write its own"
+//
+// Design choices for this step, subject to review:
+//   - one `show` line for `show(name)` and for the diagram, not a line of its own
+//     for the diagram
+//   - the icon is a field (`icon: Icon`), so a default of the set and the
+//     value of one instance work as for every other field
+//   - a face of a destination or a component is drawn in a frame without an
+//     origin and without a network, like an embed (sketch 37); a component
+//     is given the name and the type of the box, not its fields yet
+
+// Built (2026-12-10): 7 to 9. The core gives every box its icon (the
+// field of type `Icon` the instance writes, or else the default of its
+// set) and its face (embed.rs `face`: the `show` line of its type, with
+// `$children` empty); render.rs writes `$icon` as the SVG of the icon.
+// The page draws a face in a frame like an embed and the icon before the
+// name otherwise. Tested in the core and test/hierarchy.test.mjs with a
+// destination; a component and a function go through the same path as
+// under `show(name)` and are not tried in the diagram yet.
+
+// Not built, in the order it would be:
+open "a component of a .jsx file given the fields of the box, not only its name and type"
+open "the diagram outside the editor: `axiom svg <file> --hierarchy`, or the tree of instances as a structure through a destination (sketch 35) that writes D2, Mermaid or SVG"
+open "the diagram drawn from a file inside a folder with the boxes it stands in around it, not only their names"
+open "a change from the diagram: a box dragged into another moves its text, a link drawn writes the name into the field; each one patch like the workflow canvas"
+open "levels as C4 has them: show the boxes down to one depth and open a box to see inside"
+open "a link that names a field, not an instance (`home.lan.domain`), and links between fields of a type that are not instances (a list of texts that are names)"

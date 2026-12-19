@@ -1,0 +1,48 @@
+// A structure: what there is and how it nests, in the words of
+// elements.axiom. `axiom render examples/ui/board.axiom --to
+// examples/ui/html.axiom` writes it as a page, `--to
+// examples/ui/swiftui.axiom` as a SwiftUI view. Html, imported here, has a
+// text for a Page and so draws it: the editor's UI side draws the board
+// beside this text and `axiom render examples/ui/board.axiom` needs no `--to`.
+import { Page, Column, Row, Title, Label, Badge, Button } from "./elements.axiom"
+import { Html } from "./html.axiom"
+
+Page Fallback {
+    Column Board {
+        gap = lg
+        Row Head {
+            gap = md
+            Title "Fallback"
+            Button "Check all"
+        }
+        Column Machines {
+            gap = sm
+            Row "qa-pc" {
+                Label "qa-pc"
+                Badge "reachable" {
+                    tone = success
+                }
+            }
+            Row "qa-book" {
+                Label "qa-book"
+                Badge "unreachable" {
+                    tone = danger
+                }
+            }
+            Row "qa-web" {
+                Label "qa-web"
+                Badge "not checked" {
+                    tone = muted
+                }
+            }
+        }
+        Row Foot {
+            Label "3 machines, 1 <unreachable>" {
+                tone = muted
+            }
+            Button "Repair" {
+                enabled = off
+            }
+        }
+    }
+}

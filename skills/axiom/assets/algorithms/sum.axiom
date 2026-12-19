@@ -1,0 +1,12 @@
+@draft
+// Accepted design over finite lists and mathematical non-negative integers.
+// A target-language implementation must separately handle its numeric limits.
+sum: List(Natural) -> Natural ! {} = {
+    values in List(Natural) => {
+        var total = 0
+        for value in values {
+            total = total + value
+        }
+        return total
+    }
+}

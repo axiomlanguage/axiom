@@ -1,0 +1,394 @@
+import { Terminal, Process, Files } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { finiteType, memberIndex } from "./cases.ax"
+import { productRoute } from "./product-cases.ax"
+import { cppBinder, cppFinish, cppUnused, scalarText } from "./cpp-source.ax"
+import { ListTarget, rangeHelper } from "./expression-order.ax"
+import { loopHeader, loopWildcard, rowParameters, sourceControl, sourceRows } from "./source-loops.ax"
+import { domain, signature } from "./contracts.ax"
+import { enterSyntax, exitSyntax } from "./diagnostics.ax"
+import { renderByte } from "./render-text.ax"
+import { accept, advance, expect, fail, token } from "./scan.ax"
+import { listElementType } from "./sequences.ax"
+import { treeEncodingAt } from "./structure-lex.ax"
+import { scalarExpected } from "./swift-expressions.ax"
+import { tsLocal, tsBind } from "./ts-functions.ax"
+import { generatedBinder, tsIndent, tsName, tsSpellings, tsWrite } from "./ts-output.ax"
+import { generationHeader } from "./typescript.ax"
+
+// The Swift and C++ projections share verification, traversal and scopes.
+scalarBinder: Integer -> Integer ! {Terminal, Storage} = {
+    id in Integer => {
+        if load(87) == 1 { return cppBinder(id) }
+        let reserved = "_ Swift Self self super nil __axByte __axRange __axRemainder __axFinite class enum protocol extension actor struct init deinit func import operator precedencegroup private fileprivate internal package public open static subscript typealias associatedtype inout break case catch continue default defer do else fallthrough for guard if in repeat return switch where while as Any false is let throw throws rethrows true try var await async some any "
+        return generatedBinder(id, reserved, 48)
+    }
+}
+
+scalarType: Integer -> Integer ! {Terminal, Storage} = {
+    ty in Integer => {
+        if ty >= 10000 and ty < 20000 {
+            enterSyntax(0)
+            store(86, 1)
+            tsWrite(scalarText("Swift.Array<", "std::vector<"))
+            scalarType(listElementType(ty))
+            return exitSyntax(renderByte(62))
+        }
+        if finiteType(ty) == 1 { return scalarBinder(ty) }
+        if ty == 336 {
+            store(965104, 1)
+            return tsWrite(scalarText("Swift.String", "std::string"))
+        }
+        if ty == 301 { return tsWrite(scalarText("Swift.Int64", "std::int64_t")) }
+        if ty == 313 { return tsWrite(scalarText("Swift.Bool", "bool")) }
+        if ty == 344 { return tsWrite(scalarText("Swift.Double", "double")) }
+        return fail(48)
+    }
+}
+
+scalarStatement: Integer -> Integer ! {Terminal, Storage} = {
+    depth in Integer => {
+        let id = token(0)
+        tsIndent(depth)
+        advance(0)
+        if id == 320 or id == 356 {
+            let before = load(78)
+            if load(87) == 1 { loopHeader(cppList) } else { loopHeader(swiftList) }
+            tsWrite(" ")
+            scalarBlock(depth)
+            if load(87) == 0 { loopWildcard(before) }
+            store(78, before)
+            return renderByte(10)
+        }
+        if id == 306 or id == 308 {
+            if load(87) == 1 { return sourceControl(cppList, depth, id == 308) }
+            return sourceControl(swiftList, depth, id == 308)
+        }
+        if id == 309 {
+            tsWrite("return ")
+            scalarExpected(load(79))
+            return tsWrite(scalarText("\n", ";\n"))
+        }
+        if id == 304 or id == 305 {
+            let mark = load(75)
+            if id == 304 {
+                tsWrite(scalarText("let ", "const auto "))
+            } else {
+                tsWrite(scalarText("var ", "auto "))
+            }
+            let name = token(0)
+            scalarBinder(name)
+            advance(0)
+            var given = 0
+            if accept(58) == 1 {
+                given = domain(0)
+                if load(87) == 0 {
+                    tsWrite(": ")
+                    scalarType(given)
+                }
+            }
+            expect(61)
+            tsWrite(" = ")
+            tsBind(name, scalarExpected(given))
+            if load(87) == 1 { store(956384 + name, mark) }
+            return tsWrite(scalarText("\n", ";\n"))
+        }
+        let ty = tsLocal(id)
+        if ty == 0 { return fail(48) }
+        tsName(id)
+        expect(61)
+        tsWrite(" = ")
+        scalarExpected(ty)
+        return tsWrite(scalarText("\n", ";\n"))
+    }
+}
+
+scalarBlock: Integer -> Integer ! {Terminal, Storage} = {
+    depth in Integer => {
+        enterSyntax(0)
+        let outer = load(78)
+        expect(123)
+        tsWrite("{\n")
+        while accept(125) == 0 {
+            scalarStatement(depth + 1)
+            accept(59)
+        }
+        if load(87) == 1 { cppUnused(outer) }
+        store(78, outer)
+        tsIndent(depth)
+        renderByte(125)
+        return exitSyntax(0)
+    }
+}
+
+// Reuse the verified instruction area. Five cells per name hold the
+// body span, the remaining call span and the longest path so far.
+scalarRow: Integer -> Integer ! {} = {
+    id in Integer => { return 1000000 + 5 * id }
+}
+
+scalarParameters: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (base, n) in (Integer, Integer) => {
+        let tuple = accept(40)
+        var i = 0
+        while i < n {
+            if i > 0 {
+                expect(44)
+                tsWrite(", ")
+            }
+            let ty = load(base + 3 + i)
+            if load(87) == 1 {
+                let mark = load(75)
+                if ty == 336 or (ty >= 10000 and ty < 20000) { tsWrite("const ") }
+                scalarType(ty)
+                if ty == 336 or (ty >= 10000 and ty < 20000) { renderByte(38) }
+                tsWrite(" ")
+                scalarBinder(token(0))
+                store(956384 + token(0), mark)
+            } else {
+                tsWrite("_ ")
+                scalarBinder(token(0))
+                tsWrite(": ")
+                scalarType(ty)
+            }
+            tsBind(token(0), ty)
+            advance(0)
+            i = i + 1
+        }
+        if tuple == 1 {
+            expect(41)
+        }
+        if accept(303) == 1 {
+            while token(0) != 261 {
+                if token(0) == 0 or token(0) == 125 { return fail(48) }
+                advance(0)
+            }
+        }
+        return expect(261)
+    }
+}
+
+// Keep the checked member order. The ordinal is the raw value in
+// Swift and the underlying value of a scoped enumeration in C++.
+scalarChoices: Integer -> Integer ! {Terminal, Storage} = {
+    ty in Integer => {
+        let row = scalarRow(ty)
+        store(row, load(75))
+        tsWrite(scalarText("\npublic enum ", "\nenum class "))
+        scalarBinder(ty)
+        tsWrite(scalarText(": Swift.Int {\n  case ", " { "))
+        advance(0)
+        expect(61)
+        expect(123)
+        let n = load(signature(ty) + 1)
+        for i in 0..n - 1 {
+            if i > 0 { expect(44); tsWrite(", ") }
+            scalarBinder(token(0))
+            if memberIndex(ty) != i { return fail(48) }
+        }
+        expect(125)
+        tsWrite(scalarText("\n}\n", " };\n"))
+        store(row + 1, load(75))
+        return row
+    }
+}
+
+scalarFunction: Integer -> Integer ! {Terminal, Storage} = {
+    id in Integer => {
+        let base = signature(id)
+        let n = load(base)
+        if n < 1 or n > 6 or load(base + 2) != 0 or load(base + 9) <= 0 { return fail(48) }
+        store(78, 0)
+        store(79, load(base + 1))
+        let row = scalarRow(id)
+        store(row, load(75))
+        store(row + 2, load(84))
+        tsWrite(scalarText("\npublic func ", "\nauto "))
+        scalarBinder(id)
+        store(3, load(base + 9))
+        advance(0)
+        let table = productRoute(base) == 1
+        renderByte(40)
+        var language: ListTarget = swiftList
+        if load(87) == 1 { language = cppList }
+        if table { rowParameters(language, base) } else { scalarParameters(base, n) }
+        tsWrite(") -> ")
+        scalarType(load(79))
+        tsWrite(" {\n")
+        var i = 0
+        while i < n {
+            if load(base + 3 + i) == 344 {
+                if load(87) == 1 {
+                    store(82, 1)
+                    store(956384 + load(964576 + 2 * i), 0)
+                }
+                tsWrite(scalarText("  Swift.precondition(", "  checked::finite("))
+                tsName(load(964576 + 2 * i))
+                tsWrite(scalarText(".isFinite)\n", ");\n"))
+            }
+            i = i + 1
+        }
+        if table {
+            sourceRows(language, base)
+        } else if accept(123) == 1 {
+            while accept(125) == 0 {
+                scalarStatement(1)
+                accept(59)
+            }
+        } else {
+            tsWrite("  return ")
+            scalarExpected(load(79))
+            tsWrite(scalarText("\n", ";\n"))
+        }
+        if not table { expect(125) }
+        if load(87) == 1 { cppUnused(0) }
+        tsWrite("}\n")
+        store(row + 1, load(75))
+        store(row + 3, load(84))
+        store(row + 4, 1)
+        return store(948192 + id, -1)
+    }
+}
+
+// The spelling table clears the state of each name to zero (absent).
+// A recorded function is pending (-1), active (-2 minus its parent)
+// or finished (its positive depth). The parent link replaces recursion.
+// Retry a pending edge just once, after finishing the callee.
+scalarVisit: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (root, offset) in (Integer, Integer) => {
+        if load(948192 + root) > 0 { return offset }
+        var id = root
+        var written = offset
+        store(948192 + id, -2)
+        while id != 0 {
+            let row = scalarRow(id)
+            let edge = load(row + 2)
+            if edge == load(row + 3) {
+                let parent = -2 - load(948192 + id)
+                store(948192 + id, load(row + 4))
+                store(1050000 + written, row)
+                written = written + 1
+                id = parent
+            } else {
+                let target = load(edge) % 8192
+                let depth = load(948192 + target)
+                if depth == -1 {
+                    store(948192 + target, -2 - id)
+                    id = target
+                } else if depth > 0 and depth < 512 {
+                    if depth >= load(row + 4) { store(row + 4, depth + 1) }
+                    store(row + 2, edge + 1)
+                } else {
+                    store(2, quotient(load(edge), 8192))
+                    if depth == 0 { return fail(48) }
+                    if depth < 0 { return fail(50) }
+                    return fail(51)
+                }
+            }
+        }
+        return written
+    }
+}
+
+scalarPrint: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (first, past) in (Integer, Integer) => {
+        var p = first
+        while p < past {
+            put(load(p))
+            p = p + 1
+        }
+        return 0
+    }
+}
+
+scalarHelpers: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        if load(965106) == 1 {
+            for part in rangeHelper(swiftList) { tsWrite(part) }
+        }
+        if load(965105) == 1 {
+            tsWrite("\nprivate func __axByte(_ text: Swift.String, _ index: Swift.Int64) -> Swift.Int64 {\n")
+            tsWrite("  let bytes = text.utf8\n  Swift.precondition(index >= 0 && index < Swift.Int64(bytes.count))\n")
+            tsWrite("  return Swift.Int64(bytes[bytes.index(bytes.startIndex, offsetBy: Swift.Int(index))])\n}\n")
+        }
+        if load(82) != 0 {
+            tsWrite("\nprivate func __axFinite(_ value: Swift.Double) -> Swift.Double {\n")
+            tsWrite("  Swift.precondition(value.isFinite)\n  return value\n}\n")
+        }
+        if load(83) != 0 {
+            tsWrite("\nprivate func __axRemainder(_ x: Swift.Int64, _ d: Swift.Int64) -> Swift.Int64 {\n")
+            tsWrite("  Swift.precondition(d != 0 && !(x == Swift.Int64.min && d == -1))\n")
+            tsWrite("  let r = x % d\n  if r >= 0 { return r }\n")
+            tsWrite("  return d > 0 ? r + d : r - d\n}\n")
+        }
+        return 0
+    }
+}
+
+scalarSpans: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (start, size) in (Integer, Integer) => {
+        for i in 0..size - 1 {
+            let row = load(start + i)
+            scalarPrint(load(row), load(row + 1))
+        }
+        return 0
+    }
+}
+
+// Only top-level named choices and the verified function chain.
+generateScalars: Integer -> Integer ! {Terminal, Storage, Process, Files} = {
+    cpp in Integer => {
+        store(87, cpp)
+        store(75, 400000)
+        store(82, 0)
+        store(83, 0)
+        store(84, 1100000)
+        store(85, 0)
+        store(86, 0)
+        store(965103, 0)
+        store(965104, 0)
+        store(965105, 0)
+        store(965106, 0)
+        store(965107, 0)
+        tsSpellings(0)
+        generationHeader(2, true)
+        let first = load(75)
+        store(3, treeEncodingAt(1024, load(25)))
+        advance(0)
+        var id = load(12)
+        if id == 0 { return fail(48) }
+        // Each name contributes at most one span. The type directory
+        // follows 8192 slots for ordered functions and precedes calls.
+        var choices = 0
+        while token(0) != 0 {
+            if finiteType(token(0)) == 1 {
+                store(1058192 + choices, scalarChoices(token(0)))
+                choices = choices + 1
+            } else {
+                if id == 0 or token(0) != id { return fail(48) }
+                scalarFunction(id)
+                id = load(signature(id) + 10)
+            }
+            accept(59)
+        }
+        if id != 0 { return fail(48) }
+        var written = 0
+        id = load(12)
+        while id != 0 {
+            written = scalarVisit(id, written)
+            id = load(signature(id) + 10)
+        }
+        let helpers = load(75)
+        var trailer = helpers
+        if cpp == 1 {
+            trailer = cppFinish(load(signature(302)) > 0)
+        } else {
+            scalarHelpers(0)
+        }
+        scalarPrint(400000, first)
+        scalarPrint(helpers, trailer)
+        scalarSpans(1058192, choices)
+        scalarSpans(1050000, written)
+        return scalarPrint(trailer, load(75))
+    }
+}

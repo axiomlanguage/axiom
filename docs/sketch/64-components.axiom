@@ -1,0 +1,145 @@
+@draft
+// Sketch 64 (2026-12-10): a component is a function onto smaller parts.
+// A component maps to smaller parts. If the destination has no text for it,
+// follow the mapping until it reaches a supported part. HTML is the
+// fallback.
+//
+// Built (2026-12-10): points 1 to 5 (crates/axiom-core/src/render.rs
+// `part_through`, `made`, `node_value`; evaluate.rs `instance_now`,
+// `made_by`, `Value::List`, `Value::Event`; embed.rs `function_on`;
+// lib/ui.axiom Box, Radio, RadioGroup; examples/ui/plans.axiom). Point 8 the
+// same day (evaluate.rs `fill`, `listed`, `place`; examples/ui/steps.axiom).
+
+// 1. A part the destination has no text for is written through the function
+//    on its type (sketch 56): one input of the type, `! {}`, and a result
+//    that is drawn. `render` asks the destination first, so a destination
+//    may still write a component its own way; where it has no text, the
+//    function of the file of the structure, then of the file that writes
+//    the type; where there is none, `render-missing` as before. What the
+//    function gives is written the same way, part by part, so a function
+//    may give a part another function draws. Working it out is the step of
+//    sketch 43, point 4, inside its bounds; this is the first time `axiom
+//    render` works something out (AGENTS.md says so).
+rule "a text of the destination for a type goes before a function on the type"
+rule "two functions in one file that draw one type draw nothing, and `render` says which"
+rule "a function with an effect, or one that does not say its effects, is not run by `render` either"
+
+// 2. The function is given the part as a value: the fields it writes, then
+//    those its type gives a value, with the values of the file as they
+//    stand (the state of sketch 62: `value = count` is the count now, a
+//    `$count` in a name is filled in), and a field its parent chooses
+//    (`RadioGroup { selected = plan }`) on for the part named as the value.
+//    In the body,
+//        r.name       what `$name` is in a text of a destination
+//        r.children   what `$children` is: the parts written inside, a list
+//        r.press      the event of the part, to hand on
+//    A list written inside an instance a body builds stands there part by
+//    part (`Column { g.children }`); an instance is named by a value with
+//    the value after its type (`Label r.name`); and `press = r.press` on a
+//    part that is built makes that part the one that is pressed, while the
+//    part that changes stays the one the file writes: its block and its
+//    field say what happens (sketch 62, points 2 and 7).
+rule "a field named `name` or `children` goes before the name and the children of the part"
+rule "one word that is a member of the set of a field, or of the set a function gives, is that member, even beside a part of the file with the same name: `padding = none` beside the icon `none`"
+
+// 3. A page written by `axiom render` runs no function (sketch 62, point
+//    6): it has no core. A value of the file that a function only hands on
+//    stays a mark the page fills in. Where a function works with one (`if
+//    r.selected == on`), `render` works the part out once for each member
+//    the field that holds it can be, and the page chooses between them: on
+//    and off for a field the parent chooses, the members of the set for a
+//    field that names a value. At most 16 members a field and 512 times a
+//    page. A value that is not one of a few members (a number, a text) the
+//    page cannot follow: the part is shown as it starts and `render` says so
+//    (`render-open`). The editor's preview has the core and works each
+//    press out as before.
+rule "a page shows a part a function draws from a number or a text of the file as it starts, and `render` says so"
+
+// 4. What components are built from, in axiom:ui: Column, Row, Label and a
+//    surface, `Box`: a fill and a line around it (`Paint`), round corners
+//    (`Radius`), the width of the line (`Stroke`), a size (`Extent`) and a
+//    padding, with what is written inside it in its middle. Row, Column and
+//    Box take a `press`. Each has a text in Html and in SwiftUI; nothing
+//    above them needs one.
+
+// 5. `RadioGroup` and `Radio` have no text in any destination. Their
+//    functions in lib/ui.axiom build a Column of Labels and the Radios, and
+//    for a Radio a Row of a ring (a Box in a Box) and two Labels; `ring` and
+//    `dot` say what a selected Radio is painted with. The choice is the
+//    rule of Tabs: `selected = plan` on the group, and pressing a Radio sets
+//    `plan` to its name. A file that writes its own function on Radio draws
+//    its radios its own way (point 1).
+plan: Text = "Premium Plan"
+Paint = {none, quiet, accent}
+Row {
+    press: Event
+}
+Label
+Box {
+    border: Paint = none
+}
+Event
+Flag = {on, off}
+Radio {
+    press: Event = selected
+    selected: Flag = off
+}
+radio: Radio -> Row ! {} = {
+    r in Radio => {
+        return Row {
+            press = r.press
+            Box { border = ring(r.selected) }
+            Label r.name
+        }
+    }
+}
+ring: Flag -> Paint ! {} = {
+    on => accent
+    off => quiet
+}
+
+// 6. The words stay those of sketch 59: there are sets and maps. A tuple is
+//    the product `(A, B)`; a list `List(A)` is a map from `0..n-1` to `A`.
+//    proofs/Axiom/Basis.lean proves that the two are the same (sketch 65).
+
+// 7. Noted, not built, and not planned here.
+//    - A language can be a subset of Axiom at the level of texts (sketch 53).
+//      For computation this claim would require an unbounded evaluator.
+//      The evaluator in sketch 43, point 4 deliberately limits its work.
+//    - Reading a foreign grammar as a notation (sketch 60 swaps words for
+//      signs over one tree; it parses no other language).
+//    - File formats, three dimensions and a destination that draws on the
+//      graphics card.
+//    - An effect is state that is handed along, `A x S -> B x S`, and not
+//      chance; chance is a `Dist` (docs/reliability.md). Nothing changes in
+//      how effects are written (`! {Files}`).
+
+// 8. A list in what is worked out. It is written in square brackets
+//    (`[1, 2, 3]`), or it is what is written inside a part (`s.children`).
+//        for step in s.children { … }   the block once for each part
+//        count(s.children)              how many parts
+//        s.children(0)                  the part at a place, counted from 0
+//    The last is the list applied as the map it is (point 6); a place it
+//    does not have stops the working out with its reason. Between the
+//    braces of a part a body builds, `for` writes what stands in its braces
+//    once for each part, fields and parts alike, and `if … { … } else { … }`
+//    what stands in the branch that holds:
+//        Row {
+//            for step in s.children { step }
+//        }
+//        Box {
+//            if s.selected == on { border = accent } else { border = line }
+//        }
+//    In a page (point 3) an `if` that reads a value of the file is one of
+//    the things the part is worked out for once for each member.
+rule "`count` is built in unless the file declares a function of that name, as `floor` and `round` are"
+
+open "`match` inside a part a body builds, and `for` over the members of a set"
+open "more of a list: a function for each part, a list put together in a body, a text as a list of signs; `List(A)` written in the library as a map"
+open "`for` and `if` in a structure a file writes, where there is no body (sketch 3)"
+// A text that is joined, HTML as a structure and a function onto it are
+// sketch 66.
+open "what a part built from a Box is to a reader and a keyboard: a Radio is no `role=\"radio\"` and takes no arrow keys"
+open "a part a function draws in a page that follows a number or a text of the file: the page would have to work the function out itself"
+open "a field the program gives for one render (`render_given`, sketch 58) on a part a function draws, and an icon in a field of a part a body builds"
+open "the text of Box in axiom:swiftui is written and not compiled"

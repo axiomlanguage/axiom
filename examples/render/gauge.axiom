@@ -1,0 +1,39 @@
+// A type that brings what draws it: `gauge` is a function on it, and its
+// result is written by the destination of this file. A file that imports
+// `Reading` draws it so without a line of its own (boiler.axiom); a function
+// on `Reading` in that file would win over this one.
+Point {
+    x: Number = 0
+    y: Number = 0
+}
+Reading {
+    level: Number = 0
+    place: Point
+}
+Gauge
+Cell
+gauge: Reading -> Gauge ! {} = {
+    r in Reading => {
+        if r.level > 5 {
+            return Gauge "high" {
+                Cell "level" {
+                    r.level
+                }
+                Cell "x" {
+                    r.place.x
+                }
+            }
+        }
+        return Gauge "low" {
+            Cell "level" {
+                r.level
+            }
+        }
+    }
+}
+
+Destination
+Destination Cards {
+    Gauge = '<b>$name</b> $children'
+    Cell = '<span>$name $children</span>'
+}

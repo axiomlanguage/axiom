@@ -1,0 +1,104 @@
+// Numbers on a grid (docs/sketch/57-numerics.axiom): what a solver of a
+// flow or of heat is written with, generated for every target:
+//
+//     axiom gen examples/numerics.axiom --to cpp
+//     axiom gen examples/numerics.axiom --to rust
+//
+// A grid is a table of values in columns and rows, `t[i, j]` reads the cell
+// in column i and row j, both counted from 0, and `t[i, j] = value` writes
+// it into a grid a `var` holds. `for i in 1..n by 2` counts whole numbers up
+// to and with n; `while` repeats until its condition fails. `each j in 1..n`
+// counts like `for`, but its rounds may run at once (OpenMP in C++): a round
+// writes a grid from outside only in a cell whose column or row is j, and
+// folds a name from outside only as `x = max(x, …)` or `min`. `sqrt`, `abs`,
+// `min`, `max`, `floor`, `ceil` and `round` are built in, and so are
+// `width` and `height` of a grid.
+
+// A square plate: n by n cells inside, and one layer of cells around them
+// that holds the temperature of its edge.
+Plate {
+    size: Integer = 16
+    omega: Number = 1.7
+    eps: Number = 0.000001
+    most: Integer = 500
+}
+
+Settled {
+    heat: Grid(Number)
+    sweeps: Integer
+    residual: Number
+}
+
+// The edge at the top is hot, the other three are cold.
+edge: Plate -> Grid(Number) ! {} = {
+    plate in Plate => {
+        var t = grid(plate.size + 2, plate.size + 2, 0.0)
+        for i in 1..plate.size {
+            t[i, plate.size + 1] = 1.0
+        }
+        return t
+    }
+}
+
+// The heat inside once it no longer changes: successive over-relaxation
+// in red-black order, until the residual is below eps.
+settle: Plate -> Settled ! {} = {
+    plate in Plate => {
+        let n = plate.size
+        var t = edge(plate)
+        var sweeps = 0
+        var residual = 1.0
+        while residual > plate.eps and sweeps < plate.most {
+            sweeps = sweeps + 1
+            // A cell of one colour reads only cells of the other: the rows of
+            // a colour may be swept at once.
+            for colour in 0..1 {
+                each j in 1..n {
+                    for i in 1 + (j + colour) % 2..n by 2 {
+                        let around = t[i - 1, j] + t[i + 1, j] + t[i, j - 1] + t[i, j + 1]
+                        t[i, j] = (1.0 - plate.omega) * t[i, j] + plate.omega * around / 4.0
+                    }
+                }
+            }
+            // One sum per row, added up in their order: the same number
+            // however many threads sum the rows.
+            var rows = grid(n + 2, 1, 0.0)
+            each j in 1..n {
+                var row = 0.0
+                for i in 1..n {
+                    let r = t[i - 1, j] + t[i + 1, j] + t[i, j - 1] + t[i, j + 1] - 4.0 * t[i, j]
+                    row = row + r * r
+                }
+                rows[j, 0] = row
+            }
+            var sum = 0.0
+            for j in 1..n {
+                sum = sum + rows[j, 0]
+            }
+            residual = sqrt(sum / (n * n))
+        }
+        return Settled(heat: t, sweeps: sweeps, residual: residual)
+    }
+}
+
+// The largest value inside a grid, without the layer around it.
+peak: Grid(Number) -> Number ! {} = {
+    t in Grid(Number) => {
+        var most = 0.0
+        each j in 1..height(t) - 2 {
+            for i in 1..width(t) - 2 {
+                most = max(most, abs(t[i, j]))
+            }
+        }
+        return most
+    }
+}
+
+// A sign in front, a whole number made a number, `min` of two whole
+// numbers, and `ceil`.
+lean: Integer -> Number ! {} = {
+    k in Integer => {
+        let low = min(k, 3)
+        return -low / 2 + abs(-1.5) + ceil(0.25)
+    }
+}

@@ -1,0 +1,110 @@
+// Axiom language and compiler. See sketch 59, sets and maps.
+// A state is accepted only after a working compiler and a failing
+// counterexample agree. "partial" records a narrower existing feature.
+Coverage = {open, partial, tested}
+
+Language {
+    numericDomains: Coverage
+    finiteCases: Coverage
+    membership: Coverage
+    setValues: Coverage
+    caseCoverage: Coverage
+    results: Coverage
+    cardinality: Coverage
+    destinations: Coverage
+    sourceRecovery: Coverage
+}
+
+now Language {
+    numericDomains = tested
+    finiteCases = tested
+    membership = partial
+    setValues = open
+    caseCoverage = partial
+    results = open
+    cardinality = partial
+    destinations = partial
+    sourceRecovery = partial
+}
+
+target Language SelfHosting {
+    numericDomains = tested
+    finiteCases = tested
+    membership = tested
+    setValues = tested
+    caseCoverage = tested
+    results = tested
+    cardinality = tested
+    destinations = tested
+    sourceRecovery = tested
+
+    // Numeric domains support union, intersection and difference.
+    // Named choices and complete small product tables already run.
+    Language Baseline {
+        numericDomains = tested
+        finiteCases = tested
+    }
+
+    // One predicate for a value and a domain. Use the same meaning in
+    // checks, function bodies, completion, generated names and rendering.
+    // First case: 248 entries, six sets and three model generators.
+    // Verify nonmembers, empty input, case and whole-word matching.
+    Language Membership {
+        uses Baseline
+        membership = tested
+    }
+
+    // All types are sets. A set value needs no reserved constructor.
+    // Reuse |, & and \ on immutable finite sets. Keep lists ordered.
+    // Set equality ignores order and repeats. A subset test is emptiness
+    // of a difference. Complement needs an explicit universe.
+    // Test allocation bounds, aliasing and failure before publication.
+    Language FiniteSets {
+        uses Membership
+        setValues = tested
+    }
+
+    // For a domain D and branch domains Bi, report D minus their union
+    // and any intersections before applying defaults. Check every result
+    // against the codomain. Keep unknown predicates open. Give a witness.
+    Language TotalCases {
+        uses FiniteSets
+        caseCoverage = tested
+    }
+
+    // Map a pure function over a selected payload. Preserve all other
+    // alternatives and their data. Collapsing alternatives into plain
+    // text requires a total map. No implicit choice of error priority.
+    Language Propagation {
+        uses TotalCases
+        results = tested
+    }
+
+    // Distinguish case count from value count. Count distinct values,
+    // multiply independent fields and add disjoint cases. Use a bound,
+    // a symbolic result or unknown when the exact size is unavailable.
+    // Test 101 * 2 = 202, 51 after filtering, and the empty domain.
+    Language Count {
+        uses FiniteSets
+        cardinality = tested
+    }
+
+    // A single typed source may have several representations. Require
+    // explicit selection for ambiguous paths. Version the destination,
+    // ABI and feature set. Compare the decoded behavior on every target.
+    Language Render {
+        uses TotalCases
+        destinations = tested
+    }
+
+    // Rebuild from a clean tree with generated outputs absent. Require
+    // stable output, runtime checks and measured removal of host code.
+    // A rejected input must leave no partial artifact. Track bootstrap,
+    // external dependencies and the exact extent of Lean proofs.
+    Language Rebuild {
+        uses Propagation
+        uses Count
+        uses Render
+        sourceRecovery = tested
+    }
+}

@@ -1,0 +1,403 @@
+// All cursors are byte offsets. Each scanner takes a half-open interval
+// and returns its end. A mark is a lexical hint, not source validation.
+import { Terminal } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { Shade, Syntax } from "./colour-types.ax"
+import { atByte, spells, paint } from "./colour-input.ax"
+
+letter: Integer -> Bool ! {} = {
+    c in Integer => c >= 65 and c <= 90 or c >= 97 and c <= 122
+}
+
+digit: Integer -> Bool ! {} = {
+    c in Integer => c >= 48 and c <= 57
+}
+
+word: Integer -> Bool ! {} = {
+    c in Integer => letter(c) or digit(c) or c == 95 or c == 45
+}
+
+space: Integer -> Bool ! {} = {
+    c in Integer => c == 32 or c == 9 or c == 10 or c == 12 or c == 13
+}
+
+past: (Integer, Integer) -> Integer ! {} = {
+    (p, end) in (Integer, Integer) => {
+        if p >= end { return end }
+        return p + 1
+    }
+}
+
+seek: (Integer, Integer, Integer) -> Integer ! {Storage} = {
+    (start, end, c) in (Integer, Integer, Integer) => {
+        var p = start
+        while p < end and atByte(p) != c { p = p + 1 }
+        return p
+    }
+}
+
+placeholder: (Integer, Integer) -> Integer ! {Storage} = {
+    (start, end) in (Integer, Integer) => {
+        if atByte(start) != 36 or start + 1 >= end { return start }
+        let first = atByte(start + 1)
+        if not letter(first) and first != 95 { return start }
+        var p = start + 2
+        while p < end and word(atByte(p)) and atByte(p) != 45 { p = p + 1 }
+        return p
+    }
+}
+
+filled: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (start, end) in (Integer, Integer) => {
+        var segment = start
+        var p = start
+        while p < end {
+            let after = placeholder(p, end)
+            if after > p {
+                paint(segment, p, literal)
+                paint(p, after, variable)
+                segment = after
+                p = after
+            } else { p = p + 1 }
+        }
+        return paint(segment, end, literal)
+    }
+}
+
+quoted: (Integer, Integer, Bool) -> Integer ! {Terminal, Storage} = {
+    (start, end, key) in (Integer, Integer, Bool) => {
+        let quote = atByte(start)
+        var p = start + 1
+        while p < end and atByte(p) != quote and atByte(p) != 10 {
+            if atByte(p) == 92 { p = p + 1 }
+            p = p + 1
+        }
+        let after = past(p, end)
+        if key {
+            p = after
+            while p < end and space(atByte(p)) { p = p + 1 }
+            if p < end and atByte(p) == 58 { return paint(start, after, field) }
+        }
+        return filled(start, after)
+    }
+}
+
+// Skip one escaped scalar, including every continuation byte.
+escaped: (Integer, Integer, Bool) -> Integer ! {Storage} = {
+    (start, end, extended) in (Integer, Integer, Bool) => {
+        let c = atByte(start + 1)
+        var p = past(start + 1, end)
+        if extended and p < end and atByte(p) == 123 and (c == 112 or c == 80 or c == 117 or c == 120) {
+            return past(seek(p, end, 125), end)
+        }
+        while p < end and atByte(p) >= 128 and atByte(p) < 192 { p = p + 1 }
+        return p
+    }
+}
+
+groupSign: Integer -> Bool ! {} = {
+    c in Integer => c == 58 or c == 61 or c == 33 or c == 60 or c == 62
+}
+
+regexStep: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (i, end) in (Integer, Integer) => {
+        let c = atByte(i)
+        var p = i + 1
+        if c == 92 { return paint(i, escaped(i, end, true), constant) }
+        if c == 91 {
+            while p < end and atByte(p) != 93 {
+                if atByte(p) == 92 { p = escaped(p, end, true) } else { p = p + 1 }
+            }
+            return paint(i, past(p, end), literal)
+        }
+        if c == 40 {
+            if atByte(p) == 63 {
+                p = p + 1
+                if atByte(p) == 60 and atByte(p + 1) != 61 and atByte(p + 1) != 33 {
+                    paint(i, p + 1, operatorSign)
+                    let close = seek(p + 1, end, 62)
+                    paint(p + 1, close, variable)
+                    return paint(close, past(close, end), operatorSign)
+                }
+                while p < end and groupSign(atByte(p)) { p = p + 1 }
+            }
+            return paint(i, p, operatorSign)
+        }
+        if c == 123 {
+            while p < end and (digit(atByte(p)) or atByte(p) == 44) { p = p + 1 }
+            if p > i + 1 and atByte(p) == 125 { return paint(i, p + 1, number) }
+        }
+        if c == 41 { return paint(i, i + 1, operatorSign) }
+        if c == 42 or c == 43 or c == 63 { return paint(i, i + 1, number) }
+        if c == 124 or c == 94 or c == 36 or c == 46 { return paint(i, i + 1, keyword) }
+        return i + 1
+    }
+}
+
+decimalByte: Integer -> Bool ! {} = {
+    c in Integer => digit(c) or c == 46
+}
+
+dataNumber: Integer -> Bool ! {} = {
+    c in Integer => decimalByte(c) or c == 101 or c == 69 or c == 43 or c == 45
+}
+
+jsonStep: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (i, end) in (Integer, Integer) => {
+        let c = atByte(i)
+        var p = i + 1
+        if c == 34 { return quoted(i, end, true) }
+        if c == 45 or digit(c) {
+            while p < end and dataNumber(atByte(p)) { p = p + 1 }
+            return paint(i, p, number)
+        }
+        if letter(c) {
+            while p < end and letter(atByte(p)) { p = p + 1 }
+            if p - i == 4 and (spells(i, p, "true", false) or spells(i, p, "null", false)) { paint(i, p, constant) }
+            if p - i == 5 and spells(i, p, "false", false) { paint(i, p, constant) }
+        }
+        if c == 58 { paint(i, p, operatorSign) }
+        return p
+    }
+}
+
+mathStep: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (i, end) in (Integer, Integer) => {
+        let c = atByte(i)
+        var p = i + 1
+        if c == 37 and (i == 0 or atByte(i - 1) != 92) { return paint(i, seek(i, end, 10), comment) }
+        if c == 92 {
+            while p < end and letter(atByte(p)) { p = p + 1 }
+            if p == i + 1 { return paint(i, escaped(i, end, false), operatorSign) }
+            paint(i, p, keyword)
+            if atByte(p) == 123 and ((p == i + 6 and spells(i + 1, p, "begin", false)) or (p == i + 4 and spells(i + 1, p, "end", false))) {
+                return paint(p + 1, seek(p, end, 125), field)
+            }
+            return p
+        }
+        if c == 36 or c == 38 or c == 94 or c == 95 or c == 61 or c == 43 or c == 45 or c == 60 or c == 62 {
+            return paint(i, p, operatorSign)
+        }
+        if digit(c) {
+            while p < end and decimalByte(atByte(p)) { p = p + 1 }
+            return paint(i, p, number)
+        }
+        return p
+    }
+}
+
+wordEnd: (Integer, Integer) -> Integer ! {Storage} = {
+    (start, end) in (Integer, Integer) => {
+        var p = start
+        while p < end and word(atByte(p)) { p = p + 1 }
+        return p
+    }
+}
+
+isSelector: (Integer, Integer) -> Bool ! {Storage} = {
+    (start, end) in (Integer, Integer) => {
+        var p = start
+        while p < end {
+            let c = atByte(p)
+            if c == 123 { return true }
+            if c == 59 or c == 125 { return false }
+            p = p + 1
+        }
+        return true
+    }
+}
+
+preludeStep: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (i, end) in (Integer, Integer) => {
+        let c = atByte(i)
+        var p = i + 1
+        if digit(c) {
+            while p < end and (decimalByte(atByte(p)) or letter(atByte(p)) or atByte(p) == 37) { p = p + 1 }
+            return paint(i, p, number)
+        }
+        if word(c) {
+            p = wordEnd(i, end)
+            if (p - i == 2 and spells(i, p, "or", false)) or (p - i == 4 and spells(i, p, "only", false)) {
+                return paint(i, p, keyword)
+            }
+            if p - i == 3 and (spells(i, p, "and", false) or spells(i, p, "not", false)) {
+                return paint(i, p, keyword)
+            }
+            return paint(i, p, field)
+        }
+        if c == 60 or c == 62 or c == 61 or c == 44 or c == 58 { paint(i, p, operatorSign) }
+        return p
+    }
+}
+
+selectorStep: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (i, end) in (Integer, Integer) => {
+        let c = atByte(i)
+        var p = i + 1
+        if word(c) or c == 46 or c == 35 or c == 58 or c == 42 or c == 38 or c >= 128 {
+            while p < end and (word(atByte(p)) or atByte(p) >= 128 or (c == 58 and atByte(p) == 58)) {
+                p = p + 1
+            }
+            if c == 58 { return paint(i, p, keyword) }
+            return paint(i, p, callable)
+        }
+        if c == 62 or c == 43 or c == 126 or c == 44 { paint(i, p, operatorSign) }
+        return p
+    }
+}
+
+hexDigit: Integer -> Bool ! {} = {
+    c in Integer => digit(c) or (c >= 65 and c <= 70) or (c >= 97 and c <= 102)
+}
+
+valueStep: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (i, end, base) in (Integer, Integer, Integer) => {
+        let c = atByte(i)
+        var p = i + 1
+        if c == 35 and p < end and hexDigit(atByte(p)) {
+            while p < end and (letter(atByte(p)) or digit(atByte(p))) { p = p + 1 }
+            return paint(i, p, constant)
+        }
+        let sign = c == 46 or c == 45 or c == 43
+        if digit(c) or (sign and p < end and digit(atByte(p)) and (i == base or not word(atByte(i - 1)))) {
+            while p < end and decimalByte(atByte(p)) { p = p + 1 }
+            while p < end and (letter(atByte(p)) or atByte(p) == 37) { p = p + 1 }
+            return paint(i, p, number)
+        }
+        if c == 33 {
+            while p < end and letter(atByte(p)) { p = p + 1 }
+            return paint(i, p, keyword)
+        }
+        if word(c) {
+            p = wordEnd(i, end)
+            if p < end and atByte(p) == 40 { return paint(i, p, callable) }
+            if c == 45 and atByte(i + 1) == 45 { return paint(i, p, variable) }
+            return paint(i, p, constant)
+        }
+        if c == 44 or c == 47 or c == 42 or c == 43 or c == 62 { paint(i, p, operatorSign) }
+        return p
+    }
+}
+
+// Keep absolute offsets even inside a style element.
+cssScan: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (base, end) in (Integer, Integer) => {
+        var i = base
+        var start = true
+        var selector = true
+        var prelude = false
+        var inValue = false
+        while i < end {
+            let c = atByte(i)
+            let note = c == 47 and i + 1 < end and atByte(i + 1) == 42
+            if start and not space(c) and not note {
+                selector = isSelector(i, end)
+                start = false
+            }
+            if note {
+                var p = i + 2
+                while p < end and (atByte(p) != 42 or atByte(p + 1) != 47) { p = p + 1 }
+                i = paint(i, past(p + 1, end), comment)
+            } else if c == 34 or c == 39 {
+                i = quoted(i, end, false)
+            } else if c == 123 or c == 125 or c == 59 {
+                inValue = false
+                prelude = false
+                start = true
+                i = i + 1
+            } else if placeholder(i, end) > i {
+                i = paint(i, placeholder(i, end), variable)
+            } else if c == 64 {
+                i = paint(i, wordEnd(i + 1, end), keyword)
+                prelude = true
+            } else if prelude {
+                i = preludeStep(i, end)
+            } else if selector {
+                i = selectorStep(i, end)
+            } else if inValue {
+                i = valueStep(i, end, base)
+            } else if word(c) {
+                let after = wordEnd(i, end)
+                if c == 45 and atByte(i + 1) == 45 { i = paint(i, after, variable) } else { i = paint(i, after, field) }
+            } else {
+                if c == 58 {
+                    paint(i, i + 1, operatorSign)
+                    inValue = true
+                }
+                i = i + 1
+            }
+        }
+        return i
+    }
+}
+
+attribute: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (i, end) in (Integer, Integer) => {
+        let c = atByte(i)
+        if c == 34 or c == 39 { return quoted(i, end, false) }
+        if c == 61 or c == 47 or c == 63 { return paint(i, i + 1, operatorSign) }
+        let after = placeholder(i, end)
+        if after > i { return paint(i, after, variable) }
+        if space(c) { return i + 1 }
+        var p = i
+        var next = c
+        while p < end and not space(next) and next != 61 and next != 62 and next != 47 and next != 34 and next != 39 {
+            p = p + 1
+            next = atByte(p)
+        }
+        var before = i - 1
+        while before >= 0 and space(atByte(before)) { before = before - 1 }
+        if atByte(before) == 61 { return paint(i, p, literal) }
+        return paint(i, p, callable)
+    }
+}
+
+markupStep: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (i, end) in (Integer, Integer) => {
+        let c = atByte(i)
+        let next = atByte(i + 1)
+        var p = i + 1
+        if c == 60 and next == 33 {
+            if spells(i, end, "<!--", false) {
+                p = i + 4
+                while p < end and (atByte(p) != 45 or not spells(p, end, "-->", false)) { p = p + 1 }
+                return paint(i, past(p + 2, end), comment)
+            }
+            return paint(i, past(seek(i, end, 62), end), keyword)
+        }
+        if c == 60 and (letter(next) or next == 47 or next == 63) {
+            if next == 47 or next == 63 { p = p + 1 }
+            let name = paint(i, p, operatorSign)
+            while p < end and (word(atByte(p)) or atByte(p) == 58 or atByte(p) == 46) { p = p + 1 }
+            paint(name, p, keyword)
+            let styles = next != 47 and p == name + 5 and spells(name, p, "style", true)
+            while p < end and atByte(p) != 62 { p = attribute(p, end) }
+            if p < end { p = paint(p, p + 1, operatorSign) }
+            if styles {
+                let body = p
+                while p < end and (atByte(p) != 60 or not spells(p, end, "</style", true)) { p = p + 1 }
+                cssScan(body, p)
+            }
+            return p
+        }
+        if c == 38 {
+            while p < end and p < i + 12 and (letter(atByte(p)) or digit(atByte(p)) or atByte(p) == 35) { p = p + 1 }
+            if p > i + 1 and p < i + 12 and atByte(p) == 59 { return paint(i, p + 1, constant) }
+        }
+        let after = placeholder(i, end)
+        if after > i { return paint(i, after, variable) }
+        return i + 1
+    }
+}
+
+colourScan: (Syntax, Integer) -> Integer ! {Terminal, Storage} = {
+    (mode, end) in (Syntax, Integer) => {
+        if mode == style { return cssScan(0, end) }
+        if mode == template { return filled(0, end) }
+        var i = 0
+        while i < end {
+            if mode == markup { i = markupStep(i, end) } else if mode == data { i = jsonStep(i, end) } else if mode == maths { i = mathStep(i, end) } else { i = regexStep(i, end) }
+        }
+        return i
+    }
+}

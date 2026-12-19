@@ -1,0 +1,64 @@
+@draft
+// Sketch 54 (2026-12-10): how a text and what is drawn of it stand to each other.
+// Let the reader choose between a single view and a split, and choose the
+// orientation of the split.
+//
+// Where the editor draws something of a text beside it (the picture: boxes,
+// workflow, model, architecture and the UI preview of sketch 47), how the two
+// stand is a choice, said in Axiom and switched in the editor. No new word:
+// a set, a field of the page's description, and buttons.
+//
+// Built (2026-12-10): points 1 to 3 for the picture of the editor
+// (web/editor.axiom, web/shell.axiom, web/parts.axiom, web/style.axiom,
+// web/src/app.ts).
+
+// 1. Three arrangements. The names say what one sees,
+//    so that "horizontal" and "vertical" need no reading of which line is
+//    meant:
+//
+//      beside    the text left, the picture right, a line between them to
+//                drag (a horizontal split: the two stand in a row)
+//      below     the text above, the picture under it, a line between them
+//                to drag (a vertical split: the two stand in a column):
+//                "untereinander, code und dann preview"
+//      tabs      one of the two at a time, in the whole room; two tabs in
+//                the bar, Text and Picture, choose which, and the Picture
+//                button (Cmd/Ctrl+I) turns between them
+//
+//    There were five until 2026-12-10: `stacked` was below without the line,
+//    `toggle` was tabs without the tabs. They became one each (2026-12-10); a browser that kept one of them starts
+//    in the one it became (web/src/arrangement.ts `arrangementOf`).
+Arrangement = {beside, below, tabs}
+
+// 2. It is said in the description of the page (web/editor.axiom, sketch 41),
+//    as the view the editor starts in is:
+//
+//        config views {
+//            picture: Switch = off
+//            arrangement: Arrangement = beside
+//        }
+//
+//    The editor keeps what was last chosen in this browser, as it keeps the
+//    view; the description says where a new one starts.
+rule "the arrangement of the text and the picture is a member of Arrangement, said in web/editor.axiom and kept per browser"
+
+// 3. The editor switches it: the setting Arrangement has an icon for each
+//    (since 2026-12-10, docs/sketch/63-ways.axiom; before, a row of buttons
+//    in the bar of the picture). With `tabs` the bar at the top
+//    holds Text and Picture, and the Picture button turns between them,
+//    where with the others it shows and hides the picture. The line
+//    between text and picture is dragged sideways for `beside`, up and down
+//    for `below` (or moved with the arrow keys); each keeps its own size.
+rule "every arrangement shows the same text and the same picture; only where they stand changes"
+
+// Design choices for this first cut, subject to review:
+//   - the names beside, below and tabs, not "horizontal" and "vertical",
+//     which editors read both ways round
+//   - a text and its preview that scroll as one page is where an embed
+//     already stands (`show(name)` draws under its line, sketch 43)
+//   - the choice is one for the page, not one per file or per picture kind
+
+// Not built, in the order it would be:
+open "an arrangement for one `show(…)` embed (`show(name, Cards)` in tabs): its row with Code and Preview in place of the row under the line"
+open "an arrangement said in the file that is shown (a `show` line or a field of a destination), over the one of the page"
+open "the playground of the site with the same three arrangements"

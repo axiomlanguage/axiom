@@ -1,0 +1,204 @@
+import { Terminal } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { declNext } from "./declaration-input.ax"
+import { deltaName, deltaWrite } from "./delta-display.ax"
+import { deltaUnits } from "./delta-index.ax"
+import { treeKind, treeTo, writeTreeToken } from "./structure-lex.ax"
+import { treeNext } from "./structure.ax"
+import { tokenSpan } from "./token-report.ax"
+import { referenceBuiltin } from "./workspace-issues.ax"
+import { pathEquals, workLimit } from "./workspace-paths.ax"
+import { reportItem, findingText } from "./workspace-report.ax"
+
+// One checkpoint per 64 bytes. deltaUnits counts a scalar at its leading
+// byte, even if the rest lies in the next block. Source starts at byte 1.
+// The import prefix ends at 1944095 and bracket scratch starts at 1975010.
+documentPositions: Integer -> Integer ! {Terminal, Storage} = {
+    end in Integer => {
+        if end < 1 or end > 1939997 { return workLimit(0) }
+        store(2048524, end)
+        var slot = 1944100
+        var p = 1
+        var units = 0
+        store(slot, units)
+        while p + 64 <= end {
+            units = units + deltaUnits(p, p + 64)
+            p = p + 64
+            slot = slot + 1
+            store(slot, units)
+        }
+        return units
+    }
+}
+
+documentUnits: Integer -> Integer ! {Terminal, Storage} = {
+    p in Integer => {
+        if p < 1 or p > load(2048524) { return workLimit(0) }
+        let block = quotient(p - 1, 64)
+        return load(1944100 + block) + deltaUnits(1 + block * 64, p)
+    }
+}
+
+documentSpan: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (first, after) in (Integer, Integer) => {
+        if after < first { return workLimit(0) }
+        tokenSpan(documentUnits(first), documentUnits(after))
+        return put(125)
+    }
+}
+
+documentPrintName: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (p, ordinal) in (Integer, Integer) => {
+        put(34)
+        if p < 0 {
+            put(64)
+            decimal(documentUnits(0 - p))
+        } else {
+            deltaName(p)
+        }
+        if ordinal > 0 {
+            put(32)
+            decimal(ordinal)
+        }
+        return put(34)
+    }
+}
+
+// The bracket stack is dead before any output of a path. Read the
+// strictly decreasing chain of owners and emit it in the other order.
+documentScope: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (scope, name, ordinal) in (Integer, Integer, Integer) => {
+        var p = scope
+        var n = 0
+        while p != 2000010 {
+            if n >= 128 or p < 2000018 or p >= load(2048500) { return workLimit(0) }
+            store(1975010 + n, p)
+            n = n + 1
+            p = load(p + 1)
+        }
+        put(91)
+        while n > 0 {
+            n = n - 1
+            let row = load(1975010 + n)
+            documentPrintName(load(row), 0 - load(row + 2))
+            if n > 0 or name != 0 {
+                put(44)
+            }
+        }
+        if name != 0 {
+            documentPrintName(name, ordinal)
+        }
+        return put(93)
+    }
+}
+
+documentItem: (Text, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (kind, scope, first, after) in (Text, Integer, Integer, Integer) => {
+        reportItem(0)
+        out("[\"")
+        out(kind)
+        out("\",")
+        tokenSpan(documentUnits(first), documentUnits(after))
+        if scope != 0 {
+            out(",\"scope\":")
+            documentScope(scope, 0, 0)
+        }
+        return 0
+    }
+}
+
+documentIssue: (Integer, Integer, Text, Text, Text) -> Integer ! {Terminal, Storage} = {
+    (p, last, code, message, severity) in (Integer, Integer, Text, Text, Text) => {
+        documentItem("findings", 0, p, treeTo(last))
+        out(",\"code\":\"")
+        out(code)
+        out("\",\"severity\":\"")
+        out(severity)
+        out("\",\"message\":\"")
+        findingText(message)
+        return out("\"}]")
+    }
+}
+
+documentReference: (Integer, Integer, Integer, Text) -> Integer ! {Terminal, Storage} = {
+    (scope, first, after, role) in (Integer, Integer, Integer, Text) => {
+        if referenceBuiltin(first, after) { return 0 }
+        if treeKind(first) == 257 and treeTo(first) == after {
+            writeTreeToken(first + 1, (after - 1) * 1000 + 256)
+            let built = referenceBuiltin(first + 1, after - 1)
+            writeTreeToken(first + 1, 0)
+            if built { return 0 }
+        }
+        documentItem("references", scope, first, after)
+        if count(role) > 0 {
+            out(",\"role\":\"")
+            out(role)
+            put(34)
+        }
+        out(",\"path\":[")
+        var p = first
+        while p < after {
+            if treeKind(p) == 46 {
+                put(44)
+            } else {
+                documentPrintName(p, 0)
+            }
+            p = treeNext(treeTo(p), after)
+        }
+        return out("]}]")
+    }
+}
+
+// Token starts are unique within a document. The consumer can share
+// these tokens with the lexical result instead of transmitting each
+// string, comment and coordinate a second time.
+documentTokens: (Text, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (field, first, end) in (Text, Integer, Integer) => {
+        out(",\"")
+        out(field)
+        out("\":[")
+        var p = first
+        var written = false
+        while p < end {
+            if treeKind(p) != 10 {
+                if written {
+                    put(44)
+                }
+                decimal(documentUnits(p))
+                written = true
+            }
+            p = declNext(p, end)
+        }
+        return put(93)
+    }
+}
+
+documentDeclaration: (Integer, Integer, Integer, Text) -> Integer ! {Terminal, Storage} = {
+    (scope, name, ordinal, kind) in (Integer, Integer, Integer, Text) => {
+        // Absence is sufficient evidence for the default notation.
+        // A declaration at any level can conservatively require the
+        // folder reader. Comments and string values have no effect.
+        var firstByte = name
+        var size = treeTo(name) - name
+        if treeKind(name) == 257 {
+            firstByte = firstByte + 1
+            size = size - 2
+        }
+        if pathEquals(firstByte, size, "notation") == 1 or pathEquals(firstByte, size, "signs") == 1 {
+            store(2048527, 1)
+        }
+        documentItem("declarations", scope, name, treeTo(name))
+        out(",\"name\":")
+        documentPrintName(name, ordinal)
+        out(",\"path\":")
+        documentScope(scope, name, ordinal)
+        out(",\"kind\":\"")
+        if count(kind) == 0 {
+            let first = load(2048512)
+            deltaWrite(first, treeTo(first))
+        } else {
+            out(kind)
+        }
+        return put(34)
+    }
+}

@@ -1,0 +1,68 @@
+@draft
+// Sketch 9: the outside world. Files, hardware, the network: nobody can
+// prove which answer comes. An adapter is the only place that touches the
+// outside. It promises one thing: every answer ends up in exactly one class.
+// Everything else never sees a raw answer, only classes, and routes each one.
+
+import { Shell } from "./targets/shell.axiom"
+
+effect Disk
+
+// A raw answer nobody foresaw is kept, not dropped.
+Unexpected = {raw: Text}
+
+adapter File on Shell {
+    limit = 5 s                     // no answer in time is a class too: timeout
+
+    read: Path -> Content | Unexpected | {missing, denied, busy, timeout} ! {Disk}
+
+    read = {
+        path in Path => {
+            match run "cat {path}": Raw {
+                {exit = 0, out} => return out
+                {exit = 1, err has "No such file"} => return missing
+                {exit = 1, err has "Permission denied"} => return denied
+                {exit = 1, err has "Resource busy"} => return busy
+                otherwise raw => return Unexpected {raw}
+            }
+        }
+    }
+}
+
+// The rest is ordinary code. It does not know when which class comes.
+// It only has to say what happens for each.
+loadConfig: Path -> Config | {useDefaults, stop} ! {Disk} = {
+    path in Path => {
+        match File.read(path): Content | Unexpected | {missing, denied, busy, timeout} {
+            content in Content => return parse(content)
+            missing => return useDefaults
+            busy => return retry(path)
+            denied => return stop
+            timeout => return stop
+            unexpected in Unexpected => {
+                report(unexpected.raw)      // so the classes can grow
+                return stop
+            }
+        }
+    }
+}
+
+// Which class comes is not known. But the classes are a finite set, so
+// "whatever the outside answers, we end in a declared result" can be proven.
+example loadConfig(p) = useDefaults given File.read(p) = missing
+example loadConfig(p) = stop given File.read(p) = denied
+
+property for answer in {missing, denied, timeout} {
+    loadConfig(p) in {useDefaults, stop} given File.read(p) = answer
+}
+
+// Rules the checker would hold everywhere:
+//
+//   1. Only an adapter may use a target's outside words (`run`, a device).
+//   2. An adapter needs `otherwise`: no raw answer stays unclassified.
+//   3. Every adapter call has a limit, so `timeout` is always a class.
+//   4. A caller routes every class, or passes the whole result on.
+//   5. A new class in an adapter makes every caller that lacks a route fail.
+//
+// States: code behind an adapter can be `proven`, given the classes.
+// The adapter itself can only be `observed`: tried against the real thing.

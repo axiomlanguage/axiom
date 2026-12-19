@@ -1,0 +1,35 @@
+import { Manuscript, Article, Blank, Heading, Paragraph, Example, Section, Markdown } from "./markdown.axiom"
+
+Manuscript page {
+    Article "metadata" { title = "Contracts", group = "Language", position = "2", about = "A function is a contract: what goes in, what may come out and what it may touch." }
+    Blank
+    Heading "A function is a contract."
+    Blank
+    Paragraph "A function is written as what goes in, what may come out and what it may touch."
+    Blank
+    Example "Draft\neffect Storage\nSaveResult = {saved, invalid, unavailable}\n\nsave: Draft -> SaveResult ! {Storage}" { language = "axiom save.axiom" }
+    Blank
+    Paragraph "`save` takes one member of `Draft`, gives one member of `SaveResult` and may use the storage. The contract stands on its own: a function does not need a body to be said."
+    Blank
+    Section "Effects"
+    Blank
+    Paragraph "What a function may touch stands after `!`, as a set of effects. An effect is declared with `effect`. An empty set says the function touches nothing."
+    Blank
+    Example "Port = {hdmi, usbC, aux, usbA}\n\nkind: Port -> {picture, sound, data} ! {}" { language = "axiom kind.axiom" }
+    Blank
+    Paragraph "A contract that leaves the effects out is not wrong, it is not finished:"
+    Blank
+    Example "Draft\n\nsave: Draft -> {saved, invalid}" { language = "axiom save.axiom" }
+    Blank
+    Section "More than one kind of input"
+    Blank
+    Paragraph "The input is one set, and a set can be a union. This function takes a draft or `null`:"
+    Blank
+    Example "Draft\neffect Storage\n\nsave: Draft | {null} -> {saved, invalid, unavailable} ! {Storage}" { language = "axiom save.axiom" }
+    Blank
+    Paragraph "One call handles one member of that set. There is no list of optional arguments beside the contract."
+    Blank
+    Section "What is checked"
+    Blank
+    Paragraph "The checker reads that the input and the result name sets and that every effect names an effect. It does not prove that a body keeps the contract: bodies are read and shown, see [cases](/docs/cases/)."
+}

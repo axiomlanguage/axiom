@@ -1,0 +1,8 @@
+import { Channels, Channel, Icon } from "./types.axiom"
+
+Channels channels {
+    source = "assets/logo/axiom-mark.svg"
+    contour = "assets/channel-contour.svg"
+    Channel dev { id = "dev", Icon icon { treatment = blueprint } }
+    Channel prod { id = "prod", Icon icon { treatment = original } }
+}

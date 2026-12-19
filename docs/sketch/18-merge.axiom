@@ -1,0 +1,64 @@
+@draft
+// Sketch 18: our own way from a branch to the main line. The repository on
+// our own server, inside the vpn, is the truth. The forge is a mirror: backup
+// and history. It checks, it never decides.
+
+Verdict = {merged, rejected, held}
+
+service "merge" {
+    host "qa-web"
+    repository primary
+
+    line "dev"
+    line "main"
+
+    // One delta comes in as one branch.
+    accept: Branch -> Verdict ! {Repo} = {
+        branch in Branch => {
+            match check(branch): {green, red} {
+                red => return rejected
+                green => pass
+            }
+            match needsOwner(branch): {yes, no} {
+                yes => return held
+                no => pass
+            }
+            merge(branch, "dev")
+            return merged
+        }
+    }
+
+    promote: Unit -> Verdict ! {Repo}        // dev to main, same checks, same rules
+
+    // Append only.
+    never rewrite
+    never force
+}
+
+// Checks run on our own machines, started by the merge service.
+service "check" {
+    runs lint, examples, build, tests
+    limit = 10 min
+}
+
+mirror {
+    role "forge"
+    push after every merge
+    push every branch                       // so unfinished work is backed up
+    one way
+
+    accepts pushes from service "merge" only
+    reports mirror = primary                // may raise an alarm, cannot block
+}
+
+// Nothing that already exists may be lost when the server is gone.
+when "merge" down {
+    branch => work goes on and is pushed to the mirror
+    merge => by hand on any clone, by the owner
+    primary => any clone or the mirror can take its place
+}
+
+rule "a line only ever moves forward"
+rule "every merge names the delta it carries"
+rule "the owner can always merge"
+rule "the mirror holds everything the primary holds"

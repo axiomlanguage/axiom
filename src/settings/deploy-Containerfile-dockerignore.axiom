@@ -1,0 +1,12 @@
+import { Selection, Exclude, Include, Patterns } from "./selection.axiom"
+
+Selection settings {
+    Exclude ".git"
+    Exclude "node_modules"
+    Exclude "out"
+    Exclude "target"
+    Exclude "dist"
+    Exclude "artifacts"
+    Exclude ".vscode-test"
+    Exclude "*.vsix"
+}

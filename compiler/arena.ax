@@ -1,0 +1,238 @@
+import { Terminal } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { armCode, discard, popWord, pushWord } from "./emit.ax"
+import { target } from "./scan.ax"
+
+// AxLists is a private 8 MiB region, separate from user cells.
+arenaHeader: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        if target(0) >= 3 {
+            line(".zerofill __DATA,__bss,AxListCount,8,3")
+            return line(".zerofill __DATA,__bss,AxLists,8388608,3")
+        }
+        line(".bss")
+        line(".p2align 3")
+        line("AxListCount:")
+        line("    .zero 8")
+        line("AxLists:")
+        return line("    .zero 8388608")
+    }
+}
+
+// The directory holds 32769 unsigned end offsets, starting at zero.
+// The extra four bytes round the payload to an eight-byte boundary.
+// Each offset counts whole words. A handle names adjacent offsets,
+// so rewinding the handle count restores the payload cursor as well.
+payloadBase: Integer -> Integer ! {} = {
+    unused in Integer => (32768 + 2) * 4
+}
+
+payloadLimit: Integer -> Integer ! {} = {
+    unused in Integer => quotient(8388608 - payloadBase(0), 8) + 1
+}
+
+armRequire: Text -> Integer ! {Terminal, Storage} = {
+    condition in Text => {
+        out("    b.")
+        out(condition)
+        line(" 1f")
+        line("    b AxTrap")
+        return line("1:")
+    }
+}
+
+// x1 addresses the count, x2 is the next handle, x4 the directory,
+// x9 the live payload size and x10 the first payload byte.
+armDirectory: Bool -> Integer ! {Terminal, Storage} = {
+    allocate in Bool => {
+        if target(0) == 4 {
+            line("    adrp x1, AxListCount@PAGE")
+            line("    add x1, x1, AxListCount@PAGEOFF")
+            line("    adrp x4, AxLists@PAGE")
+            line("    add x4, x4, AxLists@PAGEOFF")
+        } else {
+            line("    adrp x1, AxListCount")
+            line("    add x1, x1, :lo12:AxListCount")
+            line("    adrp x4, AxLists")
+            line("    add x4, x4, :lo12:AxLists")
+        }
+        line("    ldr x2, [x1]")
+        line("    cmp x2, #8, lsl #12")
+        if allocate { armRequire("lo") } else { armRequire("ls") }
+        line("    ldr w9, [x4, x2, lsl #2]")
+        out("    cmp x9, #")
+        decimal(quotient(payloadLimit(0), 4096))
+        line(", lsl #12")
+        armRequire("lo")
+        line("    add x10, x4, #32, lsl #12")
+        return line("    add x10, x10, #8")
+    }
+}
+
+// Consume a handle. Only form the pointer after checking both ends.
+armSpan: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        line("    ldr x3, [sp], #16")
+        line("    cmp x3, x2")
+        armRequire("lo")
+        line("    add x3, x4, x3, lsl #2")
+        line("    ldp w5, w6, [x3]")
+        line("    cmp x6, x9")
+        armRequire("ls")
+        line("    subs x6, x6, x5")
+        armRequire("hs")
+        return line("    add x5, x10, x5, lsl #3")
+    }
+}
+
+// x7 is the new end. The inputs and x9 are already bounded, hence
+// adding up to three counts cannot wrap. No store precedes this test.
+armDestination: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        out("    cmp x7, #")
+        decimal(quotient(payloadLimit(0), 4096))
+        line(", lsl #12")
+        armRequire("lo")
+        return line("    add x10, x10, x9, lsl #3")
+    }
+}
+
+armPublish: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        line("    add x3, x2, #1")
+        line("    str w7, [x4, x3, lsl #2]")
+        line("    str x3, [x1]")
+        return line("    mov x0, x2")
+    }
+}
+
+armArena: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (op, size) in (Integer, Integer) => {
+        armDirectory(op == 20)
+        if op == 20 {
+            out("    mov x3, #")
+            decimal(size)
+            put(10)
+            line("    add x7, x9, x3")
+            armDestination(0)
+            if size > 0 {
+                line("1:")
+                popWord(0)
+                line("    subs x3, x3, #1")
+                line("    str x0, [x10, x3, lsl #3]")
+                line("    b.ne 1b")
+            }
+            return armPublish(0)
+        }
+        if op == 22 { line("    ldr x8, [sp], #16") }
+        armSpan(0)
+        if op == 21 { return line("    mov x0, x6") }
+        line("    cmp x8, x6")
+        armRequire("lo")
+        return line("    ldr x0, [x5, x8, lsl #3]")
+    }
+}
+
+// The directory is in rdx. Keep the counter in rax until publication.
+// r8 and r9 count words before and after the allocation.
+x86Directory: Bool -> Integer ! {Terminal, Storage} = {
+    allocate in Bool => {
+        line("    leaq AxLists(%rip), %rdx")
+        line("    movq AxListCount(%rip), %rax")
+        line("    cmpq $32768, %rax")
+        if allocate { line("    jae AxTrap") } else { line("    ja AxTrap") }
+        line("    movl (%rdx,%rax,4), %r8d")
+        out("    cmpq $")
+        decimal(payloadLimit(0))
+        line(", %r8")
+        return line("    jae AxTrap")
+    }
+}
+
+// Return a checked source in rsi and its word count in rcx.
+x86Span: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        line("    movq (%rsp), %rsi")
+        discard(0)
+        line("    cmpq %rax, %rsi")
+        line("    jae AxTrap")
+        line("    movl 4(%rdx,%rsi,4), %ecx")
+        line("    movl (%rdx,%rsi,4), %esi")
+        line("    cmpq %r8, %rcx")
+        line("    ja AxTrap")
+        line("    subq %rsi, %rcx")
+        line("    jb AxTrap")
+        out("    leaq ")
+        decimal(payloadBase(0))
+        return line("(%rdx,%rsi,8), %rsi")
+    }
+}
+
+x86Destination: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        out("    cmpq $")
+        decimal(payloadLimit(0))
+        line(", %r9")
+        line("    jae AxTrap")
+        out("    leaq ")
+        decimal(payloadBase(0))
+        return line("(%rdx,%r8,8), %rdi")
+    }
+}
+
+x86Publish: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        line("    movl %r9d, 4(%rdx,%rax,4)")
+        return line("    incq AxListCount(%rip)")
+    }
+}
+
+x86Arena: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (op, size) in (Integer, Integer) => {
+        x86Directory(op == 20)
+        if op == 20 {
+            out("    movq $")
+            decimal(size)
+            line(", %rcx")
+            line("    leaq (%r8,%rcx), %r9")
+            x86Destination(0)
+            if size > 0 {
+                line("1:")
+                line("    movq (%rsp), %r10")
+                discard(0)
+                line("    decq %rcx")
+                line("    movq %r10, (%rdi,%rcx,8)")
+                line("    jne 1b")
+            }
+            return x86Publish(0)
+        }
+        if op == 22 {
+            line("    movq (%rsp), %rdi")
+            discard(0)
+        }
+        x86Span(0)
+        if op == 21 { return line("    movq %rcx, %rax") }
+        line("    cmpq %rcx, %rdi")
+        line("    jae AxTrap")
+        return line("    movq (%rsi,%rdi,8), %rax")
+    }
+}
+
+// 20: size operands to a list. 21: list to length. 22: list and index
+// to an element. All three leave exactly one operand.
+arenaOp: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (op, size) in (Integer, Integer) => {
+        if op < 20 or op > 22 {
+            return stop(70)
+        }
+        if op == 20 and (size < 0 or size > 31) {
+            return stop(70)
+        }
+        if armCode(0) == 1 {
+            armArena(op, size)
+        } else {
+            x86Arena(op, size)
+        }
+        return pushWord(0)
+    }
+}

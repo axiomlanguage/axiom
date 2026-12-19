@@ -1,0 +1,7 @@
+areaμm(widthμm, heightμm: Integer) → Integer ! {} = {
+    return widthμm * heightμm
+}
+
+main(n: Integer) → Integer ! {} = {
+    return areaμm(6, 7)
+}

@@ -1,0 +1,41 @@
+// The compiler and Git read the same product inventory.
+import { Destination } from "../../compiler/artifacts.axiom"
+Destination Ignore {
+    BetweenChildren = "\n"
+    Products = """
+    # Generated from src/settings/gitignore.axiom and compiler/artifacts.axiom.
+    *
+    !*/
+    !*.ax
+    !*.axiom
+
+    # Repository files and compiler seed outside the build plan
+    !/LICENSE
+    !/GOALS.md
+    !/compiler/seed.wasm
+
+    # Generated from the build plan
+    $children
+
+    # Skip these trees even if they contain Axiom files.
+    node_modules/
+    out/
+    .vscode-test/
+    artifacts/
+    target/
+    dist/
+    /proofs/.lake/
+    """
+    Rust = "# $source\n!/crates/axiom-core/src/$name.rs"
+    Kernel = "# $source\n!/crates/axiom-core/src/$name.cpp"
+    Table = "# $source $entry\n!/crates/axiom-core/src/$name.rs"
+    Document = "# $source\n!/$name"
+    Configuration = "# $source\n!/$name"
+    GitRules = "!/$name"
+    PluginManifest = "# $format\n!/$name"
+    Reader = "# $units ($adapter)\n!/crates/axiom-core/src/$name.rs"
+    Flow = "# $source\n!/crates/axiom-cli/src/$name.rs"
+    TypeScript = "!/$name.ts"
+    Shared = "# $source\n!/$name.ts"
+    Page = "# web/$source.axiom\n!/web/$name"
+}

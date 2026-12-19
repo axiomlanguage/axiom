@@ -1,0 +1,46 @@
+@draft
+// Sketch 73: a part without a name.
+// After the move to functions in sketch 70, a part used only for its
+// contents still required a name. Let the author omit it.
+//
+// Built (2026-12-11): points 1 to 4 (parser.rs `known`, `typed`, `unnamed`;
+// render.rs `said`; hierarchy.rs).
+
+// 1. What it was. A name alone on a line is a set: `Path` at the top of a
+//    file declares the set Path. Inside a structure the same rule made
+//    `Divider` a set named Divider that belongs to the Column it stands in.
+//    Nothing drew it, and the `Divider Rule` beside it was one of that new
+//    set and not of the library's, so it was not drawn either once Html had
+//    no text to find by the name.
+Divider
+Label
+Column
+Column Page {
+    Label First
+    Divider
+    Label Second
+}
+
+// 2. What it is. Inside a structure, a set the file knows at its top, alone
+//    on a line or with a block, is a part of that set without a name.
+//    `Divider` draws a line, `Button { icon = plus }` a button that shows
+//    its icon and no text. The file knows a set at its top when it imports
+//    it or when its name begins a line outside all braces. A name it does
+//    not know there is still a set, and so is a name alone inside a set
+//    (`Card { Header }`): nothing changes outside a structure.
+rule "inside an instance, a name with a capital that the file imports or that begins a line at its top is, alone on a line or before a block, an instance of that set without a name"
+
+// 3. How it is told from the others. A part needs a place in the file: its
+//    press is named by it (`Page.Row 1.Button 2`). A part without a name is
+//    called by the word of its set and a number, counted among the parts
+//    without a name of that set in the same structure. The name has a
+//    space, so it stands for no set and no word reaches it; a person does
+//    not write it.
+
+// 4. What it says. Nothing: `$name` in a text and `r.name` in a function
+//    are empty for it, so a Button without a name has no label and a Label
+//    without a name is empty. The architecture view shows its type alone.
+
+open "a set of another file of the same folder that the file does not import and names nowhere at its top is not known: `Thing` alone inside a structure stays a set"
+open "the number of a part without a name changes when one is written before it; nothing keeps what was held for it across that edit"
+open "a value alone on a line inside a structure (`plus`, an icon; `logo`, an imported file) as the part that draws it"

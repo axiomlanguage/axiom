@@ -1,0 +1,56 @@
+// Objects use the key as the part name. Array items keep their order.
+// JSON punctuation belongs only to the destination.
+Manifest
+ObjectKey
+ListKey
+EmptyList
+ObjectItem
+ListItem
+StringItem { text: Text }
+StringKey { text: Text }
+Switch = {enabled, disabled}
+SwitchKey { value: Switch }
+NullKey
+Destination
+Words
+Destination JsonOutput {
+    BetweenChildren = ",\n"
+    Manifest = """
+    {
+      $children
+    }
+    """
+    ObjectKey = """
+    "$name": {
+      $children
+    }
+    """
+    ListKey = """
+    "$name": [
+      $children
+    ]
+    """
+    EmptyList = '"$name": []'
+    ObjectItem = """
+    {
+      $children
+    }
+    """
+    ListItem = """
+    [
+      $children
+    ]
+    """
+    StringItem = '"$text"'
+    StringKey = '"$name": "$text"'
+    SwitchKey = '"$name": $value'
+    NullKey = '"$name": null'
+    Words Switch { enabled = "true", disabled = "false" }
+    Words escape {
+        "\\" = "\\\\",
+        "\"" = "\\\"",
+        "\n" = "\\n",
+        "\r" = "\\r",
+        "\t" = "\\t"
+    }
+}

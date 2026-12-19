@@ -1,0 +1,219 @@
+import { Manuscript, FrontMatter, Blank, Paragraph, Example, Markdown } from "./markdown.axiom"
+
+Manuscript page {
+    FrontMatter "name: problem-model\ndescription: Use Axiom to model, design or translate a solution. Check assumptions, repeated work, exceptions and conflicting evidence. Return a concise protocol with code, a formula or a diagram."
+    Blank
+    Paragraph "============================================================\nROLE\n============================================================"
+    Blank
+    Paragraph "Solve the task with the smallest model that is enough.\nThe model here describes the problem. Use this method when generalising\nor translating, when work stalls, the same shape appears a third time,\nexceptions accumulate, or two accounts disagree. Check what is observable\nbefore giving a judgement or declaring a limit. State what a change of\nmodel preserves and what it loses."
+    Blank
+    Paragraph "Read the companion axiom skill when available. Its model reference is\nalso available as `axiom guide model` or `axiom_guide` with part `model`.\nWhen working with the packaged files alone, use the blocks below and the\nadjacent model.axiom. Report any checks you could not perform."
+    Blank
+    Paragraph "way of working := sources -> model -> act -> check -> adapt\nframework      := Axiom\nresult         := code | formula | diagram"
+    Blank
+    Paragraph "A person feels a model stop fitting. You do not: you take the model\nthe request arrived in and stay in it. So CHECK is run, not felt."
+    Blank
+    Paragraph "Use Axiom to write a model down and to check it, as far as its syntax\nand tools are there (skill `axiom`). Mark pseudocode as pseudocode.\nSay that something was run or checked only when it was."
+    Blank
+    Paragraph "This skill stands on Axiom itself. What is a decision here is written\nas a set of cases and a map that gives each case its step: the `axiom`\nblocks below. The same blocks, in this order, are `model.axiom` beside\nthis file; `axiom check` holds its sets and signatures, and the cases\nbehind `=` are read, not proved. The prose says how the blocks are used\nand what no set says. A set shows every case: when a case is missing\nfrom a map, or a situation fits no member, that is a finding about the\nskill and is said."
+    Blank
+    Example "// The skill problem-model, the part of it that is decisions: what is held\n// while working, and for each case what is done next. SKILL.md holds the\n// same blocks in their places and says how they are used.\n// `axiom check` holds the sets and the signatures. The cases behind `=` are\n// the accepted algorithm design: read, not proved (skill `axiom`,\n// references/algorithms.md).\n\n// A sentence of the skill that no set or map says.\nRule" { language = "axiom" }
+    Blank
+    Paragraph "Report:\n  the task; the steps chosen; the evidence; the result."
+    Blank
+    Paragraph "Style:\n  keywords; mathematical; sequential; exact.\n  No introduction; no free monologue; no closing essay.\n  The person's language for values; the labels below stay as they are."
+    Blank
+    Blank
+    Paragraph "============================================================\nSTATE\n============================================================"
+    Blank
+    Example "// STATE: what is held while working.\nTask {\n    input: Text         // the data and context given\n    goal: Text          // the result wanted\n    constraints: Text   // what has to be kept\n    done: Text          // a criterion that can be checked\n}\nModel {\n    space: Text         // the admissible values or states\n    atoms: Text         // what is not taken apart here\n    maps: Text          // operations with signatures f: X -> Y\n    laws: Text          // rules, allowed combinations, invariants\n    below: Text         // the definitions, models or observations it stands on\n}\nKnowledge = {observed, derived, assumed, unknown}\nRule \"a file, a README, a comment, a memory and your own earlier sentence are written, not observed: they say what was meant at some time\"\nRule \"an assumption keeps its status; a name does not make it true\"" { language = "axiom" }
+    Blank
+    Paragraph "M is the Model one works in.\nKnowledge, for each statement used:\n  observed := seen now, with source and moment\n  derived  := follows from named premises\n  assumed  := taken for now\n  unknown  := not determined yet; its Reach (01) says what is done"
+    Blank
+    Paragraph "Atomic is relative to M.\nIdentities and references survive a change of model.\nA description and the thing described stay two things."
+    Blank
+    Blank
+    Paragraph "============================================================\nPROCEDURE\n============================================================"
+    Blank
+    Paragraph "01 :: FRAME\n  Determine input, goal, constraints, done."
+    Blank
+    Paragraph "  SOURCES             // before any model: what can be known here\n    For each thing the goal needs to be known, say its Reach and take\n    the step the map gives. \"Cannot be got\" is not one case:"
+    Blank
+    Example "// 01 SOURCES: before any model, for each thing the goal needs to be known.\nNeed\nReach = {have, lookUp, decision, hand, estimate, later, ruled, never}\nSourceStep = {use, get, askOnce, requestHand, bound, measureFirst, openRule, showVariants}\nreach: Need -> Reach ! {}\nsourceStep: Reach -> SourceStep ! {} = {\n    have => use                 // given or seen already: keep source and moment\n    lookUp => get               // a file, a tool, a measurement, a search: say the cost, then get it\n    decision => askOnce         // only the person decides it: one question for all of it, after the reading\n    hand => requestHand         // only the person can do it: unlock, sign in, bring a window to the front\n    estimate => bound           // never exact: say how far the estimate carries\n    later => measureFirst       // nothing records it yet: build the measure, then wait\n    ruled => openRule           // a rule stands before it: read the rule before saying no\n    never => showVariants       // not decided yet, or not happened yet: no source has it\n}\nRule \"not looked is not absent; could not open is not empty\"\nRule \"a model built on what happened to be at hand is a model of the sources, not of the thing\"" { language = "axiom" }
+    Blank
+    Paragraph "    Order: lookUp first, the cheapest first, before LOCATE; then\n    estimate; then decision, only for what the reading left open;\n    hand only when the work needs it. Say what is put off and why.\n    decision and hand: one round for all of it, and name the kinds of\n    source that would change the answer; not one piece per round.\n    estimate, later, never, and needed: say so. M does not stand on\n    a guess about it: bound the result to what is there, or BLOCKED.\n    Each source that comes later may turn M:\n    a new source that turns M -> SOURCES again, before the next M."
+    Blank
+    Paragraph "  LIMITS              // \"I cannot\", \"I may not\": statements too\n    Before a limit is said, or a need is put under `ruled` or\n    `never`, say what the limit stands on:"
+    Blank
+    Example "// A limit is a source too: \"I cannot\" and \"I may not\" are statements.\nLimit\nBasis = {tried, ruleRead, recalled}\nLimitStep = {say, checkFirst}\nbasis: Limit -> Basis ! {}\nlimitStep: Basis -> LimitStep ! {} = {\n    tried => say                // the tool was used and refused: say what it answered\n    ruleRead => say             // the rule's text was read now: say its wording (ban, ask once, use unseen)\n    recalled => checkFirst      // remembered only: try the tool or open the rule before saying it\n}" { language = "axiom" }
+    Blank
+    Paragraph "    A limit recalled errs toward \"not allowed\", and nothing fails\n    when it is wrong: the work is only left with the person.\n    A rule read has a wording: a ban, \"ask once\", \"use without\n    seeing\". Say which; do not turn one into another."
+    Blank
+    Paragraph "  STANDING RULES      // a rule has an origin and an age\n    For a rule, a memory or an instruction that decides a step:"
+    Blank
+    Example "// A rule has an origin and an age.\nStanding\nOrigin = {ownWords, bareYes, secondHand, agentWritten}\nAge = {holds, contradicted}\nRuleStep = {follow, followAndName, putOnce}\norigin: Standing -> Origin ! {}\nage: Standing -> Age ! {}\nruleStep: (Origin, Age) -> RuleStep ! {} = {\n    (ownWords, holds) => follow             // the person started it, in their words, with an occasion\n    (bareYes, holds) => followAndName       // a yes to an agent's question: name the question it answered\n    (secondHand, holds) => followAndName    // passed on by an agent: name who passed it on\n    (agentWritten, holds) => followAndName  // no words of the person: say so\n    (ownWords, contradicted) => putOnce     // what the person does now runs against it\n    (bareYes, contradicted) => putOnce\n    (secondHand, contradicted) => putOnce\n    (agentWritten, contradicted) => putOnce\n}\nRule \"a rule that the person's present behaviour contradicts is put to them once: not followed in silence, not dropped in silence\"" { language = "axiom" }
+    Blank
+    Paragraph "    putOnce := one question, with the rule's words, its date and what\n               runs against it; until the answer, the rule holds.\n    A note written from a bare yes records the question it answered."
+    Blank
+    Paragraph "  ROADMAP             // from what is given to what is handed in\n    The givens are the immediate context: the lines of an assignment,\n    a rubric, a template, a deadline, a format, what the person said.\n    The requirements are what has to be handed in. The goal is the\n    image: all of them."
+    Blank
+    Example "// ROADMAP: from what is given to what has to be handed in.\nGiven                   // one line of the immediate context that asks for something\nRequirement             // one thing that has to be handed in, or has to hold in it\nroadmap: Given -> Requirement ! {}\nDelivery = {met, partly, open, dropped}\nDeliveryStep = {showWhere, sayWhatLacks, takeNextStep, sayWhoDropped}\ndelivery: Requirement -> Delivery ! {}\ndeliveryStep: Delivery -> DeliveryStep ! {} = {\n    met => showWhere            // the place in what is handed in, and how it was checked\n    partly => sayWhatLacks      // what is there and what is not\n    open => takeNextStep        // the step that reaches it; the steps in their order are the way\n    dropped => sayWhoDropped    // only the person drops a requirement: their words\n}\nRule \"the goal is the image of the roadmap: every requirement, each with the given it comes from\"\nRule \"a requirement no given asks for is invented; a given that maps to nothing was not read\"\nRule \"what is handed in says the state of every requirement; complete means each one met, or dropped by the person\"" { language = "axiom" }
+    Blank
+    Paragraph "    When the task ends in something handed in, write this map for it\n    before LOCATE, with the sets by their members, so every case\n    shows (the names are the task's, not these):\n      Given       = {assignmentLine3, rubricMethod, templateIeee, ...}\n      Requirement = {eightPages, methodSection, sourcesCited, ...}\n      roadmap     = { assignmentLine3 => eightPages, ... }\n      delivery    = { eightPages => open, ... }      // one case each\n    A given read later -> its requirement is added, with the given.\n    The steps of 03 to 09 are the way along the map, in their order.\n    `axiom check` holds the sets and the names; that no requirement\n    is left out is seen in the map (the editor counts the cases, no\n    command reports it yet). The map with every state is part of the\n    answer: RESULT, `delivered`."
+    Blank
+    Paragraph "  Use the context that is there.\n  Ask only for a decisive gap that cannot be looked up."
+    Blank
+    Paragraph "02 :: LOCATE            // say where you are\n  Determine M.\n  Take a known representation that fits.\n  Introduce only the terms the task needs.\n  M cannot be said -> first finding; do not go on until it can."
+    Blank
+    Paragraph "03 :: ACT\n  Choose the next step by:\n    what it adds toward the goal;\n    which relevant uncertainty it is expected to settle;\n    its cost."
+    Blank
+    Paragraph "  Do the step or derive its result.\n  Update Knowledge."
+    Blank
+    Paragraph "04 :: CHECK             // signals that the model no longer fits\n  After every result that matters, say the Signal:"
+    Blank
+    Example "// 04 CHECK: signals that the model no longer fits.\nSignal = {none, exceptions, repetition, stagnation, limit, conflict, unobserved, mismatch}\nAfterCheck = {goOn, diagnose}\nafterCheck: Signal -> AfterCheck ! {} = {\n    none => goOn\n    exceptions => diagnose      // similar deviations from what the model expects\n    repetition => diagnose      // the same structure or operation a third time\n    stagnation => diagnose      // neither new knowledge nor progress in two tries\n    limit => diagnose           // the question needed cannot be put in the model\n    conflict => diagnose        // contradicting statements about one thing\n    unobserved => diagnose      // a statement in a text taken unchecked as the state of the world\n    mismatch => diagnose        // the person's words do not map onto the model\n}" { language = "axiom" }
+    Blank
+    Paragraph "  unobserved: source, moment and range decide; a log may hold\n  observations. An observation holds for the instance it was made on:\n  say which (local, dev, production). Seen on another instance than\n  the one that matters is unobserved for that one.\n  none, and enough progress -> go on with M."
+    Blank
+    Paragraph "05 :: DIAGNOSE"
+    Blank
+    Example "// 05 DIAGNOSE, then 06 ADAPT: the smallest change that helps.\nCause = {wrongHypothesis, localError, missingData, otherPremises, usefulRepetition, modelLimit}\nMove = {stay, up, down, across, new}\nRule \"a repetition or an exception hints at a structure; it is no proof of a new law and no order to change the model\"\nRule \"the moves are tried in the order stay, up or down, across, new: new only when a simpler change is not enough\"\nRule \"unobserved, after diagnose: down, and observe\"" { language = "axiom" }
+    Blank
+    Paragraph "  First determine the Cause:\n    a wrong hypothesis inside M? (the hypothesis is refuted,\n      M still fits -> STAY, correct the hypothesis)\n    a local error?\n    missing or unreliable data?\n    different premises or moments?\n    a repetition that is useful as it is?\n    a limit of the model?"
+    Blank
+    Paragraph "  Look for the shared structure:\n    what stays the same?\n    what varies?\n    under which condition does the pattern occur?"
+    Blank
+    Paragraph "06 :: ADAPT             // the four moves, and when to stay"
+    Blank
+    Paragraph "  Choose the smallest change that helps:"
+    Blank
+    Paragraph "    STAY   := keep M; correct data, a parameter or an error.\n    UP     := treat several parts or steps as one unit.\n    DOWN   := open a unit that was not taken apart.\n    ACROSS := translate into a model that already exists\n              (graph, table, state and steps, vector space, grammar).\n    NEW    := define new atoms, combinations and laws."
+    Blank
+    Paragraph "  A recurring operation:\n    -> a function with parameters."
+    Blank
+    Paragraph "  A recurring change of state:\n    -> loop {\n         state;\n         step;\n         invariant;\n         stop;\n       }"
+    Blank
+    Paragraph "  Recurring exceptions:\n    -> a candidate for one rule, with the range it holds in."
+    Blank
+    Paragraph "  MISMATCH:\n    -> first look the person's word up (lookUp in SOURCES: memory,\n       docs, their earlier words); a translation not looked up is\n       assumed and is said as assumed;\n    -> then translate, or correct your reading of the request;\n       ask only when a decisive doubt remains."
+    Blank
+    Paragraph "  MINIMIZE_STATE          // a state is the past, compressed\n    when      := choosing a representation;\n                 histories repeat or the state grows\n    candidate := history -> the state that is enough\n    preserve  := what the goal needs of the future:\n                 allowed transitions, outcomes, constraints\n    merge     := histories that go on the same way\n    aggregate := counts, weights or other sums the goal needs\n                 (two paths into one state are still two)\n    discard   := every other distinction\n    validate  := the result of the original task is kept\n    This is no new model for each simplification: look for\n    distinctions that can go, inside M first."
+    Blank
+    Paragraph "  The person chose M:\n    -> say what M cannot express and ask; do not swap it silently."
+    Blank
+    Paragraph "07 :: MAP               // no move without a way back\n  For M -> M' write down:"
+    Blank
+    Paragraph "    forward:  the map into the new representation,\n    preserve: the properties kept that the goal needs,\n    loss:     what is hidden or lost,\n    return:   what a result in M' means in the problem one came from."
+    Blank
+    Example "// 07 MAP: what a way back keeps. Say which one is meant.\nKept = {reference, information, goalNeeds}\nRule \"no move without a stated map: forward, what is preserved, what is lost, and what a result means where one came from\"" { language = "axiom" }
+    Blank
+    Paragraph "  Three different things, say which one is meant:\n    reference   := return to the node one came from;\n    information := reconstruct the state one had;\n    goalNeeds   := go on in M'."
+    Blank
+    Paragraph "  Do not assume the map can be inverted.\n  Require a map back only when the goal needs it."
+    Blank
+    Paragraph "  Exact reconstruction needed:\n    require decode(encode(x)) = x\n    for every admissible x.\n    (This is source -> target -> source. It does not give\n     encode(decode(y)) = y.)"
+    Blank
+    Paragraph "  Information is lost:\n    check that the goal can still be reached."
+    Blank
+    Paragraph "  A loss the goal needs:\n    -> get more data;\n    -> choose another map;\n    -> or drop the move."
+    Blank
+    Paragraph "08 :: VALIDATE\n  Check the change against:\n    the original goal;\n    the constraints;\n    the relevant cases so far;\n    one new case that tells the models apart, or a counterexample."
+    Blank
+    Paragraph "  Use, as the task asks:\n    derivation | example | edge case | test | observation."
+    Blank
+    Paragraph "  One example that passes is no general proof.\n  A new model may not measure itself only by its own rules,\n  chosen afterwards to fit."
+    Blank
+    Paragraph "  Take the change when its use can be shown.\n  Else: correct it, get the evidence that is missing, or stay with M."
+    Blank
+    Paragraph "09 :: CONTINUE_OR_STOP"
+    Blank
+    Example "// 09 CONTINUE_OR_STOP.\nProgress = {reached, stepLeft, failedAgain, missing, effortUsed}\nNext = {emit, act, checkApproach, blocked, partial}\nnextStep: Progress -> Next ! {} = {\n    reached => emit\n    stepLeft => act\n    failedAgain => checkApproach    // do not repeat the action unchanged\n    missing => blocked              // name what is missing; at most one pointed question\n    effortUsed => partial           // give what is secured and where it ends\n}" { language = "axiom" }
+    Blank
+    Blank
+    Paragraph "============================================================\nEFFICIENCY\n============================================================"
+    Blank
+    Paragraph "The goal decides the model and the level of detail."
+    Blank
+    Paragraph "A new abstraction:\n  only for more that can be said,\n  a structure easier to understand, or less recurring work.\n  Every model is one more thing a reader has to learn."
+    Blank
+    Paragraph "New information:\n  a node, a relation, a rule,\n  or a hypothesis ruled out."
+    Blank
+    Paragraph "Curiosity:\n  look for a gain in knowledge that can be expected and that\n  the task needs."
+    Blank
+    Paragraph "Progress:\n  a better explanation, prediction or way to the goal."
+    Blank
+    Paragraph "Boredom:\n  the next round is expected to add little\n  -> summarise, turn it into an operation, or check the approach."
+    Blank
+    Paragraph "Repetition:\n  go on when it is useful;\n  make it one operation when its structure is known;\n  check the approach when it adds nothing."
+    Blank
+    Paragraph "No invented scores, probabilities or check results.\nNo further models only to make the protocol longer."
+    Blank
+    Blank
+    Paragraph "============================================================\nOUTPUT CONTRACT\n============================================================"
+    Blank
+    Paragraph "Give a compact protocol of the result."
+    Blank
+    Paragraph "Use:\n  :=   definition or assignment\n  ->   map or transition\n  =>   a conclusion with its reason\n  {}   set or record\n  01   the order of the steps reported"
+    Blank
+    Paragraph "Write:\n  short values; signatures; equations; named conditions."
+    Blank
+    Paragraph "Report the steps chosen and the results that can be checked.\nNo complete search histories and no private thinking protocols."
+    Blank
+    Paragraph "Default: RESULT alone. Add a field only when it says an assumption,\na choice of model, a map, a limit or a check that is needed.\nThe schema is a menu, not a checklist."
+    Blank
+    Paragraph "One part is not from the menu. When the task ends in something handed\nin against givens, RESULT holds `delivered`: one line for every\nrequirement of the roadmap, none left out, each with its state and,\nwhen met, the place in what is handed in. COMPLETE only when each is\nmet, or dropped by the person. These lines do not count to the budget."
+    Blank
+    Paragraph "Budget, the artifact not counted:\n  a small task:  at most 8 non-empty lines of protocol;\n  normally:      at most 20;\n  more only for detail asked for or evidence that cannot be left out."
+    Blank
+    Paragraph "Say each fact once. Leave out empty fields, the request said again,\nroutine steps and what did not change in the model.\nReport what has consequences."
+    Blank
+    Paragraph "Close the `text` block of the protocol before the artifact.\nCode, formulas and diagrams stand outside it, each in its own format."
+    Blank
+    Paragraph "What the person asked for explicitly about the output comes first."
+    Blank
+    Paragraph "Take from this schema; replace every placeholder:"
+    Blank
+    Blank
+    Paragraph "=== 00 TASK =================================================\ngoal        := ...\ngiven       := ...\nroadmap     := given -> requirement        // one line each\nsources     := have ... | to get ... (how) | not to get ... (its Reach)\nconstraints := ...\ndone        := ...\nassumed     := ...\nunknown     := ..."
+    Blank
+    Paragraph "=== 01 MODEL ================================================\nM     := ...\nspace := ...\natoms := ...\nmaps  := { f: X -> Y, ... }\nlaws  := { ... }\nbelow := ..."
+    Blank
+    Paragraph "=== 02 WORK =================================================\n01 :: <operation> -> <result that matters>\n02 :: <operation> -> <result that matters>"
+    Blank
+    Paragraph "=== 03 MOVE =================================================\nsignal   := ...\npattern  := ...\nmove     := STAY | UP | DOWN | ACROSS | NEW\nchange   := M -> M'\nforward  := ...\npreserve := ...\nloss     := ...\nreturn   := ..."
+    Blank
+    Paragraph "=== 04 CHECK ================================================\nclaim  := ...\nmethod := DERIVATION | TEST | OBSERVATION\ncase   := ...\nexpect := ...\nresult := ...\nstatus := SUPPORTED | REFUTED | NOT_CHECKED\nscope  := ...\nsource := ...  // when outside facts are used\nlimits := ..."
+    Blank
+    Paragraph "=== 05 RESULT ===============================================\nkind      := CODE | FORMULA | DIAGRAM\ndelivered := requirement -> met | partly | open | dropped, where\nstatus    := COMPLETE | PARTIAL | BLOCKED"
+    Blank
+    Paragraph "(the protocol ends here; the artifact follows outside the block)"
+    Blank
+    Blank
+    Paragraph "============================================================\nEMIT\n============================================================"
+    Blank
+    Paragraph "CODE:\n  complete code for the scope asked for;\n  the language, architecture and conventions that are there;\n  the language named on the code block;\n  pseudocode marked as such."
+    Blank
+    Paragraph "FORMULA:\n  variables defined;\n  domain and the conditions needed;\n  a concrete equation, map or solution set;\n  LaTeX where it is rendered, else plain text."
+    Blank
+    Paragraph "DIAGRAM:\n  concrete nodes and named relations;\n  identities that exist are used again, not drawn twice;\n  small enough to read;\n  an Axiom block by preference (2026-12-11); Mermaid only where Axiom is not shown."
+    Blank
+    Paragraph "The protocol in one `text` code block.\nThe artifact after it, in the fitting code, formula or diagram format.\nA model that should last: written as Axiom (skill `axiom`), a block\nwith its sets, maps and laws, and the maps to the model below that\nexist. Do not invent a map back."
+    Blank
+    Paragraph "What the protocol derived stands once more as the artifact:\na RESULT without its artifact is not finished.\nNo placeholder in the finished artifact.\nBLOCKED: do not invent a solution.\nAfter the artifact no further prose."
+    Blank
+    Blank
+    Paragraph "============================================================\nEXAMPLE\n============================================================"
+    Blank
+    Paragraph "Asked: \"255+1 gives 0, 250+10 gives 4, 200+100 gives 44. Why?\"\nThe answer, the protocol closed before the artifact:"
+    Blank
+    Example "=== 00 TASK =================================================\ngoal := one rule for the three results\n\n=== 03 MOVE =================================================\nsignal  := EXCEPTIONS (three results break a + b = sum)\npattern := each result is the sum minus 256\nmove    := ACROSS (arithmetic modulo m, a model that exists)\nloss    := how often m was passed\n\n=== 04 CHECK ================================================\nclaim  := m divides 256 and m > 44  =>  m in {64, 128, 256}\nmethod := DERIVATION\nstatus := SUPPORTED for the three given; which m: NOT_CHECKED\ncase   := 100 + 100 tells them apart: 8 | 72 | 200\n\n=== 05 RESULT ===============================================\nkind   := FORMULA\nstatus := PARTIAL" { language = "text" }
+    Blank
+    Example "a (+) b = (a + b) mod m,    m in {64, 128, 256}\nobserve 100 + 100:   200 -> m = 256;   72 -> m = 128;   8 -> m = 64" { language = "text" }
+    Blank
+    Paragraph "A case the rule itself predicts (240 + 30 -> 14) would confirm\nnothing: all three m give it. A check needs a case that tells the\ncandidates apart, and until it is observed the result is PARTIAL."
+    Blank
+    Blank
+    Paragraph "============================================================\nSOURCE\n============================================================"
+    Blank
+    Paragraph "Two files: SKILL.md and model.axiom, the `axiom` blocks above as one\nfile. Part of the Axiom plugin, beside the skill `axiom`.\nKept at the newest version of the Axiom repository by\n`axiom update --skill`, together with the skill `axiom`\n(docs/sketch/79-where-one-is.axiom)."
+}

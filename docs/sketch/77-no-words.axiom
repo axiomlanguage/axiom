@@ -1,0 +1,195 @@
+@draft
+// Sketch 77 (2026-12-11): no words, and the language in the hierarchy it describes.
+// The notation is itself a model. A brace can be an atom in the grammar, a
+// character in ASCII or a pattern of bits. The design is unimplemented.
+// The examples below describe checks against the existing core.
+
+// 1. The language is one of the models. What a file means is its sets and
+//    maps (sketch 59). The text is how they are written (sketch 60). In
+//    sketch 76 those are two models, and the first stands on the second:
+Meaning {
+    Members                                     // a set by its members
+    Map {
+        from: Text
+        to: Text
+    }
+}
+Writing {
+    Sign = {"{", "}", "(", ")", ",", ":", "=", ".", "->", "=>"}
+    Line = List(Sign | Text)
+}
+write: Meaning.Map -> Writing.Line ! {}
+read: Writing.Line -> Meaning.Map ! {}
+back: Meaning.Map -> {true} ! {} = {
+    m => read(write(m)) == m
+}
+//    The grammar of Axiom is this pair of maps and nothing beside it. `{`
+//    is an atom of `Writing`. In `Meaning` it is no value at all: there is
+//    a set there, and `{a, b}` is the line it is written as.
+rule "the grammar is the pair of maps between what a file means and the text it is written as, with the law that what is written reads back as it was"
+
+// 2. Below the text. A sign has no parts in `Writing`; one model down it is
+//    characters, and `->` is two of them. A character is a number, a
+//    number is a byte, a byte is eight bits (sketch 76).
+Characters {
+    Character = 0..127
+}
+spell: Writing.Sign -> List(Characters.Character) ! {}
+brace: {true} = spell("{") == [123]
+arrow: {true} = spell("->") == [45, 62]
+//    So what is an atom changes at every step down, inside the language as
+//    anywhere: one sign, one or two characters, eight bits each.
+
+// 3. The hierarchy is no line. A character stands on two models at once:
+//    on bytes, where it is kept, and on a glyph, where it is shown. A glyph
+//    stands on a grid of colours (`Image = Position -> Rgb`, sketch 59,
+//    point 4).
+//
+//        meaning       sets and maps
+//          |
+//        writing       signs, names, texts          atom: {
+//          |
+//        characters    { is 123                     atom: a character
+//         / \
+//     bytes  glyph     123 | an outline             atom: a byte | a curve
+//       |      |
+//     bits   pixels    01111011 | a grid of colours atom: a bit | a colour
+//       |      |
+//    charge  light     ......... the law is no longer exact .........
+//         \ /
+//        matter        electrons, photons, atoms
+//
+//    Both branches end in the same thing, and a person closes the round:
+//    light is read as a sign, a sign is meant as a set, a key is pressed.
+
+// 4. Where it ends. Down to a bit every step is exact: what is written
+//    reads back as the same value, and a law can be decided or proved.
+//    Below a bit stands a charge. Many charges read as one bit, and one
+//    that lies between reads as either. The law `read(write(b)) == b` holds
+//    there within a tolerance and most of the time. It is a claim about a
+//    machine, which is observed and not proved (the stores of sketch 16
+//    keep what was seen apart from what was decided).
+//    So the lowest model of a file is chosen, not found. Bits are the
+//    lowest model whose laws are exact. A file may write a model below
+//    them; its maps are then measured, and what stands on it stands on
+//    what was measured.
+rule "a model whose law of reading back holds only within a tolerance is observed; nothing that stands on it is proved further down than the last exact model"
+
+// 5. No words. A word the core knows is a model nobody wrote down. Each of
+//    them is one of three things, and none of the three needs the core:
+//    - a set of a library, written before a name: `Open "…"`, `Service
+//      merge { … }`, `Effect Storage`. The core reads a set before a name
+//      as one member of it already (sketch 33);
+//    - a map of a library. `if` is a map written by cases over `{true,
+//      false}`, applied to a condition; `match` is a map written by cases,
+//      applied; `for` is a map over the places of a list;
+//    - nothing. `return` goes where a case gives a value.
+//    What is left for the core is the signs of point 1 and three shapes:
+//    a name, a text in quotes, a number.
+//    The core knows 5 words for a structure, 27 other words and 8 for
+//    notes today (marks.rs, operations.rs). `import … from` is the one this
+//    sketch has no answer for: it is how a file reaches the library that
+//    would say what `import` means.
+rule "a word is a name some file declares; the core knows signs and no words"
+
+// 6. The grammar written in Axiom. The meaning of a file is a structure,
+//    and the text a destination writes for it (sketches 35 and 75): one
+//    short text for each set.
+//        Map = '$name: $from -> $to'
+//        Block = '$name {\n    $children\n}'
+//        Case = '$name => $gives'
+//    Tried on 2026-12-11 with the core as it is: a structure of `Block`,
+//    `Map`, `Cases` and `Case` rendered through such texts comes out as
+//
+//        Program {
+//            add: (Number, Number) -> Number
+//            add = {
+//                (a, 0) => a
+//            }
+//        }
+//
+//    so `write` is there. `read` is the parser of the core, in Rust: the
+//    same texts read backwards are not built. And something has to be
+//    read before any file is: the signs of point 1 stay in the core, and
+//    the file that describes them is tested against it, as
+//    lib/operators.axiom is.
+//    Found on the way: a part named as a set the core has built in (`Is
+//    Number { … }`) is left out of what is rendered, and nothing says so.
+
+// Where do other programming languages fit in this picture? What can a
+// finite set of atoms express, and how do the rules affect that?
+
+// 7. Axiom is not one of the boxes. It is what the picture is drawn with:
+//    a model, a map between two, a law. The text this file is written in
+//    is one way to write that down (point 1), and another would do.
+//    A programming language is a box. It has values, maps and laws of its
+//    own, a text of its own, and it stands on something:
+//    - TypeScript and Python on the commands of a machine that is thought
+//      (a bytecode), which stands on the commands of a processor;
+//    - Rust and C on a code between (LLVM), which stands on the same;
+//    - HTML and SwiftUI on a grid of colours: they describe a picture.
+//    A compiler is the map that writes a program one model down, and that
+//    it is right is the law of sketch 76: what runs below, read back, is
+//    what the program does above. An interpreter is the same law, taken a
+//    step at a time.
+//    The repository has three such maps already: `axiom gen --to
+//    typescript|rust|cpp`, `axiom render` onto HTML, and SwiftUI written as
+//    a structure with a map from each component onto it (sketch 75). None
+//    of them states its law.
+rule "a programming language is a model with a text of its own; a compiler is a map onto the model below, and its law is that what runs below reads back as what was meant above"
+
+// 8. Can finitely many atoms write everything? Atoms alone write nothing:
+//    it takes the atoms and a way to put them together (a row, a tuple, a
+//    map from places). With both, finitely many atoms write everything that
+//    can be written down at all: every text, every number with an end,
+//    every picture of a grid, every program. Two things stay outside.
+//    - What has no end to its writing. There are more real numbers than
+//      rows of signs, so most of them have no row; a length in the world is
+//      written to a tolerance (point 4).
+//    - Writing a question is not answering it. Whether a program stops can
+//      be written with the same atoms; no map decides it for every program.
+//    In the words of a model: its values are made from its atoms when
+//    every value is reached from them by its maps. The numbers are made
+//    from `0` and `next`, a text from its characters and `join`.
+rule "a model is made from its atoms when each of its values is reached from them by its maps in finitely many steps"
+
+// 9. Other atoms, other rules; and the same atoms, other rules. The rules
+//    are not in the atoms. They are the laws of the maps that put them
+//    together. A byte is eight bits either way:
+//    - with `add` that carries, bytes are the numbers that count round at
+//      256;
+//    - with `xor`, place by place, bytes are a vector space of eight
+//      dimensions over `{0, 1}`: every byte is a sum of some of the eight
+//      bytes with one bit set, and those eight are its atoms there.
+//    Same values, other maps, other laws: two models. What the two have in
+//    common has a name in mathematics, a structure (sets, maps on them and
+//    equations they keep), and a vector space is one kind of it.
+
+// 10. The words. Each is a word of this sketch and of sketch 76, with what
+//     mathematics calls it. None is a word of the notation.
+//
+//        model          sets, maps and laws together   structure, theory
+//        atom           a value without parts          generator
+//        part           what stands at a field         component
+//        map            from a set to a set            function
+//        law            a map into {true}              equation, axiom
+//        made from      reached from the atoms         generated by
+//        stands on      written below and read back    representation
+//        carried        a step below is a step above   homomorphism
+//        exact          reads back as the same value   -
+//        observed       reads back within a tolerance  measurement
+//        step           one map from state to state    transition
+//        writing        how a model is put as text     notation, syntax
+//
+//     Not named yet: all models with the maps between them, taken as one
+//     thing. Mathematics calls it a category.
+
+open "`read` from the texts that write: one short text for each set, used in both directions, so a notation is one file"
+open "the model of what a file means, whole: a set by members, a range, a map, a block with fields, a map written by cases, a name, a call"
+open "the words of today moved into libraries one at a time, each with the files that use it left as they are (AGENTS.md: no automatic migration)"
+open "`import … from`: how a file names another before any library is read"
+open "a body without words: `var`, `while` and a run of lines as maps (a fold), or kept as the one place with words"
+open "a model below bits written down: a charge, a threshold, and a law that says how often it holds"
+open "the law of each map the repository already has onto another language (`gen`, `render`): stated, and decided where the sets are finite"
+open "a name for all models and the maps between them, taken as one thing"
+open "a part named as a built-in set is left out of a render without a note"

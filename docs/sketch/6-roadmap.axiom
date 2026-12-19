@@ -1,0 +1,53 @@
+@draft
+// Sketch 6: the roadmap. The target is written once. A stage is a state on
+// the way there and says only what differs from the stage before.
+// The steps between two stages are derived, never written by hand.
+// The channels below are an example, not Chat's real history.
+
+import { Dev, Canary, Beta, Prod } from "./5-types.axiom"
+
+// The target: how it looks in the end.
+Project Chat {
+    repo = "chat"
+
+    Deployment dev    { channel = Dev,    host = QaPc }
+    Deployment canary { channel = Canary, host = QaWeb }
+    Deployment beta   { channel = Beta,   host = QaWeb }
+    Deployment prod   { channel = Prod,   host = QaWeb }
+}
+
+roadmap Chat {
+    stage Start {
+        has prod
+    }
+
+    stage Preview after Start {
+        adds dev
+    }
+
+    stage Releases after Preview {
+        adds canary
+        adds beta
+    }
+
+    // The last stage has to equal the target. Change the target and this
+    // fails until a stage covers the difference.
+    reaches Chat
+}
+
+// Where the derived steps live outside the language.
+tracker {
+    stage is milestone
+    step is issue
+    done when observed       // a step is done when reality matches, not when someone closes it
+}
+
+// What a tool would derive from the above:
+//
+//   stage      step            needs first
+//   Preview    add dev         channel Dev, machine QaPc
+//   Releases   add canary      channel Canary, machine QaWeb
+//   Releases   add beta        channel Beta, machine QaWeb
+//
+// An issue in the tracker that belongs to no step is reported.
+// A step without an issue gets one.

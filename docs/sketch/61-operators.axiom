@@ -1,0 +1,55 @@
+@draft
+// Sketch 61 (2026-12-10): operators by kind of value, in a file of the language, and on
+// each member of a set.
+// Move the operator table into configuration. The type of a literal
+// determines which operations are defined on it.
+//
+// Built (2026-12-10): points 1 to 3. lib/operators.axiom is
+// `axiom:operators`; crates/axiom-core/src/operators.rs reads it;
+// syntax.rs takes the notations from it, settings.rs its signs, and
+// generate/lower.rs what `+` and `-` work on; parser.rs (`set_primary`)
+// and analysis.rs (`lift`, `each`) read an operator on each member. Point 4
+// is open.
+
+// 1. What a sign means depends on the kind of value it stands between, and
+//    the kinds are few: a set, a number, a list, any value. The table stands
+//    in lib/operators.axiom, written in Axiom like any other file, and the
+//    core reads it: a sign that is not listed for a kind does not work on it.
+//
+//        set      |  union   &  intersection   \  difference
+//        number   +  -  *  /  %  <  <=  >  >=
+//        list     +  join
+//        value    ==  !=
+//        member   +  -  *      on each member of a set of numbers
+//
+//    The notations (sketch 60) stand in the same file, so `en` is a list of
+//    words in Axiom and not in Rust. `gen` says what a sign works on from the
+//    table: `+ works on list and number (axiom:operators), and a + b is Text`.
+
+// 2. On each member. A set whose members are numbers is still a set: `|`,
+//    `&` and `\` join, share and take away. A sign that works on numbers and
+//    not on sets is applied to each member, as `member` in the table says:
+Size = 0..10
+Shifted = Size + 10
+Pair = {1, 2} * 3
+Both = (0..9 | 20..29) + 1
+Odd = Natural * 2 + 1
+Half = 0..10 by 2 * 0.5
+//    Shifted is 10..20, Pair {3, 6}, Both 1..10 and 21..30, Odd the odd
+//    numbers, Half {0, 1, 2, 3, 4, 5}. The checker holds a value to the set
+//    that comes out: `x: Shifted = 9` is `invalid-value`. Joining two sets
+//    and then adding to each member is the third line. Adding a number and
+//    multiplying by one that is not zero keep apart what was apart, so the
+//    sign goes through `|`, `&` and `\`. The number stands on the right; a
+//    set of numbers on both sides (`A + B`, every sum of two members) is not
+//    read yet. What cannot be said exactly (`Integer + 0.5`, a step without
+//    a lowest number moved) is no set, and `check` says so as it always did.
+
+// 3. Written in words (sketch 60) it reads the same: `(0 through 9) plus 10`.
+//    A word whose sign is more than one token (`through` is the two dots of
+//    `..`) is those tokens, each on its share of the word.
+
+// 4. Open: `gen` keeps `Shifted` open (`not read as a set`), as it keeps a
+//    union of ranges; the same set in every target comes with sets of
+//    numbers that are not one range. `A + B` of two sets. `/` and `%` on each
+//    member, which leave the numbers that can be written exactly.

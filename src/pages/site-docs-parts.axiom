@@ -1,0 +1,35 @@
+import { Manuscript, Article, Blank, Heading, Paragraph, Example, Section, DataTable, TableRow, Markdown } from "./markdown.axiom"
+
+Manuscript page {
+    Article "metadata" { title = "Parts", group = "Language", position = "4", about = "Projects, components, namespaces and configs: the parts of a system and what they use." }
+    Blank
+    Heading "Parts, and what they use."
+    Blank
+    Paragraph "A system is said as parts that hold parts. A `project` is the whole, a `component` a part of it that does something, a `config` what a part is set to."
+    Blank
+    Example "Draft\neffect Storage\nSaveResult = {saved, invalid, unavailable}\n\nproject Notes {\n    component Web {\n        uses Api\n    }\n\n    component Api {\n        config {\n            maxLength: Natural = 2000\n            retries: {0, 1, 2, 3} = 3\n        }\n\n        save: Draft -> SaveResult ! {Storage}\n    }\n}" { language = "axiom notes.axiom" }
+    Blank
+    Paragraph "`uses` says that one part needs another. A name that is used and declared nowhere is reported as a reference that points nowhere yet. It is information, not an error: the other part may simply not be written."
+    Blank
+    Example "project Notes {\n    component Web {\n        uses Api\n    }\n}" { language = "axiom notes.axiom" }
+    Blank
+    Section "The kinds of part"
+    Blank
+    DataTable {
+        TableRow "| Word | For |"
+        TableRow "| --- | --- |"
+        TableRow "| `project` | a whole: an application, a product, a system |"
+        TableRow "| `component`, `service` | a part that does something |"
+        TableRow "| `module` | a group of functions that belong together |"
+        TableRow "| `namespace` | a group that only orders names |"
+        TableRow "| `config` | values a part is set to |"
+    }
+    Blank
+    Paragraph "The checker reads all of them the same way: a block with a name, and a path to everything in it. `Notes.Api.save` is the function above."
+    Blank
+    Section "Saying more about a part"
+    Blank
+    Paragraph "`doc` holds what a reader should know, `todo` what is still to be said."
+    Blank
+    Example "project Notes {\n    doc \"Notes, kept on one machine.\"\n\n    component Api {\n        todo \"Say what happens when the storage is full.\"\n    }\n}" { language = "axiom notes.axiom" }
+}

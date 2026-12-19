@@ -1,0 +1,33 @@
+// The compiler allocates the pattern scratch. Editor bindings supply
+// an immutable program, private scratch and a diagnostic sink instead.
+import { Terminal } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { textSpace } from "./pattern-values.ax"
+import { unicodeRange } from "./unicode-lookup.ax"
+import { unicodeDigits, unicodeWords } from "./unicode-ranges.ax"
+
+patternGet: Integer -> Integer ! {Terminal, Storage} = {
+    address in Integer => load(address)
+}
+
+patternPut: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (address, value) in (Integer, Integer) => store(address, value)
+}
+
+// Workspace diagnostics already identify the offending setting.
+// The editor uses the additional detail at the point of rejection.
+patternProblem: (Text, Integer, Integer) -> Integer ! {Storage} = {
+    (message, first, last) in (Text, Integer, Integer) => 0
+}
+
+// Only text patterns extend ASCII categories with these properties.
+textProperty: (Integer, Integer) -> Integer ! {} = {
+    (kind, c) in (Integer, Integer) => {
+        if kind == 100 or kind == 68 {
+            if unicodeRange(unicodeDigits(0), c) { return 1 }
+        } else if kind == 119 or kind == 87 {
+            if unicodeRange(unicodeWords(0), c) { return 1 }
+        } else { return textSpace(c) }
+        return 0
+    }
+}

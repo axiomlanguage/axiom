@@ -1,0 +1,23 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "axiom",
+  "version": "0.6.3",
+  "description": "Write Axiom feature contracts, algorithm logic, architecture, configuration and plans inside existing projects. Two skills: axiom, and problem-model, a way of working that stands on it.",
+  "author": {
+    "name": "DotNaos",
+    "url": "https://github.com/DotNaos"
+  },
+  "homepage": "https://github.com/DotNaos/axiom",
+  "repository": "https://github.com/DotNaos/axiom",
+  "license": "MIT",
+  "keywords": [
+    "axiom",
+    "agent-skill",
+    "architecture",
+    "planning",
+    "specification",
+    "algorithms",
+    "contracts",
+    "mcp"
+  ]
+}

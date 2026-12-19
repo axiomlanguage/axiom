@@ -1,0 +1,24 @@
+@draft
+// Sketch 80. Adjacent text parts in a label, shown in the editor.
+// See ../inline-preview.axiom for the renderable mockup.
+// Run examples/ui/inline-labels.axiom for a working example.
+
+Label "Hello " user.name
+Label "Temperature: " temperature " °C"
+Label "Price: " price " CHF"
+
+// A space between parts separates tokens. Only spaces inside the
+// quotes appear in the result. A reference may require a map to Text.
+Part = Literal | Reference
+Preview = Known | Unavailable
+Known { text: Text }
+Unavailable = {missing, ambiguous, effectful, limit}
+
+preview: List(Part) -> Preview ! {}
+
+// Colour by role, including both quotes in the literal. Show the result
+// as secondary text outside the source. It must never enter a selection,
+// clipboard, save, or formatted text. Hide it when space runs out.
+// Hover or focus reveals the reference, its type and its map to Text.
+// Reuse the editor's bounded pure evaluation. On Unavailable, remove the
+// old result and show the reason on inspection. Never run a network call.

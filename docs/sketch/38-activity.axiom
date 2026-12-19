@@ -1,0 +1,122 @@
+@draft
+// Sketch 38 (2026-12-08): what agents do is seen beside the text.
+// Show which agents are working on a file, who requested the work and which
+// lines have changed.
+//
+// Two things are kept apart, because only one of them can be known:
+//   a change      is seen: a file of the folder became another text
+//   a statement   is said: an agent names itself, the person it works for,
+//                 what it is doing and where; nothing checks it
+
+Person
+Path
+
+Agent {
+    name: Text
+    worksFor: Person
+    doing: Text
+    on: Path
+    line: Number
+}
+
+Kind = {changed, new, gone}
+Via = {disk, editor, agent}
+
+Change {
+    path: Path
+    kind: Kind
+    via: Via
+    first: Number
+    last: Number
+}
+
+// 1. An agent says what it does, and says it again when it does something
+//    else. Said again, it replaces what was said; an agent that is not heard
+//    from for ten minutes is taken off the list.
+//
+//        axiom say "Writes the docs of Render" --as echo --for Sam --on work.axiom:155
+//        axiom say --leave --as echo
+//
+//    The editor shows the agents under the person each says it works for,
+//    and what an agent says about a line stands after that line.
+say: Agent -> {heard, refused} ! {Editor}
+leave: Agent -> {left, unknown} ! {Editor}
+
+// 2. The editor looks at its folder when a page asks, and a file that is not
+//    what it was at the last look is a change: which lines became others,
+//    how many came and went. A page that has the file open takes the new
+//    text and marks the lines, in both views.
+looked: Path -> Change | {same} ! {Files}
+
+// 3. Who a change is from is said only as far as it is known.
+from: Change -> Agent | {unknown} = {
+    c in Change => match c.via: Via {
+        // Saved through the editor by an agent that named itself.
+        agent => the agent that saved it
+        // Saved by a page: a person, and the editor knows no people.
+        editor => unknown
+        // Found by looking. The agents that said they were on the file are
+        // shown with a question mark: a guess, not an answer.
+        disk => unknown
+    }
+}
+
+// 4. The rules.
+rule "what an agent says is shown as said, with its name; it is never shown as a fact about a file"
+rule "a change found on disk names the agents that said they were on that file as a guess, and is marked as one"
+rule "only a change saved through the editor by an agent that named itself is from that agent"
+rule "the text a person is writing is never replaced: a file that changed on disk is taken when they have written nothing into it, and otherwise they are told and nothing is saved over it"
+rule "a line someone else wrote is marked until the person writes into the file, or a few minutes pass"
+rule "the editor reads nothing to learn what an agent does: no transcript, no log, no session of another program"
+rule "a harness that speaks for its agent says the tool and the file, and an editor lists the agent only when it works in the folder the editor serves"
+rule "nothing is kept about who looks at the page"
+rule "what an agent says is a short text and is shown as text: it is never markup, and a file it names is a path below the folder"
+
+// Built (crates/axiom-cli/src/activity.rs, the calls `GET /api/activity`,
+// `PUT /api/agent` and `DELETE /api/agent` in crates/axiom-cli/src/serve.rs,
+// crates/axiom-cli/src/say.rs, web/src/activity.ts): 1 to 4 as far as they
+// say what the editor does. The declarations above are a sketch of the
+// shapes, not what the code reads; the statement goes over HTTP as JSON.
+//
+// The panel is under the file list: the agents, each with what it says, the
+// file and line it names and how long ago it was heard, grouped by the
+// person; then the newest changes with their file, how many lines came and
+// went, who they are from and when. A row that names a file opens it at the
+// line. A file someone else changed a moment ago has a small square in the
+// list, and so has a closed folder that holds one.
+
+// Scope of the first implementation.
+//
+// "the other users": the editor has no people. An agent says the name of the
+// person it works for, nobody signs in, and anybody who reaches the editor
+// can say any name. Everybody who opens the same editor sees the same list.
+// Who has the page open and where their caret is, is not shown.
+//
+// "what they do": what they say, and what changes in the files of this one
+// folder. An agent that says nothing is seen only through its changes,
+// without a name. What it runs, reads or thinks is not seen, and neither is
+// anything in another folder, worktree or machine. Agents work in worktrees
+// and devboxes; an editor shows them when it serves the folder they work in.
+//
+// "ihren agents": nothing ties an agent to a person but its own word.
+
+// Design choices for this first cut, subject to review:
+//   - the verb is `axiom say`, and an agent picks its own id
+//   - a page asks every two seconds while it is seen; the folder is looked at
+//     at most about once a second, and only when a page asks
+//   - a change is one block of lines, from the first that differs to the last
+//   - the page takes a text that changed on disk without asking, when the
+//     person has written nothing into the file
+//   - the list of agents and the changes are in the memory of the editor and
+//     gone when it stops
+
+// Not built, in the order it would be:
+open "an agent session says what it does without being told to. Built since: `axiom say --hook` reads what a harness tells its hook and says the tool and the file, never a command, a prompt or an answer; an agent is listed only where it works. The settings of one machine call it since 2026-12-08. Open: the settings of the other machines, and a hook is not told the title of the session"
+open "people: who has the page open and where their caret is, with a name a person gives and, once the editor has a login, a name that is checked"
+open "one list over several folders and machines: agents work in worktrees and devboxes that the editor does not serve"
+open "merge a change on disk with the text a person is writing, instead of stopping"
+open "what happened, kept: the changes and statements as a file of the folder in Axiom, so they outlive the editor and can be read like any other file"
+open "a statement that is checked: an agent signs what it says (the stamp of sketch 30), so its name is more than a word"
+open "a change as a difference of the tree, not of lines: the node that was added, moved or given another value (the identity of sketch 23)"
+open "follow an agent: the view goes where it says it is"
+

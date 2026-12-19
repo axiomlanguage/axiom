@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 864 396" role="group" aria-labelledby="title description">
+  <title id="title">Axiom editor mockup: inline text previews</title>
+  <desc id="description">Labels combine literal text with references. Each result appears in gray after the source. Focus a label row to inspect its value.</desc>
+  <style>
+    text { font: 17px ui-monospace, Menlo, Consolas, monospace; fill: #f2f2f2 }
+    .ui { font: 15px system-ui, sans-serif }
+    .gutter { text-anchor: end; fill: #86898e }
+    .muted { fill: #a8a8a8 }
+    .component { fill: #86d9ea }
+    .literal, .Text { fill: #8fdcae }
+    .ref { fill: #b9a4ff }
+    .Number { fill: #ecd08a }
+    .hint { fill: #a8a8a8; user-select: none }
+    .hit { fill: transparent }
+    .inspect, .focus { visibility: hidden; pointer-events: none }
+    .sample:last-child .inspect, .sample:last-child .focus { visibility: visible }
+    svg:has(.sample:is(:hover,:focus)) .sample:not(:hover):not(:focus) :is(.inspect,.focus),
+    svg:has(.sample:hover) .sample:focus:not(:hover) :is(.inspect,.focus) { visibility: hidden }
+    .sample:hover .inspect, .sample:hover .focus, .sample:focus .inspect, .sample:focus .focus { visibility: visible }
+  </style>
+  <rect width="864" height="396" fill="#050506"/>
+  <path d="M0 52H864 M0 326H864 M59 52V326" stroke="#27272b"/>
+  <text class="ui" x="22" y="32" style="font-weight:600">Axiom</text>
+  <text class="muted" x="98" y="32">receipt.ax</text>
+  <text class="ui muted" x="838" y="32" text-anchor="end">Inline preview</text>
+  <text class="gutter" x="39" y="191">4</text>
+  <text class="gutter" x="39" y="92">1</text>
+  <text x="82" y="92"><tspan class="ref">user.name</tspan> = <tspan class="Text">"Alex"</tspan></text>
+  <g class="sample" tabindex="0" role="group" aria-label="user.name, Text, displayed as Alex">
+    <rect class="hit" x="0" y="224" width="864" height="33" transform="translate(0 -23)"/>
+    <g class="focus">
+      <rect x="60" y="224" width="804" height="33" fill="#18181e" transform="translate(0 -23)"/>
+      <rect x="59" y="224" width="2" height="33" fill="#b9a4ff" transform="translate(0 -23)"/>
+    </g>
+    <text class="gutter" x="39" y="224">5</text>
+    <text x="82" y="224" xml:space="preserve"><tspan class="component">Label</tspan> <tspan class="literal">"Hello "</tspan> <tspan class="ref">user.name</tspan><tspan class="literal"></tspan></text>
+    <text x="579" y="224" class="hint" xml:space="preserve">Hello Alex</text>
+    <g class="inspect">
+      <text x="82" y="367" class="ref">user.name</text>
+      <text x="245" y="367">Text<tspan class="muted"> → </tspan>Text</text>
+      <text x="579" y="367">"Alex"<tspan class="muted"> → </tspan><tspan class="literal">"Alex"</tspan></text>
+    </g>
+  </g>
+  <text class="gutter" x="39" y="125">2</text>
+  <text x="82" y="125"><tspan class="ref">temperature</tspan> = <tspan class="Number">21</tspan></text>
+  <g class="sample" tabindex="0" role="group" aria-label="temperature, Number, displayed as 21">
+    <rect class="hit" x="0" y="257" width="864" height="33" transform="translate(0 -23)"/>
+    <g class="focus">
+      <rect x="60" y="257" width="804" height="33" fill="#18181e" transform="translate(0 -23)"/>
+      <rect x="59" y="257" width="2" height="33" fill="#b9a4ff" transform="translate(0 -23)"/>
+    </g>
+    <text class="gutter" x="39" y="257">6</text>
+    <text x="82" y="257" xml:space="preserve"><tspan class="component">Label</tspan> <tspan class="literal">"Temperature: "</tspan> <tspan class="ref">temperature</tspan><tspan class="literal"> " °C"</tspan></text>
+    <text x="579" y="257" class="hint" xml:space="preserve">Temperature: 21 °C</text>
+    <g class="inspect">
+      <text x="82" y="367" class="ref">temperature</text>
+      <text x="245" y="367">Number<tspan class="muted"> → </tspan>Text</text>
+      <text x="579" y="367">21<tspan class="muted"> → </tspan><tspan class="literal">"21"</tspan></text>
+    </g>
+  </g>
+  <text class="gutter" x="39" y="158">3</text>
+  <text x="82" y="158"><tspan class="ref">price</tspan> = <tspan class="Number">42</tspan></text>
+  <g class="sample" tabindex="0" role="group" aria-label="price, Number, displayed as 42">
+    <rect class="hit" x="0" y="290" width="864" height="33" transform="translate(0 -23)"/>
+    <g class="focus">
+      <rect x="60" y="290" width="804" height="33" fill="#18181e" transform="translate(0 -23)"/>
+      <rect x="59" y="290" width="2" height="33" fill="#b9a4ff" transform="translate(0 -23)"/>
+    </g>
+    <text class="gutter" x="39" y="290">7</text>
+    <text x="82" y="290" xml:space="preserve"><tspan class="component">Label</tspan> <tspan class="literal">"Price: "</tspan> <tspan class="ref">price</tspan><tspan class="literal"> " CHF"</tspan></text>
+    <text x="579" y="290" class="hint" xml:space="preserve">Price: 42 CHF</text>
+    <g class="inspect">
+      <text x="82" y="367" class="ref">price</text>
+      <text x="245" y="367">Number<tspan class="muted"> → </tspan>Text</text>
+      <text x="579" y="367">42<tspan class="muted"> → </tspan><tspan class="literal">"42"</tspan></text>
+    </g>
+  </g>
+</svg>

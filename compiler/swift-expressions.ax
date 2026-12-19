@@ -1,0 +1,346 @@
+// Project verified scalars and immutable lists. Reuse the
+// existing precedence table, lexical environment and bounded writer.
+import { Terminal } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { choiceMember, finiteType, manyChoices } from "./cases.ax"
+import { cppInteger, cppPrefix, scalarText } from "./cpp-source.ax"
+import { signature } from "./contracts.ax"
+import { enterSyntax, exitSyntax } from "./diagnostics.ax"
+import { ListTarget, countCall, precedence, sequenceForm, byteForm } from "./expression-order.ax"
+import { renderByte, renderSpan } from "./render-text.ax"
+import { accept, advance, expect, fail, token } from "./scan.ax"
+import { listElementType, listOf } from "./sequences.ax"
+import { scalarBinder, scalarType } from "./swift-source.ax"
+import { writeOperator } from "./ts-expressions.ax"
+import { tsLocal } from "./ts-functions.ax"
+import { quotedBytes, tsInsert, tsName, tsRotate, tsSpan, tsWrite } from "./ts-output.ax"
+
+scalarPrefix: (Integer, Text) -> Integer ! {Terminal, Storage} = {
+    (start, prefix) in (Integer, Text) => {
+        // Charge before rotating the prefix. A long left fold cannot
+        // turn the output bound into quadratic work.
+        let work = load(85) + load(75) - start + count(prefix)
+        if start < 400000 or start > load(75) or work > 4194304 { return fail(2) }
+        store(85, work)
+        return tsInsert(start, prefix)
+    }
+}
+
+scalarWrap: (Integer, Text) -> Integer ! {Terminal, Storage} = {
+    (start, prefix) in (Integer, Text) => {
+        scalarPrefix(start, prefix)
+        return renderByte(41)
+    }
+}
+
+// Widen the computed integer, never its intermediate operands.
+scalarExpected: Integer -> Integer ! {Terminal, Storage} = {
+    expected in Integer => {
+        let start = load(75)
+        let actual = scalarTyped(1, expected)
+        if expected == 344 and actual == 301 {
+            scalarWrap(start, scalarText("Swift.Double(", "static_cast<double>("))
+            return expected
+        }
+        if expected != 0 and expected != actual { return fail(48) }
+        return actual
+    }
+}
+
+scalarCall: Integer -> Integer ! {Terminal, Storage} = {
+    id in Integer => {
+        let base = signature(id)
+        if id == 329 and load(base) == 0 {
+            let form = byteForm(scalarListTarget(0), true)
+            if load(87) == 1 { store(965103, 1) } else { store(965105, 1) }
+            tsWrite(form.prefix)
+            expect(40)
+            scalarExpected(336)
+            expect(44)
+            tsWrite(form.middle)
+            scalarExpected(301)
+            expect(41)
+            tsWrite(form.suffix)
+            return 301
+        }
+        if id == 330 and load(base) == 0 {
+            expect(40)
+            if load(87) == 1 { store(83, 1) }
+            tsWrite(scalarText("(", "checked::quotient("))
+            scalarExpected(301)
+            expect(44)
+            tsWrite(scalarText(" / ", ", "))
+            scalarExpected(301)
+            expect(41)
+            renderByte(41)
+            return 301
+        }
+        let n = load(base)
+        if n < 1 or n > 6 or load(base + 2) != 0 or load(base + 9) <= 0 { return fail(48) }
+        // Save the checked callee and the source position of this call.
+        // Each call needs at least a name and two parentheses in the
+        // 540000-byte output. The retired instruction area has room for
+        // 452000 calls before packed input starts.
+        let edge = load(84)
+        if edge >= 1552000 { return fail(2) }
+        store(edge, load(2) * 8192 + id)
+        store(84, edge + 1)
+        tsName(id)
+        renderByte(40)
+        expect(40)
+        var i = 0
+        while i < n {
+            if i > 0 {
+                expect(44)
+                tsWrite(", ")
+            }
+            scalarExpected(load(base + 3 + i))
+            i = i + 1
+        }
+        expect(41)
+        renderByte(41)
+        return load(base + 1)
+    }
+}
+
+// Record a literal's contents before writing its type. The first
+// element can supply the type when a local has no annotation.
+scalarList: Integer -> Integer ! {Terminal, Storage} = {
+    expected in Integer => {
+        var element = 0
+        if expected >= 10000 and expected < 20000 { element = listElementType(expected) }
+        let start = load(75)
+        while token(0) != 93 {
+            if load(75) > start { tsWrite(", ") }
+            element = scalarExpected(element)
+            if token(0) != 93 { expect(44) }
+        }
+        expect(93)
+        if element == 0 { return fail(48) }
+        let ty = listOf(element)
+        let split = load(75)
+        scalarType(ty)
+        tsWrite(scalarText("([", "{"))
+        tsRotate(start, split)
+        tsWrite(scalarText("])", "}"))
+        return ty
+    }
+}
+
+scalarListTarget: Integer -> ListTarget ! {Storage} = {
+    unused in Integer => {
+        if load(87) == 1 { return cppList }
+        return swiftList
+    }
+}
+
+scalarCount: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        expect(40)
+        let start = load(75)
+        let value = scalarExpression(1)
+        if value != 336 and (value < 10000 or value >= 20000) { return fail(48) }
+        expect(41)
+        var form = sequenceForm(scalarListTarget(0), false)
+        if value == 336 { form = byteForm(scalarListTarget(0), false) }
+        scalarPrefix(start, form.prefix)
+        tsWrite(form.suffix)
+        return 301
+    }
+}
+
+scalarAtom: Integer -> Integer ! {Terminal, Storage} = {
+    expected in Integer => {
+        let id = token(0)
+        if accept(91) == 1 { return scalarList(expected) }
+        if accept(40) == 1 {
+            let ty = scalarTyped(1, expected)
+            expect(41)
+            return ty
+        }
+        if accept(318) == 1 {
+            tsWrite("!(")
+            scalarExpression(6)
+            renderByte(41)
+            return 313
+        }
+        if accept(45) == 1 {
+            if accept(265) == 1 {
+                tsWrite(scalarText("Swift.Int64.min", "INT64_MIN"))
+                return 301
+            }
+            let start = load(75)
+            let ty = scalarExpression(6)
+            if load(87) == 1 and ty == 301 {
+                store(956384 + 45, 1)
+                scalarWrap(start, "checked::sub(std::int64_t(0), ")
+            } else {
+                scalarWrap(start, "(-")
+            }
+            return ty
+        }
+        if id == 264 {
+            scalarType(336)
+            renderByte(40)
+            quotedBytes(renderSpan(0), scalarListTarget(0))
+            renderByte(41)
+            advance(0)
+            return 336
+        }
+        if id == 314 or id == 315 {
+            tsSpan(renderSpan(0))
+            advance(0)
+            return 313
+        }
+        if id == 263 or id == 266 {
+            if id == 263 {
+                if load(87) == 1 {
+                    cppInteger(renderSpan(0))
+                    renderByte(41)
+                    advance(0)
+                    return 301
+                }
+                tsWrite("Swift.Int64(")
+            } else {
+                tsWrite(scalarText("__axFinite(", "checked::finite("))
+                store(82, 1)
+            }
+            tsSpan(renderSpan(0))
+            renderByte(41)
+            advance(0)
+            if id == 263 { return 301 }
+            return 344
+        }
+        if id < 301 or id >= 8192 { return fail(48) }
+        let local = tsLocal(id)
+        if local == 0 and load(signature(id)) == -4 {
+            var owner = expected
+            if finiteType(owner) == 0 {
+                if manyChoices(id) == 1 { return fail(48) }
+                owner = load(signature(id) + 1)
+            }
+            if choiceMember(id, owner) == 0 { return fail(48) }
+            scalarType(owner)
+            tsWrite(scalarText(".", "::"))
+            scalarBinder(id)
+            advance(0)
+            return owner
+        }
+        advance(0)
+        if token(0) == 40 and countCall(id, local) { return scalarCount(0) }
+        if local == 0 { return scalarCall(id) }
+        if load(87) == 1 { store(956384 + id, 0) }
+        tsName(id)
+        return local
+    }
+}
+
+scalarOperation: Integer -> Integer ! {Terminal, Storage} = {
+    op in Integer => {
+        if op == 37 or (load(87) == 1 and precedence(op) > 3) { return tsWrite(", ") }
+        return writeOperator(op, false)
+    }
+}
+
+scalarBinary: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (start, left, op, power) in (Integer, Integer, Integer, Integer) => {
+        if left >= 10000 {
+            if left >= 20000 or op != 43 { return fail(48) }
+            // A braced initializer sequences C++ operands left to right.
+            // Pass the element type down even for an empty right literal.
+            scalarPrefix(start, scalarText("(", "AxiomConcat{"))
+            tsWrite(scalarText(" + ", ", "))
+            if scalarTyped(power + 1, left) != left { return fail(48) }
+            tsWrite(scalarText(")", "}.joined()"))
+            if load(87) == 1 { store(965107, 1) }
+            return left
+        }
+        // Swift String equality normalizes canonically equivalent
+        // spellings. Axiom compares the actual bytes.
+        if left == 336 and load(87) == 0 {
+            if op != 256 and op != 257 { return fail(48) }
+            if op == 257 { scalarPrefix(start, "(!(") } else { scalarPrefix(start, "((") }
+            tsWrite(").utf8.elementsEqual((")
+            if scalarExpression(power + 1) != 336 { return fail(48) }
+            tsWrite(").utf8))")
+            return 313
+        }
+        let middle = load(75)
+        scalarOperation(op)
+        let rhs = load(75)
+        let right = scalarExpression(power + 1)
+        if op == 37 {
+            if load(87) == 1 {
+                scalarWrap(start, cppPrefix(op, false))
+            } else {
+                store(83, 1)
+                scalarWrap(start, "__axRemainder(")
+            }
+            return 301
+        }
+        let real = left == 344 or right == 344 or op == 47
+        if real {
+            if right == 301 {
+                scalarWrap(rhs, scalarText("Swift.Double(", "static_cast<double>("))
+            }
+            if left == 301 {
+                tsInsert(middle, ")")
+                tsInsert(start, scalarText("Swift.Double(", "static_cast<double>("))
+            }
+            if power > 3 {
+                store(82, 1)
+                if load(87) == 1 {
+                    scalarWrap(start, cppPrefix(op, true))
+                } else {
+                    scalarWrap(start, "__axFinite(")
+                }
+                return 344
+            }
+        }
+        if load(87) == 1 and power > 3 {
+            scalarWrap(start, cppPrefix(op, false))
+            return 301
+        }
+        scalarWrap(start, "(")
+        if power <= 3 { return 313 }
+        return 301
+    }
+}
+
+scalarSelect: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (start, ty) in (Integer, Integer) => {
+        if ty < 10000 or ty >= 20000 { return fail(48) }
+        store(965103, 1)
+        let form = sequenceForm(scalarListTarget(0), true)
+        scalarPrefix(start, form.prefix)
+        tsWrite(form.middle)
+        scalarExpected(301)
+        expect(41)
+        tsWrite(form.suffix)
+        let element = listElementType(ty)
+        if element == 344 {
+            store(82, 1)
+            scalarWrap(start, scalarText("__axFinite(", "checked::finite("))
+        }
+        return element
+    }
+}
+
+scalarTyped: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (minimum, expected) in (Integer, Integer) => {
+        enterSyntax(0)
+        let start = load(75)
+        var ty = scalarAtom(expected)
+        while accept(40) == 1 { ty = scalarSelect(start, ty) }
+        while precedence(token(0)) >= minimum {
+            let op = token(0)
+            advance(0)
+            ty = scalarBinary(start, ty, op, precedence(op))
+        }
+        return exitSyntax(ty)
+    }
+}
+
+scalarExpression: Integer -> Integer ! {Terminal, Storage} = {
+    minimum in Integer => { return scalarTyped(minimum, 0) }
+}

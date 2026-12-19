@@ -1,0 +1,27 @@
+// What a destination is made of: `import { Destination, Words } from
+// "axiom:render"` (docs/sketch/35-render.axiom). A destination has one text
+// per component, a block of words per set or field, the block `escape`, and
+// the `frame` the whole structure is put in; a word with a capital letter
+// in a frame (`$Document`) is one part of that set around the structure, drawn
+// as any part is (docs/sketch/74-page.axiom). axiom:ui, axiom:swiftui,
+// axiom:css and axiom:terminal write theirs with these two, so a file that
+// writes its own destination imports them from here and not from one of them.
+
+// A way to write a structure out: `Destination Html { … }`.
+Destination
+// What can happen to a part of a structure: `press: Event` on a button. A
+// part says what it changes in a block named for the event, `press { count =
+// count + 1 }`, over the values of its file (docs/sketch/62-events.axiom). A
+// destination writes an event that a part says through its text `Event`.
+Event
+// A destination with state can give the name of the incoming edit
+// value in Take. A bound input then uses Set with that value.
+
+// A frame can name a multiline word after its children. For example,
+// Requires palette { Filled, Window } includes the palette once when
+// either of those templates occurs in the rendered structure.
+Requires
+
+// The words a destination writes for the members of a set or a field:
+// `Words Tone { good = "$green", … }`.
+Words

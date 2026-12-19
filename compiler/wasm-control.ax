@@ -1,0 +1,196 @@
+import { Terminal } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { signature } from "./contracts.ax"
+import { scalarResult } from "./lifetime.ax"
+import { wByte, wCode, wConst, wGet, wGuard, wSet, wUnsigned } from "./wasm-bytes.ax"
+import { wExpression } from "./wasm-operations.ax"
+
+// Number labels by their written order, starting at one in each
+// function. The low six bits of the result give the peak number
+// of nested marks. Disjoint loops reuse the same private locals.
+wLabels: Integer -> Integer ! {Terminal, Storage} = {
+    start in Integer => {
+        var p = start
+        var total = 0
+        var depth = 0
+        var peak = 0
+        while load(p) % 64 != 12 {
+            if load(p) % 64 == 4 {
+                total = total + 1
+                store(2049 + 3 * load(p + 1), total)
+                let tag = load(p + 2)
+                if tag > 1 {
+                    depth = depth + 1
+                    if depth > peak { peak = depth }
+                }
+                if tag == 1 { depth = depth - 1 }
+            }
+            p = p + 3
+        }
+        return total * 64 + peak
+    }
+}
+
+wLoops: Integer -> Bool ! {Terminal, Storage} = {
+    start in Integer => {
+        var p = start
+        var current = 0
+        while load(p) % 64 != 12 {
+            let op = load(p) % 64
+            if op == 4 { current = current + 1 }
+            if op == 3 or op == 5 {
+                if load(2049 + 3 * load(p + 1)) <= current { return true }
+            }
+            p = p + 3
+        }
+        return false
+    }
+}
+
+// 96..100 save the function cursors. Local 101 selects the label.
+// Each active loop has five more words, beginning at 102.
+wSave: (Integer, Integer, Bool) -> Integer ! {Terminal, Storage} = {
+    (base, index, restore) => {
+        if restore {
+            wGet(base + index)
+            return wCode(36, index)
+        }
+        wCode(35, index)
+        return wSet(base + index)
+    }
+}
+
+wCursors: (Integer, Bool) -> Integer ! {Terminal, Storage} = {
+    (base, restore) => {
+        if load(29) == 1 { wSave(base, 1, restore) }
+        if load(30) == 1 {
+            wSave(base, 2, restore)
+            wSave(base, 3, restore)
+        }
+        if load(66) == 1 {
+            wSave(base, 4, restore)
+            wSave(base, 5, restore)
+        }
+        return 0
+    }
+}
+
+wEnter: (Integer, Integer, Integer, Bool, Bool) -> Integer ! {Terminal, Storage} = {
+    (arity, labels, peak, looping, reclaim) => {
+        wByte(1)
+        wUnsigned(102 + 5 * peak - arity)
+        wByte(126)
+        if load(190006) == 0 {
+            wCode(35, 0)
+            wByte(80)
+            wGuard(0)
+            wCode(35, 0)
+            wConst(1)
+            wByte(125)
+            wCode(36, 0)
+            if reclaim { wCursors(95, false) }
+        }
+        if looping {
+            wCode(3, 64)
+        }
+        var i = 0
+        while i < labels {
+            wCode(2, 64)
+            i = i + 1
+        }
+        if looping {
+            wCode(2, 64)
+            wGet(101)
+            wByte(167)
+            wCode(14, labels + 1)
+            i = 0
+            while i <= labels {
+                wUnsigned(i)
+                i = i + 1
+            }
+            wUnsigned(0)
+            wByte(11)
+        }
+        return 0
+    }
+}
+
+wLeave: Bool -> Integer ! {Terminal, Storage} = {
+    reclaim in Bool => {
+        if load(190006) == 0 {
+            if reclaim { wCursors(95, true) }
+            wCode(35, 0)
+            wConst(1)
+            wByte(124)
+            wCode(36, 0)
+        }
+        wGet(32)
+        return wByte(15)
+    }
+}
+
+wBranch: (Integer, Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (op, top, labels, current, destination) in (Integer, Integer, Integer, Integer, Integer) => {
+        var depth = destination - current - 1
+        if destination <= current {
+            wConst(destination)
+            wSet(101)
+            depth = labels - current
+        }
+        if op == 3 {
+            wGet(top - 1)
+            wByte(80)
+            return wCode(13, depth)
+        }
+        return wCode(12, depth)
+    }
+}
+
+wBody: Integer -> Integer ! {Terminal, Storage} = {
+    start in Integer => {
+        let reclaim = load(190006) == 0 and scalarResult(load(signature(load(start + 1)) + 1)) == 1
+        let layout = wLabels(start + 3)
+        let labels = quotient(layout, 64)
+        let looping = wLoops(start + 3)
+        wEnter(load(start + 2), labels, layout % 64, looping, reclaim)
+        var current = 0
+        var depth = 0
+        var p = start + 3
+        while load(p) % 64 != 12 {
+            let word = load(p)
+            let op = word % 64
+            let a = load(p + 1)
+            let height = quotient(word, 524288) % 128 - 1
+            if op == 4 {
+                let tag = load(p + 2)
+                if tag > 1 {
+                    wCursors(101 + 5 * depth, false)
+                    depth = depth + 1
+                }
+                current = current + 1
+                wByte(11)
+                if tag != 0 { wCursors(96 + 5 * depth, true) }
+                if tag == 1 { depth = depth - 1 }
+            } else {
+                if height >= 0 {
+                    if op == 3 or op == 5 {
+                        wBranch(op, 32 + height, labels, current, load(2049 + 3 * a))
+                    } else {
+                        if op == 13 {
+                            wLeave(reclaim)
+                        } else {
+                            wExpression(op, a, load(p + 2), 32 + height)
+                        }
+                    }
+                }
+            }
+            p = p + 3
+        }
+        if looping {
+            wByte(11)
+        }
+        // Stack polymorphism covers a syntactic end after a return.
+        wByte(0)
+        return p + 3
+    }
+}

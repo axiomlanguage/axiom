@@ -1,0 +1,70 @@
+@draft
+// Sketch 56 (2026-12-10): a type is drawn by a function on it, and the editor shows a
+// value when the pointer rests on its name.
+// A function on a type supplies its visualisation. The editor can offer it
+// on hover without a separate request in the source.
+
+// 1. A visualisation is a function, nothing more. One input of the type, no
+//    effects, and a structure as its result that a destination of the file
+//    writes. It is found by its contract; no line and no word names it.
+Angle = 0..360
+Gauge
+Destination
+Destination Cards {
+    Gauge = '<b>$children</b>'
+}
+dial: Angle -> Gauge ! {} = {
+    a in Angle => {
+        return Gauge {
+            a
+        }
+    }
+}
+turn: Angle = 45
+rule "a function with one input of a type, `! {}` and a result a destination of its file writes is the visualisation of that type; nothing else names it"
+rule "two such functions for one type draw nothing, and the editor says which two"
+//    A function whose result no destination writes (`classify: Grade ->
+//    Verdict`) computes a value and draws nothing: it is no visualisation.
+//    Without a visualisation a value is drawn by its shape, as before: a
+//    colour, a set as its members, a number with its slider, a formula
+//    typeset, an address as a link.
+
+// 2. The editor shows the value of a name while the pointer rests on it: on
+//    the name where it is given a value, and on every name that points at
+//    it, in a namespace, a project and the body of a function. In a body it
+//    is the last value the body gives the name above that place; what
+//    depends on what the function is given is shown as its source.
+//    Nothing asks for it in the text.
+rule "a value is shown on hover; the text holds no line that asks for it"
+
+// 3. What goes. `show(name)` and `@show` asked for a value in the text;
+//    hovering needs neither. `show Type = Name` said who draws a type; the
+//    signature says that now.
+//    Built 2026-12-10: the function is found by its contract (embed.rs,
+//    `drawer`), the core says what the name at a place stands for
+//    (`value_at`, the bridge's `valueAt`), and the editor draws it below
+//    the name, in the card that says what the name is (web/src/app.ts,
+//    `hovered`).
+//    The following forms were retired on 2026-12-10.
+//    `show(name)`, `show(name, Name)` and `show Type = Name` show
+//    nothing and are `retired-show` to `check`, like `@show`. The hover
+//    carries the controls the rows had: a member, a slider, a swatch, the
+//    fields of an instance, a solid with its sizes, and a frame that writes
+//    (`axiom.set`, the `change` of a component); what it writes stays
+//    shown, drawn anew. The site, which has no pointer to rest, draws every
+//    value of a text in rows under it (the core's `values`).
+rule "`show(name)`, `show(name, Name)`, `show Type = Name` and `@show` are `retired-show` and show nothing"
+
+// 4. Who draws, in this order, first in the file of the value and then in
+//    the file that writes the type:
+//        a function on the type   `dial: Angle -> Dial ! {}`, its result
+//                                 a structure a destination of the file
+//                                 writes, a component of a `.jsx` file,
+//                                 or `Html` of axiom:languages
+//        a destination            one with a text for the type
+//        the shape of the value   as in point 1
+//    Two of a kind in one file draw nothing and say which two. The
+//    destination Html of axiom:ui has a text for each component, so it
+//    draws them; the lines `show Column = Html` it had are gone.
+rule "a function on the type draws a value before a destination with a text for it, and the file of the value before the file of the type"
+open "the controls of a value in the playground of the site, where there is no pointer to rest"

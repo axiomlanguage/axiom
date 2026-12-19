@@ -1,0 +1,29 @@
+import { Manuscript, Article, Blank, Heading, Paragraph, Section, Example, Markdown } from "./markdown.axiom"
+
+Manuscript page {
+    Article "metadata" { title = "Install and a first file", group = "Start", position = "2", about = "Install the axiom command and check a first text." }
+    Blank
+    Heading "Install and a first file"
+    Blank
+    Paragraph "CLI and VS Code downloads are not public. Use the [browser playground](/play/) to follow this guide without installing anything."
+    Blank
+    Section "A first file"
+    Blank
+    Paragraph "A file ends in `.axiom` (or `.ax`). Write this into `notes.axiom`:"
+    Blank
+    Example "Draft\neffect Storage\nSaveResult = {saved, invalid, unavailable}\n\nproject Notes {\n    component Api {\n        config {\n            maxLength: Natural = 2000\n        }\n\n        save: Draft -> SaveResult ! {Storage}\n    }\n}" { language = "axiom notes.axiom" }
+    Blank
+    Paragraph "It says: there are drafts, there is a storage, saving a draft ends in one of three ways and may touch the storage, and a note is at most 2000 long."
+    Blank
+    Section "Check it"
+    Blank
+    Example "axiom check notes.axiom\naxiom check ." { language = "sh" }
+    Blank
+    Paragraph "The first line checks one file, the second every file of the folder, read together. A finding is printed as `file:line:column: kind [code] message`. The command ends with 0 when there is no error, with 1 when there is one, and with 2 when it could not read what it was given."
+    Blank
+    Section "Look at it"
+    Blank
+    Example "axiom serve" { language = "sh" }
+    Blank
+    Paragraph "opens the editor for this folder in the browser: the text nested or as a stream, checked on every change and saved while it reads. More on [the editor](/docs/editor/)."
+}

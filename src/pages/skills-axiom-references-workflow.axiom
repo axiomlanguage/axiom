@@ -1,0 +1,96 @@
+import { Manuscript, Heading, Blank, Section, Paragraph, Example, Subsection, DataTable, TableRow, Bullet, Markdown } from "./markdown.axiom"
+
+Manuscript page {
+    Heading "Authoring, implementation and review workflow"
+    Blank
+    Section "First inspect what exists"
+    Blank
+    Paragraph "Read the user's actual request, existing project/module/contract files and the\nrelevant implementation. Find the existing ownership and names before choosing\nnew ones. Reuse imports and source anchors. A feature request is not permission\nto create another product, repository, deployment or whole language feature."
+    Blank
+    Paragraph "Do not force all requests into the same artifact template. An architecture request\nneeds structural elements; an algorithm request needs behavior. A plan describes\nwork to perform, not an inventory of imaginary runtime components."
+    Blank
+    Section "Design an interface"
+    Blank
+    Paragraph "Start with the user's action. Model its initial value, event and observable\nresult. For example, this view keeps the choice in one place."
+    Blank
+    Example "import { Column, Switch, Label, Flag } from \"axiom:ui\"\n\nautomatic: Flag = off\n\nColumn Output {\n    Switch \"Auto-select output\" { checked = automatic }\n    Label \"Auto-select is $automatic\"\n}" { language = "axiom" }
+    Blank
+    Paragraph "Use `Input` with `text` for edits, `Switch` with `checked` for a flag,\nand a `Button` with a `press` block for an explicit change. Assignments\nin one press read the previous values. Build a reusable component with\na pure function returning library parts when the same layout recurs."
+    Blank
+    Paragraph "Run `axiom check` and render the named view. Try the control in the editor\nand in each requested export. For the example, turn the switch on and off\nand check the label both times. Check the actual layout at the target size.\nA successful render alone says nothing about which events work."
+    Blank
+    Paragraph "If a control fails, test a smaller composition first. If the target still\ncannot perform the action or the layout has a severe visual defect, keep\nany custom rendering or host adapter local to that gap. Record what you\nobserved and what remains untested. Moving a whole page into a destination\nor a separate web file still bypasses the model. Generated output from the\nstandard renderer is expected and should be regenerated from the source."
+    Blank
+    Section "Draft an algorithm the user can review"
+    Blank
+    Paragraph "Start with input, result and effect sets. State meaningful states, not only the\nhappy path. Bind a value from the input domain and describe the path it follows:\nnormalize/compute, test a condition, invoke a helper, handle or forward its result,\nand return. Show loops, intermediate values and failure exits where they affect\nunderstanding. Keep helper internals abstract where their contracts suffice."
+    Blank
+    Paragraph "For every match, show the subject's known result domain immediately after `:`;\ncheck nested headers independently against their helper contracts. Do not derive\nthat domain from the branches, since that would hide omitted cases. Prefer flat\nprerequisite checks with failure returns and explicit no-op `pass` cases. Preserve\nconditional evaluation and effect order. Keep genuine subalgorithms nested;\n`pass` does not lift case-local bindings or skip later statements."
+    Blank
+    Paragraph "Use the accepted ASCII notation in [algorithms](algorithms.md) and its complete\nexamples. Until the checker supports that grammar, keep complete design files\nin `@draft` and label the manual review. This delivers the requested logic without\npretending the current parser verifies it. It is not acceptable to replace the\nalgorithm with only `component Save { doc \"Save the note\" }`."
+    Blank
+    Subsection "Review example: save a note"
+    Blank
+    DataTable {
+        TableRow "| Input / subresult | Expected path | Result |"
+        TableRow "| --- | --- | --- |"
+        TableRow "| `null` | Do not normalize or persist | `invalid` |"
+        TableRow "| Draft, validation rejects | Normalize then validate; no persistence | `invalid` |"
+        TableRow "| Draft, valid, storage succeeds | Normalize, validate, persist | `saved` |"
+        TableRow "| Draft, valid, storage unavailable | Same validated path, forward failure | `unavailable` |"
+    }
+    Blank
+    Paragraph "These rows review the proposal under its helper contracts. They do not prove\nthat the helpers exist or satisfy those contracts. Unspecified behavior, such as\nnormalization details or storage durability, remains explicitly unspecified.\nAn author can request `todo[refine]` at the selected detail; other abstract helpers\nneed no new task."
+    Blank
+    Section "Turning the proposal into implementation"
+    Blank
+    Paragraph "Map the named operations into existing code instead of transcribing each Axiom block\ninto a new class/package/service. Keep the project's libraries and conventions.\nA Axiom module describes cohesion, not a demand for a new runtime boundary."
+    Blank
+    Paragraph "For the save proposal, implementation review should check:"
+    Blank
+    Bullet "The null/invalid routes cannot accidentally reach the write operation."
+    Bullet "Every match exposes its subject domain; a `pass` path reaches the following"
+    Paragraph "  step, while a returned failure prevents later checks/effects."
+    Bullet "Validation sees the same normalized value that persistence receives."
+    Bullet "Success and unavailable results are returned or deliberately mapped as specified."
+    Bullet "External operations fit the declared allowed effects; no surprise email/network"
+    Paragraph "  action is introduced under a storage-only contract."
+    Bullet "All terminal paths return an admitted result. For loops, include empty input,"
+    Paragraph "  a skipped loop, exhausted retries and assumptions behind termination."
+    Blank
+    Paragraph "Do not assume every listed result must be observed in tests to make it reachable;\na declared codomain and an exact set of reachable results are different claims.\nFor numeric algorithms, also check the target runtime's representation and overflow.\nFor retries, review idempotency and failure classification rather than inventing\na universal retry policy from the teaching example."
+    Blank
+    Paragraph "Add targeted tests based on the cases and meaningful ordering/effect constraints.\nFor invalid input, check both the `invalid` result and that the operation skipped persistence."
+    Blank
+    Section "Link code to the existing contract"
+    Blank
+    Paragraph "Place an optional link next to the real implementation:"
+    Blank
+    Example "// @axiom implements \"../spec/note-saving.spec.axiom#NoteSaving.save\"" { language = "ts" }
+    Blank
+    Paragraph "The path is relative to the code file. Use the actual path and declaration name,\nnot a guessed project prefix. Do not create a fake `project` merely to make the\nanchor target look formal. Warn on broken/ambiguous links; do not turn absent\nimplementations into mandatory coverage requirements for all abstract descriptions."
+    Blank
+    Paragraph "The included [TypeScript example](../assets/mini-project/save.ts) is intentionally\na throwing stub. Its valid anchor proves target resolution only. It must never be\nreported as completed saving logic."
+    Blank
+    Section "Keep a useful work plan"
+    Blank
+    Paragraph "A `.plan.axiom` can describe review, implementation and verification with a\n`namespace` and ordinary status/order fields. It is not another application.\nUse the [plan example](../assets/mini-project/delivery.plan.axiom) only when the\nrequest benefits from a structured plan; do not create files/containers per\ncheckbox by default. Long implementation rationale stays linked Markdown."
+    Blank
+    Paragraph "Do not confuse these states:"
+    Blank
+    Bullet "Intentional abstraction: enough information at this level; no automatic task."
+    Bullet "Explicit todo/refinement: requested work remains to be done."
+    Bullet "Missing reference: a definition is not available; independent checks continue."
+    Bullet "Proven supported contradiction: supplied values conflict under an understood rule."
+    Bullet "Unchecked statement: outside tool support or missing needed evidence."
+    Blank
+    Paragraph "Completing a task does not make every referenced abstract operation implemented.\nA body appearing does not automatically close a refinement request. Review whether\nthe requested question was actually answered and whether callers still fit."
+    Blank
+    Section "Delivery checklist"
+    Blank
+    Paragraph "Report the artifact's owner and purpose, the contracts/paths actually described,\nparser-supported checks performed, any manual algorithm review, and the exact\nimplementation tests run. Mention unresolved assumptions without fabricating\nplaceholders to remove diagnostics. Do not invent a grade of overall correctness."
+    Blank
+    Paragraph "For plugin changes verify the entire canonical and distributed skill trees match,\nall internal relative documentation links exist in an isolated installed copy,\nchecked examples expose the intended declarations/imports/anchors, and draft\nexamples remain explicit drafts with no claimed exports. A structural assertion\non example text is not an algorithm execution test."
+    Blank
+    Paragraph "Changes in `plugin.json`, `skills/axiom` and the Copilot agent affect agent\ninstructions. A repo update/PR is not proof that every already-installed plugin\ncache has refreshed. Do not modify unrelated user caches or claim immediate fleet\nactivation. The plugin and the editor VSIX are separate installations."
+}

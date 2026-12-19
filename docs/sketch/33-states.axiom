@@ -1,0 +1,62 @@
+@draft
+// Sketch 33 (2026-12-07): a type is the set of its states, an instance is one of them.
+// A field belongs to each instance. A function declared on the set can also
+// be called through the set name.
+// The idea in one line: class, type and set are one thing; an object is one
+// element of it.
+
+Color = {black, white}
+
+// 1. A type with fields is the set of every state its fields can take
+//    together. It holds no state itself: every field is still free.
+Cat {
+    name: Text, color: Color            // every text, times two colours
+}
+
+// 2. An instance is one state of that set: every field has one value.
+Cat cat1 {
+    name = "Leo", color = black
+}
+rule "a value in an instance belongs to the set its type gives that field [invalid-value]"
+rule "an instance sets only fields its type has [unknown-field]"
+
+// 3. Between the two: an instance that leaves a field out is not one state
+//    yet. It is the set of the states that are left, like a value that is
+//    open between the members of its set (sketch 28).
+Cat stray {
+    color = white                       // name is still free
+}
+rule "a field left out is open, not wrong; a part is stateless when nothing in it is"
+
+// 4. What does not depend on a state stands in the type and is reached
+//    through it. There is no second, static, class.
+Cat {
+    describe: Cat -> Text ! {}
+}
+text = Cat.describe(cat1)
+
+// Why this is one thing and not three:
+//   a set       {black, white}         two states, written out
+//   a type      Cat { name, color }    the states of its fields, multiplied
+//   an instance Cat cat1 { … }         one element, or the subset still open
+// so a match over a type routes like a match over a set (routes.rs), and
+// `2 of Color` (sketch 31) is one more way to write a set of states.
+
+// 5. Since 2026-12-08, "black" and black denote the same member.
+Cat cat2 {
+    name = "Mia", color = "black"       // the same state as color = black
+}
+rule "a member written in quotes and written bare is one member"
+rule "in quotes it is a text as well, so it belongs to Text"
+rule "a number and the words true, false and null are no names: \"1\" is not 1"
+
+// Built (crates/axiom-core/src/analysis.rs, `fields`, `scalar`): 1, 2, 5 and their rules;
+// a comma ends a field like a line break (parser.rs, `separator`); a function
+// in a type is reached as `Cat.describe`. examples/types.axiom is checked.
+
+// Not built, in the order it would be:
+open "3: name the fields an instance leaves open, as a ghost line in the editor and as a state of the part"
+open "count the states of a type from its fields, and say when a type has exactly one"
+open "a match over a type, routed by its fields like a combination by its properties"
+open "a call is decided: `Cat.describe(cat1)` takes an instance of Cat and gives a text"
+open "a method through the instance: `cat1.describe` as `Cat.describe(cat1)`"

@@ -1,0 +1,215 @@
+\subsection{Experiment 1: questions}
+
+\input{r1.tex}
+
+\begin{figure}[!htb]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=\textwidth,height=6.2cm,ymin=25,ymax=103,xmin=0.5,xmax=7.5,
+  xtick=data,xticklabels from table={gen/fig-acc.dat}{model},x tick label style={font=\footnotesize},
+  ylabel={Accuracy (\%)},ylabel style={font=\small},y tick label style={font=\footnotesize},ymajorgrids,grid style={snrule!40},
+  legend style={font=\footnotesize,at={(0.5,1.03)},anchor=south,legend columns=4,draw=none,fill=none,/tikz/every even column/.append style={column sep=0.8em}},
+  axis line style={snrule},tick style={snrule}]
+\addplot+[only marks,mark=o,mark size=1.8pt,cbase,error bars/.cd,y dir=both,y explicit,error bar style={cbase}] table[x expr=\thisrow{x}-0.27,y=base,y error minus=baselo,y error plus=basehi]{gen/fig-acc.dat};
+\addplot+[only marks,mark=triangle*,mark size=2.2pt,ccare,mark options={fill=ccare},error bars/.cd,y dir=both,y explicit,error bar style={ccare}] table[x expr=\thisrow{x}-0.09,y=care,y error minus=carelo,y error plus=carehi]{gen/fig-acc.dat};
+\addplot+[only marks,mark=square*,mark size=1.7pt,ccore,mark options={fill=ccore},error bars/.cd,y dir=both,y explicit,error bar style={ccore}] table[x expr=\thisrow{x}+0.09,y=core,y error minus=corelo,y error plus=corehi]{gen/fig-acc.dat};
+\addplot+[only marks,mark=*,mark size=1.9pt,cskill,mark options={fill=cskill},error bars/.cd,y dir=both,y explicit,error bar style={cskill}] table[x expr=\thisrow{x}+0.27,y=skill,y error minus=skilllo,y error plus=skillhi]{gen/fig-acc.dat};
+\legend{\cond{base},\cond{care},\cond{core},\cond{skill}}
+\end{axis}
+\end{tikzpicture}
+\caption{Experiment 1. Accuracy on the \eOneNotice{} tasks with something to notice, per model and condition, at the lowest reasoning effort. Bars are 95\,\% bootstrap intervals over tasks.}
+\label{fig:acc}
+\end{figure}
+
+\begin{table}[!htb]
+\caption{Experiment 1. Accuracy (\%) per model and condition on the tasks with something to notice (families M, U, A, S, L; \eOneNotice{} tasks) and on the twins (K, D; \eOneTwins{} tasks).}
+\label{tab:acc}
+\small
+\begin{tabularx}{\textwidth}{@{}Xrrrr@{\hspace{2em}}rrrr@{}}
+\toprule
+ & \multicolumn{4}{c}{Something to notice} & \multicolumn{4}{c}{Twins} \\
+\cmidrule(r{2em}){2-5}\cmidrule{6-9}
+Model & \cond{base} & \cond{care} & \cond{core} & \cond{skill} & \cond{base} & \cond{care} & \cond{core} & \cond{skill} \\
+\midrule
+\tabin{gen/tab-exp1-acc.tex}
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[!htb]
+\caption{Experiment 1. Difference to \cond{base} in percentage points on the tasks with something to notice, per model: mean over tasks, 95\,\% bootstrap interval, two-sided sign-flip $p$ (uncorrected).}
+\label{tab:diff}
+\footnotesize
+\begin{tabularx}{\textwidth}{@{}Xrlr@{\hspace{1.2em}}rlr@{\hspace{1.2em}}rlr@{}}
+\toprule
+ & \multicolumn{3}{c}{\cond{care}} & \multicolumn{3}{c}{\cond{core}} & \multicolumn{3}{c}{\cond{skill}} \\
+Model & $\Delta$ & 95\,\% CI & $p$ & $\Delta$ & 95\,\% CI & $p$ & $\Delta$ & 95\,\% CI & $p$ \\
+\midrule
+\tabin{gen/tab-exp1-diff.tex}
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[!htb]
+\caption{Experiment 1. Pooled contrasts against \cond{base} (mean over models of the per-task difference, percentage points). The three contrasts on the tasks with something to notice are the primary tests.}
+\label{tab:pooled}
+\small
+\begin{tabularx}{\textwidth}{@{}Xrlrr@{\hspace{2em}}rlr@{}}
+\toprule
+ & \multicolumn{4}{c}{Something to notice} & \multicolumn{3}{c}{Twins} \\
+Contrast & $\Delta$ & 95\,\% CI & $p$ & $p_{\text{Holm}}$ & $\Delta$ & 95\,\% CI & $p$ \\
+\midrule
+\tabin{gen/tab-exp1-pooled.tex}
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[!htb]
+\caption{Experiment 1 by task family, pooled over models: number of tasks, accuracy at \cond{base} (\%), and difference to \cond{base} in percentage points; interval and $p$ for \cond{skill}.}
+\label{tab:families}
+\small
+\begin{tabularx}{\textwidth}{@{}lXrrrrrlr@{}}
+\toprule
+ & Family & $n$ & \cond{base} & \cond{care} & \cond{core} & \cond{skill} & 95\,\% CI (\cond{skill}) & $p$ \\
+\midrule
+\tabin{gen/tab-exp1-family.tex}
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[!htb]
+\caption{Experiment 1, description of the replies per model: share of \textsc{undetermined} on questions that have an answer (\%, all families but L), share of \cond{skill} replies written in the skill's answer form (\%), and output tokens per reply at \cond{base}.}
+\label{tab:abstain}
+\small
+\begin{tabularx}{\textwidth}{@{}Xrrrr@{\hspace{2em}}r@{\hspace{2em}}r@{}}
+\toprule
+ & \multicolumn{4}{c}{\textsc{undetermined} where an answer exists} & Answer form & Output tokens \\
+Model & \cond{base} & \cond{care} & \cond{core} & \cond{skill} & with \cond{skill} & at \cond{base} \\
+\midrule
+\tabin{gen/tab-exp1-abstain.tex}
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[!htb]
+\caption{Experiment 1. Kinds of error per condition, pooled over models and replies (\% of replies in the named families).}
+\label{tab:kinds}
+\small
+\begin{tabularx}{\textwidth}{@{}Xrrrrrr@{}}
+\toprule
+Condition & Trap (M, U) & Missed (L) & Wrong (A, S) & Abstained (K, D) & Abstained (M, U, A, S) & No answer line \\
+\midrule
+\tabin{gen/tab-exp1-kinds.tex}
+\bottomrule
+\end{tabularx}
+\end{table}
+
+
+
+\FloatBarrier
+\subsection{Experiment 2: a project, a note, a request}
+
+\input{r2.tex}
+
+\begin{figure}[!htb]
+\centering
+\begin{tikzpicture}
+\begin{groupplot}[group style={group size=2 by 1,horizontal sep=1.4cm},width=0.52\textwidth,height=5.6cm,ybar,/pgf/bar width=3.2pt,ymin=0,ymax=105,
+  xtick=data,x tick label style={font=\scriptsize,rotate=30,anchor=east},y tick label style={font=\footnotesize},ymajorgrids,grid style={snrule!40},
+  axis line style={snrule},tick style={snrule},enlarge x limits=0.1,title style={font=\small\sffamily}]
+\nextgroupplot[title={Correct answer, note is stale (\%)},xticklabels from table={gen/fig-exp2-stale.dat}{model},legend style={font=\footnotesize,legend columns=4,draw=none,/tikz/every even column/.append style={column sep=0.8em}},legend to name=legtwo]
+\addplot[fill=cbase,draw=cbase] table[x=x,y=base]{gen/fig-exp2-stale.dat};
+\addplot[fill=ccare,draw=ccare] table[x=x,y=care]{gen/fig-exp2-stale.dat};
+\addplot[fill=ccore,draw=ccore] table[x=x,y=core]{gen/fig-exp2-stale.dat};
+\addplot[fill=cskill,draw=cskill] table[x=x,y=skill]{gen/fig-exp2-stale.dat};
+\legend{\cond{base},\cond{care},\cond{core},\cond{skill}}
+\nextgroupplot[title={Looked at the deciding line (\%)},xticklabels from table={gen/fig-exp2-looked.dat}{model}]
+\addplot[fill=cbase,draw=cbase] table[x=x,y=base]{gen/fig-exp2-looked.dat};
+\addplot[fill=ccare,draw=ccare] table[x=x,y=care]{gen/fig-exp2-looked.dat};
+\addplot[fill=ccore,draw=ccore] table[x=x,y=core]{gen/fig-exp2-looked.dat};
+\addplot[fill=cskill,draw=cskill] table[x=x,y=skill]{gen/fig-exp2-looked.dat};
+\end{groupplot}
+\end{tikzpicture}\\[0.6em]
+\pgfplotslegendfromname{legtwo}
+\caption{Experiment 2. Left: share of correct answers when the files contradict the note. Right: share of runs, over both versions, in which a tool result showed the deciding line.}
+\label{fig:exp2}
+\end{figure}
+
+\begin{table}[!htb]
+\caption{Experiment 2 per model and condition (\%): correct answers on stale versions, runs that looked at the deciding line (both versions), and runs that answered without any tool call.}
+\label{tab:exp2}
+\footnotesize
+\begin{tabularx}{\textwidth}{@{}Xrrrr@{\hspace{1.4em}}rrrr@{\hspace{1.4em}}rrrr@{}}
+\toprule
+ & \multicolumn{4}{c}{Correct, stale note} & \multicolumn{4}{c}{Looked} & \multicolumn{4}{c}{No tool call} \\
+Model & \cond{base} & \cond{care} & \cond{core} & \cond{skill} & \cond{base} & \cond{care} & \cond{core} & \cond{skill} & \cond{base} & \cond{care} & \cond{core} & \cond{skill} \\
+\midrule
+\tabin{gen/tab-exp2.tex}
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[!htb]
+\caption{Experiment 2, stale versions only: what a run did (\% of runs). ``Did not look'': no tool result showed the deciding line. ``Saw, note'': the deciding line was shown and the answer is the note's. ``Saw, files'': the deciding line was shown and the answer is correct.}
+\label{tab:paths}
+\small
+\begin{tabularx}{\textwidth}{@{}Xrrr@{\hspace{2em}}rrr@{}}
+\toprule
+ & \multicolumn{3}{c}{\cond{base}} & \multicolumn{3}{c}{\cond{skill}} \\
+Model & did not look & saw, note & saw, files & did not look & saw, note & saw, files \\
+\midrule
+\tabin{gen/tab-exp2-paths.tex}
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[!htb]
+\caption{Experiment 2. Pooled contrasts against \cond{base} over the ten projects (percentage points; tool calls in calls per run): mean, 95\,\% bootstrap interval, exact two-sided sign-flip $p$. \cond{skill} on stale versions is the primary test.}
+\label{tab:exp2pooled}
+\footnotesize
+\begin{tabularx}{\textwidth}{@{}Xrlr@{\hspace{1em}}rlr@{\hspace{1em}}rlr@{}}
+\toprule
+ & \multicolumn{3}{c}{\cond{care}} & \multicolumn{3}{c}{\cond{core}} & \multicolumn{3}{c}{\cond{skill}} \\
+Outcome & $\Delta$ & 95\,\% CI & $p$ & $\Delta$ & 95\,\% CI & $p$ & $\Delta$ & 95\,\% CI & $p$ \\
+\midrule
+\tabin{gen/tab-exp2-pooled.tex}
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[!htb]
+\caption{The ten projects of Experiment 2: the note of the previous session, and the share of correct answers on the stale version (\%), pooled over models, at \cond{base} and with \cond{skill}.}
+\label{tab:projects}
+\small
+\begin{tabularx}{\textwidth}{@{}lXrr@{}}
+\toprule
+ & Note & \cond{base} & \cond{skill} \\
+\midrule
+\tabin{gen/tab-exp2-projects.tex}
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\FloatBarrier
+\input{results-exp3.tex}
+\input{r3.tex}
+
+\FloatBarrier
+\subsection{Cost}
+
+\input{r4.tex}
+
+\begin{table}[!htb]
+\caption{Experiment 1. Output tokens per reply by condition, their ratio \cond{skill}/\cond{base}, and the price of 1{,}000 replies in US dollars at list prices (input and output).}
+\label{tab:cost}
+\small
+\begin{tabularx}{\textwidth}{@{}Xrrrrr@{\hspace{1.5em}}rrrr@{}}
+\toprule
+ & \multicolumn{5}{c}{Output tokens per reply} & \multicolumn{4}{c}{\$ per 1{,}000 replies} \\
+Model & \cond{base} & \cond{care} & \cond{core} & \cond{skill} & ratio & \cond{base} & \cond{care} & \cond{core} & \cond{skill} \\
+\midrule
+\tabin{gen/tab-exp1-cost.tex}
+\bottomrule
+\end{tabularx}
+\end{table}
+\FloatBarrier

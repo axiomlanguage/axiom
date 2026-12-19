@@ -1,0 +1,24 @@
+@draft
+// Accepted algorithm design; no body/exhaustiveness/effect proof by the current checker.
+// Draft denotes non-null draft values. Helper implementations remain abstract.
+Draft
+effect Storage
+SaveInput = Draft | {null}
+SaveResult = {saved, invalid, unavailable}
+
+normalize: Draft -> Draft ! {}
+validate: Draft -> {valid, invalid} ! {}
+persist: Draft -> {saved, unavailable} ! {Storage}
+
+save: SaveInput -> SaveResult ! {Storage} = {
+    null => invalid
+    draft in Draft => {
+        let normalized = normalize(draft)
+        match validate(normalized): {valid, invalid} {
+            invalid => return invalid
+            valid => pass
+        }
+
+        return persist(normalized)
+    }
+}

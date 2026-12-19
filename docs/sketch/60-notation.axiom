@@ -1,0 +1,71 @@
+@draft
+// Sketch 60: the notation, a pattern that writes sets and maps as text.
+// A folder can opt into English words for operators and define its own
+// spelling. The model keeps the same operations.
+//
+// Built (2026-12-10): points 1 to 4. crates/axiom-core/src/syntax.rs
+// (`Notation`, `tokenize_in`, `EN`), settings.rs (`notation`, `signs`,
+// `notation-twice`), parser.rs (`parse_source_in`), structure.rs
+// (`structure_of`, so `gen` reads a body in the folder's words), bridge.rs
+// (`parseSource` with `settings`), the CLI loader of check, verify, gen and
+// render, src/core.ts and web/src/core.ts. Point 5, the same day:
+// syntax.rs `translate` and `translate_moves`, `axiom view --notation` and
+// `--from-notation`, a person's own settings (crates/axiom-cli/src/folder.rs
+// `personal`), bridge.rs `notationTranslate`, and the editor's setting
+// Notation (web/src/core.ts `translate`).
+
+// 1. What a file means is its sets and maps (sketch 59). The text is one
+//    way to write them: a notation. The core reads one notation, the signs
+//    it has always read, and every other notation is a list of words that
+//    stand for signs. The tokenizer reads a word as its sign and keeps the
+//    place where the word stood, so the parser, the checker, `gen`,
+//    `render` and the editor see the same tree, and a finding points at the
+//    word. `fmt` and `view` keep the words as they are written. This is the
+//    step `surface` takes for blocks (docs/surfaces.md), taken for signs.
+
+// 2. The core ships the notation `en`, a word for every sign:
+//
+//        |  union       +  plus        ==  is
+//        &  intersect   -  minus       !=  isnt
+//        \  without     *  times       <   below
+//        -> to          /  over        <=  upto
+//        !  does        %  mod         >   above
+//        => gives       .. through     >=  atleast
+//
+//    so in a folder that names it the two lines below are one declaration:
+//
+//        bill: List(Order) -> Invoices ! {Files}
+//        bill: List(Order) to Invoices does {Files}
+//
+//    `and`, `or`, `not`, `by`, `of`, `in` and `return` are words already.
+//    `{ }`, `( )`, `[ ]`, `,`, `:`, `=` and `.` stay signs: they say where
+//    something begins and ends, or what a name is. `with` and `in` are taken
+//    by the language, so `!` is `does`.
+
+// 3. A spelling is local to its role. In a folder with English notation
+//    the first plus below names a field and the second adds numbers.
+//
+//        plus: Integer = 1 plus 2
+//
+//    A dotted field keeps its name as well. Quoted text is opaque.
+
+// 4. Own words: a folder adds words for signs, with or without a notation,
+//    one text or a set of them:
+//
+//        Axiom {
+//            notation = en
+//            signs {
+//                "->" = "nach"
+//                "|" = {"oder", "vereinigt"}
+//            }
+//        }
+//
+//    A word is letters, digits and `_`, beginning with a letter. A word for
+//    two signs, of its own or against the notation it adds to, is the error
+//    `notation-twice`; a sign no word can stand for is `settings-value`.
+
+// 5. The file uses the signs notation. Each view selects its own
+//    words. For each profile, showing then reading a stored text must
+//    preserve it exactly. Reading then showing an edit must preserve
+//    the edit exactly. The accepted pairs form a bijection. Reject
+//    ambiguous spellings rather than silently rewriting them.

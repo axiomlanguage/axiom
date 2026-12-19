@@ -1,0 +1,57 @@
+@draft
+// Sketch 8: examples first. You write how something should behave before
+// you write how it does it. A body is valid only when everything written
+// about it holds. Nothing is built from a function that fails.
+
+clamp: Integer -> Natural
+
+// 1. Examples: single cases.
+example clamp(-5) = 0
+example clamp(0) = 0
+example clamp(7) = 7
+
+// 2. Properties: hold for every input.
+property for n in Integer { clamp(n) >= 0 }
+property for n in Natural { clamp(n) = n }
+
+// 3. The body comes last.
+clamp = {
+    n in Integer => {
+        if n < 0 { return 0 }
+        return n
+    }
+}
+
+// Three ways an example can be wrong. Each one is an error.
+//
+//   example clamp(-5) = -1     against the contract: -1 is not in Natural.
+//                              Wrong before any body exists.
+//   example clamp(7) = 7
+//   example clamp(7) = 8       against each other: one input, two results.
+//   example clamp(7) = 8       against the body: it returns 7.
+
+// A function is always in one of these states. The editor shows it.
+State = {open, specified, failing, tested, proven}
+//
+//   open        contract only
+//   specified   examples, no body yet: the examples are the to-do
+//   failing     something written about it does not hold: nothing is built
+//   tested      every example holds; properties over endless sets were sampled
+//   proven      every property was checked over the whole set, or shown by proof
+
+// A finite set can be checked completely, so this is proven, not sampled.
+Status = {green, red, unknown}
+worse: {a: Status, b: Status} -> Status
+
+property for a in Status { worse(a, a) = a }
+property for a in Status, b in Status { worse(a, b) = worse(b, a) }
+
+// Something that touches the outside needs a stand-in for the outside.
+example probe(qaPc) = green given run(any) = ok
+example probe(qaPc) = red given run(any) = failed
+
+// Lower levels inherit everything. `sum on Arm64` has to pass the examples
+// of `sum`; they are run through the `means` of each instruction.
+
+// An example also shows which case it went through. A case that no example
+// reaches is reported.

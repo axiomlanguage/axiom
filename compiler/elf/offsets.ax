@@ -1,0 +1,73 @@
+// Replay the compiler's Linux layout without writing instructions.
+// Input from CheckBranches contains a CPU, pool flags, and checked
+// instruction triples. Entry rows also carry a scalar result flag.
+import { Terminal } from "axiom:effects"
+import { Storage } from "../host.ax"
+import { linuxDirectory, linuxPart } from "../linux-fixups.ax"
+import { linuxCounters, linuxOperation } from "../linux-text.ax"
+
+readBounded: Integer -> Integer ! {Terminal} = {
+    limit in Integer => {
+        var value = 0
+        var c = get(0)
+        if c < 48 or c > 57 { return stop(1) }
+        while c >= 48 and c <= 57 {
+            let digit = c - 48
+            if value > quotient(limit, 10) { return stop(1) }
+            if value == quotient(limit, 10) and digit > limit % 10 { return stop(1) }
+            value = value * 10 + digit
+            c = get(0)
+        }
+        if c != 32 and c != 10 { return stop(1) }
+        return value
+    }
+}
+
+main: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        let cpu = readBounded(2)
+        if cpu == 0 { return stop(1) }
+        store(0, cpu)
+        store(29, readBounded(1))
+        store(30, readBounded(1))
+        store(66, readBounded(1))
+        // The compiler uses workspace I/O and extended storage.
+        store(69, 1)
+        store(196, 1)
+        linuxDirectory(cpu)
+        let rows = readBounded(384000)
+        var reclaim = 0
+        for i in 1..rows {
+            let op = readBounded(38)
+            if op == 0 { return stop(1) }
+            var bound = 33554432
+            if op == 1 { bound = 9223372036854775807 }
+            let a = readBounded(bound)
+            let b = readBounded(33554432)
+            var pos = load(190000)
+            if op == 11 {
+                reclaim = readBounded(1)
+                linuxPart(57 + b, 0)
+                if reclaim == 1 { linuxCounters(0) }
+            } else {
+                if op == 13 {
+                    linuxPart(13, 0)
+                    if reclaim == 1 { linuxCounters(1) }
+                    linuxPart(14, 0)
+                } else {
+                    if op == 3 or op == 4 or op == 5 {
+                        if a < 1 or a > 62324 { return stop(1) }
+                    }
+                    if op == 14 and a >= 8192 { return stop(1) }
+                    linuxOperation(op, a, b)
+                    if op == 4 { pos = load(2048 + a) }
+                }
+            }
+            decimal(pos)
+            put(10)
+        }
+        if get(0) >= 0 { return stop(1) }
+        decimal(load(190000))
+        return put(10)
+    }
+}

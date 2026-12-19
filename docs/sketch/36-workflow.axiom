@@ -1,0 +1,120 @@
+@draft
+// Sketch 36 (2026-12-08): a function is a workflow, and a canvas edits its text.
+// The starting point was the visual workflow editor proposed on 2026-12-07.
+//
+// What the issue asks, in short: a node graph like n8n's that is not a second
+// document. The Axiom text is the source; the graph is read from it, a change
+// in the graph patches the text, a change in the text changes the graph,
+// moving a node is layout only, what the canvas cannot show stays visible as
+// text, and a file opened and saved without a change keeps every byte.
+//
+// It needs no new word in the language. Everything a workflow tool calls a
+// node is already something a function has.
+
+Order = {small, large}
+Payment = {paid, declined}
+Result = {shipped, refused, waiting}
+
+// 1. An action is a function: its contract says what it takes, what it can
+//    give and what it touches. A workflow calls it; nothing more is needed
+//    to draw it with typed ends.
+charge: Order -> Payment ! {Bank}
+ship: Order -> {shipped, waiting} ! {Post}
+
+// 2. A workflow is a function with a body.
+//      trigger    its input: one port for every case
+//      action     a call: `match charge(order): Payment { … }`, one port for
+//                 every member of what it gives; `return ship(order)`, its
+//                 result leaves; `let stock = reserve(order)`, the next line
+//                 follows
+//      decision   a `match` over a value, one port per member
+//      end        what a branch gives: `refused`, `return refused`
+//      source     anything else, shown as it is written
+handle: Order -> Result ! {Bank, Post} = {
+    order in Order => match charge(order): Payment {
+        declined => refused
+        paid => return ship(order)
+    }
+}
+
+// 3. The rules of the canvas.
+rule "the graph is read from the text every time; the canvas keeps nothing but where a person dragged a node"
+rule "a change is one patch: one place of the text and what is written there; every other byte stays"
+rule "a node is named by the labels on the way to it (`Shop.handle/order in Order/paid`), so text written above it does not unselect it"
+rule "a member no case takes is an open port; wiring it writes its case, taking a case out opens it again"
+rule "what is not read as a step is a node of kind `source`: shown, never rewritten, never dropped"
+rule "a walk follows outcomes a person chooses; nothing is called"
+
+// 4. What does not fit is said on the node (crates/axiom-core/src/flow.rs):
+//      order is Order; file takes Ticket.          an input of another type
+//      charge gives Payment; the match says Stock.
+//      charge gives Payment; handle gives Result.  a result that cannot leave
+//      lost is no member of Result.
+//      charge touches Bank; handle does not say so.
+//      No case takes declined.                     an incomplete branch
+
+// Built (crates/axiom-core/src/flow.rs, the `flows` operation of the core in
+// the page, web/src/workflow.ts, web/src/canvas.ts, examples/workflow.axiom):
+// 1 to 4. In the editor the picture has two sides, Boxes and Workflow. On
+// the canvas a click on a node selects its text and the caret in the text
+// selects its node; the dot of a case is clicked for a list of what it can be
+// wired to (a result, an action, a step that exists) or pulled onto a node;
+// the strip under the canvas changes the function of an action, what it is
+// given, the value a decision is taken over and the result of an end;
+// `+ Workflow` and `+ Action` write a new function; `Run` walks through it.
+// The contract of a workflow and of the function an action calls is changed
+// from the strip as well: one patch over the place the core names for it.
+// A change goes through the browser's own editing, so an undo takes it back.
+// Since 2026-12-08 a node says what goes through it: the set it takes and
+// the set it gives in its head, the set it pushes on in a row of its own
+// (with the number of cases where it is split), and a wire as a tube in the
+// colour of that set. The colour is taken from the text of the type; a type
+// written `List(…)` or `Set(…)` is drawn as many. The same canvas is on the
+// public page under a text (site/nodes.js), where it keeps nothing.
+
+// Where the first cut leaves the issue, and why.
+//
+// One trigger: there is no trigger kind (a webhook, a time). The trigger is
+// the input of the function and its cases. What starts a workflow in the
+// world is an adapter outside the language (sketch 9), and the issue puts
+// schedulers and connectors out of its first slice as well.
+//
+// A connection: the body of a function is a tree. Two branches that lead to
+// one node are two copies of that step in the text. So "wire this case to
+// that node" writes the step again under the case, and a change of one copy
+// does not change the other. A join that is one node needs a step with a
+// name, which is a function: the way out is "make this step a function" and
+// both branches call it. Built since: `To function` in the strip writes the
+// step with what follows it as a function behind the last one and calls it
+// where the step stood; a second wire then writes a call. The canvas still
+// draws a node per call.
+//
+// Diagnostics: the notes of 4 come from the same reading as the graph, not
+// from `check`. They are said on the canvas only, as the notes of a render
+// are said only when rendering. The open states are the routes of the core,
+// which `check` does not report either yet.
+//
+// Layout: where a node was dragged to is kept in the browser, by the address
+// of the text and the name of the node. That keeps the file byte for byte,
+// and it means a layout is not shared and does not survive a renamed case.
+
+// Design choices for this first cut, subject to review:
+//   - no keyword for a workflow: every function with a body is one
+//   - an action wired to a case is written as a `match` with every outcome
+//     open, so the canvas shows at once what is left to wire
+//   - a wired case that is wired again loses what stood behind it; undo
+//     brings it back
+//   - the words of the canvas are in the page's code, not in web/editor.axiom
+
+// Not built, in the order it would be:
+open "two calls of one function drawn as one node with two wires in (a step is made a function from the strip since 2026-12-08)"
+open "an argument that is more than a name, and more than one argument, held against the contract"
+open "the lines of a body (`let`) wired on the canvas; today they are drawn and changed in the text"
+open "rename and remove a function from the canvas: every place that names it has to follow"
+open "the notes of the canvas as findings of `check`, once they are trusted"
+open "a walk with values: sample states of the input instead of a chosen case"
+open "the stream view: the canvas works on the nested text and brings it onto the page for a change"
+open "the keyboard along the wires: Tab reaches the nodes and the dots and Enter presses them since 2026-12-08, in the order of the text; the arrows do not follow a wire yet"
+open "the layout in a file of the person, so it follows them and can be shared"
+open "the flow chart of a function as a structure through a destination (sketch 35), so it can be drawn outside the editor"
+open "import from and export to the formats of workflow tools, kinds of trigger, live connectors and credentials"

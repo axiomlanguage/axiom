@@ -16,6 +16,15 @@
   <button type="button" id="copy-link" class="round" hidden aria-label="Copy link">Copy link</button>
   <button type="button" id="reload" hidden>Reload</button>
   <button type="button" id="focus-toggle" hidden>Focus</button>
+  <span id="live-actions">
+    <button type="button" id="live-start" hidden>Live</button>
+    <button type="button" id="live-state" hidden>Connecting…</button>
+    <button type="button" id="live-peer" hidden>Show cursor</button>
+    <button type="button" id="live-link" hidden>Copy link</button>
+    <button type="button" id="live-back" hidden>Return to live</button>
+    <button type="button" id="live-leave" hidden>Leave</button>
+  </span>
+  <button type="button" id="grid-toggle">Grid</button>
   <button type="button" id="flow-toggle">Flow</button>
   <button type="button" id="picture-toggle" class="round" aria-pressed="false" aria-label="Picture">Picture</button>
   <div class="sides" role="group" aria-label="Text or picture">
@@ -24,6 +33,17 @@
   </div>
   <button type="button" id="settings-toggle" class="round" aria-pressed="false" aria-label="Settings">Settings</button>
 </header>
+<dialog id="live-dialog" aria-labelledby="live-title">
+  <form>
+    <h2 id="live-title">Live editing</h2>
+    <label>Private document or site link
+      <input name="link" type="url" required autocomplete="off" placeholder="https://…/?live=…">
+    </label>
+    <p>Paste a document link to join. A site address creates a private copy of the open file.</p>
+    <p role="alert" hidden></p>
+    <footer><button type="button">Cancel</button><button type="submit">Connect</button></footer>
+  </form>
+</dialog>
 <main>
   <nav aria-label="Files">
     <div class="files-head"><div id="root-name"></div><button type="button" id="new-file" aria-label="New file" title="New file"></button></div>

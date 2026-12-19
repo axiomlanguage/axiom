@@ -1,0 +1,75 @@
+import { Manuscript, Heading, Blank, Paragraph, Section, Bullet, Markdown } from "./markdown.axiom"
+
+Manuscript page {
+    Heading "Plan of the study, written before the main runs"
+    Blank
+    Paragraph "Written on 2026-12-11 after two pilots and before any reply of the main runs\nexisted. The pilots' replies are not part of the analysis."
+    Blank
+    Section "Question"
+    Blank
+    Paragraph "Does loading the skill `problem-model` (DotNaos/axiom `ea4e3e8`,\n`skills/problem-model/SKILL.md`, copied to `skill-under-test.md`) change what\na language model answers, and at what price?"
+    Blank
+    Section "What the pilots showed"
+    Blank
+    Bullet "Pilot 1 (first block, 40 tasks, conditions base and skill, one reply each,"
+    Paragraph "  effort low): Claude Sonnet 5.5, Opus 5.5 and Fable 5.2 answered 40 of 40\n  correctly with and without the skill; Haiku 5.5 38 and 39 of 40."
+    Bullet "So a second, harder block of 31 tasks was written (`tasks-hard.mjs`)."
+    Paragraph "  Pilot 2 (all 71 tasks, base only): Sonnet 5.5, Opus 5.5 and Fable 5.2\n  71 of 71, Haiku 5.5 66, Haiku 4.5 57."
+    Bullet "No task was removed or changed because of a model's reply. All 71 tasks"
+    Paragraph "  stay; the three strongest models agree with every answer in the files."
+    Bullet "Consequence: Claude Haiku 4.5 (no extended thinking) is added as a weaker"
+    Paragraph "  model, and a second experiment with files and tools is added, because\n  single questions leave the strong models no room to improve."
+    Blank
+    Section "Experiment 1: single questions"
+    Blank
+    Bullet "71 tasks in seven families (M, K, U, A, S, L, D; see `tasks.mjs`), each"
+    Paragraph "  with one answer a program checks (`grade.mjs`)."
+    Bullet "Four conditions (`conditions.mjs`): base (task only), care (one sentence"
+    Paragraph "  of general advice), core (steps 04 to 06 of the skill, word for word),\n  skill (the whole skill). The task and the answer format are identical."
+    Bullet "Models: claude-haiku-4-5, claude-haiku-5-5, claude-sonnet-5-5,"
+    Paragraph "  claude-opus-5-5, claude-fable-5-2 (Anthropic API, no tools, no system\n  prompt), gpt-6-luna, gpt-6.2-sol, gpt-6.2-astra (`codex exec`). Effort\n  low everywhere; Haiku 4.5 has no effort setting."
+    Bullet "Two replies per model, task and condition: 8 x 71 x 4 x 2 = 4544 replies."
+    Blank
+    Paragraph "Outcome: a reply is correct if its FINAL line matches the task's answer."
+    Blank
+    Paragraph "Hypotheses, each for accuracy against base:"
+    Blank
+    Bullet "H1 The skill raises accuracy on the families with something to notice"
+    Paragraph "  (M, U, A, S, L)."
+    Bullet "H2 The skill does not lower accuracy on the twins with nothing to notice"
+    Paragraph "  (K, D)."
+    Bullet "H3 The gain is larger for models with lower accuracy at base."
+    Bullet "H4 core reaches most of the gain of skill; care reaches less."
+    Blank
+    Paragraph "Analysis:"
+    Blank
+    Bullet "Unit of resampling is the task. Per model and condition: accuracy as the"
+    Paragraph "  mean over tasks of the mean over replies."
+    Bullet "Contrast with base: the mean over tasks of the difference per task;"
+    Paragraph "  95 % interval by bootstrap over tasks (10,000 draws); p value by a\n  sign-flip permutation test over tasks (10,000 draws, two-sided)."
+    Bullet "Pooled over models: the difference per task averaged over the models,"
+    Paragraph "  then the same two procedures. The three pooled contrasts (care, core,\n  skill against base, families M, U, A, S, L) are the primary tests,\n  Holm-corrected at 0.05. Everything else is reported as description."
+    Bullet "H3: Spearman correlation over models between accuracy at base and the"
+    Paragraph "  gain of skill; with eight models this is description, not a test."
+    Bullet "Cost: input and output tokens per reply, and their price where a price"
+    Paragraph "  list exists (Claude models)."
+    Bullet "Kinds of error: trap (the familiar or the written answer), abstain"
+    Paragraph "  (UNDETERMINED where a value exists), wrong, missing FINAL line."
+    Blank
+    Section "Experiment 2: files and a note"
+    Blank
+    Paragraph "Planned before its data exist; its plan is in `PLAN-2.md`, written before\nits main run."
+    Blank
+    Section "What will not be claimed"
+    Blank
+    Paragraph "One skill text, one set of 71 tasks written by the same agent that ran the\nstudy, two replies per cell, eight models of two vendors in two different\nharnesses. Results are about this text and these tasks."
+    Blank
+    Section "Changes after this plan was written (before any analysis)"
+    Blank
+    Bullet "2026-12-11, about twenty minutes into the main run: the machine's Codex"
+    Paragraph "  was found to give every GPT call the owner's standing instructions (a\n  global AGENTS.md of 55 KB), a list of about 130 skills and hooks. The GPT\n  part of the run was stopped; its 384 replies so far are kept apart in\n  `data/main-machine-codex.jsonl` and are not part of the planned analysis.\n  The GPT models were started again through `codex.mjs` with a private view\n  in which these three are blank. The Claude replies were not touched."
+    Bullet "gpt-6-luna answers about four requests a minute on this account. It gets"
+    Paragraph "  one reply per cell instead of two (`data/main-luna.jsonl`)."
+    Bullet "2026-12-11, later: the run of gpt-6-luna was stopped at 104 of 284"
+    Paragraph "  replies. The account served it at about three requests a minute, the run\n  would have taken well over the one-hour limit. The model is\n  left out of the analysis; its replies stay in `data/main-luna.jsonl`.\n  Experiment 1 is analysed with seven models."
+}

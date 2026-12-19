@@ -1,0 +1,26 @@
+@draft
+// Standalone refinement of the persist operation used in save.axiom.
+// Example assumption: retrying write with the same record is idempotent.
+// pass does no work; reaching the end of the loop body then rechecks its condition.
+Draft
+Record
+effect Storage
+encode: Draft -> Record ! {}
+write: Record -> {durable, failed} ! {Storage}
+
+persist: Draft -> {saved, unavailable} ! {Storage} = {
+    draft in Draft => {
+        let record = encode(draft)
+        var attempts = 0
+
+        todo[refine] "Describe write failures and when the durable outcome is justified."
+        while attempts < 3 {
+            attempts = attempts + 1
+            match write(record): {durable, failed} {
+                durable => return saved
+                failed => pass
+            }
+        }
+        return unavailable
+    }
+}

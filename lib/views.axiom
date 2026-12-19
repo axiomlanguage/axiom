@@ -1,0 +1,30 @@
+// The ways the editor draws a part of a text by itself
+// (docs/sketch/63-ways.axiom). Each is a rendering function without a body:
+// the editor has it built in, as the core has `html` of axiom:languages. What
+// it takes says which parts it draws. The tabs of the editor's picture are
+// every way that draws the part at the caret: each destination with a text
+// for its type and each function on its type (docs/sketch/56-hover.axiom),
+// then these, in this order.
+
+// What the editor draws.
+Picture
+// Any declaration of a text.
+Part
+// An instance of a type: `Column Settings { … }`.
+Instance
+// A function: `total: Order -> Number`.
+Routine
+// A solid of axiom:solids: `Box Plate { … }` (docs/sketch/40-solids.axiom).
+Solid
+
+// The text as boxes inside boxes, a function with its cases.
+boxes: Part -> Picture ! {}
+// A function as nodes and wires on a canvas (docs/sketch/36-workflow.axiom).
+workflow: Routine -> Picture ! {}
+// Every instance a box inside the box it is written in, every field that
+// names another an arrow (docs/sketch/45-hierarchy.axiom).
+architecture: Instance -> Picture ! {}
+// The solids in space (docs/sketch/40-solids.axiom).
+model: Solid -> Picture ! {}
+// The `doc` texts and the Markdown, as they read (docs/sketch/53-languages.axiom).
+docs: Part -> Picture ! {}

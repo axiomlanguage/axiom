@@ -1,0 +1,49 @@
+@draft
+// Sketch 46 (2026-12-10): a piece of the editor written in Axiom, and the steps of a body
+// that `axiom gen` gives for it.
+// The pilot moves the ordering of the file list into Axiom and generates the
+// TypeScript that the editor runs. Other parts can still refer to open names
+// (sketch 41).
+//
+// Built (2026-12-10): points 1 to 4. web/src/tree.axiom says where a file
+// stands, web/src/tree.ts is what `axiom gen` gives for it and what
+// web/src/standing.ts calls, and test/tree.test.mjs holds the one to the
+// other and runs it; the hand-written web/src/placement.ts is gone.
+
+// 1. The piece: under which file a file stands in the file list
+//    (sketch 44, point 5). It is a function of the files and nothing else,
+//    so it is the first piece that can move. The page collects the entries
+//    (from the folder and the core's `standsIn`) and draws the tree.
+
+// 2. The steps it needs are the accepted design of algorithms
+//    (skills/axiom/references/algorithms.md): `let`, `var`, an assignment,
+//    `for`, `if … else`, `return`, and `match`. Before this sketch `gen`
+//    gave only a body of cases, `match` and `return`. Now it gives the others
+//    too, and the values between them:
+//
+//        and  or  not            what the evaluator already reads
+//        ==  !=  <  <=  >  >=
+//        +  -                    `+` of two lists joins them
+//        entry.path              a field of a record
+//        Placed(path: p, parent: q)   a record; a field not given takes the
+//                                     value its type gives it, or is named
+//        [a, b]  []              a list; `[]` takes the type asked for
+//
+//    Both languages get it, TypeScript and Rust, from the same text; the
+//    examples are run in both (examples/gen.axiom, `titles` and `card`).
+
+// 3. What is not read is named, not guessed: an assignment to a name no
+//    `var` binds, `for` over what is no list, a field the record does not
+//    have, a record without a field its type gives no value. The step keeps
+//    its text in a comment and fails when it is run, as before.
+
+// 4. The page imports `place` from the generated file (web/src/standing.ts). The generated file is
+//    kept in the repository, so building the page needs no core; the test
+//    says when it is behind its text.
+
+// 5. Not part of it: `while`, a call of a function with an effect from such a
+//    step (a call is generated only through `match` and `return` today), a
+//    text cut into parts (the page gives `folder`, `above` and `stem`
+//    ready), and the checker proving any of it (`axiom check` reads these
+//    bodies and checks nothing in them; `axiom verify` reports them as
+//    outside its subset).

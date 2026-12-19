@@ -1,0 +1,280 @@
+// The shared grammar consumes a bounded interval of significant tokens.
+// In the native structural index cursors are byte positions. The CLI
+// and editors expose the same operations on a local slice of tokens.
+import { Terminal } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { WalkScope, WrittenFields } from "./declaration-types.ax"
+import { DeclarationIssue, declarationNotice } from "./diagnostic-policy.ax"
+import { syntaxDeclaration } from "./structure-report.ax"
+import { documentEnter } from "./document.ax"
+import { documentImports } from "./document-imports.ax"
+import { documentDeclaration, documentIssue, documentReference, documentTokens } from "./document-items.ax"
+import { knownPart, partNumber } from "./instances.ax"
+import { docStep } from "./workspace-docs.ax"
+import { pathEquals } from "./workspace-paths.ax"
+import { moduleNext } from "./modules.ax"
+import { sourceNext, sourceQuote, sourceSpace, sourceTag } from "./source-scanner.ax"
+import { treeByte, treeKind, treeTo } from "./structure-lex.ax"
+import { scalarAt, scalarWidth } from "./unicode.ax"
+import { treeNext } from "./structure.ax"
+import { settingChoice, settingWord } from "./workspace-settings.ax"
+
+// IDs, strings, arrows, numbers and tagged literals use 256..260.
+// Unclosed tagged literals in editor buffers use 261. Ordinary signs
+// use their Unicode codes. No other sign can take the place of '='.
+declKind: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (p, end) in (Integer, Integer) => {
+        if p <= 0 or p >= end { return 0 }
+        let item = sourceNext(p, end, 0)
+        if item.kind == 2 { return 256 }
+        if item.kind == 3 { return 259 }
+        if item.kind == 5 { return 257 }
+        if item.kind == 6 { return 260 }
+        if item.kind != 7 { return 0 }
+        if treeKind(p) == 258 { return 258 }
+        if item.after == p + 1 { return treeByte(p) }
+        if treeByte(p) < 128 { return 0 }
+        if item.after == p + 3 { return scalarAt(p, 3) }
+        return 0
+    }
+}
+
+declStep: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (p, end) in (Integer, Integer) => {
+        if p <= 0 or p >= end { return end }
+        let item = sourceNext(p, end, 0)
+        return moduleNext(item.after, end)
+    }
+}
+
+declSkip: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (p, end) in (Integer, Integer) => {
+        if p <= 0 or p >= end { return end }
+        let k = treeKind(p)
+        if k == 40 or k == 91 or k == 123 {
+            let after = treeTo(p)
+            if p < after and after <= end { return moduleNext(after, end) }
+        }
+        return declStep(p, end)
+    }
+}
+
+declIs: (Integer, Text) -> Bool ! {Terminal, Storage} = {
+    (p, text) in (Integer, Text) => {
+        return settingWord(p, text) == 1
+    }
+}
+
+declTouch: (Integer, Integer) -> Bool ! {Terminal, Storage} = {
+    (p, next) in (Integer, Integer) => {
+        return treeTo(p) == next
+    }
+}
+
+// Keep the accepted member operations identical to valueActions.
+memberSign: Integer -> Bool ! {} = {
+    op in Integer => { return op == 42 or op == 43 or op == 45 }
+}
+
+declMember: Integer -> Bool ! {Terminal, Storage} = {
+    p in Integer => {
+        return memberSign(treeKind(p))
+    }
+}
+
+// A structure header keeps line endings. A quoted name must have
+// content after trimming Unicode whitespace. Read the spelling raw.
+headerQuoted: Integer -> Bool ! {Terminal, Storage} = {
+    p in Integer => {
+        let tokenEnd = treeTo(p)
+        let item = sourceQuote(p, tokenEnd, 5)
+        if item.problem != 0 or (treeByte(p) == 34 and item.body != p + 1) { return false }
+        var found = false
+        var pos = item.body
+        while pos < item.limit {
+            let width = scalarWidth(treeByte(pos))
+            let c = scalarAt(pos, width)
+            if c == 10 { return false }
+            if c != 133 and (c == 65279 or sourceSpace(c) == 0) { found = true }
+            pos = pos + width
+        }
+        return found
+    }
+}
+
+declFace: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (p, end) in (Integer, Integer) => {
+        if p < 1 or p >= end { return 0 }
+        let k = treeKind(p)
+        if k == 257 and not headerQuoted(p) { return 0 }
+        if k == 256 {
+            let after = treeTo(p)
+            if after < end and treeKind(after) == 257 and sourceTag(p, after) == 1 { return 0 }
+        }
+        return k
+    }
+}
+
+declSelect: (Integer, Text) -> Integer ! {Terminal, Storage} = {
+    (p, options) in (Integer, Text) => {
+        return settingChoice(p, options)
+    }
+}
+
+// Single tokens advance without discarding a following newline.
+// A block jump must stop inside the caller's interval.
+declNext: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (p, end) in (Integer, Integer) => {
+        if p < 1 or p >= end { return end }
+        let k = treeKind(p)
+        if k == 123 or k == 40 or k == 91 { return treeNext(p + 1, end) }
+        return treeNext(treeTo(p), end)
+    }
+}
+
+declAfter: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (p, end) in (Integer, Integer) => {
+        if p < 1 or p >= end or treeKind(p) != 123 { return p }
+        let after = treeTo(p)
+        if after <= p + 1 or after > end { return p }
+        return treeNext(after, end)
+    }
+}
+
+// The document snapshot retains one index entry per editor token,
+// including a complete decimal or tagged literal. Preserve line ends
+// here even though declKind skips them inside a type.
+declToken: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (p, end) in (Integer, Integer) => {
+        if p < 1 or p >= end { return 0 }
+        let k = treeKind(p)
+        if k >= 48 and k <= 57 { return 259 }
+        if k == 260 { return 257 }
+        if k == 261 { return 260 }
+        if k < 256 and k != 40 and k != 91 and k != 123 and treeTo(p) != p + 1 { return 0 }
+        return k
+    }
+}
+
+declClose: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (p, end) in (Integer, Integer) => {
+        if p < 1 or p >= end { return end }
+        let after = treeTo(p)
+        if after <= p + 1 or after > end { return end }
+        return after - 1
+    }
+}
+
+declLine: (Integer, Bool) -> Bool ! {Terminal, Storage} = {
+    (p, ending) in (Integer, Bool) => {
+        if ending { return p == load(2048524) or treeKind(p) == 10 }
+        var i = p - 1
+        while i > 0 and treeKind(i) == 0 { i = i - 1 }
+        return i == 0 or treeKind(i) == 10
+    }
+}
+
+declUpper: Integer -> Bool ! {Terminal, Storage} = {
+    p in Integer => {
+        let c = treeByte(p)
+        return c >= 65 and c <= 90
+    }
+}
+
+declTag: (Integer, Text) -> Bool ! {Terminal, Storage} = {
+    (p, tag) in (Integer, Text) => {
+        if treeKind(p) != 261 or treeTo(p) <= p + count(tag) { return false }
+        let quote = treeByte(p + count(tag))
+        return (quote == 34 or quote == 39) and pathEquals(p, count(tag), tag) == 1
+    }
+}
+
+declFrame: Integer -> WalkScope ! {Terminal, Storage} = {
+    unused in Integer => {
+        let depth = load(2048525)
+        return WalkScope(limit: load(load(2048501) + 4), depth: depth, local: load(1975138 + depth) != 0)
+    }
+}
+
+// Owner -2 means a function, -1 a plain block, otherwise a type start.
+declEnter: (Integer, Integer, Integer, Integer, Integer) -> Bool ! {Terminal, Storage} = {
+    (name, ordinal, opening, close, owner) in (Integer, Integer, Integer, Integer, Integer) => {
+        return documentEnter(load(2048501), name, ordinal, opening, close, owner)
+    }
+}
+
+declLeave: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        store(2048501, load(load(2048501) + 1))
+        return store(2048525, load(2048525) - 1)
+    }
+}
+
+declKnown: Integer -> Bool ! {Terminal, Storage} = {
+    p in Integer => {
+        return knownPart(load(2048501), p)
+    }
+}
+
+declWrite: (Integer, Text, WrittenFields, Integer, Bool) -> Integer ! {Terminal, Storage} = {
+    (name, kind, fields, keyword, unnamed) in (Integer, Text, WrittenFields, Integer, Bool) => {
+        let scope = load(2048501)
+        var ordinal = 0
+        if unnamed { ordinal = partNumber(load(scope + 3), name) }
+        if load(2048528) != 0 {
+            syntaxDeclaration(scope, name, kind, fields, keyword)
+            return ordinal
+        }
+        store(2048512, keyword)
+        documentDeclaration(scope, name, ordinal, kind)
+        if fields.annotated { documentTokens("annotation", fields.first, fields.typeEnd) }
+        if fields.assigned { documentTokens("value", fields.valueStart, fields.stopAt) }
+        out("}]")
+        return ordinal
+    }
+}
+
+declUse: (Integer, Integer, Text) -> Integer ! {Terminal, Storage} = {
+    (first, last, role) in (Integer, Integer, Text) => {
+        if load(2048528) != 0 { return 0 }
+        return documentReference(load(2048501), first, treeTo(last), role)
+    }
+}
+
+declDoc: Integer -> Integer ! {Terminal, Storage} = {
+    p in Integer => {
+        if load(2048528) != 0 { return 0 }
+        let item = sourceNext(p, treeTo(p), 0)
+        var cursor = item.body
+        while cursor < item.limit {
+            cursor = docStep(0, load(2048501), item.body, cursor, item.limit)
+        }
+        return 0
+    }
+}
+
+declImport: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (first, last) in (Integer, Integer) => {
+        if load(2048528) != 0 { return 1 }
+        if documentImports(first, last) == 0 { return -1 }
+        return 1
+    }
+}
+
+declNotice: (Integer, Integer, Text, Text, Text) -> Integer ! {Terminal, Storage} = {
+    (first, last, code, message, severity) in (Integer, Integer, Text, Text, Text) => {
+        if load(2048528) != 0 { return 0 }
+        if code == "missing-effects" {
+            let notice = declarationNotice(openEffects)
+            return documentIssue(first, last, code, notice.lead, severity)
+        }
+        return documentIssue(first, last, code, message, severity)
+    }
+}
+
+// Rendering a replacement using the original spellings is a host operation.
+declAngle: (Integer, Integer, Integer, Bool) -> Bool ! {Terminal, Storage} = {
+    (first, open, after, complete) in (Integer, Integer, Integer, Bool) => {
+        return load(2048528) != 0
+    }
+}

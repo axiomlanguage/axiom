@@ -1,0 +1,178 @@
+import { Terminal } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { truthSet } from "./cases.ax"
+import { fits, numeric, signature, slotOf } from "./contracts.ax"
+import { expression } from "./expressions.ax"
+import { fetchLocal, instruction } from "./instructions.ax"
+import { mathPair } from "./numbers.ax"
+import { projectValue } from "./project-symbols.ax"
+import { advance, expect, fail, skipSpace, sourceByte, token } from "./scan.ax"
+import { argumentValue } from "./sequences.ax"
+import { block } from "./lowering.ax"
+
+// A Grid(T) is a separate opaque type. The only mutable operation is a
+// checked two-index write to a var. Reading a whole grid copies its data,
+// except for a fresh constructor. A cell or dimension read needs no copy.
+matrixDomain: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        expect(40)
+        let ty = token(0)
+        if ty != 301 and ty != 313 and ty != 344 {
+            return fail(6)
+        }
+        advance(0)
+        expect(41)
+        return 20000 + ty
+    }
+}
+
+// Parentheses can introduce a copy at the end of the inner expression.
+// A following dimension or cell read consumes the value immediately.
+// Removing this stack-neutral copy leaves the original value on top.
+readOnlyGrid: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        let last = load(8) - 3
+        if load(last) == 34 {
+            store(8, last)
+        }
+        return 0
+    }
+}
+
+matrixCall: Integer -> Integer ! {Terminal, Storage} = {
+    id in Integer => {
+        if id == 354 {
+            numeric(expression(1))
+            expect(44)
+            numeric(expression(1))
+            expect(44)
+            var element = expression(1)
+            if element != 344 {
+                if truthSet(element) == 1 {
+                    element = 313
+                } else {
+                    numeric(element)
+                    element = 301
+                }
+            }
+            expect(41)
+            instruction(29, 0, 0, -2)
+            return 20000 + element
+        }
+        let slot = slotOf(token(0))
+        if slot >= 0 and load(164 + slot) >= 20000 and sourceByte(skipSpace(load(3))) == 41 {
+            advance(0)
+            fetchLocal(slot)
+        } else {
+            if expression(1) < 20000 {
+                return fail(6)
+            }
+        }
+        expect(41)
+        readOnlyGrid(0)
+        instruction(id - 322, 0, 0, 0)
+        return 301
+    }
+}
+
+matrixCell: Integer -> Integer ! {Terminal, Storage} = {
+    ty in Integer => {
+        if ty < 20000 {
+            return fail(6)
+        }
+        readOnlyGrid(0)
+        expect(91)
+        numeric(expression(1))
+        expect(44)
+        numeric(expression(1))
+        expect(93)
+        instruction(32, 0, 0, -2)
+        return ty - 20000
+    }
+}
+
+// Cell 31 holds one plus the outer each slot. A write through a grid
+// outside that loop must select the loop variable directly in one axis.
+axis: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        let before = load(8)
+        numeric(expression(1))
+        if load(8) == before + 3 and load(before) == 6 and load(before + 1) + 1 == load(31) {
+            return 1
+        }
+        return 0
+    }
+}
+
+matrixWrite: Integer -> Integer ! {Terminal, Storage} = {
+    slot in Integer => {
+        if slot < 0 or load(132 + slot) != 1 or load(164 + slot) < 20000 {
+            return fail(14)
+        }
+        expect(91)
+        fetchLocal(slot)
+        let column = axis(0)
+        expect(44)
+        let row = axis(0)
+        expect(93)
+        if slot + 1 < load(31) {
+            // Every write to one outer grid must agree on a fixed axis.
+            // A diagonal write is compatible with either choice.
+            let prior = load(32 + slot)
+            if column + row == 0 or (prior == 1 and column == 0) or (prior == 2 and row == 0) {
+                return fail(19)
+            }
+            if prior == 0 and column + row == 1 {
+                store(32 + slot, column + 2 * row)
+            }
+        }
+        expect(61)
+        argumentValue(load(164 + slot) - 20000)
+        instruction(33, 0, 0, -4)
+        return 0
+    }
+}
+
+parallelRound: Integer -> Integer ! {Terminal, Storage} = {
+    index in Integer => {
+        if load(31) != 0 {
+            return fail(19)
+        }
+        var slot = 0
+        while slot < index {
+            store(32 + slot, 0)
+            slot = slot + 1
+        }
+        store(31, index + 1)
+        block(0)
+        return store(31, 0)
+    }
+}
+
+// Only a fold of the form x = max(x, ...) or x = min(x, ...) may change
+// a scalar from outside each. Check the direct first operand, then check
+// that the final instruction really is the same built-in fold.
+assignment: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (slot, id) in (Integer, Integer) => {
+        if slot + 1 >= load(31) {
+            return argumentValue(load(164 + slot))
+        }
+        let fold = projectValue(0)
+        if fold != 350 and fold != 351 {
+            return fail(19)
+        }
+        if load(signature(fold)) != 0 {
+            return fail(19)
+        }
+        advance(0)
+        expect(40)
+        expect(id)
+        expect(44)
+        let left = load(164 + slot)
+        fetchLocal(slot)
+        let right = expression(1)
+        expect(41)
+        let result = mathPair(fold, left, right)
+        return fits(result, left)
+    }
+}

@@ -1,0 +1,15 @@
+{
+  "name": "axiom",
+  "owner": {
+    "name": "DotNaos",
+    "url": "https://github.com/DotNaos"
+  },
+  "description": "Axiom: the authoring skill, the skill problem-model and the MCP server of the axiom command.",
+  "plugins": [
+    {
+      "name": "axiom",
+      "source": "./",
+      "description": "The skills axiom and problem-model and the axiom MCP server: guide, check, show and format for Axiom texts."
+    }
+  ]
+}

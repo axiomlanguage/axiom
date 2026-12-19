@@ -1,0 +1,7 @@
+Draft
+effect Storage
+Outcome = {saved, invalid, unavailable}
+
+module NoteSaving {
+    save: Draft | {null} -> Outcome ! {Storage}
+}

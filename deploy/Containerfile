@@ -1,0 +1,46 @@
+# The Axiom editor as an image: one static binary (`axiom serve`) with the page
+# and the core embedded, on an empty base. The image that is published is built
+# by deploy/publish.sh without BuildKit (same steps, same image config); keep the
+# two in step. This file builds the same image with BuildKit from the repository
+# root, for example:
+#   buildctl build --frontend dockerfile.v0 --local context=. --local dockerfile=deploy \
+#     --opt filename=Containerfile --output type=oci,dest=axiom-editor.oci
+# See deploy/README.md.
+
+# Node as DotNaos/architecture pins it; it only builds the page.
+FROM node:24-bookworm-slim@sha256:ba849c60be29959425b8734d57b8b4b7d56f98edd9504c9af091d5281095a71e AS node
+
+FROM rust:1.100.0-bookworm@sha256:75d26c23c24cc6ea1cdabf0714a6bff8fd7bf3248716043fd7ae86dac7f41b94 AS build
+COPY --from=node /usr/local/bin/node /usr/local/bin/node
+COPY --from=node /usr/local/lib/node_modules /usr/local/lib/node_modules
+RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
+ && rustup target add wasm32-unknown-unknown x86_64-unknown-linux-musl
+WORKDIR /src
+COPY . .
+# .git stays outside the context: the commit comes as a build argument
+# (--opt build-arg:AXIOM_COMMIT=$(git rev-parse HEAD)), as publish.sh sets it.
+ARG AXIOM_COMMIT=unknown
+ENV AXIOM_COMMIT=$AXIOM_COMMIT
+# The page and the core as WebAssembly, then the checks, then the static binary.
+RUN npm ci --no-audit --no-fund && npm run build
+RUN cargo test --locked --workspace
+RUN cargo build --locked --release --target x86_64-unknown-linux-musl -p axiom-cli \
+ && install -D -m 0755 target/x86_64-unknown-linux-musl/release/axiom /out/axiom \
+ && mkdir -p /out/data
+# Smoke: the binary carries the page and answers.
+RUN /out/axiom view README.axiom --as lines > /dev/null \
+ && (/out/axiom serve /src --port 4870 & sleep 1; \
+     node -e 'fetch("http://127.0.0.1:4870/").then(r=>r.text()).then(t=>process.exit(t.includes("app.js")?0:1),()=>process.exit(1))')
+
+FROM scratch
+ARG SOURCE_REVISION=unknown
+LABEL org.opencontainers.image.source="https://github.com/DotNaos/axiom" \
+      org.opencontainers.image.revision=$SOURCE_REVISION \
+      org.opencontainers.image.licenses="MIT"
+COPY --from=build /out/axiom /axiom
+COPY --from=build --chown=10001:10001 /out/data /data
+USER 10001:10001
+EXPOSE 4870
+ENTRYPOINT ["/axiom", "serve"]
+# The cluster passes its own host names with --allow-host.
+CMD ["/data", "--bind", "0.0.0.0", "--port", "4870"]

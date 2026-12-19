@@ -1,0 +1,143 @@
+@draft
+// Sketch 75 (2026-12-11): SwiftUI is a structure.
+// After the HTML page (sketch 74), represent SwiftUI calls as sets with
+// short templates and implement components as functions onto them. This also
+// required six changes in the core (points 4 to 9).
+//
+// Built (2026-12-11): all points (lib/swiftui.axiom; render.rs
+// `function_for`, `between`, `sets_of`, `word_for`, `say_open`, `$do` of an
+// event a function hands on; evaluate.rs `set_alone`, `declaration`;
+// embed.rs `function_on`, `writes_type`, `reaches`). Every file of the
+// repository that draws with axiom:ui is written as the same Swift before
+// and after, but for the indentation of a line and the end of a line
+// before a line that begins with a point.
+
+// 1. A view is a set. Its arguments are its fields, what is written inside
+//    it stands in its braces, and the name of an instance is the text it
+//    shows. The destination has one short text for each:
+//        VStack {
+//            alignment: Align
+//            spacing: Length
+//        }
+//        TextView
+//        VStack = """
+//        VStack($fields) {
+//            $children
+//        }
+//        """
+//        TextView = 'Text("$name")'
+//    A view whose name axiom:ui has taken for a component ends in `View`
+//    (`TextView`, `ButtonView`, `LinkView`, `LabelView`, `SliderView`);
+//    `Text` is the set of all texts.
+
+// 2. What SwiftUI says about a view after it is a set as well
+//    (`.padding(12)`, `.font(.caption)`). A `View` holds a view and what is
+//    said about it, each on a line of its own, in the order SwiftUI reads
+//    them:
+//        chip: Chip -> View ! {} = {
+//            c in Chip => {
+//                return View {
+//                    TextView c.name
+//                    Font { font = Caption }
+//                    ForegroundStyle { style = c.tone }
+//                    PaddingOn { edges = horizontal, length = 9 }
+//                    Background { style = Faded { tone = c.tone, opacity = 0.16 }, shape = Capsule }
+//                }
+//            }
+//        }
+//        View = '$children'
+//        Font = '.font($font)'
+//    SwiftUI reads a line that begins with a point as part of the line
+//    before, so nothing has to be put around anything.
+
+// 3. What an argument can be. A word of axiom:ui is written as the
+//    destination says in a block of words (`md` as 12, `accent` as
+//    `Color.accentColor`): those blocks stay. A number is written as it is.
+//    What only SwiftUI names is a part: a shape (`Capsule`), a style
+//    (`Secondary`), a font (`Caption`), a corner (`TopTrailing`). It is no
+//    word of a set, because a value of the file in a field is written as a
+//    choice between the members that field can be, and a word of SwiftUI's
+//    among them would be offered where SwiftUI does not take it
+//    (`.background.secondary` is no colour).
+
+// 4. The functions stand in the file of the destination. axiom:ui knows
+//    nothing of SwiftUI; lib/swiftui.axiom imports the components and maps
+//    each. A function on a type is looked for in the file of the part, then
+//    in the file of the destination, then in the file of the type. So a
+//    file draws its own components its own way first, a destination maps
+//    the components of a library it knows, and what neither maps is
+//    written as the library says (a Radio is a Row and Boxes, which
+//    SwiftUI maps in turn). The editor sees the same: `show Column =
+//    SwiftUI` draws a Column through the function in the file of SwiftUI.
+rule "a function that draws a type is looked for in the file of the part, then in the file of the destination, then in the file of the type"
+
+// 5. `$fields` in the text of a view are the arguments it is given, in
+//    the order they are written, each as the text `Field` says. What
+//    stands between two is the text `Between` of the destination; without
+//    one it is the end of a line, or nothing where `Field` begins with a
+//    space (an attribute of HTML):
+//        Field = '$name: $value'
+//        Between = ', '
+//        Frame = '.frame($fields)'
+//    So `Frame { width = 38, height = 38 }` and `Frame { width = 110 }` are
+//    one set. A view with an argument that has no name keeps a text that
+//    names its fields (`Padding = '.padding($length)'`).
+rule "the text `Between` of a destination is what stands between two fields of `$fields`"
+
+// 6. A field takes a word of axiom:ui or a number: `Length = Space |
+//    0..999`. A member of a set is written with the word of that set, and
+//    then with the word of a set that one is written from. A field of
+//    several sets (`style: Tone | Faded | Secondary | White`) is written
+//    with the words of each in turn. A value of the file in such a field
+//    is a choice between the members those sets list.
+rule "a member is written with the word of the set of its field, and then with the word of a set that one is written from, in the order they are named"
+
+// 7. A set alone is one part of it, with nothing said about it: `Bold`
+//    after a text, `shape = Capsule` in a field. Sketch 73 has this for a
+//    structure a file writes; a body that builds a part has it now.
+rule "in a part a body builds, a set of parts alone on a line or after `=` is one part of that set"
+
+// 8. An event. A function hands the event of its component on (`press =
+//    b.press`), and the text of the view writes it where it asks (`Button
+//    ("$name") { $press }`). In a destination that follows the values of the
+//    file itself (docs/sketch/72-native-state.axiom) the event does what
+//    the part it comes from says, line for line, as it did where the
+//    component had a text.
+
+// 9. A field named as the value it holds. `Process Setup { said = said }`
+//    keeps the field `said` in the value `said` of the file. A function
+//    that read such a field found the field itself and stopped (`said
+//    needs its own value`); the text of a destination had its own way and
+//    read the value. It is one rule now.
+rule "a field that holds the one word it is named itself means what that word names outside its part"
+
+// 10. What an app cannot follow is said. Where a function could not be
+//     worked out with a value of the file in place, a page says so through
+//     its script. A destination that follows the values itself said
+//     nothing and wrote nothing. It says `render-open` now.
+
+// 11. Seven components keep a text of their own. `Spacer` and `Divider`
+//     are what SwiftUI calls them, and `Tab`, `NavItem`, `Split`,
+//     `Gallery` and `Process` are views the Swift in the frame writes
+//     itself. A text for a component goes before a function, as before, so
+//     a destination moves one component at a time.
+
+// What the files show. The seven files of the repository that draw with
+// axiom:ui (examples/ui, examples/apps/canvas, apps/installer) and one that
+// holds every component with a value of the file in every kind of field
+// were written as SwiftUI before and after. The Swift is the same, token
+// for token and line for line, once the indentation of a line and the end
+// of a line before a point are taken away: 5570 lines in all. The pages
+// of the same files are the same bytes. What was not done: the Swift was
+// not compiled.
+//
+// What a render costs, on qa-pc, release build: examples/ui/components as
+// SwiftUI 0.05 s before, 0.12 s now, since a function runs for each part;
+// apps/installer 0.05 s before, 0.07 s now. A page costs what it did.
+
+open "the frame of SwiftUI still holds 720 lines of Swift as one text: its own views (Gallery, Split, Process), the state and the app around the structure, as parts in a file of their own"
+open "one view of SwiftUI is two sets where an argument can be left out or has no name (`ZStack` and `ZStackAt`, `ProgressView` and `ProgressOf`, `Padding` and `PaddingOn`, `Frame` and `FrameOf`)"
+open "a view whose name axiom:ui has taken ends in `View`: a text of a destination is found by the name of a type alone, so two types of one name cannot both have one"
+open "the words of a destination for the members of a set as a function in Axiom (`points: Space -> Number`): it needs a function on a value of the file to give a choice at the smallest place"
+open "a part inside a part that holds a value of the file in a field of the same name is taken as chosen by it, as a Tab is by its Tabs: a Column in a Column whose `gap` is a value"
+open "the Swift is not compiled where it is written; a check that the text of each view is Swift"

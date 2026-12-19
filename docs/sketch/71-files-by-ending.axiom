@@ -1,0 +1,49 @@
+@draft
+// Sketch 71 (2026-12-11): a file is a value of the language its ending names, and a file
+// can be imported as one.
+// Opening assets/logo/axiom-logo-stacked.svg should show the image beside
+// the source. Its file extension identifies the language of the whole file.
+
+// 1. A language of axiom:languages (lib/languages.axiom) is known by the
+//    ending of its files as well as by the word before its quotes: `svg` for
+//    Svg, `md` and `markdown` for Markdown. A file with such an ending is one
+//    value of that language, its whole text, without a line of Axiom around
+//    it, and it is drawn as a value of it is: an SVG as a picture, Markdown
+//    as the page it writes (the side Docs).
+rule "a file whose ending names a language is one value of that language, its whole text, and is drawn as one"
+//    Built, 2026-12-11 (web/src/filedrawn.ts): the picture of a file in SVG
+//    is the way Svg, the picture itself, drawn anew as it is typed; a file in
+//    Markdown has the way Docs, which drew it whole already. The endings
+//    stand in filedrawn.ts until the library says them.
+
+// 2. Nothing in a drawn file runs. An SVG is shown only as a picture, an
+//    `<img>` whose address holds its text: there it runs no script, loads
+//    nothing and links nowhere, whatever the file holds. It is never put
+//    into the page as markup. `axiom serve` lets the page show a picture from
+//    a `data:` address for this (and for the icons of axiom:icons, which it
+//    blocked until now); nothing else of its policy changes.
+rule "a drawn file runs nothing: an SVG is shown as a picture, never as markup"
+
+// 3. A file is imported as a value of its language, as a Markdown file is
+//    imported as a document today (`import Language from "./docs/language.md"`):
+//        import logo from "./assets/logo/axiom-logo.svg"
+//    gives `logo`, a value of Svg whose text is the file's, to be used where
+//    an Svg is wanted: the icon of a component of axiom:ui, a part of a
+//    page. Reading the file is all that happens; `check` and `verify` run
+//    nothing of it. The syntax chosen on 2026-12-11 is `import logo from …`.
+//    The import supplies the name. The type is the
+//    language of the ending. Not built: the core reads such an import as a
+//    document today only for `.md`, `.mdx` and `.jsx` (imports.rs), and the
+//    loaders read only those.
+rule "an import of a file whose ending names a language gives one value of that language, named by the import"
+
+// Design choices for this sketch, subject to review:
+//   - the ending is said by the language, not by a set of its own; one
+//     language can have more than one (`md`, `markdown`)
+//   - a file in a language without a drawing (`.json`, `.rs`) stays code, as
+//     now: shown and written as it is
+
+open "the import of a file in SVG as a value of Svg: read by the core and the loaders, drawn in the hover, usable as an icon"
+open "the endings said by the language in lib/languages.axiom, read by the core, not by the editor"
+open "pictures that are not text (`.png`, `.jpg`) as values of a language of their own"
+open "a value of Svg imported from a file, drawn in the hover and used as the icon of a component"

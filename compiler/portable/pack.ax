@@ -1,0 +1,79 @@
+// Transcribe the verified flow of decimal.ax. Only one unary function,
+// integer instructions, local control, scratch and terminal operations.
+import { Terminal } from "axiom:effects"
+
+readField: Integer -> Integer ! {Terminal} = {
+    separator => {
+        var c = get(0)
+        let negative = c == 45
+        if negative { c = get(0) }
+        if c < 48 or c > 57 { return stop(1) }
+        var value = 0
+        while c >= 48 and c <= 57 {
+            value = value * 10 + (c - 48)
+            c = get(0)
+        }
+        if c != separator { return stop(1) }
+        if negative { return 0 - value }
+        return value
+    }
+}
+
+// Sixteen values per character, upper half means another group follows.
+// A..Z and a..f are safe in both literal and compact Axiom source.
+groupCode: Integer -> Integer ! {Terminal} = {
+    n => {
+        var word = n
+        if n < 0 { return stop(1) }
+        while word >= 16 {
+            let c = word % 16
+            if c < 10 { put(81 + c) } else { put(87 + c) }
+            word = quotient(word, 16)
+        }
+        return put(65 + word)
+    }
+}
+
+main: Integer -> Integer ! {Terminal} = {
+    unused => {
+        let header = "AxiomFlow 1 "
+        for k in 0..(count(header) - 1) {
+            if get(0) != byteAt(header, k) { return stop(1) }
+        }
+        let size = readField(10)
+        if size < 3 or size > 6000 { return stop(1) }
+        line("// Generated from portable/decimal.ax with portable/pack.ax.")
+        line("wFormatTrace: Integer -> Text ! {} = {")
+        out("    unused in Integer => \"")
+        for i in 1..size {
+            let op = readField(32)
+            let a = readField(32)
+            let b = readField(32)
+            let owner = readField(32)
+            let depth = readField(32)
+            let mask = readField(10)
+            if owner != 302 or depth < -1 or depth > 64 or mask < 0 { return stop(1) }
+            if i == 1 {
+                if op != 11 or a != 302 or b != 1 { return stop(1) }
+            } else {
+                if b != 0 { return stop(1) }
+                if i == size {
+                    if op != 12 { return stop(1) }
+                } else {
+                    if op == 15 {
+                        if a < 2 or a > 6 { return stop(1) }
+                    } else {
+                        if (op < 1 or op > 10) and op != 13 and op != 35 { return stop(1) }
+                    }
+                    groupCode(op)
+                    groupCode(a)
+                    groupCode(depth + 1)
+                }
+            }
+        }
+        if get(0) != -1 { return stop(1) }
+        line("\"")
+        line("}")
+        return 0
+    }
+}

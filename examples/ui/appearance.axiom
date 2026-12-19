@@ -1,0 +1,34 @@
+// Use a fixed name in Appearance or bind either field to a tab selection.
+import { Column, Appearance, Tabs, Tab, Card, Title, Label, Button, Html } from "axiom:ui"
+
+palette: Text = "Pine"
+font: Text = "Avenir"
+count: Number = 0
+
+Column Library {
+    Appearance Look { palette = palette, typeface = font }
+    Tabs Colors {
+        selected = palette
+        Tab Axiom
+        Tab Shell
+        Tab Pine
+        Tab Sand
+        Tab Paper
+    }
+    Tabs Fonts {
+        selected = font
+        Tab System
+        Tab Avenir
+        Tab Serif
+        Tab Mono
+    }
+    Card Queue {
+        variant = raised
+        Title "Reading list"
+        Label "$count books"
+        Button "Add a book" {
+            tone = accent
+            press { count = count + 1 }
+        }
+    }
+}

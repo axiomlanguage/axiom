@@ -1,0 +1,66 @@
+@draft
+// Sketch 17: project management as taking the target apart.
+// The target is written once. What exists now is read, not typed. Deltas are
+// the pieces in between, and together they have to give exactly the target.
+// This refines the stages of sketch 6. "billing" is a made-up example.
+
+DeltaState = {planned, active, merged, observed}
+
+project "billing" {
+
+    // How it looks when it is done.
+    target {
+        part "invoice-list"
+        part "export"
+        part "payment" {
+            mode = live
+        }
+    }
+
+    // What exists today, read from the system.
+    now observed {
+        part "payment" {
+            mode = test
+        }
+    }
+
+    // The pieces. One delta is one branch, one merge and one item in the tracker.
+    delta "invoice-list" {
+        adds part "invoice-list"
+        state: DeltaState = active          // the one being worked on
+        branch "delta/invoice-list"
+        item "4711"
+    }
+
+    delta "export" after "invoice-list" {
+        adds part "export"
+        state: DeltaState = planned
+    }
+
+    delta "payment-live" {
+        changes part "payment" mode from test to live
+        state: DeltaState = planned
+        owner approves                      // a one-way door
+    }
+
+    // The sum rule. If it fails, the answer names the gap or the surplus.
+    rule now + deltas = target
+}
+
+// The same on a system that already has a tracker full of items. The tracker
+// is a role (sketch 15); which product it is stays outside the structure.
+adopt project "billing" {
+    read now from system
+    read items from "tracker"
+
+    // Every open item ends up in exactly one of these.
+    item in delta           // belongs to a piece of the target
+    item outside target     // work nobody put in the target: decide, then add or drop
+    delta without item      // gets an item
+}
+
+// What the checker would hold.
+rule "now plus all deltas is the target, nothing missing and nothing extra"
+rule "two deltas that touch the same thing are ordered by `after`"
+rule "a delta is done when it is observed, not when its item is closed"
+rule "a change of the target shows the new gap before anything else happens"

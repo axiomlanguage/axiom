@@ -1,0 +1,64 @@
+// Half-open windows. The enclosing limit denotes a missing delimiter.
+CaseWindow {
+    label: Integer
+    arrow: Integer
+    action: Integer
+    until: Integer
+    next: Integer
+    block: Bool
+}
+
+MatchWindow {
+    colon: Integer
+    opening: Integer
+    close: Integer
+}
+
+TypeWindow {
+    form: Integer
+    first: Integer
+    last: Integer
+    left: Integer
+    right: Integer
+    mark: Integer
+}
+
+TypeChild {
+    name: Integer
+    first: Integer
+    until: Integer
+    next: Integer
+}
+
+ScalarUse = {previewBinding, eventBinding, fieldBinding, destinationWord, labelFragment}
+ScalarForm = {emptyScalar, badScalar, quotedScalar, numericScalar, namedScalar}
+ScalarSlice { form: ScalarForm, first: Integer, last: Integer, after: Integer }
+
+PathRule = {barePath, pointerPath, eitherPath}
+InputSlice { first: Integer, end: Integer }
+CommaItem { first: Integer, until: Integer, next: Integer, valid: Bool }
+CallShape = {readyCall, wrongArity, blockedCall, unsupportedCall}
+InputChoice = {bindInputs, chooseValue, chooseProduct}
+RouteStatus = {missingRow, oneRow, multipleRows, unknownRow}
+ScopeStatus = {openScope, unknownScope, effectScope, pureScope}
+StatementForm = {skipLine, returnLine, passLine, bindLet, bindVar, assignLine, branchLine, whileLine, matchLine, forLine, eachLine, expressionLine, invalidLine}
+StatementWindow { form: StatementForm, value: Integer, until: Integer }
+
+LoopWindow {
+    item: Integer
+    first: Integer
+    dots: Integer
+    stepAt: Integer
+    opening: Integer
+    close: Integer
+}
+
+ControlWindow {
+    condition: Integer
+    opening: Integer
+    close: Integer
+    other: Integer
+}
+
+RangeMode = {visitIndex, finishRange, rejectRange, rejectStep}
+RangeCursor { mode: RangeMode, value: Integer, last: Integer, step: Integer }

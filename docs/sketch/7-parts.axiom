@@ -1,0 +1,37 @@
+@draft
+// Sketch 7: a physical thing. Same hierarchy, with lengths instead of text.
+// A geometry target would write it out as a model file, like Web writes HTML.
+
+Length = Number mm
+Side = {front, back, left, right, top, bottom}
+
+Part {
+    contains Part
+    contains Hole
+}
+
+Hole {
+    side: Side
+    width: Length
+    height: Length
+}
+
+Part Case {
+    width: Length = 96 mm
+    depth: Length = 64 mm
+    wall: Length = 2 mm
+
+    Part body {
+        height: Length = 28 mm
+        Hole usb { side = front, width = 9 mm, height = 3.5 mm }
+        Hole vent { side = top, width = 40 mm, height = 2 mm }
+    }
+
+    Part lid {
+        height: Length = 3 mm
+    }
+
+    // Rules keep the parts consistent when one number changes.
+    rule lid.width = body.width
+    rule usb.height < body.height - 2 * wall
+}

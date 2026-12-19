@@ -1,0 +1,52 @@
+// Sets and instances without a keyword. A name alone is a set; a block
+// after it holds its fields and the sets inside it. A set followed by a
+// name is an instance of it. A name may stand in quotes.
+//
+// A set with fields is the set of the states its fields can take; an instance is one
+// of them (docs/sketch/33-states.axiom).
+Color = {white, black, red}
+
+// Two sets with nothing in them: the braces can be left out.
+Path
+"Build output"
+
+// A set with fields, a set inside it (Cat.Tail) and a function that
+// needs no instance (Cat.describe). A comma ends a field like a line break.
+Cat {
+    name: Text, paw: Color
+    Tail {
+        length: Number
+    }
+    describe: Cat -> Text ! {}
+}
+
+// A second set, so an instance can be of one and not of the other.
+Dog {
+    paw: Color
+}
+
+// Instances: the set, then the name. Each value is held against the field
+// of the set; a field that is left out stays open.
+Cat tom {
+    name = "Tom", paw = white
+}
+
+// A name in quotes is the name: "black" is the member black.
+Cat "Mr Whiskers" {
+    paw = "black"
+}
+Cat stray
+Cat.Tail stub {
+    length = 12
+}
+Dog rex
+Number lives
+
+project Home {
+    // An instance inside a block, and values that are instances.
+    Cat inner
+    pet: Cat = tom
+    guest: Cat = inner
+    tail: Cat.Tail = stub
+    output: Path
+}

@@ -1,0 +1,11 @@
+import { Manuscript, Heading, Blank, Paragraph, Markdown } from "./markdown.axiom"
+
+Manuscript page {
+    Heading "ChatGPT uses the desktop editor build"
+    Blank
+    Paragraph "Desktop, `axiom serve`, and the ChatGPT workbench use one editor, built from\n`web/` on `main`. Do not recreate the page inside the Site or maintain a\nseparate editor branch. The Site deployment repository is distribution only."
+    Blank
+    Paragraph "For a coordinated release, use one clean canonical checkout, build the editor\nwith `npm run build`, then record `git rev-parse HEAD` into\n`out/web/source-commit.txt`. Install the pinned host tooling with `(cd deploy/chatgpt && npm ci)` and\nrun `node deploy/chatgpt/build-editor.mjs out/web \"$SITE/built\" \"$SITE/runtime/cad.example\" \"$SITE/runtime/ui.example\"`\nfrom the canonical repository root. The host output includes the exact\neditor commit, its styles, fonts and compiler. The Site MCP exposes that\ncommit's editor HTML as a private resource and compiler chunks through a widget-only tool. Build the\ndesktop application from the same checkout. Do not release a hand-edited UI\nor silently combine different renderer and compiler builds."
+    Blank
+    Paragraph "The ChatGPT host adapter emulates the folder API for scratch files. No desktop\ndirectory is shared, no source is sent off-device while editing, and the\nuser must explicitly choose “Use in chat” to share it with the model. The\nnative window, folder picker, desktop filesystem, and graphics availability\nremain host-specific. The GLSL sandbox is a separate experiment, not a\nsecond editor."
+}

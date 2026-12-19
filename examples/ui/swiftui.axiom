@@ -1,0 +1,50 @@
+// A destination: the same words as SwiftUI. The structure does not change;
+// only what each word is swapped for.
+import { Destination, Words } from "./elements.axiom"
+
+Destination SwiftUI {
+    Page = """
+    import SwiftUI
+
+    struct $name: View {
+        var body: some View {
+            $children
+                .padding(32)
+        }
+    }
+    """
+    Column = """
+    VStack(alignment: .leading, spacing: $gap) {
+        $children
+    }
+    """
+    Row = """
+    HStack(spacing: $gap) {
+        $children
+    }
+    """
+    Title = 'Text("$name").font(.title).bold()'
+    Label = 'Text("$name").foregroundStyle($tone)'
+    Badge = """
+    Text("$name")
+        .font(.caption)
+        .foregroundStyle($tone)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 2)
+        .background($tone.opacity(0.18), in: Capsule())
+    """
+    Button = 'Button("$name") {}.disabled($enabled)'
+
+    Words Space {
+        none = "0", sm = "8", md = "16", lg = "32"
+    }
+    Words Tone {
+        plain = "Color.primary", muted = "Color.secondary", success = "Color.green", danger = "Color.red"
+    }
+    Words enabled {
+        on = "false", off = "true"
+    }
+    Words escape {
+        "\\" = "\\\\", "\"" = "\\\""
+    }
+}

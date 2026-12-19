@@ -1,0 +1,82 @@
+@draft
+// Sketch 11: one installation with several people in it (a family). Everything is
+// a group inside a group. What is inside a group belongs to it, and only
+// its members reach it. "friend", "kira" and the laptops are made-up examples.
+
+installation "sam-private" {
+    runs suite "lab-suite"
+    operator user "sam"
+
+    // Machines that carry the installation. They belong to it, not to a person.
+    host "qa-web" {
+        cluster "qa-web-pilot"
+    }
+
+    user "sam" {
+        identity {
+            id
+            authenticator "hardware-key"
+        }
+
+        vault                           // credentials by name; readable by this user alone
+        subscription "assistant"
+        subscription "coding"
+
+        // Every agent has an identity of its own and exactly one owner.
+        assistant "echo" {
+            identity { id }
+        }
+
+        environment "private" {
+            machine "qa-pc"
+            machine "qa-book"
+            agent "akio" {
+                identity { id }
+            }
+        }
+
+        environment "work" {
+            machine "work-laptop"
+        }
+    }
+
+    user "friend" {
+        identity {
+            id
+            authenticator "passkey"
+        }
+
+        vault
+        subscription "assistant"
+
+        assistant "kira" {
+            identity { id }
+        }
+
+        environment "private" {
+            machine "their-laptop"      // the operator has no way in
+        }
+    }
+
+    network {
+        vpn "private" {
+            // Who reaches what. Anything not listed is closed.
+            reach user -> host                      // everyone reaches the hosts
+            reach environment -> same environment   // a person's own machines among themselves
+            reach assistant -> own user             // an assistant acts for its person only
+        }
+
+        public {
+            endpoint "chat.example.net" -> app "chat" on "prod"
+        }
+    }
+
+    // Hold for every group.
+    rule "a thing belongs to exactly one group"
+    rule "the operator reaches hosts, never another user's environment or vault"
+    rule "every agent has an identity and exactly one owner"
+    rule "a subscription is used only by its owner's agents"
+}
+
+// A network target would write the reach lines out as the access
+// rules of whichever product fills the vpn role (sketch 15).

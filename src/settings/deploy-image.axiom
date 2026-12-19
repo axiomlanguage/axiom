@@ -1,0 +1,47 @@
+import { Image, Note, Blank, Stage, Transfer, Run, Workdir, Copy, Argument, ExportArgument, Base, Metadata, Owned, User, Port, Entry, Serve, Docker } from "./container.axiom"
+
+Image settings {
+    Note "The Axiom editor as an image: one static binary (`axiom serve`) with the page"
+    Note "and the core embedded, on an empty base. The image that is published is built"
+    Note "by deploy/publish.sh without BuildKit (same steps, same image config); keep the"
+    Note "two in step. This file builds the same image with BuildKit from the repository"
+    Note "root, for example:"
+    Note "  buildctl build --frontend dockerfile.v0 --local context=. --local dockerfile=deploy \\"
+    Note "    --opt filename=Containerfile --output type=oci,dest=axiom-editor.oci"
+    Note "See deploy/README.md."
+    Blank
+    Note "Node as DotNaos/architecture pins it; it only builds the page."
+    Stage "node:24-bookworm-slim@sha256:ba849c60be29959425b8734d57b8b4b7d56f98edd9504c9af091d5281095a71e" { alias = "node" }
+    Blank
+    Stage "rust:1.100.0-bookworm@sha256:75d26c23c24cc6ea1cdabf0714a6bff8fd7bf3248716043fd7ae86dac7f41b94" { alias = "build" }
+    Transfer "/usr/local/bin/node" { stage = "node", target = "/usr/local/bin/node" }
+    Transfer "/usr/local/lib/node_modules" { stage = "node", target = "/usr/local/lib/node_modules" }
+    Run "ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \\\n && rustup target add wasm32-unknown-unknown x86_64-unknown-linux-musl"
+    Workdir "/src"
+    Copy "." { target = "." }
+    Note ".git stays outside the context: the commit comes as a build argument"
+    Note "(--opt build-arg:AXIOM_COMMIT=$(git rev-parse HEAD)), as publish.sh sets it."
+    Argument "AXIOM_COMMIT" { initial = "unknown" }
+    ExportArgument { key = "AXIOM_COMMIT" }
+    Note "The page and the core as WebAssembly, then the checks, then the static binary."
+    Run "npm ci --no-audit --no-fund && npm run build"
+    Run "cargo test --locked --workspace"
+    Run "cargo build --locked --release --target x86_64-unknown-linux-musl -p axiom-cli \\\n && install -D -m 0755 target/x86_64-unknown-linux-musl/release/axiom /out/axiom \\\n && mkdir -p /out/data"
+    Note "Smoke: the binary carries the page and answers."
+    Run "/out/axiom view README.axiom --as lines > /dev/null \\\n && (/out/axiom serve /src --port 4870 & sleep 1; \\\n     node -e 'fetch(\"http://127.0.0.1:4870/\").then(r=>r.text()).then(t=>process.exit(t.includes(\"app.js\")?0:1),()=>process.exit(1))')"
+    Blank
+    Base "scratch"
+    Argument "SOURCE_REVISION" { initial = "unknown" }
+    Metadata {
+        source = "https://github.com/DotNaos/axiom"
+        revision = "$SOURCE_REVISION"
+        license = "MIT"
+    }
+    Transfer "/out/axiom" { stage = "build", target = "/axiom" }
+    Owned "/out/data" { stage = "build", owner = "10001:10001", target = "/data" }
+    User "10001:10001"
+    Port "4870"
+    Entry "/axiom" { action = "serve" }
+    Note "The cluster passes its own host names with --allow-host."
+    Serve "/data" { address = "0.0.0.0", port = "4870" }
+}

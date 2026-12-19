@@ -1,0 +1,53 @@
+// Coordinates can be negative. Only a positive image count has an index.
+// Sum two reduced residues without evaluating an overflowing addition.
+gallerySum(x, y, n: Integer) -> Integer ! {} = {
+    if x >= n - y { return x - (n - y) }
+    return x + y
+}
+
+galleryMultiple(value, factor, n: Integer) -> Integer ! {} = {
+    var total = 0
+    var left = factor
+    var term = value
+    while left > 0 {
+        if left % 2 == 1 { total = gallerySum(total, term, n) }
+        left = quotient(left, 2)
+        term = gallerySum(term, term, n)
+    }
+    return total
+}
+
+galleryIndex(column, row, n: Integer) -> Integer ! {} = {
+    if n <= 0 { return -1 }
+    let x = column % n
+    let y = row % n
+    if n <= 461168601842738791 { return (7 * x + 13 * y) % n }
+    return gallerySum(galleryMultiple(x, 7, n), galleryMultiple(y, 13, n), n)
+}
+
+// Reduce the signed file hash before taking its magnitude. Even
+// the least signed word has a representable displacement.
+gallerySeed(hash: Integer) -> Integer ! {} = {
+    let residue = hash % 2000
+    if hash < 0 and residue != 0 { return 2000 - residue }
+    return residue
+}
+
+galleryX(index, hash: Integer) -> Number ! {} = 120.0 + 215.0 * (index % 5) + gallerySeed(hash) % 40
+galleryY(index, hash: Integer) -> Number ! {} = 105.0 + 200.0 * quotient(index, 5) + quotient(gallerySeed(hash), 40)
+
+// Add a row once its images and gaps cover the viewport. Retain
+// the preferred height for the final, incomplete row.
+galleryFull(sum, width, height, gaps: Number) -> Bool ! {} = sum * height + gaps >= width
+galleryHeight(sum, width, height, gaps: Number) -> Number ! {} = {
+    if sum <= 0.0 or gaps >= width { return height }
+    return (width - gaps) / sum
+}
+galleryTileWidth(cell, aspect: Number) -> Number ! {} = {
+    if aspect >= 1.0 { return cell }
+    return cell * aspect
+}
+galleryTileHeight(cell, aspect: Number) -> Number ! {} = {
+    if aspect < 1.0 { return cell }
+    return cell / aspect
+}

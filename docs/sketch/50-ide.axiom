@@ -1,0 +1,103 @@
+@draft
+// Sketch 50 (2026-12-10): our own IDE. It is compatible with VS Code, its plugins are
+// MCP apps, and the Axiom editor is its first form.
+// The IDE should support VS Code extensions and plugins that use the MCP app
+// model.
+//
+// That much is decided. What follows from it, and what is still open, is
+// a sketch: nothing of it is built under this name yet.
+
+// 1. The IDE grows out of the Axiom editor; nothing is started beside it.
+//    The page in web/ and the file side of `axiom serve` (crates/axiom-cli)
+//    are the template, and so is the desktop shell (Tauri 2, minimal,
+//    work.axiom `DesktopApp`). Their shape is kept: one page for the
+//    browser and the app, the core as WebAssembly in the page, panels and
+//    tabs (web/src/layout.ts, web/src/tabs.ts), the pictures beside the
+//    text (Boxes, Workflow, Model, Architecture, UI). Today the page edits
+//    Axiom. Other languages come to it through the extensions of point 2
+//    and the plugins of point 3, not through a second editor in the page.
+//    Until then the page shows and writes the code of the other languages
+//    in its own plain view, saved as written, with guessed colours (2026-12-10).
+
+// 2. VS Code compatible: an extension made for VS Code is installed as it
+//    is and works. That takes an extension host: the JavaScript of the
+//    extension runs in a process of its own, as in VS Code, and gets the
+//    `vscode` API from us. The page shows what it gives: commands,
+//    languages and their grammars, diagnostics, completion, hover, themes,
+//    the tree views, webviews.
+//    - Order: languages first, because a language server (LSP) brings most
+//      of what a language needs. Then commands, settings and themes, then
+//      tree views and webviews. An API that is not given yet is named
+//      when an extension asks for it; the extension is not left to fail
+//      silently.
+//    - The first test is our own extension (src/extension.ts). It runs in
+//      VS Code today and has to run unchanged in the IDE.
+//    - Where extensions come from: Open VSX and `.vsix` files. The terms
+//      of Microsoft's Marketplace allow it only for Microsoft's own
+//      products, so the IDE does not fetch from it.
+//    - What it costs in stack: extensions are JavaScript that expects
+//      Node, so the extension host is a Node process beside the Rust
+//      shell. Decided with the decision for compatibility above. Which
+//      Node, how it is shipped and how its processes are kept apart is a
+//      question for the owner (point 6).
+
+// 3. Plugins are MCP apps. A plugin of our own is an MCP server:
+//    - its tools are commands, for a person in the page and for an agent
+//      alike;
+//    - its UI resources are panels, drawn in a frame without an origin
+//      (as the preview of web/embed.html is today) and talking to the page
+//      over the same messages an MCP host uses;
+//    - an agent plugin is the same plugin: an agent in the IDE, or outside
+//      it in Claude or ChatGPT, calls the same tools and sees the same
+//      panels.
+//    The first plugin is Axiom itself: `axiom mcp` with its view
+//    (crates/axiom-cli/src/mcp.rs, web/mcp-view.html, work.axiom `Mcp`) is
+//    already an MCP app. A VS Code extension and a plugin can stand side
+//    by side; neither is written in terms of the other.
+
+// 4. The IDE is written in Axiom where it can be, and the editor is where
+//    that starts (sketch 46). Where it stands on
+//    2026-12-10:
+//    - The look, icons, words, keys and the shape of the file list:
+//      web/editor.axiom, read by the page when it starts.
+//    - Pure logic: where a file stands in the file list
+//      (web/src/tree.axiom, generated to web/src/tree.ts), and since the
+//      same day how large a panel may be (web/src/panels.axiom, generated to
+//      web/src/panels.ts, called by web/src/layout.ts), and what opening,
+//      closing, moving and losing a file does to the tabs
+//      (web/src/tabset.axiom, generated to web/src/tabset.ts, called by
+//      web/src/tabs.ts). About 11 000 lines of TypeScript in web/src are not.
+//    - The structure of the page (the bar, the files, the panes, the
+//      picture): since 2026-12-10 web/shell.axiom in the words of
+//      web/parts.axiom, written out by `axiom render` as web/index.html.
+//      The words are the editor's own, not Column and Row of `axiom:ui`:
+//      app.ts finds the parts by their ids and style.css draws them, and the
+//      components of `axiom:ui` write their own classes (`ax-*`). Drawing
+//      the shell with those components means moving style.css onto them;
+//      that is a later step.
+//    - What touches the page, files, the network or processes stays
+//      TypeScript or Rust, bound to open names (sketch 41) until Axiom
+//      generates effects.
+//    Next pieces, in this order:
+//    - the arithmetic of panel sizes (built: `clamp` and
+//      the bounds; `readLayout` reads JSON from the browser and stays);
+//    - the order of tabs (built: open, close, rename,
+//      mark, present; the label of a tab cuts a path and stays until
+//      Axiom has text functions, reading the store and drawing stay);
+//    - the shell (built: web/shell.axiom and
+//      web/parts.axiom, rendered to web/index.html; the parts the page
+//      makes while it runs, such as the rows of the file list, stay
+//      TypeScript);
+//    - the look (built from web/style.axiom in `axiom:css`, rendered
+//      to web/style.css, docs/sketch/52-css.axiom).
+
+// 5. What stays as it is: Axiom's own VS Code extension (src/) is kept and
+//    published as before. It is also the test of point 2. The checks of
+//    AGENTS.md stay the checks.
+
+// 6. Open, for the owner:
+//    - Where the IDE lives: in this repository while it is the Axiom
+//      editor that grows (recommended), and in a repository of its own
+//      once the extension host exists. The name of the IDE is decided then.
+//    - How Node is shipped for the extension host: the person's own Node,
+//      or one shipped with the app.

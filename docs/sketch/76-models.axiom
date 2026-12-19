@@ -1,0 +1,155 @@
+@draft
+// Sketch 76 (2026-12-11): a hierarchy of models.
+// One file may describe several models. Their laws determine the hierarchy.
+// A number can be an atom in one model and a sequence of bits in another. A
+// state may have parts while each change is observable as a whole. The maps
+// `encode` and `decode` go between models. This design adds no
+// word to the language. Since 2026-12-11 it uses none for a law
+// either (point 1; docs/sketch/77-no-words.axiom). Nothing of it is built;
+// what the checker reads of it today is said at each point. The laws of points 4 and 6 are proved of
+// a model in Lean (proofs/Axiom/Models.lean).
+
+// 1. A model is a block. It holds its sets, the maps between them and the
+//    laws those maps keep, and they are reached through its name
+//    (`Program.Number`, `Program.add`). That is a set without fields
+//    (sketch 33, point 4): what does not depend on a state stands in the
+//    type. No word in front of it.
+Program {
+    Number = 0..255
+    add: (Number, Number) -> Number ! {}        // counts on from 0 after 255
+
+    commutes: (Number, Number) -> {true} ! {} = {
+        (a, b) => add(a, b) == add(b, a)
+    }
+    zero: Number -> {true} ! {} = {
+        a => add(a, 0) == a
+    }
+}
+Memory {
+    Bit = {0, 1}
+    Byte = 0..7 -> Bit                          // eight places, a bit at each
+    add: (Byte, Byte) -> Byte ! {}              // carry from place to place
+    flip: (Byte, 0..7) -> Byte ! {}
+
+    twice: (Byte, 0..7) -> {true} ! {} = {
+        (b, p) => flip(flip(b, p), p) == b
+    }
+}
+//    A law is a map into the set `{true}`: its contract says that it gives
+//    `true` for every input, and its body says what is compared. No word
+//    marks it. A law about a map without a body (`add` above) is what that
+//    map has to keep; about a map with a body it is a claim to check.
+//    Which of the two it is follows from what is written, as it does for
+//    an atom. A law without an input is a value in `{true}`.
+//    A model is closed: its maps go from its own sets to its own sets, and
+//    its laws name its own maps only. `Memory.flip` is no map of `Program`,
+//    and nothing in `Program` can ask for the third bit of a number.
+//    Read today: a set inside a block and its name through the block
+//    (`n: Program.Number = 300` is `invalid-value`), and a value written
+//    into `{true}` (`wrong: {true} = false` is `invalid-value`). A body
+//    and a map as a set (sketch 59, point 3) are read and not worked out,
+//    so no law is decided yet.
+rule "a block that holds sets, maps between them and laws about those maps is a model; its laws name only what it holds"
+rule "a law is a map into `{true}`; no word marks a law, and none marks one that is given and not derived"
+
+// 2. What has parts follows from how its set is written. A set written by
+//    its members (`{0, 1}`, `0..255`) or by a name alone has members
+//    without parts. A set written from other sets has members with parts:
+//    fields (`Rgb { r, g, b }`), a map from places (`0..7 -> Bit`), round
+//    brackets (`(Byte, Byte)`, `List(Bit)`). The parts are what stands at
+//    each field or place. So a number of `Program` has no parts and a byte
+//    of `Memory` has eight, and no line says which of the two is an atom.
+//    An atom is a value without parts in its model. The word is for people
+//    and for the editor; the language does not have it.
+rule "a value has the parts its set is written from, in the model that set stands in, and no others"
+
+// 3. Between two models stand maps, and they belong to neither. `encode`
+//    writes a value of one model in the other and `decode` reads it. `7`
+//    is not taken apart: `encode(7)` is another value, of another model,
+//    and that one has parts.
+encode: Program.Number -> Memory.Byte ! {}
+decode: Memory.Byte -> Program.Number ! {}
+
+seven: {true} = encode(7) == [0, 0, 0, 0, 0, 1, 1, 1]
+back: Program.Number -> {true} ! {} = {
+    n => decode(encode(n)) == n
+}
+
+// 4. The hierarchy is read from those maps and their laws. `Program`
+//    stands on `Memory` when two things are written:
+//    - every value comes back: the law above. So every number has a byte,
+//      and `decode` reaches every number;
+//    - a map is carried: what the lower map gives, read, is what the upper
+//      map gives for what was read.
+carried: (Memory.Byte, Memory.Byte) -> {true} ! {} = {
+    (x, y) => decode(Memory.add(x, y)) == Program.add(decode(x), decode(y))
+}
+//    The law is written from `decode`, not from `encode`. Written as
+//    `decode(Memory.add(encode(a), encode(b))) == Program.add(a, b)` it
+//    holds for one step and says nothing about the next: the lower map may
+//    give a form `encode` never writes.
+//    What is not carried is open and no error: `Memory.flip` has no map
+//    above, and needs none. A model on which nothing of the file stands is
+//    at the top; a model that stands on nothing is the lowest the file
+//    cares about. Here that is `Memory`, with `Bit`.
+//    Standing on goes on: `Program` on `Memory` and `Memory` on something
+//    lower is `Program` on that. A model can stand on several (numbers on
+//    bytes, numbers on the digits of a text) and carry several. Two models
+//    that carry each other are one model written twice (the surfaces of
+//    sketch 20). So the models are ordered by what is written about them,
+//    and the order of the blocks in the file says nothing.
+rule "a model stands on another when each of its sets is written there and read back to the same value, and each of its maps is carried by a map there"
+rule "which model stands on which is read from the maps between them and their laws; no line states it and the order of the blocks does not"
+
+// 5. State. A state is a value: one member of a set with fields (sketch
+//    33), so it has parts. A change is a map from that set to itself. It
+//    is given one whole state and gives one whole state.
+Counter {
+    count: 0..255 = 0
+    label: Text = ""
+}
+more: Counter -> Counter ! {}
+keeps: Counter -> {true} ! {} = {
+    c => more(c).label == c.label
+}
+//    The block of an event (`press { count = count + 1 }`, sketch 62) is
+//    the short way to write such a map: the parts it does not name stay.
+//    Yes to the question: a state has parts, and a change is one step.
+//    Before it there is a member of the set and after it there is one;
+//    between the two there is nothing that could be handed to anyone. A
+//    block of several lines is still one map, so a reader never has the
+//    first line's part with the second line's part still old.
+//    A law about a state (`count <= limit`) therefore has to hold after
+//    every step and may be broken inside one.
+rule "a change is one map from a state to a state; what reads the state has the state before a change or the state after it"
+
+// 6. What is one step depends on the model, as what is an atom does. `more`
+//    is one step of `Counter`. Written in memory the same change is a run
+//    of steps, a place at a time. The law of point 4 holds for a run as it
+//    holds for a step: read at its end, the run below is the step above.
+//    It says nothing of the states between: read back, they are a count
+//    that is neither the one before nor the one after.
+//    So the lower model has to carry the change by one step of its own (a
+//    word written at once, a file renamed onto another, a transaction), or
+//    keep what is between from being read. Where a change is carried only
+//    by a run, that is said as open, at the map that carries it.
+rule "a change carried below by one step is seen whole; carried by a run of steps it is open, and says so, until the model below gives one step for it"
+
+// 7. Two writers. What holds a state holds one at a time and applies one
+//    change after another. A change is a map and is applied to the state
+//    that is there, not to the state its writer looked at: two `count =
+//    count + 1` count two, wherever each was made.
+//    A change that writes a part it does not read (`label = "Mia"`) puts
+//    its value over whatever stands there. It keeps the state it was made
+//    from, and is applied only when that part is still what it was then.
+//    Otherwise it is not applied and is said, with both values, to the one
+//    who made it. Which parts a change reads and writes is read from its
+//    body; no word marks it.
+rule "a change that writes a part without reading it is applied only when that part is still what it was when the change was made; else it is said and not applied"
+
+// The laws determine the direction without an `on` keyword.
+open "a `decode` that reads only some of what can be written below (`0..99` in a byte): the set of forms it reads, and a lower map that has to stay inside it"
+open "a law is not decided: a body is read and not worked out by `check`, and a map as a set is not worked out (sketch 59, point 3); so no hierarchy is derived yet"
+open "the hierarchy as a picture: models as boxes, standing on as the line between them, what is not carried marked (sketch 45)"
+open "a map of a model with an effect: what `! {Disk}` means for a step, and for a run that stops half way"
+open "two changes that read what the other writes (`a = b` and `b = a`): applied in turn they give what neither writer saw"

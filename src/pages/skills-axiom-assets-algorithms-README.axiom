@@ -1,0 +1,24 @@
+import { Manuscript, Heading, Blank, Paragraph, DataTable, TableRow, Markdown } from "./markdown.axiom"
+
+Manuscript page {
+    Heading "Worked algorithm designs"
+    Blank
+    Paragraph "These standalone `.axiom` files use the user-approved ASCII algorithm notation.\nEvery file starts with `@draft`: the current checker does not validate its body,\nexports or case/effect coverage. The examples are **design documents, not executable\nAxiom programs**. Their tests check explicit draft packaging and source structure,\nnot numerical execution or behavior proofs."
+    Blank
+    DataTable {
+        TableRow "| Example | What to learn | Manual review cases |"
+        TableRow "| --- | --- | --- |"
+        TableRow "| [save.axiom](save.axiom) | Input-set partition, sequential `let`, explicit match domain, flat `pass` continuation, direct result forwarding | Null; invalid draft; valid + saved; valid + unavailable |"
+        TableRow "| [sum.axiom](sum.axiom) | One list as input, mutable local accumulator, `for`, pure effect set | Empty list; repeated values; several values |"
+        TableRow "| [persist.axiom](persist.axiom) | Refining one operation, `while`, finite retry bound, explicit match domain, no-op failed attempt, one selected todo | Durable first attempt; later success; all three attempts fail |"
+        TableRow "| [clamp.axiom](clamp.axiom) | `if`/`else` and branch-refined integer domain | Negative input; zero; positive input |"
+        TableRow "| [tea.axiom](tea.axiom) | Flat ordered prerequisite checks, explicit domains, `pass`, final operation | Low water skips heat/pour; heater unavailable skips pour; hot water reaches pour |"
+        TableRow "| [activity.axiom](activity.axiom) | Meaningful nesting with a separate full domain at each decision | Wet skips energy check; dry/high chooses walk; dry/low chooses rest |"
+    }
+    Blank
+    Paragraph "Every match header states the matched helper's complete declared finite result\nset, including the nested activity decision. `pass` means no operation at that\npoint, not a jump over later statements or an implicit return. These small new\nscenarios are fictional teaching examples, not application integrations."
+    Blank
+    Paragraph "Only `persist` contains an explicit requested `todo[refine]`. Abstract helper\ncontracts in the other files do not automatically create todos. No example creates\na `project` for the algorithm. Numbers and runtime details are pedagogical, not\nconfiguration for an existing product."
+    Blank
+    Paragraph "Read [algorithms](../../references/algorithms.md) for the intended semantics and\n[support](../../references/support.md) for the tooling limits. Keep production\ncontracts authoritative in their existing files; do not copy these examples into\nmultiple independent definitions of a real operation."
+}

@@ -1,0 +1,75 @@
+@draft
+// Sketch 12: no centre. Every person has an installation of their own:
+// own vpn, own cluster, own data, own sign-in. Installations connect
+// through a gateway and share single services, nothing else.
+// The platform is the suite plus all installations that are linked.
+
+installation "sam-private" {
+    owner person "sam"
+    runs suite "lab-suite"
+
+    vpn "sam-private"
+    host "qa-web"
+    machine "qa-pc"
+    assistant "echo"
+    vault
+    data                                // lives here and nowhere else
+
+    public {
+        endpoint "chat.example.net" -> app "chat"
+    }
+
+    // The only device another installation ever sees. It is shared into the
+    // other vpn and hands out the services listed here, nothing behind it.
+    gateway "door" {
+        offers "calendar" read
+        offers "shop" message
+    }
+}
+
+installation "sam-work" {
+    owner person "sam"
+    runs suite "lab-suite"
+    vpn "sam-work"
+
+    gateway "door" {
+        offers "item" read
+    }
+}
+
+installation "friend-home" {
+    owner person "friend"
+    runs suite "lab-suite"
+    vpn "friend-home"
+    assistant "kira"
+
+    gateway "door" {
+        offers "shop" message
+    }
+}
+
+// A link joins two gateways. Each side lists what it takes from the other.
+// Only what one side offers and the other takes passes.
+link "sam-private" <-> "sam-work" {
+    "sam-work" takes "calendar" read
+    "sam-private" takes "todo" read
+}
+
+link "sam-private" <-> "friend-home" {
+    "sam-private" takes "chat" message
+    "friend-home" takes "chat" message
+}
+
+// The only thing everyone has in common, and it holds no data.
+distribution {
+    homepage
+    installer
+    source
+}
+
+// Hold everywhere.
+rule "data stays in its installation; only cards listed in a share are copied (see 14-sharing.axiom)"
+rule "a link exists only while both sides agree; either side can cut it"
+rule "nothing behind a gateway is reachable through it"
+rule "every installation issues the identities of its own people and agents"
+rule "there is no shared database, account store or registry"

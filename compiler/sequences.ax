@@ -1,0 +1,204 @@
+import { Terminal } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { finiteType } from "./cases.ax"
+import { domain, fits, numeric, reserve, slotOf } from "./contracts.ax"
+import { enterSyntax, exitSyntax } from "./diagnostics.ax"
+import { expectedExpression, expression } from "./expressions.ax"
+import { inlineChoice } from "./inline-unions.ax"
+import { branchFalse, closeLoop, combine, constantWord, fetchLocal, fresh, goToLabel, instruction, labelHere, setLocal } from "./instructions.ax"
+import { languageOperand, languageType } from "./language-sets.ax"
+import { listSize } from "./lists.ax"
+import { accept, advance, expect, fail, token } from "./scan.ax"
+import { block } from "./lowering.ax"
+
+// Simple lists use 10000 + element type. The largest scalar type is
+// 8193. Composite elements use the disjoint range 18200..18327 with an
+// interned type table at 370..497. The table holds types, never values.
+// This keeps list and grid tags separate even for List(List(Grid(T))).
+listDomain: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        enterSyntax(0)
+        expect(40)
+        let element = domain(0)
+        expect(41)
+        return exitSyntax(listOf(element))
+    }
+}
+
+listOf: Integer -> Integer ! {Terminal, Storage} = {
+    element in Integer => {
+        if element < 10000 {
+            if element <= 0 or element >= 8194 { return fail(6) }
+            return 10000 + element
+        }
+        var index = 0
+        while index < 128 {
+            let previous = load(370 + index)
+            if previous == element or previous == 0 {
+                store(370 + index, element)
+                return 18200 + index
+            }
+            index = index + 1
+        }
+        return fail(2)
+    }
+}
+
+listElementType: Integer -> Integer ! {Terminal, Storage} = {
+    ty in Integer => {
+        if ty >= 18200 and ty < 18328 {
+            let element = load(370 + ty - 18200)
+            if element >= 10000 {
+                return element
+            }
+        }
+        if ty < 10000 or ty >= 18194 {
+            return fail(6)
+        }
+        return ty - 10000
+    }
+}
+
+buildSequence: Integer -> Integer ! {Terminal, Storage} = {
+    element in Integer => {
+        enterSyntax(0)
+        expect(91)
+        if accept(93) == 1 { return exitSyntax(instruction(20, 0, 0, 1)) }
+        argumentValue(element)
+        return exitSyntax(sequenceTail(element, 1))
+    }
+}
+
+// One instruction takes at most 31 operands. Keep one handle per
+// occupied bit of the completed group count. A binary carry merges
+// two adjacent groups of equal size. The last group may be shorter.
+// The remaining handles lie in source order, largest first.
+sequenceTail: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (element, initial) in (Integer, Integer) => {
+        var size = initial
+        var groups = 0
+        var pending = 0
+        while accept(44) == 1 {
+            if size == 31 {
+                instruction(20, size, 0, 1 - size)
+                groups = groups + 1
+                pending = pending + 1
+                var carry = groups
+                while carry % 2 == 0 {
+                    instruction(23, 0, 0, -1)
+                    pending = pending - 1
+                    carry = quotient(carry, 2)
+                }
+                size = 0
+            }
+            argumentValue(element)
+            size = size + 1
+        }
+        expect(93)
+        instruction(20, size, 0, 1 - size)
+        while pending > 0 {
+            instruction(23, 0, 0, -1)
+            pending = pending - 1
+        }
+        return 0
+    }
+}
+
+promoteList: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (slot, element) in (Integer, Integer) => {
+        let size = listSize(slot)
+        numeric(element)
+        var i = 0
+        while i < size {
+            fetchLocal(slot + i)
+            fits(301, element)
+            i = i + 1
+        }
+        advance(0)
+        return instruction(20, size, 0, 1 - size)
+    }
+}
+
+argumentValue: Integer -> Integer ! {Terminal, Storage} = {
+    required in Integer => {
+        if finiteType(required) == 1 {
+            return fits(expectedExpression(required, 1), required)
+        }
+        if inlineChoice(required) == 1 { return 0 }
+        if token(0) == 264 and languageType(required) == 1 {
+            languageOperand(required)
+            return 0
+        }
+        if required >= 10000 and required < 20000 {
+            if token(0) == 91 {
+                buildSequence(listElementType(required))
+                while accept(43) == 1 {
+                    appendRight(required)
+                }
+                return 0
+            }
+            let slot = slotOf(token(0))
+            if slot >= 0 {
+                if load(164 + slot) < 0 and load(164 + slot) >= -32 {
+                    return promoteList(slot, listElementType(required))
+                }
+            }
+        }
+        return fits(expression(1), required)
+    }
+}
+
+sequenceElement: Integer -> Integer ! {Terminal, Storage} = {
+    ty in Integer => {
+        numeric(expression(1))
+        expect(41)
+        instruction(22, 0, 0, -1)
+        return listElementType(ty)
+    }
+}
+
+forSequence: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (id, ty) in (Integer, Integer) => {
+        let enclosing = load(9)
+        let sequence = reserve(-1, 0, ty)
+        setLocal(sequence)
+        let item = reserve(id, 0, listElementType(ty))
+        let index = reserve(-1, 0, 301)
+        constantWord(0)
+        setLocal(index)
+        let start = fresh(0)
+        let done = fresh(0)
+        let headerAt = load(8)
+        labelHere(start)
+        fetchLocal(index)
+        fetchLocal(sequence)
+        instruction(21, 0, 0, 0)
+        combine(60)
+        branchFalse(done)
+        fetchLocal(sequence)
+        fetchLocal(index)
+        instruction(22, 0, 0, -1)
+        setLocal(item)
+        block(0)
+        fetchLocal(index)
+        constantWord(1)
+        combine(43)
+        setLocal(index)
+        goToLabel(start)
+        closeLoop(headerAt, done, enclosing)
+        store(9, enclosing)
+        return 0
+    }
+}
+// Evaluate the left list before the right. Only the resulting list
+// receives fresh storage, and existing list handles keep their contents.
+appendRight: Integer -> Integer ! {Terminal, Storage} = {
+    ty in Integer => {
+        if token(0) == 91 {
+            buildSequence(listElementType(ty))
+        } else {
+            fits(expression(5), ty)
+        }
+        return instruction(23, 0, 0, -1)
+    }
+}

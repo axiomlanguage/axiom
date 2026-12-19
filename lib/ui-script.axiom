@@ -1,0 +1,125 @@
+// The script of a page of axiom:ui, written in JavaScript: `import {
+// Program } from "axiom:ui-script"` (docs/sketch/74-page.axiom). A page that
+// is no preview of the editor carries it where a part says what an event
+// does: it holds the values of the file, works out a press as the lines of
+// its block say, and writes the structure again
+// (docs/sketch/62-events.axiom, point 6).
+import { Destination } from "./render.axiom"
+
+// The program of a page; `value` is what it works with: the structure as
+// written with a mark where a value of the file stands, the values as they
+// start, the lines of each event, and what a text is escaped with.
+Program {
+    value: Text
+}
+
+// JavaScript has no structure here, so the program is one text of the
+// destination that writes it.
+Destination JavaScript {
+    Program = """
+    (() => {
+      const page = $value;
+      const end = document.currentScript;
+      const box = document.createElement("template");
+      let state = page.state;
+      const shown = v => typeof v !== "number" ? String(v)
+        : Number.isInteger(v) && Math.abs(v) < 1e15 ? String(v) : String(Number(v.toPrecision(12)));
+      const escaped = text => {
+        let out = "", at = 0;
+        next: while (at < text.length) {
+          for (const [from, to] of page.escape) {
+            if (text.startsWith(from, at)) { out += to; at += from.length; continue next; }
+          }
+          out += text[at]; at += 1;
+        }
+        return out;
+      };
+      // A mark is a value of the file; a part's name after it holds the value
+      // against that name (a Tab and its Tabs), a number the words to write.
+      // The words of a part a function draws are the part itself, once for
+      // each member: they are filled in like the page.
+      const filled = text => text.split(page.mark[0]).map((piece, i) => {
+        if (i === 0) return piece;
+        const at = piece.indexOf(page.mark[1]);
+        const [head, k] = piece.slice(0, at).split(page.mark[3]);
+        const [name, against] = head.split(page.mark[2]);
+        let v = state[name];
+        if (against !== undefined) v = shown(v) === against ? "on" : "off";
+        const word = k === undefined ? undefined : page.words[k][shown(v)];
+        return (word === undefined ? escaped(shown(v)) : filled(word)) + piece.slice(at + 1);
+      }).join("");
+      const written = () => filled(page.template);
+      const number = v => {
+        if (typeof v !== "number") throw new Error(shown(v) + " is no number.");
+        return v;
+      };
+      const truth = v => {
+        if (typeof v !== "boolean") throw new Error(shown(v) + " is not true or false.");
+        return v;
+      };
+      const worked = (t, was) => {
+        const [kind, a, b] = t;
+        if (kind === "n" || kind === "t" || kind === "b" || kind === "w") return a;
+        if (kind === "v") return was[a];
+        if (kind === "neg") return -number(worked(a, was));
+        if (kind === "not") return !truth(worked(a, was));
+        if (kind === "and") return truth(worked(a, was)) && truth(worked(b, was));
+        if (kind === "or") return truth(worked(a, was)) || truth(worked(b, was));
+        const x = worked(a, was), y = worked(b, was);
+        if (kind === "==") return x === y;
+        if (kind === "!=") return x !== y;
+        if (kind === "+" && typeof x === "string" && typeof y === "string") return x + y;
+        const p = number(x), q = number(y);
+        if (kind === "/" && q === 0) throw new Error("Division by zero.");
+        return { "+": p + q, "-": p - q, "*": p * q, "/": p / q, "<": p < q, ">": p > q, "<=": p <= q, ">=": p >= q }[kind];
+      };
+      // The end of a line between the structure and this script is no part
+      // of the structure.
+      while (end.previousSibling && end.previousSibling.nodeType === 3 && !end.previousSibling.data.trim()) end.previousSibling.remove();
+      let size = (() => { box.innerHTML = page.template; return box.content.childNodes.length; })();
+      const draw = () => {
+        // What has the focus keeps it, with its caret: typing into an Input
+        // writes the structure again on every key.
+        const held = document.activeElement;
+        const edited = held && held.getAttribute && held.getAttribute("data-ax-edit");
+        const caret = edited ? [held.selectionStart, held.selectionEnd] : null;
+        for (let i = 0; i < size; i += 1) end.previousSibling.remove();
+        box.innerHTML = written();
+        size = box.content.childNodes.length;
+        end.before(box.content);
+        const again = edited && [...document.querySelectorAll("[data-ax-edit]")].find(e => e.getAttribute("data-ax-edit") === edited);
+        if (again) {
+          again.focus();
+          if (caret && again.setSelectionRange) again.setSelectionRange(caret[0], caret[1]);
+        }
+      };
+      // The field an event changes, where it names a value of the file.
+      const changed = (bind, was, given) => {
+        const v = was[bind[0]];
+        if (bind[1] === "take") return given;
+        if (bind[1] === "choose") return bind[2];
+        if (v === "on" || v === "off") return v === "on" ? "off" : "on";
+        return !truth(v);
+      };
+      const heard = { press: "click", edit: "input" };
+      for (const [event, kind] of Object.entries(heard)) {
+        document.addEventListener(kind, e => {
+          const part = e.target.closest && e.target.closest("[data-ax-" + event + "]");
+          const said = part && (page.events[part.getAttribute("data-ax-" + event)] || {})[event];
+          if (!said) return;
+          // A checkbox turns only as the values say.
+          if (kind === "click") e.preventDefault();
+          try {
+            const after = { ...state };
+            if (said.bind) after[said.bind[0]] = changed(said.bind, state, e.target.value);
+            for (const [name, t] of said.lines) after[name] = worked(t, state);
+            state = after;
+            draw();
+          } catch (error) {
+            console.warn("axiom:", error.message);
+          }
+        });
+      }
+    })();
+    """
+}

@@ -1,0 +1,77 @@
+import { Manuscript, Heading, Blank, Paragraph, Section, Example, DataTable, TableRow, Markdown } from "./markdown.axiom"
+
+Manuscript page {
+    Heading "Modeling projects, features and work"
+    Blank
+    Paragraph "These are authoring conventions grounded in the user's design. The parser knows\nstructural block kinds; it cannot decide whether an agent chose an honest project\nboundary. That decision belongs to the author and reviewer."
+    Blank
+    Section "The subject determines the declaration"
+    Blank
+    Paragraph "A `project` is a real application, product or system that the user intends to\nmodel. Its identity can own repository/deployment metadata. It is not a synonym\nfor a request, feature, task, Markdown heading or source file. One feature can\nspan several existing projects; one project can have several repositories or\ndeployments. Do not invent a one-to-one mapping just to fit a template."
+    Blank
+    Paragraph "For an existing notes application, \"add saving\" does not create a second product:"
+    Blank
+    Example "// WRONG for a feature in an existing application:\nproject AddNoteSaving {\n    config repo { url = \"new-repository-that-was-not-requested\" }\n}" { language = "text" }
+    Blank
+    Paragraph "The useful feature-level artifact is a contract/module, not a new project:"
+    Blank
+    Example "Draft\neffect Storage\nSaveInput = Draft | {null}\nSaveResult = {saved, invalid, unavailable}\n\nmodule NoteSaving {\n    save: SaveInput -> SaveResult ! {Storage}\n}" { language = "axiom" }
+    Blank
+    Paragraph "No project wrapper is required. A single standalone function/set would be even\nsmaller when there is nothing to group. `module NoteSaving` describes a cohesive\nfeature; it does not demand a new source package, process or deployment."
+    Blank
+    Paragraph "Use `component` for a real architectural responsibility such as an existing\neditor or planner. Use `service` only when a service boundary is meant, not as\na more impressive spelling of a helper function. `namespace` groups names without\nasserting that each work item is a runtime component. Named sets define\nallowed values; function contracts and bodies describe behavior; `config` describes\nsettings. Do not use architecture boxes in place of an algorithm."
+    Blank
+    Section "Extend the existing project without duplicating its identity"
+    Blank
+    Paragraph "Inspect the real root artifact first. If it owns `project Notes`, change that\nexisting declaration when necessary; do not create another `project Notes` in\nsome new file and assume the language merges them. Imports are file-scoped and\nsame-name declarations are not automatic partial classes or augmentation."
+    Blank
+    Paragraph "A feature can live separately, and the existing root can reference it. This is\nan illustrative pair, not a requirement to create a new root for every change:"
+    Blank
+    Paragraph "`note-saving.spec.axiom`:"
+    Blank
+    Example "Draft\neffect Storage\nmodule NoteSaving {\n    save: Draft | {null} -> {saved, invalid, unavailable} ! {Storage}\n}" { language = "axiom" }
+    Blank
+    Paragraph "`notes.arch.axiom`, **the existing project's root**:"
+    Blank
+    Example "import { NoteSaving } from \"./note-saving.spec.axiom\"\n\nproject Notes {\n    uses NoteSaving\n}" { language = "axiom" }
+    Blank
+    Paragraph "`uses` records an explicit relationship; it is not a scheduler, function call or\nproof that the code imports a particular module. Only edit the root if that\nrelationship is actually relevant. A self-contained feature spec does not require\na global inventory change."
+    Blank
+    Section "Work plans are not new applications"
+    Blank
+    Paragraph "Use named work only as far as useful for the request. For a multi-step delivery\nplan, a namespace can hold milestones and explicitly documented dependencies:"
+    Blank
+    Example "import { NoteSaving } from \"./contract.spec.axiom\"\n\nnamespace SaveNotePlan {\n    status: {proposed, inProgress, reviewed} = proposed\n\n    namespace Contract {\n        uses NoteSaving\n        doc \"Review accepted inputs, result cases and allowed effects.\"\n    }\n    namespace Implement {\n        uses Contract\n        doc \"Implement the existing feature and collect behavioral tests.\"\n        todo \"Wire the operation into the existing save path.\"\n    }\n}" { language = "axiom" }
+    Blank
+    Paragraph "`status` and `order` are ordinary fields, not task-engine commands. A `uses Contract`\nreference may *describe* a prerequisite in this plan; Axiom does not enforce it.\nA work namespace is not a deployed service, and moving a card to `reviewed` does\nnot verify code. Do not make a `component` for each checklist item unless those\ncomponents genuinely exist. A short plan may just use local todos and Markdown\nrationale; no mandatory namespace tree either."
+    Blank
+    Paragraph "The bundled [feature example](../assets/mini-project/rationale.md) contains a\nchecked contract and a plan with **no `project` declarations**. Its source anchor\nresolves without claiming the throwing TypeScript stub is a real implementation."
+    Blank
+    Section "Files and scopes"
+    Blank
+    Paragraph "A filename is a role, not a semantic boundary. `.plan.axiom`, `.spec.axiom`,\n`.config.axiom` and `.arch.axiom` do not limit allowed constructs. Create the fewest\nfiles that keep the description reviewable. Use relative imports for dependencies;\nsharing a folder never makes `.axiom` names implicitly global. Imported bindings\nare not re-exported automatically."
+    Blank
+    Paragraph "Moving an existing declaration changes paths used by imports and anchors. Do not\nrename the user's models simply to conform to these improved examples. First\nidentify consumers; make a requested migration explicitly and review those links.\nThe current graph's URI/path identity is not a permanent ID across rename/move."
+    Blank
+    Section "Configuration belongs to its actual owner"
+    Blank
+    Paragraph "An actual project may own this supported shape:"
+    Blank
+    Example "config HostTarget {\n    name: Text = \"example-host\"\n}\nproject Notes {\n    config repo {\n        url: Text = \"https://example.test/notes.git\"\n    }\n    config deployments {\n        config development {\n            host = HostTarget\n            runtime: {native, container} = container\n        }\n    }\n}" { language = "axiom" }
+    Blank
+    Paragraph "All values here are illustrative. A host reference shares identity instead of\ncopying settings. `repo`, `deployments`, `host` and `runtime` are profile names,\nnot new provider keywords. Missing metadata is permitted. Do not invent a branch,\nhost, public URL, environment, secret or new repository to fill a template."
+    Blank
+    Paragraph "A feature module normally has **no independent repo/deployment configuration**.\nDescribe those at project level only when the task calls for them. Reading a\nconfiguration never clones code or deploys a service. The inspection command is\nnot an installer/exporter; source files remain authoritative."
+    Blank
+    Section "Three different deliverables"
+    Blank
+    DataTable {
+        TableRow "| User asks for | Include | Do not substitute |"
+        TableRow "| --- | --- | --- |"
+        TableRow "| \"Plan this feature\" | Actual work, dependencies, acceptance evidence, open decisions | A new fictional application |"
+        TableRow "| \"Describe the algorithm\" | Input/result/effect contract, case paths, intermediate steps, failure behavior | Components and a `doc` string saying \"implement it\" |"
+        TableRow "| \"Map the architecture\" | Actual components, interfaces/references, relevant config and project boundary | A control-flow graph inferred from `uses` |"
+    }
+    Blank
+    Paragraph "A task may need more than one, but no task automatically needs all three. Start\nwith the existing subject and preserve its architecture. Depth is chosen per\npart; abstraction alone is not an outstanding-work marker."
+}

@@ -1,0 +1,91 @@
+// Enumerate every Boolean record, including inconsistent caller flags.
+// A row is function, input mask, result ordinal and diagnostic code.
+// Bit 0 is the first Boolean. For exportDecision the upper bits hold
+// the incoming ImportIssue. A dash means the diagnostic string is empty.
+import * as Policy from "./import-policy.ax"
+import { Terminal } from "axiom:effects"
+
+flag: (Integer, Integer) -> Bool ! {} = {
+    (mask, weight) => quotient(mask, weight) % 2 == 1
+}
+
+issueNumber: Policy.ImportIssue -> Integer ! {} = {
+    Policy.importOk => 0
+    Policy.inspectExports => 1
+    Policy.wrongScope => 2
+    Policy.unfinishedImport => 3
+    Policy.unsupportedPath => 4
+    Policy.unavailableFile => 5
+    Policy.draftFile => 6
+    Policy.wholeDocumentRequired => 7
+    Policy.sourceAsDocument => 8
+    Policy.absentExport => 9
+    Policy.localCollision => 10
+    Policy.draftReference => 11
+    Policy.draftValue => 12
+    Policy.absentReference => 13
+    Policy.multipleReferences => 14
+}
+
+report: (Text, Integer, Policy.ImportIssue) -> Integer ! {Terminal} = {
+    (function, mask, issue) => {
+        out(function)
+        put(32)
+        decimal(mask)
+        put(32)
+        decimal(issueNumber(issue))
+        put(32)
+        let code = Policy.importCode(issue)
+        if count(code) == 0 { return line("-") }
+        return line(code)
+    }
+}
+
+main: Integer -> Integer ! {Terminal} = {
+    unused => {
+        var i = 0
+        while i < 256 {
+            let facts = Policy.ImportFacts(
+                fileLevel: flag(i, 1), complete: flag(i, 2),
+                supported: flag(i, 4), available: flag(i, 8),
+                draft: flag(i, 16), document: flag(i, 32),
+                oneWhole: flag(i, 64), anyWhole: flag(i, 128)
+            )
+            report("importDecision", i, Policy.importDecision(facts))
+            i = i + 1
+        }
+        let issues: List(Policy.ImportIssue) = [
+            Policy.importOk, Policy.inspectExports, Policy.wrongScope, Policy.unfinishedImport,
+            Policy.unsupportedPath, Policy.unavailableFile, Policy.draftFile,
+            Policy.wholeDocumentRequired, Policy.sourceAsDocument, Policy.absentExport,
+            Policy.localCollision, Policy.draftReference, Policy.draftValue,
+            Policy.absentReference, Policy.multipleReferences
+        ]
+        i = 0
+        while i < 4 * count(issues) {
+            let facts = Policy.ExportFacts(
+                decision: issues(quotient(i, 4)), named: flag(i, 1), supplied: flag(i, 2)
+            )
+            report("exportDecision", i, Policy.exportDecision(facts))
+            i = i + 1
+        }
+        i = 0
+        while i < 8 {
+            let facts = Policy.LocalFacts(
+                fileLevel: flag(i, 1), otherImport: flag(i, 2), ownDeclaration: flag(i, 4)
+            )
+            report("localDecision", i, Policy.localDecision(facts))
+            i = i + 1
+        }
+        i = 0
+        while i < 16 {
+            let facts = Policy.ReferenceFacts(
+                present: flag(i, 1), many: flag(i, 2),
+                fromDraft: flag(i, 4), constraintDraft: flag(i, 8)
+            )
+            report("referenceDecision", i, Policy.referenceDecision(facts))
+            i = i + 1
+        }
+        return 0
+    }
+}

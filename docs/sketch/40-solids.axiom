@@ -1,0 +1,133 @@
+@draft
+// Sketch 40 (2026-12-08): a solid is a set of points, so solids are built like sets.
+// The initial scope covers modelling and CAD, including a view of the solid
+// in the editor.
+//
+// The language already says everything a solid needs. A type is a set, and
+// sets are put together with `|`, `&` and `\`. A body in space is the set of
+// the points it fills. So the three operations every CAD system has under
+// other names (union, intersection, difference) are the three operators the
+// language has had from the start, and they need no new word:
+//
+//     a | b     the points of either: the two put together
+//     a & b     the points of both: what they share
+//     a \ b     the points of a that are not in b: b taken away from a
+//
+// `&` and `\` hold tighter than `|`, as in every other set of the language.
+
+// 1. A shape is an instance. Its fields are its sizes, in millimetres; it
+//    stands with its middle at the origin until `x`, `y`, `z` place it.
+//    z points up.
+Box plate {
+    wide = 80
+    deep = 50
+    high = 6
+    round = 2
+}
+
+//      Box       wide (x), deep (y), high (z); round: the radius of its edges
+//      Cylinder  radius, high; round; along: the axis it lies along (z)
+//      Ball      radius
+//      Cone      radius (its base), top (its other end, 0 for a point), high; along
+//
+//    The names of the fields are the words one says holding the thing: a
+//    plate is wide, deep and high. Not `size_x`, and not `width`/`height`,
+//    which change their meaning when the thing is turned.
+
+// 2. A solid made from another names it in `part`.
+Cylinder hole {
+    radius = 2.6
+    high = 20
+    x = 30
+    y = 16
+}
+
+Mirror holes {
+    part = hole
+    across = x
+}
+
+//      Move      part; x, y, z
+//      Turn      part; x, y, z: degrees about each axis, x first, through the origin
+//      Row       part, count; x, y, z: the step from one to the next
+//      Ring      part, count, about: copies around an axis
+//      Mirror    part, across: the part and its image on the other side
+//
+//    `part` takes an expression, so `part = a | b` mirrors both.
+
+// 3. The operators build the thing. Its type is `Solid`, the set of all
+//    solids, and the annotation is what lets the editor show it before every
+//    name in it resolves.
+drilled: Solid = plate \ holes
+
+// 4. A size that follows another is a pointer, as everywhere else. This is
+//    what makes a model parametric: one number changes, the rest follows.
+Cylinder pin {
+    radius = -> hole.radius
+    high = -> plate.high
+}
+
+// What is built (crates/axiom-core/src/solid.rs, web/src/solid.ts,
+// web/src/model.ts, examples/solid.axiom, test/solid.test.mjs):
+//
+// - The core reads every solid of a file as a tree of shapes, moves and set
+//   operators, with the box it stands in and, for every shape, the instance
+//   it is written as. `Box`, `Solid` and the other names are known only
+//   where the text declares nothing under them: a text with its own `Box`
+//   or its own `Row` keeps it.
+// - The editor draws the tree: the third side of the picture, **Model**. It
+//   asks one question of the tree, how far a point is from the solid, along
+//   a ray for every point of the picture, on the graphics card. No mesh is
+//   made, so a cut is exact at every zoom and a changed size redraws at
+//   once. No library: one WebGL context and a shader written from the tree.
+// - The picture and the text point at each other: a click on a face selects
+//   the instance of that shape, and the caret in a part lights its faces.
+// - What cannot be read (a size left open, a name that is no solid, a solid
+//   made of itself) is a note under the picture. It is not a finding of
+//   `check` yet.
+//
+// - 2026-12-09. Improve viewer performance and add lighting and materials.
+//   Each face shows the material it is made of.
+//
+//       Material steel { colour = "#aeb4bd", metal = 1, rough = 0.35 }
+//       Box plate { wide = 80, deep = 50, high = 6, material = steel }
+//       Light sun { x = 120, y = -160, z = 220, strength = 1.1 }
+//
+//   `material` is a field of every shape and of every solid made from
+//   another, which hands it to the shapes in it that name none. A value said
+//   with `|`, `&` and `\` has no fields, so it names no material; its
+//   shapes do. A `Light` is no solid: it stands at `x`, `y`, `z` and
+//   shines at the middle of what is drawn, and the first one throws the
+//   shadow. Neither word is new syntax: both are instances, as a shape is.
+// - The drawing asks a point only for the shapes near it. A union says the
+//   same in any order and with any brackets, so its parts are sorted by where
+//   they lie, a ball is laid around every group, and a group whose ball is
+//   far answers with the way to the ball (never too long, so a ray cannot
+//   step through the solid). The solid is asked at one place of the shader,
+//   in one loop, for the ray, the points around where it arrives and the way
+//   to the light: asked a second time after the loop, the graphics card's
+//   compiler worked out every shape for every point (web/src/solid.ts).
+//
+// What is open, in the order it would be built:
+//
+// - A file for a machine: STL and 3MF for printing need a mesh, which this
+//   drawing never makes; STEP for other CAD systems needs exact faces
+//   (planes, cylinders), which a tree of these shapes has but nothing here
+//   writes down.
+// - A profile drawn flat and pushed out (`Profile`, `Extrude`, `Revolve`):
+//   most real parts start as a drawing, not as a box.
+// - Rounding where two solids meet (a fillet): `round` rounds one shape,
+//   not the edge a cut or a join leaves.
+// - Arithmetic. `radius = -> hole.radius` follows a size; `hole.radius + 1`
+//   cannot be said. Until the language has expressions over numbers, a
+//   clearance is written as its own number.
+// - Units. Every length is a millimetre because nothing says otherwise; a
+//   type for a length would let `2 in` and `50 mm` meet.
+// - Fields checked by the language. The shapes are known to the reader of
+//   solids, not declared as types, so `Box { depth = 3 }` is a note under
+//   the picture and not a finding in the text.
+// - More of how a solid looks: a ground the shadow falls on, a picture laid
+//   on a face (a texture), glass, a light that shines one way only, and the
+//   materials and lights of a file its text imports.
+// - Measuring in the picture (a distance, a radius), sections, and several
+//   solids in one picture with a colour each.

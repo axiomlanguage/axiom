@@ -1,0 +1,128 @@
+// The skill problem-model, the part of it that is decisions: what is held
+// while working, and for each case what is done next. SKILL.md holds the
+// same blocks in their places and says how they are used.
+// `axiom check` holds the sets and the signatures. The cases behind `=` are
+// the accepted algorithm design: read, not proved (skill `axiom`,
+// references/algorithms.md).
+
+// A sentence of the skill that no set or map says.
+Rule
+
+// STATE: what is held while working.
+Task {
+    input: Text         // the data and context given
+    goal: Text          // the result wanted
+    constraints: Text   // what has to be kept
+    done: Text          // a criterion that can be checked
+}
+Model {
+    space: Text         // the admissible values or states
+    atoms: Text         // what is not taken apart here
+    maps: Text          // operations with signatures f: X -> Y
+    laws: Text          // rules, allowed combinations, invariants
+    below: Text         // the definitions, models or observations it stands on
+}
+Knowledge = {observed, derived, assumed, unknown}
+Rule "a file, a README, a comment, a memory and your own earlier sentence are written, not observed: they say what was meant at some time"
+Rule "an assumption keeps its status; a name does not make it true"
+
+// 01 SOURCES: before any model, for each thing the goal needs to be known.
+Need
+Reach = {have, lookUp, decision, hand, estimate, later, ruled, never}
+SourceStep = {use, get, askOnce, requestHand, bound, measureFirst, openRule, showVariants}
+reach: Need -> Reach ! {}
+sourceStep: Reach -> SourceStep ! {} = {
+    have => use                 // given or seen already: keep source and moment
+    lookUp => get               // a file, a tool, a measurement, a search: say the cost, then get it
+    decision => askOnce         // only the person decides it: one question for all of it, after the reading
+    hand => requestHand         // only the person can do it: unlock, sign in, bring a window to the front
+    estimate => bound           // never exact: say how far the estimate carries
+    later => measureFirst       // nothing records it yet: build the measure, then wait
+    ruled => openRule           // a rule stands before it: read the rule before saying no
+    never => showVariants       // not decided yet, or not happened yet: no source has it
+}
+Rule "not looked is not absent; could not open is not empty"
+Rule "a model built on what happened to be at hand is a model of the sources, not of the thing"
+
+// A limit is a source too: "I cannot" and "I may not" are statements.
+Limit
+Basis = {tried, ruleRead, recalled}
+LimitStep = {say, checkFirst}
+basis: Limit -> Basis ! {}
+limitStep: Basis -> LimitStep ! {} = {
+    tried => say                // the tool was used and refused: say what it answered
+    ruleRead => say             // the rule's text was read now: say its wording (ban, ask once, use unseen)
+    recalled => checkFirst      // remembered only: try the tool or open the rule before saying it
+}
+
+// A rule has an origin and an age.
+Standing
+Origin = {ownWords, bareYes, secondHand, agentWritten}
+Age = {holds, contradicted}
+RuleStep = {follow, followAndName, putOnce}
+origin: Standing -> Origin ! {}
+age: Standing -> Age ! {}
+ruleStep: (Origin, Age) -> RuleStep ! {} = {
+    (ownWords, holds) => follow             // the person started it, in their words, with an occasion
+    (bareYes, holds) => followAndName       // a yes to an agent's question: name the question it answered
+    (secondHand, holds) => followAndName    // passed on by an agent: name who passed it on
+    (agentWritten, holds) => followAndName  // no words of the person: say so
+    (ownWords, contradicted) => putOnce     // what the person does now runs against it
+    (bareYes, contradicted) => putOnce
+    (secondHand, contradicted) => putOnce
+    (agentWritten, contradicted) => putOnce
+}
+Rule "a rule that the person's present behaviour contradicts is put to them once: not followed in silence, not dropped in silence"
+
+// ROADMAP: from what is given to what has to be handed in.
+Given                   // one line of the immediate context that asks for something
+Requirement             // one thing that has to be handed in, or has to hold in it
+roadmap: Given -> Requirement ! {}
+Delivery = {met, partly, open, dropped}
+DeliveryStep = {showWhere, sayWhatLacks, takeNextStep, sayWhoDropped}
+delivery: Requirement -> Delivery ! {}
+deliveryStep: Delivery -> DeliveryStep ! {} = {
+    met => showWhere            // the place in what is handed in, and how it was checked
+    partly => sayWhatLacks      // what is there and what is not
+    open => takeNextStep        // the step that reaches it; the steps in their order are the way
+    dropped => sayWhoDropped    // only the person drops a requirement: their words
+}
+Rule "the goal is the image of the roadmap: every requirement, each with the given it comes from"
+Rule "a requirement no given asks for is invented; a given that maps to nothing was not read"
+Rule "what is handed in says the state of every requirement; complete means each one met, or dropped by the person"
+
+// 04 CHECK: signals that the model no longer fits.
+Signal = {none, exceptions, repetition, stagnation, limit, conflict, unobserved, mismatch}
+AfterCheck = {goOn, diagnose}
+afterCheck: Signal -> AfterCheck ! {} = {
+    none => goOn
+    exceptions => diagnose      // similar deviations from what the model expects
+    repetition => diagnose      // the same structure or operation a third time
+    stagnation => diagnose      // neither new knowledge nor progress in two tries
+    limit => diagnose           // the question needed cannot be put in the model
+    conflict => diagnose        // contradicting statements about one thing
+    unobserved => diagnose      // a statement in a text taken unchecked as the state of the world
+    mismatch => diagnose        // the person's words do not map onto the model
+}
+
+// 05 DIAGNOSE, then 06 ADAPT: the smallest change that helps.
+Cause = {wrongHypothesis, localError, missingData, otherPremises, usefulRepetition, modelLimit}
+Move = {stay, up, down, across, new}
+Rule "a repetition or an exception hints at a structure; it is no proof of a new law and no order to change the model"
+Rule "the moves are tried in the order stay, up or down, across, new: new only when a simpler change is not enough"
+Rule "unobserved, after diagnose: down, and observe"
+
+// 07 MAP: what a way back keeps. Say which one is meant.
+Kept = {reference, information, goalNeeds}
+Rule "no move without a stated map: forward, what is preserved, what is lost, and what a result means where one came from"
+
+// 09 CONTINUE_OR_STOP.
+Progress = {reached, stepLeft, failedAgain, missing, effortUsed}
+Next = {emit, act, checkApproach, blocked, partial}
+nextStep: Progress -> Next ! {} = {
+    reached => emit
+    stepLeft => act
+    failedAgain => checkApproach    // do not repeat the action unchanged
+    missing => blocked              // name what is missing; at most one pointed question
+    effortUsed => partial           // give what is secured and where it ends
+}

@@ -1,0 +1,39 @@
+// Send every editable plain file to the editor's icon test.
+import { Terminal } from "axiom:effects"
+import * as Cli from "../src/commands.axiom"
+import * as Policy from "../../../compiler/import-policy.ax"
+
+examples: List(Text) -> Integer ! {Terminal} = {
+    endings in List(Text) => {
+        var i = 0
+        while i < count(endings) {
+            out("src/example.")
+            line(endings(i))
+            i = i + 1
+        }
+        return i
+    }
+}
+
+main: Integer -> Integer ! {Terminal} = {
+    unused in Integer => {
+        examples(Cli.editorEndings(0))
+        let names = Cli.editorNames(0)
+        var i = 0
+        while i < count(names) {
+            line(names(i))
+            i = i + 1
+        }
+        i = 0
+        while true {
+            let rule = Policy.moduleEnding(i)
+            if rule.suffix == "" { return 0 }
+            if Policy.fileUse(rule.form, false, false).editing == Policy.unchangedText {
+                out("src/example")
+                line(rule.suffix)
+            }
+            i = i + 1
+        }
+        return 0
+    }
+}

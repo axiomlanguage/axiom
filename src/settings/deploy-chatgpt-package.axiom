@@ -1,0 +1,12 @@
+import { Manifest, StringKey, SwitchKey, ObjectKey, JsonOutput } from "./json.axiom"
+
+Manifest settings {
+    StringKey "name" { text = "axiom-chatgpt-host" }
+    StringKey "version" { text = "0.1.0" }
+    StringKey "type" { text = "module" }
+    SwitchKey "private" { value = enabled }
+    ObjectKey "dependencies" {
+        StringKey "@modelcontextprotocol/ext-apps" { text = "2.0.4" }
+        StringKey "esbuild" { text = "0.28.2" }
+    }
+}

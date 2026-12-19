@@ -1,0 +1,50 @@
+// The build host may differ from the Cargo target. Only an exact
+// supported tuple links the process entry. Other targets keep the CLI.
+DriverPlan { target: Text, separateObject: Bool }
+
+driverPlan: (Text, Text, Text, Text) -> DriverPlan ! {} = {
+    (os, cpu, width, order) in (Text, Text, Text, Text) => {
+        let skip = DriverPlan(target: "", separateObject: false)
+        if width != "64" or order != "little" { return skip }
+        if cpu != "x86_64" and cpu != "aarch64" { return skip }
+        if os == "linux" { return DriverPlan(target: join(cpu, "-linux"), separateObject: false) }
+        if os != "macos" { return skip }
+        if cpu == "aarch64" { return DriverPlan(target: "arm64-macos", separateObject: true) }
+        return DriverPlan(target: "x86_64-macos", separateObject: true)
+    }
+}
+
+// Each request is a vector of arguments. The virtual filesystem puts
+// the compiler in its root and CLI policy files under src/.
+BuildStep { output: Text, arguments: List(Text) }
+
+buildSteps: (DriverPlan, Text) -> List(BuildStep) ! {} = {
+    (driver, root) in (DriverPlan, Text) => {
+        let policy = BuildStep(output: "build_plan.rs", arguments: ["gen", "--to", "rust", "--project", ".", "src/build.spec.axiom"])
+        let commands = BuildStep(output: "commands.rs", arguments: ["gen", "src/commands.axiom", "--to", "rust"])
+        if driver.target == "" { return [policy, commands] }
+        let entry = BuildStep(output: "driver.s", arguments: ["driver", "--target", driver.target, "--project", root, "statements.ax"])
+        return [policy, commands, entry]
+    }
+}
+
+// Include third-party licenses with the editor modules and fonts.
+editorAssets: Integer -> List(Text) ! {} = {
+    unused in Integer => [
+        "index.html", "style.css", "app.js", "live.js", "live-policy.js",
+        "core.js", "notation-map.js", "readers.js", "highlight.js", "gpu-lexer.js",
+        "gpu-lexer.LICENSE.txt", "files.js", "file-search.js", "defaults.js", "page.js",
+        "ink.js", "picture.js", "workflow.js", "canvas.js", "flow-editor.js",
+        "flow-data.js", "flow-graph.js", "flow-view.js", "flow-places.js", "flow-layout.js",
+        "flow-test.js", "flow-value.js", "simulation.js", "solid.js", "model.js",
+        "trace.js", "model-embeds.js", "hierarchy.js", "ui.js", "arrangement.js",
+        "status.js", "lines.js", "find.js", "commands.js", "menu.js",
+        "features.html", "docs.js", "embeds.js", "math.js", "math-katex.js",
+        "KaTeX.LICENSE.txt", "source-dependencies.js", "embed.html", "jsx.js", "preact.js",
+        "mcp-view.html", "activity.js", "settings.js", "view.js", "host-bridge.js",
+        "vim.js", "wires.js", "layout.js", "tabs.js", "standing.js",
+        "around.js", "tree.js", "panels.js", "tabset.js", "room.js",
+        "roomview.js", "filedrawn.js", "editor.axiom", "axiom_core.wasm", "FiraCodeNerdFont-SemiBold.woff2",
+        "FiraCodeNerdFont.LICENSE.txt", "JetBrainsMono-Variable.woff2", "JetBrainsMono.LICENSE.txt"
+    ]
+}

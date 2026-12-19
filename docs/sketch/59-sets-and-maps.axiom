@@ -1,0 +1,85 @@
+@draft
+// Sketch 59: sets and maps, written with round brackets.
+// Use round brackets for sets built from other sets. Which operators apply
+// depends on the kind of value.
+//
+// Built (2026-12-10): points 1 and 2. The parser says `angle-brackets`
+// (crates/axiom-core/src/parser.rs, `angled`); `axiom gen` refuses `+` of
+// texts and `-` of anything but numbers (crates/axiom-core/src/generate/lower.rs).
+// Every `<…>` of the docs, the sketches and the skill is written with round
+// brackets, and the canvas of a workflow reads `List(…)` and `Set(…)` as
+// many (web/src/workflow.ts). Points 3 and 4 are open.
+
+// 1. Axiom has sets and maps. A type is a set; `A -> B` is a map from one
+//    set to another. `List(T)` and `Grid(T)` are maps as well,
+//    from a set to a set, so they are written the way a map is applied:
+//    with round brackets.
+Order
+Invoice
+bill: List(Order) -> Invoices ! {}
+//    `List<Order>` is not Axiom. `check` says so as an error,
+//    `angle-brackets`, and names the way it is written:
+//
+//        a.axiom:3:7: error [angle-brackets] Axiom writes a set made of
+//        sets with round brackets: List(Order), not List<Order>.
+//
+//    Nothing is rewritten for the author (AGENTS.md: no automatic
+//    migration). Inside a body `<` stays the comparison of two numbers.
+
+// 2. An operator means one thing, and what it works on says which:
+//
+//        on sets      |  &  \   (or ∪ ∩ ∖)   union, intersection, difference
+//        on numbers   +  -  *  /  %          and  ==  !=  <  <=  >  >=
+//        on Bool      and  or  not
+//        on a text    none
+//        on lists     +                      joins two lists (sketch 46)
+//
+//    A set of numbers is a set: `0..9 | 20..29` is a union, `3 + 4` adds.
+//    `placed + [entry]` joins two lists, as sketch 46 built it; whether a
+//    list keeps `+` or takes a function (`append`) is open.
+//    A text has no operator. Before this sketch `axiom gen` took `a + b` of
+//    two texts as whatever the target does with `+` and wrote `a - b` of
+//    two texts as it stands, which TypeScript does not compile; now it
+//    refuses both and keeps the function open, with the note that `+` and
+//    `-` are for numbers (`+` also for lists). Joining texts is a function of its own, not
+//    written yet (work.axiom: text functions). `check` does not read a body
+//    (AGENTS.md), so it is `gen` that refuses.
+
+// 3. A type is already a set. A set of values has no reserved
+//    constructor. Use the same operations for domains and immutable
+//    values. Each target chooses its own representation. Maps from
+//    A to B are sets of pairs with one result per input.
+// 4. Open: `axiom:image`, a draft. An image is a map
+//    from places to colours, so every place has one colour; what changed is
+//    a set of places, so the comparisons are the set operators of point 2.
+Channel = 0..255
+Rgb {
+    r: Channel
+    g: Channel
+    b: Channel
+}
+Position {
+    x: Natural
+    y: Natural
+}
+Positions
+Image = Position -> Rgb
+changed: (Image, Image) -> Positions ! {}
+same: (Image, Image) -> Positions ! {}
+// The image at the places of the set only.
+on: (Image, Positions) -> Image ! {}
+//    His draft then reads:
+//
+//        AB = changed(A, B)
+//        BC = changed(B, C)
+//        Movement = AB & BC                  changed in both steps
+//        Delta = (AB \ BC) | (BC \ AB)       changed in exactly one
+//        Flicker = (AB & BC) & same(A, C)    B differs, C goes back to A
+//        Appeared = on(B, AB)                the new values
+//        Disappeared = on(A, AB)             the old values
+//        Stable = same(A, B) & same(B, C)
+//
+//    As a set of `(x, y, r, g, b)`, `A \ B` and `B \ A` stood at the same
+//    places and AB held each changed place twice, with its old value and
+//    its new one; a map gives each place one value, and a set of places
+//    says what changed.

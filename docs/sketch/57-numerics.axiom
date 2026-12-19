@@ -1,0 +1,110 @@
+@draft
+// Sketch 57 (2026-12-10): numbers on a grid, and C++ as a language of `axiom gen`, so a
+// numerical solver is written in Axiom and runs as C++.
+// The first solver target is C++ with OpenMP and MPI. Python support is
+// deferred.
+//
+// Built (2026-12-10): points 1 to 6. examples/numerics.axiom is generated
+// to TypeScript, Rust and C++, compiled in all three and run; the three give
+// the same numbers (test/gen.test.mjs). Points 7 and 8 are open.
+
+// 1. A grid is a set like a list: `Grid(Number)`, `Grid(Bool)`. It is a
+//    table of values in columns and rows; the cell in column i and row j
+//    is `t[i, j]`, both counted from 0. Where a solver has a layer of cells
+//    around its inside, that layer is part of the grid.
+//
+//        grid(w, h, value)      a grid of w columns and h rows, every cell value
+//        t[i, j]                the value of a cell
+//        t[i, j] = value        one cell written, in a grid a `var` holds
+//        width(t)  height(t)    its columns and rows
+//
+//    A grid is a value like every other: `var q = p` is a grid of its own,
+//    and writing into q leaves p as it was. A target writes it in place
+//    where nothing else holds it (C++ copies on `var q = p`, TypeScript
+//    copies a grid another name holds, Rust clones).
+
+// 2. Counting: `for i in from..to by step { … }` takes every whole number
+//    from `from` up to and with `to`, `step` apart; without `by` the step
+//    is 1. It is the same `..` and `by` a set of numbers is written with
+//    (`Width = 10..120 by 2`). `while condition { … }` repeats until the
+//    condition fails.
+
+// 3. Whole numbers and numbers. A whole number written alone counts in
+//    whole numbers (`var sweeps = 0` is an Integer); a whole number where a
+//    number is asked for is that number (`i * dx`, `n / 2`). `*`, `+` and `-`
+//    of two whole numbers stay whole, `/` always gives a number, and
+//    `a % b` is what is left of two whole numbers, never below zero. A sign
+//    stands in front: `-p[i, j]`.
+
+// 4. Built in, unless a function of the name is declared:
+//
+//        sqrt(x)  abs(x)  min(a, b)  max(a, b)  floor(x)  ceil(x)  round(x)
+//        width(t)  height(t)  grid(w, h, value)
+//
+//    `abs`, `min` and `max` of whole numbers stay whole.
+
+// 5. C++ is a language of `axiom gen` (`--to cpp`): one header, C++20,
+//    inside a namespace named after the file. A grid is `Grid(T)`, its
+//    cells one row after the other (`cells[row * width + column]`), the
+//    layout the reference solver keeps its fields in, so they are
+//    handed over as they are stored. A
+//    record is a struct, a listed set an `enum class`, a union a struct
+//    around an `std::variant`; an effect and the contracts without a body
+//    are template parameters, so the program that calls says what does
+//    them.
+
+// 6. Built (2026-12-10): what may run at the same time. A solver of a flow
+//    spends its time in loops over cells that do not depend on each other,
+//    or do in a known order (red-black). `each` says so, in the place of
+//    `for` and only over a range:
+//
+//        each j in 1..n {                the rows do not depend on each other
+//            for i in 1 + (j + c) % 2..n by 2 { t[i, j] = … }
+//            most = max(most, …)
+//        }
+//
+//    C++ gives it as `#pragma omp parallel for schedule(static)` (inside
+//    `#if defined(_OPENMP)`), TypeScript and Rust as a plain loop. What is
+//    checked (lower.rs, `independent`): a round gives values only to names
+//    of its own; it writes a grid from outside only in a cell whose column
+//    or row is the counted name; it folds a name from outside only as
+//    `x = max(x, …)` or `min` (an OpenMP reduction) and reads it nowhere
+//    else in the loop. No `return` or nested `each` is allowed.
+//    compiler/round-access.ax checks reads against the selected axis.
+//    Red-black SOR reads the opposite colour at neighbouring cells.
+//    If separation is unknown, the generator uses a sequential loop.
+//    A sum is not a reduction here: its value would depend on how the
+//    rounds are split among threads. It is written as one sum per round
+//    into a grid and added up after the loop, in order, so one thread and
+//    many give the same bits. A Grid(Bool) keeps each cell in a byte of its
+//    own in C++, so rounds may write neighbouring cells.
+
+// 7. Built, first form: MPI. With `-DAXIOM_MPI` the rounds of an `each`
+//    are split into one block per process of MPI_COMM_WORLD, in their
+//    order (`rounds_of`); every process holds the whole grid. After the
+//    loop each process hands the rows (or columns) its rounds wrote to all
+//    others (`share`, one MPI_Allgatherv of bytes), so the next step reads
+//    the same grid everywhere, and the names folded with `max` or `min` are
+//    folded over all processes (MPI_Allreduce). The checks of point 6 make
+//    this sound: a round writes only lines indexed by its counted name, and
+//    `gen` records which grids and which way (lower.rs, `Parallel`); a grid
+//    written by row in one place and by column in another is refused, and
+//    so is a call from the rounds into a function that runs an `each` of
+//    its own (its exchange would wait for processes that never come). The
+//    caller starts and ends MPI. Sums stay row sums added up in order, so
+//    1, 2, 3 and 4 processes give the same bits as one (test/gen.test.mjs
+//    runs 1, 2 and 3 with OpenMPI when mpicxx is there).
+//    Open: the exchange sends every written line to every process, which
+//    is right for any stencil and wasteful for a large grid. The next form
+//    keeps only a block and a layer of the neighbours' cells per process;
+//    what a step reads of a neighbour is the stencil of its loops
+//    (`t[i - 1, j]` reads one cell to the west), so the layer follows from
+//    the text. This is stage M5 of the solver plan.
+
+// 8. Open: Python. A loop over cells in Python is too slow for a solver;
+//    the target writes a loop over cells as an operation on whole arrays
+//    (numpy), or hands it to a compiler (numba). Deferred.
+
+// What `check` says about a body stays as it is: bodies are the accepted
+// design (skills/axiom/references/support.md); `gen` reads them and names
+// what it cannot read.

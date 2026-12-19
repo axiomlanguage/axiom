@@ -1,0 +1,116 @@
+@draft
+// Sketch 62 (2026-12-10): a button that does something. The last proof of the stage
+// Render (roadmap.axiom): state and events in a structure, from sketch 3.
+// An event is a block. The preview computes the new value when the user
+// presses the control.
+//
+// Built (2026-12-10): points 1 to 4 (crates/axiom-core/src/events.rs,
+// render.rs, the bridge's `press`, web/src/ui.ts, web/src/app.ts,
+// lib/ui.axiom, examples/ui/counter.axiom). Point 6 adds interaction to
+// rendered pages. Point 7 binds fields on Input, Tab and Switch
+// (examples/ui/settings.axiom). Point 5 is open.
+import { Column, Row, Title, Button, Progress } from "axiom:ui"
+
+// 1. The state of a structure is the values of its file. No word says
+//    `state`: a value is a value, and what it holds now is what the events
+//    left, or what the file writes before any.
+count: Number = 0
+step: Number = 10
+
+// 2. A part says what an event changes in a block named for the event its
+//    type declares: `press: Event` on Button, Tab, Checkbox and Switch in
+//    axiom:ui (Event is in axiom:render). Each line of the block names a
+//    value of the file and what it is after the event; every line works
+//    from the values as they were before it, so the order of the lines does
+//    not matter. A text reads a value with `$count`, a field names it
+//    (`value = count`).
+Column Counter {
+    Title "Pressed $count times"
+    Progress Filled {
+        value = count
+    }
+    Row Keys {
+        Button Add {
+            press {
+                count = count + step
+            }
+        }
+        Button Reset {
+            press {
+                count = 0
+            }
+        }
+    }
+}
+rule "a line of an event sets a value the file declares at its top; another name is said when it is pressed"
+rule "the block of an event is no set: it takes no case of sets and is coloured as what it does"
+
+// 3. Working out the change is the step of sketch 43, point 4: arithmetic
+//    and functions whose contract says `! {}`, within its bounds. Only the
+//    editor asks for it, when a person presses a part in the preview, as
+//    only the editor asks for a value on hover. `check`, `verify`, `fmt`
+//    and `render` never press. Nothing is written into the file: the
+//    preview holds the values while the file is open, and a value goes back
+//    to what the file writes when the line that declares it changes.
+
+// 4. A destination writes an event through its text `Event`, in which
+//    `$name` is the event and `$value` the path of the part; Html writes
+//    ` data-ax-press="Counter.Keys.Add"`, and the preview's frame tells the
+//    editor which part was pressed. A part that says nothing for an event
+//    writes nothing for it, and a destination without a text `Event`
+//    (SwiftUI, Terminal) writes nothing for any.
+
+// 5. Open.
+open "`for` over a set and `match` inside a structure (sketch 3)"
+open "the state of one part instead of the file: two counters in one file share their values today"
+open "SwiftUI writes the events as actions over @State"
+open "`not` on a Flag in the block of an event (`press { dark = not dark }`); a bound field turns it already (point 7)"
+open "events of other controls: a Select, a Slider, a Tab closed, a key pressed"
+open "a call in the block of an event in a page: the editor works it out, the page leaves that event out and says so"
+
+// 6. A page written by `axiom render` reacts by itself, without the editor.
+//    The destination writes it with its own text `Script`, `$script` in its
+//    frame; `$value` in that text is what the page works with: the
+//    structure written once more with a mark where a value of the file
+//    stands, the values as the file writes them, and each line of an event
+//    as a small tree (`["+", ["v", "count"], ["v", "step"]]`). The script of
+//    Html works a press out from those and writes the structure again.
+//    `render` itself still presses nothing: the page does, in the browser
+//    of whoever opens it. A preview of the editor gets no script, as it
+//    holds the values itself (point 3). Since sketch 64 `render` works out
+//    the function on the type of a part its destination has no text for;
+//    the page still runs none (sketch 64, point 3).
+rule "a page carries a line of an event only when it is numbers, texts, truths, words, values of the file, `+ - * /`, comparisons, `and`, `or`, `not` and brackets"
+rule "a page without a text `Script` in its destination, or without a part that says what an event does, is written as before"
+
+// 7. A control changes the value its field names, without a block. The type says which field an event
+//    changes: `press: Event = checked` on Switch and Checkbox, `edit: Event =
+//    text` on Input, `press: Event = selected` on Tab. Where the part names a
+//    value of its file in that field, the event changes the value: a Flag or
+//    a truth turns, a Text takes what was typed. Where the part does not and
+//    its parent names a value in a field of the same name, pressing the part
+//    sets that value to the part's name, and the part's Flag is on while the
+//    value is its name: `Tabs { selected = view }`. A block of the event
+//    still says more, from the values before it. The page marks such a value
+//    with the words its destination writes it as, so a Switch's ` checked`
+//    follows too, and keeps the focus and caret of an Input while it is
+//    typed into; so does the editor's preview.
+dark: Flag = off
+name: Text = ""
+view: Text = "Code"
+
+Column Settings {
+    Title "Hello $name"
+    Input Name {
+        text = name
+    }
+    Switch "Dark look" {
+        checked = dark
+    }
+    Tabs Views {
+        selected = view
+        Tab Code
+        Tab Notes
+    }
+}
+rule "an event changes the field its type names in the event's value, where the part or its parent names a value of the file there; otherwise only its block says what it does"

@@ -1,0 +1,43 @@
+@draft
+// Sketch 3: UI. Structure is nested blocks (HTML), look is fields with
+// closed sets (CSS), behaviour is state and events (JS).
+// `match` and `for` are the same ones as everywhere else.
+
+import { Web } from "./targets/web.axiom"
+import { Machine, Status, probe } from "./4-system.axiom"
+
+view DoctorBoard on Web {
+    state results: Machine -> Status = unknown      // every machine starts unknown
+    state busy: {true, false} = false
+
+    column {
+        gap = md
+
+        row {
+            title "Fallback"
+            button "Check all" {
+                enabled = not busy
+                on press => checkAll()
+            }
+        }
+
+        for machine in Machine {
+            row {
+                text machine.name
+                match results[machine]: {green, red, unknown} {
+                    green => badge "reachable" { tone = success }
+                    red => badge "unreachable" { tone = danger }
+                    unknown => badge "not checked" { tone = muted }
+                }
+            }
+        }
+    }
+
+    checkAll: Unit -> Unit ! {Reach} = {
+        busy = true
+        for machine in Machine {
+            results[machine] = probe(machine)
+        }
+        busy = false
+    }
+}

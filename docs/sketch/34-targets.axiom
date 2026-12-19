@@ -1,0 +1,88 @@
+@draft
+// Sketch 34 (2026-12-08): a target is a state to reach, and it can be taken apart.
+// Show how a target splits into smaller goals and how each part differs from
+// the current state.
+//
+// It follows from sketch 33: a type is the set of the states its fields can
+// take. So the state a project is in is one instance of a type, the state it
+// should reach is another, and the roadmap is what lies between the two
+// (sketches 17 and 26). Nothing new is needed for a target but two words.
+
+Built = {missing, built}
+
+// 1. The states a thing can be in: each field is something that is so or so.
+Editor {
+    serve: Built
+    colours: {model, core}
+    find: Built
+}
+
+// 2. The state that is. The name can be left out; it is then `now`.
+now Editor {
+    serve = built, colours = model, find = missing
+}
+
+// 3. A state to reach. It states only what it wants: a field it leaves out
+//    may be anything.
+target Editor Shipped {
+    serve = built, colours = core, find = built
+}
+
+// 4. What lies between is derived, never typed. Every field the target states
+//    is one step: reached when `now` has that value, open otherwise.
+//      serve    = built            reached
+//      colours:   model -> core
+//      find:      missing -> built
+rule "a step is reached when now has the value the target states"
+rule "a step whose field no now gives starts at `?` and is open"
+
+// 5. A target is taken apart by writing instances of its type inside it. Each
+//    part is a smaller target, and a part can be taken apart again.
+target Editor Shipped {
+    colours = core, find = built
+    Editor Colours {
+        colours = core
+    }
+    Editor Find {
+        uses Colours                    // Colours comes first
+        find = built
+    }
+}
+
+// 6. The sum rule (sketch 17): together the parts give what the target
+//    states, nothing missing and nothing extra.
+rule "a step the target states that no part gives and now does not have is a gap [target-gap]"
+rule "a field a part sets that the target does not state is a surplus [target-surplus]"
+rule "the same step in two parts of one target is named [target-twice]"
+rule "a target that states nothing itself is the sum of its parts"
+
+// 7. The state of a target is read, not typed.
+//      done    now has everything it states, and every part is done
+//      next    it can be worked on
+//      later   something it `uses` is not done, the target it is a part of
+//              waits, or every part that is still open waits
+rule "a target that states nothing and has no part is not done"
+
+// Built (crates/axiom-core/src/deltas.rs, parser.rs `shaped`): 1 to 7 for one
+// file. `axiom deltas <file>` prints the tree with its steps and states, the
+// three findings are notes of `check` and `verify` (information, exit 0), and
+// the editor's picture gives a target and each part its state and each field
+// its step. examples/targets.axiom is checked. `target` and `now` are words
+// only in front of a type; `target: Text` is a field as before.
+
+// Design choices for this first cut, subject to review:
+//   - A gap, a surplus and a step given twice are notes, not errors: a split
+//     that is half written must not stop a save.
+//   - `now` is typed, like the target.
+//   - A part has the type of its target.
+//   - `uses` orders the parts of one target among themselves.
+
+// Not built, in the order it would be:
+open "roadmap.axiom written as targets, so that the `state` of a stage is derived"
+open "now read from the repository: a field given by a check that runs (sketch 26)"
+open "an imported type followed, and a folder read: `axiom deltas` reads one file by itself"
+open "a state on the way: `views = braces` before `views = both` is a surplus today, it needs an order on the members"
+open "a part of another type: a target for the editor inside a target for the project"
+open "the one part being worked on: several parts can be `next`, `active` is not in the text"
+open "history read and a forecast derived (sketch 26); a branch and a tracker item per part (sketch 17)"
+open "a change of the target shows the new gap before anything else happens"

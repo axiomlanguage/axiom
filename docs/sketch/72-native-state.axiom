@@ -1,0 +1,44 @@
+@draft
+// Sketch 72 (2026-12-11): a destination that follows the values of the file in its own
+// language, and an app written in Axiom. Canvas (examples/apps/canvas/,
+// previously Trove) is a Mac image library. Its controls exercise the native
+// SwiftUI renderer.
+//
+// Built (2026-12-11): points 1 to 5 (render.rs `native`, `native_text`,
+// `native_do`, `native_state`; lib/swiftui.axiom; lib/ui.axiom Split,
+// Sidebar, NavItem, Heading, Symbol, Layers, Bar, Slider, Gallery), tested
+// in render.rs and by running Trove.app on the Mac: the places, the three
+// layouts and the zoom follow the values of trove.axiom (now Canvas.app and
+// canvas.axiom).
+
+// 1. HTML follows the values of the file with a script that writes the
+//    page again. SwiftUI does it itself: a value of the file is state and
+//    a view reads it. A destination that has a text `Read` is written so:
+//        Read = 'app.$name'               a value where it stands
+//        Shown = 'shown(app.$name)'       the same as a text
+//        InText = "\\($value)"            inside a quoted text
+//    `Label "Pressed $count times"` is `Text("Pressed \(shown(app.count))
+//    times")`, `value = zoom` is `app.zoom`, and a Tab of `Tabs { selected
+//    = view }` is selected by `shown(app.view) == "Grid"`.
+
+// 2. The frame declares the values through `State = '@Published var $name:
+//    $kind = $value'`, `$kind` a word of `Words kind` for number, truth and
+//    text: `$state` in the frame.
+
+// 3. What an event changes is written in the language: `Set = 'app.$name =
+//    $value'` for each line of the block `press` and for the value a
+//    control chooses or turns, joined as `$do` of the text `Event`.
+//    `count = count + step` is `app.count = (app.count + app.step)`.
+
+// 4. Compiled with `-D AXIOM_APP` the frame of axiom:swiftui is an app: the
+//    structure is its window. Without it the text stays the preview it was.
+
+// 5. The components an app needs that the library had not: a Split with a
+//    Sidebar of NavItems, a Heading, a Symbol of the system, Layers, a Bar
+//    on glass, a Slider and a Gallery of the pictures of a folder. Each has
+//    a function onto Element for HTML and a text in axiom:swiftui; what the
+//    Gallery does on disk is Swift in the frame of axiom:swiftui.
+
+// 6. Open: a list of places the user makes (a `for` over a list in a
+//    structure), the Gallery as parts written in Axiom instead of Swift in
+//    the frame, and the frame carrying only what a structure uses.

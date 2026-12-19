@@ -1,0 +1,170 @@
+@draft
+// Sketch 41 (2026-12-08): a name may be open, bound or written, and everything moves to
+// Axiom one name at a time.
+// Declare an interface before its implementation exists. A missing
+// definition should be visible and a link to an implementation in another
+// language should survive until Axiom replaces it.
+//
+// It needs one new notion and no new word. Every declared name is in one of
+// three states, and the state is read from the text, never written:
+//
+//     open      it is declared, and nothing says what is behind it
+//     bound     it points at something that is not Axiom: a file, a place in it
+//     written   Axiom itself says what it is
+//
+// The contract of the name is the same in all three. What uses the name sees
+// the contract only, so a name goes from open to bound to written without one
+// of its users changing. That is the whole migration: say the interface, bind
+// it to what runs today, write it in Axiom when Axiom can carry it.
+
+// 1. Open. A type with nothing behind it, a function with no body, a value
+//    with no value. All of it reads, all of it can be used, and each is one
+//    warning: `open`, at the name.
+Receipt
+effect Bank
+Order = {small, large}
+
+charge: Order -> Receipt | {declined} ! {Bank}
+
+//    `charge` is a black box with a known outside. Whoever calls it has to
+//    handle `declined`; that is checked today and stays checked.
+//
+//    A warning, not an error: `axiom check` still ends with 0. What changes
+//    is what a result may claim. Anything that rests on an open name says so:
+//
+//        verify: holds, given 2 open names (Receipt, charge)
+//
+//    instead of a plain "holds". It is the `sorry` of a proof assistant and
+//    the `declare` of a typed script: allowed, counted, never silent. A stamp
+//    (sketch 30) on such a text carries the list with it.
+//
+//    `axiom open .` lists every open name of a folder. That list is the work
+//    that is left, derived from the text instead of kept by hand.
+
+// 2. Bound. A file that is not Axiom is imported the way a document is today:
+//    as one module nobody runs. A name is bound with the pointer the language
+//    already has (`->`, the arrow of `pad: Space = -> shape.gap`), aimed into
+//    that module.
+import billing from "./billing/charge.py"
+import net from "./infra/network.tf"
+
+charge: Order -> Receipt | {declined} ! {Bank} = -> billing.charge
+
+Address
+address: Address = -> net.output.address
+
+//    How much Axiom knows about a bound name is said in steps, and each
+//    binding shows the step it reached:
+//
+//        file      the file is there                       (else: warning)
+//        place     the place in it is there                (else: warning)
+//        shape     what stands there fits the contract     (a misfit: error)
+//        behaves   examples hold when the code is run      (not planned yet)
+//
+//    `place` needs a reader per kind of file that finds names and nothing
+//    more: blocks of a .tf, keys of YAML/JSON/TOML, functions of a script.
+//    Where there is no reader, the code says it itself with the marker that
+//    exists today, in a comment beside the thing:
+//
+//        # @axiom implements "../shop.axiom#charge"
+//
+//    `shape` compares what a reader can read (the type of a Terraform
+//    variable, a JSON schema, a signature) with the sets of the contract.
+//    Nothing foreign is ever run by `check` or `verify`.
+//
+//    A bound name is no warning. It is a black box on purpose: another
+//    language does the work. Its value may be unknown here and known only
+//    where the other side runs (`address` exists after `terraform apply`);
+//    then it is used as a member of its set and nothing more.
+
+// 3. The other direction: foreign code reads what Axiom says. One source for
+//    a value, and each tool gets it in the form it reads by itself.
+Region = {"eu-central", "us-east"}
+Count = 1..9
+
+config Cluster {
+    region: Region = "eu-central"
+    nodes: Count = 3
+}
+
+//        axiom give Cluster --as tfvars   ->  cluster.auto.tfvars.json
+//        axiom give Cluster --as yaml     ->  values.yaml
+//        axiom give Cluster --as env      ->  cluster.env
+//
+//    Terraform keeps saying `var.region`; the value, and the set it has to be
+//    in, are said once. A written file names the Axiom name it came from, and
+//    `check` reports one that no longer matches. The other language keeps
+//    running and keeps its own files. Axiom
+//    is where the values and the contracts are said. A destination
+//    (sketch 35) is the same idea for whole structures.
+
+// 4. Written. The body is Axiom, the pointer goes, the foreign file goes.
+charge: Order -> Receipt | {declined} ! {Bank} = {
+    small => return receipt(small)
+    large => {
+        match ask(large): {approved, declined} {
+            approved => return receipt(large)
+            declined => return declined
+        }
+    }
+}
+
+//    This step is only real where Axiom can run or be turned into what runs
+//    (the targets of sketch 9 and docs/sketch/targets). Today it cannot:
+//    Axiom executes nothing. Until a target exists, "written" for
+//    infrastructure and templates means: the structure and the values are
+//    Axiom and the foreign file is given out from them (step 3), not kept by
+//    hand.
+
+// 5. The ladder for a repository. Each rung is a state of the files that can
+//    be counted, and each leaves the repository working.
+Rung = {named, sourced, contracted, written}
+
+//      named        an Axiom file says what exists and points into the old
+//                   files. Nothing else changes. Cost: an afternoon.
+//      sourced      values live in Axiom and the old files read them.
+//      contracted   logic has contracts in Axiom; the code is bound to them
+//                   and says `@axiom implements`.
+//      written      the body is Axiom, the old file is given out or gone.
+//
+//    The order across what we have, easiest and safest first:
+//
+//      documentation      prose stays Markdown, imported and attached with
+//                         `doc`; structure (parts, rules, decisions) becomes
+//                         declarations. Works today.
+//      configuration      values, with the sets they must be in (gitops
+//                         values, template variables, host lists).
+//      project templates  a template is a function from a config to files;
+//                         its variables become a config with sets instead of
+//                         free text.
+//      infrastructure     resources as instances, bound to the .tf/.nix/YAML
+//                         that makes them; values given out.
+//      logic              last, name by name, when a target can carry it.
+//
+//    How far a folder is, is a number the editor can draw:
+//    `open 12 · bound 40 · written 9`. The roadmap takes its state from it.
+
+// Rough edges:
+//
+// a. Today a function without a body draws no finding, and the skill says an
+//    abstract operation is allowed. With `open` as a warning every such name
+//    in every existing file warns at once. That is honest (it is the list of
+//    what does not exist), but it is loud. A profile could lower it per file.
+// b. A name that is used and declared nowhere is `missing-reference`, an
+//    information, by a rule of the repository. A declared open name would
+//    then be louder than an undeclared one. Either both are `open`, or the
+//    missing one stays quieter because it is usually a text being typed.
+// c. A pointer into a foreign file and a pointer at an Axiom value are one
+//    sign. For a function, `= -> billing.charge` puts two arrows on one line.
+//    It reads, but a word (`from billing.charge`) may read better.
+// d. The address inside a foreign file is that file's own naming
+//    (`output.address`, `resource.aws_vpc.main`). It is not checked as an
+//    Axiom path and breaks when the other side is renamed; that is what the
+//    step `place` reports.
+// e. `give` writes files. Whether they are committed or written at build
+//    time, and who may overwrite a file a person edited, is not decided.
+// f. Secrets must never be a value in Axiom. A config can name a secret
+//    (where it lives), never hold it; `give` must refuse the other.
+// g. `behaves` would run foreign tests from Axiom examples. That is the
+//    first place Axiom would start a foreign program, and it needs its own
+//    sketch.

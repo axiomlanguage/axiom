@@ -1,0 +1,35 @@
+// Controls that change a value of the file by naming it in a field
+// (docs/sketch/62-events.axiom, point 7): the Switch turns `dark`, what is
+// typed into the Input is `name`, and pressing a Tab sets `view` to its
+// name. Open it in the editor and turn the picture to UI, or write it out
+// with `axiom render examples/ui/settings.axiom > settings.html` and open
+// that page: it works without the editor.
+import { Column, Title, Label, Input, Switch, Checkbox, Tabs, Tab, Flag } from "axiom:ui"
+
+name: Text = ""
+dark: Flag = off
+done: Flag = off
+view: Text = "Code"
+
+Column Settings {
+    gap = md
+    Title "Hello $name"
+    Input Name {
+        placeholder = "Your name"
+        text = name
+    }
+    Switch "Dark look" {
+        checked = dark
+    }
+    Checkbox Done {
+        checked = done
+    }
+    Label "Dark is $dark, done is $done."
+    Tabs Views {
+        selected = view
+        Tab Code
+        Tab Preview
+        Tab Notes
+    }
+    Label "You see $view."
+}

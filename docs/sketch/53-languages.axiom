@@ -1,0 +1,120 @@
+@draft
+// Sketch 53: a language is a set, and Markdown is the first one Axiom shows.
+// A language names a set of texts. This lets a type describe both the
+// notation of a value and the way the editor shows it.
+//
+// Built (2026-12-10): points 1 to 6. lib/languages.axiom is
+// `axiom:languages`; crates/axiom-core/src/markdown.rs reads Markdown and
+// writes HTML; crates/axiom-core/src/docs.rs gives the docs of a file; the
+// editor's picture has the side Docs (web/src/docs.ts); `axiom render
+// notes.md` writes a Markdown file out as HTML. Tests: the Rust tests of
+// markdown.rs, docs.rs, embed.rs and library.rs, and test/docs.test.mjs.
+// Points 7 and 8 are open.
+
+// Since 2026-12-10 no line asks for a value and none says who draws a type:
+// `show(name)`, `show(name, Name)`, `show Type = Name` and `@show` are
+// `retired-show`. The editor shows a value on hover, drawn by a function on
+// its type or a destination with a text for it (sketch 56). What follows
+// keeps how it was decided.
+import { Markdown, Doc, Html } from "axiom:languages"
+
+// 1. What there was. A text in another language is written with the name of
+//    the language before its quotes (sketch 41, examples/foreign.axiom):
+//    `regex"\d+"`, `json"{}"`, `latex"\frac{1}{2}"`, `glsl"""…"""`. The core
+//    keeps such a text as it is written and runs nothing of it. Two of them
+//    did more, each in its own place: `regex"…"` is a set of texts
+//    (lib/values.axiom), and the editor drew `latex"…"` with KaTeX. A `doc`
+//    text was a plain text, coloured as Markdown in VS Code and shown as
+//    nothing anywhere.
+
+// 2. A language is a set: every text written in it. `language"markdown"` is
+//    the set of the texts written `markdown"…"`, as `regex"…"` is the set of
+//    the texts its pattern takes. A text in plain quotes says no language and
+//    belongs to every one; a text that says another language does not:
+notes: Markdown = markdown"""
+    # Notes
+    Read **this** first, then [the guide](https://example.org/guide).
+"""
+plain: Doc = "A plain text is read as Markdown too."
+//    `page: Markdown = json"{}"` is `invalid-value`, as `"x": Percent` is.
+//    The name in `language"…"` is a word in small letters, the word written
+//    before the quotes; anything else is `invalid-language`.
+
+// 3. What a language has besides its texts is said for its set, the way it
+//    is for any set, so no new kind of declaration is needed:
+//
+//        show Markdown = html            who shows a text of it (sketch 43)
+//        html: Markdown -> Html ! {}     how it is written in another
+//
+//    The function inside the set is the `show` line of the
+//    set: it comes with the set when the set is imported (sketch 43, point
+//    2), so a file that imports `Markdown` shows its texts without a line
+//    of its own. An adapter to another language is a function from one
+//    language set to the other. A function of the standard library without
+//    a body is one the core has built in: it is bound (sketch 41) to the
+//    core, which only reads the text, and it is the one way such a body may
+//    be missing and still be worked out.
+
+// 4. Markdown is the first language with something behind it. The core reads
+//    it itself (crates/axiom-core/src/markdown.rs), so the command line, the
+//    editor in the browser and VS Code write the same HTML, and no new
+//    library came in. It reads the part of CommonMark documentation is
+//    written in: headings with `#`, paragraphs and hard breaks, lists (`-`,
+//    `*`, `+`, `1.`; nested, tight and loose), quotes, fenced code with its
+//    language, tables with `|` and their alignment, `---`, and in a line
+//    `*em*`, `**strong**`, `~~struck~~`, `` `code` ``, links, `<https://…>`
+//    and `\` escapes. A text indented as a whole, as a `markdown"""…"""`
+//    in a block is, is read without that indentation.
+rule "showing a text loads nothing and runs nothing: HTML written in the Markdown is shown as text, an image is a link to its picture, a link goes only to http, https, mailto, a place in the page or a relative path"
+//    Not read, and shown as written: a heading underlined with `===`, a block
+//    indented by four spaces as code, HTML, footnotes, `$…$`.
+
+// 5. `doc` is Markdown. The library defines `Doc = Markdown`.
+//    A `doc "…"` text is read as Markdown, and `doc markdown"""…"""`
+//    is the same text that says so. The side Docs of the editor's picture
+//    shows every `doc` text and every text written `markdown"…"` of the open
+//    file as it reads, in the order of the file, each under the name of the
+//    declaration it stands in; a click on the name goes to the text. The
+//    core gives a `.md` file as one text (`axiom render notes.md`, and the
+//    `docs` of the bridge); the editor does not open `.md` files yet.
+
+// 6. Under `show(name)` a value of a language set is shown by the `show` line of
+//    the set: `notes` above is drawn as HTML in the editor's frame. A set
+//    that is another by name, `Doc = Markdown`, is shown as that one is
+//    unless a line says otherwise for it. A text written `markdown"…"` needs
+//    no type: it says its language.
+//
+//        notes: Markdown = markdown"""…"""
+//        show(notes)
+
+// 7. Open: the other languages. `latex"…"` is still drawn by the editor
+//    itself (KaTeX, web/src/math.ts) and not through `show Latex = …`; moving
+//    it there needs a way to name a renderer of the editor. `Html` is a set
+//    and has no `show`: HTML written by hand would need the frame of an embed
+//    and a rule for what it may load. `regex"…"` is a set of its own kind
+//    and not a language set; whether it becomes `Regex = language"regex"`
+//    with matching as its function is open.
+// 7a. SVG is a language (2026-12-10):
+//    `Svg = language"svg"` in axiom:languages, written
+//    `svg"<path d='M4 12h16'/>"`. The core reads it before anyone draws it
+//    (`invalid-svg`, crates/axiom-core/src/foreign.rs): tags that close,
+//    attributes in quotes, only elements that draw (path, circle, rect, g,
+//    text and the others of `SVG_ELEMENTS`), and no attribute that runs
+//    (`on…`), links (`href`) or loads (`url(…)` other than `url(#…)`).
+//    A text in plain quotes says no language and is not read so; a page that
+//    draws one filters it itself (web/src/page.ts, `drawing`).
+//    A text written in a language is a value of a `config` as a text in
+//    plain quotes is (crates/axiom-core/src/configuration.rs). The icon pack
+//    axiom:icons (lib/icons.axiom) is written in it, and the editor's own
+//    icons point there (web/editor.axiom).
+rule "a text written svg\"…\" holds only what draws: nothing in it runs, links or loads"
+open "a `show` line for Svg, so that an icon is drawn under `show(name)` and in the picture"
+
+open "how a function written in Axiom (not built in) turns one language into another: it would need texts as values of the evaluation, which has numbers, names and instances today"
+
+// 8. Open: documentation outside the editor. The site (scripts/build-site.mjs)
+//    compiles its pages from MDX with its own reader. Whether the site reads
+//    the `doc` texts of a project through the core, and whether `axiom render`
+//    writes the docs of an Axiom file as one page, is not decided.
+open "a value typed Markdown in plain quotes is shown under `show(name)` but not listed in the side Docs; the side lists `doc` texts and texts that say their language"
+open "the editor lists and opens only Axiom files; a `.md` file of the folder is not shown in the side Docs until the editor opens it"

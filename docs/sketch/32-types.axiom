@@ -1,0 +1,52 @@
+@draft
+// Sketch 32 (2026-12-07): types and instances without a keyword. A name declares a set.
+// Braces are optional when there are no fields.
+//
+// The idea in one line: what stands alone is a type, what stands after a
+// type is one of it.
+
+// 1. A name alone is a type. Nothing in front, nothing behind.
+Path
+"Build output"                          // any text can be a name
+
+// 2. A block after the name is still the type: its fields and the types
+//    inside it. The braces can be left out, as above.
+Color = {white, black, red}
+Cat {
+    paw: Color
+    Tail {                              // Cat.Tail
+        length: Number
+    }
+}
+
+// 3. An instance: the type, then the name of the instance.
+Cat tom
+Cat "Mr Whiskers" {
+    paw = black
+}
+Cat.Tail stub                           // the type may be a path
+Number lives                            // or a builtin set
+
+// 4. An instance is a value of its type, and of no other.
+pet: Cat = tom
+rule "a value that names an instance of another type is an error [invalid-value]"
+rule "what stands before the name of an instance has to name a set [unverified-annotation]"
+rule "a type that is not there is an open reference, as everywhere [missing-reference]"
+
+// What reads as before.
+rule "`type` in front of a name is read past and named [type-word]; `axiom fmt` takes it out (2026-12-09)"
+rule "inside a function body a line is a step, never a declaration"
+rule "a word of the language (return, match, Text alone) declares nothing"
+rule "a keyword takes a quoted name too: project \"My app\""
+
+// Built: 1 to 4 and the rules, in crates/axiom-core/src/parser.rs (`shaped`)
+// and analysis.rs (`instance_of`); examples/types.axiom is checked.
+
+// Not built, in the order it would be:
+// (The fields of an instance are checked against its type since sketch 33.)
+open "a field the type has and the instance leaves out is named as open, like a member no case takes"
+open "an instance with a value of its own: `Cat tom = other`"
+open "a quoted name in a set position or as a part of a path: `x: \"Build output\"`, `Cat.\"Odd tail\"`"
+open "an instance as the subject of a match, routed by its fields"
+open "places that count from sketch 31 (`paw1: red`), now that a type has fields"
+open "the stream form joins a brace that stands on the line after its name"

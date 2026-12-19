@@ -1,0 +1,182 @@
+// Generate closed machine fragments from the assembly backend. Only
+// this maintenance tool calls the selectors with symbolic operands.
+import { Terminal, Process } from "axiom:effects"
+import { Storage } from "../host.ax"
+import { armFrame } from "../arm.ax"
+import { x86Frame } from "../x86.ax"
+import { endFrame, header, popWord, pushWord } from "../emit.ax"
+import { floatResult } from "../float.ax"
+import { emitInstruction } from "../instructions.ax"
+import { lifetimeCounters, loopFrame } from "../lifetime.ax"
+import { linuxPair } from "../linux-parts.ax"
+import { runtimeTextHeader } from "../runtime-text.ax"
+
+part: Integer -> Integer ! {Terminal} = {
+    n in Integer => {
+        line(".text")
+        out("Piece")
+        decimal(n)
+        return line(":")
+    }
+}
+
+exampleOp: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (id, op, a, b) in (Integer, Integer, Integer, Integer) => {
+        part(id)
+        return emitInstruction(op, a, b)
+    }
+}
+
+// The loader supplies the original process stack and its finalizer.
+// Pass main, argc, argv, two null callbacks, the finalizer and stack end.
+linuxStart: Integer -> Integer ! {Terminal, Storage} = {
+    cpu in Integer => {
+        if cpu == 1 {
+            line("    xor %ebp, %ebp")
+            line("    mov %rdx, %r9")
+            line("    pop %rsi")
+            line("    mov %rsp, %rdx")
+            line("    andq $-16, %rsp")
+            line("    push %rax")
+            line("    push %rsp")
+            line("    xor %r8d, %r8d")
+            line("    xor %ecx, %ecx")
+            line("    leaq main(%rip), %rdi")
+            line("    call __libc_start_main")
+            return line("    ud2")
+        }
+        line("    mov x29, #0")
+        line("    mov x30, #0")
+        line("    mov x5, x0")
+        line("    ldr x1, [sp]")
+        line("    add x2, sp, #8")
+        line("    mov x6, sp")
+        line("    adrp x0, main")
+        line("    add x0, x0, :lo12:main")
+        line("    mov x3, #0")
+        line("    mov x4, #0")
+        line("    bl __libc_start_main")
+        return line("    brk #0")
+    }
+}
+
+// Preserve the checked decimal digits for conversion by the target
+// library. The program starts in the C locale and cannot change it.
+linuxReal: Integer -> Integer ! {Terminal, Storage} = {
+    cpu in Integer => {
+        if cpu == 1 {
+            line("    leaq AxLiteral(%rip), %rdi")
+            line("    xor %esi, %esi")
+            line("    call strtod")
+        } else {
+            line("    adrp x0, AxLiteral")
+            line("    add x0, x0, :lo12:AxLiteral")
+            line("    mov x1, #0")
+            line("    bl strtod")
+        }
+        return floatResult(0)
+    }
+}
+
+linuxOps: Integer -> Integer ! {Terminal, Storage} = {
+    cpu in Integer => {
+        part(0)
+        linuxStart(cpu)
+        part(5)
+        pushWord(0)
+        exampleOp(6, 3, 0, 0)
+        exampleOp(7, 5, 0, 0)
+        for op in 8..10 { exampleOp(op, op, 0, 0) }
+        exampleOp(12, 12, 0, 0)
+        part(13)
+        popWord(0)
+        part(14)
+        endFrame(0)
+        for op in 16..19 { exampleOp(op, op, 0, 0) }
+        for op in 21..24 { exampleOp(op, op, 0, 0) }
+        part(26)
+        linuxReal(cpu)
+        line(".globl AxFloat1")
+        for op in 28..34 { exampleOp(op, op, 0, 0) }
+        store(66, 1)
+        exampleOp(36, 36, 0, 0)
+        exampleOp(37, 37, 256, 0)
+        exampleOp(38, 37, 257, 0)
+        store(69, 1)
+        exampleOp(39, 38, 0, 0)
+        exampleOp(40, 38, 1, 0)
+        store(69, 0)
+        for id in 1..8 { exampleOp(40 + id, 15, id, 0) }
+        store(69, 1)
+        exampleOp(49, 15, 1, 0)
+        exampleOp(245, 15, 8, 0)
+        store(196, 1)
+        exampleOp(50, 15, 3, 0)
+        exampleOp(51, 15, 4, 0)
+        for arity in 1..6 {
+            exampleOp(51 + arity, 14, 0, arity)
+            part(57 + arity)
+            if cpu == 1 { x86Frame(arity) } else { armFrame(arity) }
+        }
+        for i in 0..31 {
+            exampleOp(64 + i, 6, i, 0)
+            exampleOp(96 + i, 7, i, 0)
+            exampleOp(128 + i, 20, i, 0)
+        }
+        for op in 1..3 {
+            store(29, 0)
+            store(30, 0)
+            store(66, 0)
+            if op == 1 { store(29, 1) }
+            if op == 2 { store(30, 1) }
+            if op == 3 { store(66, 1) }
+            for restore in 0..1 {
+                part(159 + op + 3 * restore)
+                lifetimeCounters(restore)
+                part(245 + op + 3 * restore)
+                lifetimeCounters(restore + 2)
+            }
+        }
+        part(252)
+        loopFrame(true)
+        part(253)
+        loopFrame(false)
+        exampleOp(170, 35, 45, 0)
+        for op in 349..351 { exampleOp(op - 178, 35, op, 0) }
+        exampleOp(174, 27, 45, 0)
+        for op in 345..349 { exampleOp(op - 170, 27, op, 0) }
+        for op in 37..351 {
+            let pair = linuxPair(op)
+            if pair >= 0 and pair != 10 and pair != 11 { exampleOp(180 + pair, 2, op, 0) }
+            if pair >= 0 and pair < 12 {
+                for mask in 0..3 { exampleOp(193 + 4 * pair + mask, 25, op, mask) }
+            }
+        }
+        for op in 16..19 { exampleOp(241 + op - 16, op, 0, 0) }
+        return 0
+    }
+}
+
+main: Integer -> Integer ! {Terminal, Process, Storage} = {
+    unused in Integer => {
+        let cpu = argumentByte(1, 0) - 48
+        let group = argumentByte(2, 0) - 48
+        if cpu < 1 or cpu > 2 or group < 0 or group > 4 { return 2 }
+        store(0, cpu)
+        store(26, -1)
+        if group == 0 { return linuxOps(cpu) }
+        part(group)
+        if group == 4 {
+            store(66, 1)
+            line(".globl AxTextState, AxTextPool, AxResolveText, AxJoinText")
+            return runtimeTextHeader(0)
+        }
+        line(".globl AxArguments, AxInputError, AxReadOnly, AxDecimal, AxInputFailure, AxTrap")
+        if group > 1 {
+            store(69, 1)
+            store(196, group - 2)
+            line(".globl AxCells, AxWorkspaceStream, AxWorkspaceInput, AxWorkspaceGet, AxSetWorkspace")
+        }
+        return header(302, false)
+    }
+}

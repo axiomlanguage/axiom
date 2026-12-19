@@ -1,0 +1,10 @@
+@draft
+// Sketch: a shell as a target. One word is enough to start with.
+
+target Shell {
+    effect Process
+
+    run: Text -> {ok, failed} ! {Process} {
+        text "{input}"
+    }
+}

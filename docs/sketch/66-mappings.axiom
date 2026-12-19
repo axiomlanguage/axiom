@@ -1,0 +1,84 @@
+@draft
+// Sketch 66: a type is mapped onto another language by a function.
+// Describe HTML with ordinary types. Functions can map a component to these
+// types without a special language construct.
+//
+// Built (2026-12-10): points 1 to 4 (crates/axiom-core/src/evaluate.rs
+// `joined`; render.rs `function_for`, `field_line`; lib/ui.axiom Element,
+// Kbd, `kbd`). Point 5 is where this leads; it was built the day after
+// for Html (docs/sketch/70-library.axiom) and reads below as it was
+// written, with what became of each obstacle.
+
+// 1. HTML as a structure. `Element` of axiom:ui is one element of HTML: its
+//    name is the tag, the fields it sets are its attributes, and what is
+//    written inside it stands inside it. Html has one text for it and one
+//    for an attribute,
+//        Element = '<$name$fields$press>$children</$name>'
+//        Field = ' $name="$value"'
+//    and for a component written this way that is the only place HTML is
+//    written. A style sheet is a structure in the same way (sketch 52).
+//    Element declares the attributes it can set, so a misspelt one is a
+//    finding, as a misspelt property of a Rule is.
+
+// 2. A component is mapped onto it by a function, the one sketch 64, point
+//    1, already finds: one input of the type, `! {}`, a result that is
+//    drawn. So there are three ways a component is written, and this is the
+//    order to reach for them:
+//        from parts of the library     radio: Radio -> Row
+//        onto an element               kbd: Kbd -> Element
+//        by a text of the destination  Button = '<button …>'
+//    The text is what is left for what the first two do not reach. `Kbd`,
+//    a key of the keyboard as HeroUI has it, is the first written the
+//    second way; SwiftUI has no Element and writes it with a text.
+Element {
+    class: Text
+}
+Label
+Kbd
+kbd: Kbd -> Element ! {} = {
+    k in Kbd => {
+        return Element "kbd" {
+            class = "ax-kbd"
+            Label k.name
+        }
+    }
+}
+
+// 3. One function for each language. A file may hold more than one
+//    function on a type, each onto what another language is written as:
+//    `html: Key -> Element`, `plain: Key -> Line`. A destination takes the
+//    one whose result it has a text for. Where none fits, or more than one,
+//    `render` names them and uses none (`render-missing`), as before.
+rule "a text of the destination for a type goes before a function on it; of several functions on a type the destination takes the one whose result it has a text for"
+
+// 4. A text in a body is joined from what the names of the body hold:
+//    `"ax-kbd ax-size-$k.size"`, and the name of a part that is built,
+//    `Line "[$k.name]"`. It is the `$` a text of a destination and the name
+//    of a part already have. A `$word` that is no name of the body stays as
+//    it is written, and so does a `.word` after one that is no field.
+rule "a `$name` in a text of a body is a name of the body; any other `$` stays as it is written"
+
+// 5. Where this leads, not built. A destination today is a map from types
+//    to texts with holes (`Row = "<div …>$children</div>"`). With points 1
+//    to 4 each of those can be a function onto Element, and what is left of
+//    the destination is the text of Element, the frame and what a text is
+//    escaped with. Nothing of the language is then about destinations: a
+//    language is a set (sketch 53), and writing a type in it is a function
+//    onto it. What stood in the way:
+//    - the words of a set (`gap = md` is `16px`) become a function `Space
+//      -> Text`. The editor works it out; a page works nothing out, so
+//      each such field costs a part worked out once for each member
+//      (sketch 64, point 3). Sketch 70 writes the word as a class of the
+//      sheet instead, which costs nothing in a page.
+//    - the sheet of the page is a text in the frame; axiom:css could hold
+//      it. The script of a page is a text too. Both still are.
+//    - Element cannot yet write an element without content (`<input>`), an
+//      attribute without a value (`disabled`), or one it does not declare.
+//      `Void` is the first, `disabled = ""` under an `if` the second; the
+//      third still holds.
+//    - SwiftUI has no structure like Element. It keeps its texts.
+
+open "Element: an attribute it does not declare"
+// SwiftUI has a structure since 2026-12-11: a set for each view, not one
+// for all as Element is (docs/sketch/75-swiftui.axiom).
+open "the frame, the sheet (axiom:css) and the script of a page as structures"

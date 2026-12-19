@@ -1,0 +1,183 @@
+import { Terminal } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { optionAllocate } from "./navigation-options.ax"
+import { optionContains, optionList, optionMerge, optionFilter } from "./navigation-sets.ax"
+import { domainPlan, PairPlan } from "./domain-reader.ax"
+import { domainKind } from "./domain-input.ax"
+import { treeByte, treeTo } from "./structure-lex.ax"
+import { deltaNumber } from "./delta-keys.ax"
+import { NumberGrid, gridBuiltin, gridMeet } from "./number-grid.ax"
+import { gridFromRow, gridWriteRow, valueInRange, valueRangeOrdered } from "./value-lifts.ax"
+import { valueWord } from "./values-domains.ax"
+
+// Read the significant digits of a normalized numeric key into the
+// coefficient and decimal places used by the scalar checker. Decline
+// unrepresentable values before multiplying or negating a machine word.
+optionAmount: (Integer, Integer) -> Bool ! {Terminal, Storage} = {
+    (key, dest) in (Integer, Integer) => {
+        var p = load(key + 1)
+        let digits = load(key + 2)
+        var power = load(key + 3)
+        if digits > 19 or power < -18 or power > 18 { return false }
+        var i = 0
+        var n = 0
+        while i < digits {
+            let c = treeByte(p)
+            if c != 46 {
+                let d = c - 48
+                if d < 0 or d > 9 or n > quotient(9223372036854775807 - d, 10) { return false }
+                n = n * 10 + d
+                i = i + 1
+            }
+            p = p + 1
+        }
+        while power > 0 {
+            if n > 922337203685477580 { return false }
+            n = n * 10
+            power = power - 1
+        }
+        if load(key) == 1 { n = 0 - n }
+        store(dest, n)
+        store(dest + 1, 0 - power)
+        return true
+    }
+}
+
+optionSigned: (Integer, Integer) -> Bool ! {Terminal, Storage} = {
+    (first, dest) in (Integer, Integer) => {
+        let sign = domainKind(first)
+        var p = first
+        if sign == 43 or sign == 45 { p = p + 1 }
+        let token = load(805000 + load(p) % 65521)
+        if deltaNumber(token, treeTo(token), 2048400) == 0 { return false }
+        if sign == 45 and load(2048402) > 0 {
+            store(2048400, 1)
+        }
+        return optionAmount(2048400, dest)
+    }
+}
+
+// -3 is Integer, -4 Natural and -5 Number. An explicit interval is
+// represented by the negative of a six-cell record in temporary storage.
+// Open ends and an absent step each have a negative decimal scale.
+optionBuiltin: Integer -> Integer ! {Terminal, Storage} = {
+    name in Integer => {
+        let code = valueWord(name)
+        if code >= 1 and code <= 3 { return 0 - 2 - code }
+        return 0 - 2
+    }
+}
+
+optionBounds: Integer -> Integer ! {Terminal, Storage} = {
+    domain in Integer => {
+        let row = optionAllocate(6)
+        store(row + 1, 0 - 1)
+        store(row + 3, 0 - 1)
+        store(row + 5, 0 - 1)
+        if domain == -4 {
+            store(row, 0)
+            store(row + 1, 0)
+        }
+        return row
+    }
+}
+
+optionInterval: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (first, dots, end) in (Integer, Integer, Integer) => {
+        let row = optionBounds(0)
+        // An unavailable bound is never an open endpoint.
+        if first < dots and not optionSigned(first, row) { return -2 }
+        if dots + 2 < end and not optionSigned(dots + 2, row + 2) { return -2 }
+        if valueRangeOrdered(row) == 0 { return -1 }
+        return 0 - row
+    }
+}
+
+optionStep: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (domain, first) in (Integer, Integer) => {
+        if domain == -1 or domain == -2 { return 0 - 1 }
+        if domain >= 0 or domain == -6 { return 0 }
+        var row = 0 - domain
+        if domain >= -5 { row = optionBounds(domain) }
+        if load(row + 5) >= 0 { return 0 }
+        if not optionSigned(first, row + 4) { return 0 - 1 }
+        if load(row + 4) <= 0 { return 0 }
+        if (domain == -3 or domain == -4) and load(row + 5) > 0 { return 0 }
+        return 0 - row
+    }
+}
+
+// A list filtered by a range traverses only its own members. No
+// allocation is proportional to the distance between the two ends.
+optionSieve: (Integer, Integer, Bool) -> Integer ! {Terminal, Storage} = {
+    (list, domain, keep) in (Integer, Integer, Bool) => {
+        if load(list) == 0 { return list }
+        if domain == -2 {
+            // Only a list of numbers can be filtered by an unlisted
+            // domain. A symbolic intersection stays a non-list.
+            var node = load(list)
+            while node != 0 {
+                if load(load(node + 2) + 1) != 2 { return 0 - 2 }
+                node = load(node + 3)
+            }
+            return 0 - 1
+        }
+        let result = optionList(0)
+        var p = load(list)
+        while p != 0 {
+            let key = load(p + 2)
+            if load(key + 1) != 2 { return 0 - 2 }
+            var holds = true
+            if domain == -3 or domain == -4 {
+                holds = load(key + 7) >= 0 and (domain == -3 or load(key + 4) == 0)
+            }
+            if domain == -6 { holds = false }
+            if domain < -6 {
+                if not optionAmount(key + 4, 2048410) { return 0 - 1 }
+                let answer = valueInRange(2048410, 0 - domain)
+                if answer == 0 { return 0 - 1 }
+                holds = answer == 1
+            }
+            if holds == keep {
+                optionContains(result, key, true)
+            }
+            p = load(p + 3)
+        }
+        return result
+    }
+}
+
+optionGrid: Integer -> NumberGrid ! {Terminal, Storage} = {
+    domain in Integer => {
+        if domain >= -5 { return gridBuiltin(0 - 2 - domain) }
+        return gridFromRow(0 - domain)
+    }
+}
+
+// -6 denotes an empty numeric intersection. A bare interval request
+// still yields no explicit list, but its image under zero is empty.
+optionMeet: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (left, right) in (Integer, Integer) => {
+        if left == -6 or right == -6 { return -6 }
+        let g = gridMeet(optionGrid(left), optionGrid(right))
+        if g.unit == 0 { return -2 }
+        if g.edges >= 4 { return -6 }
+        let row = optionBounds(0)
+        gridWriteRow(g, row)
+        return 0 - row
+    }
+}
+
+optionCombine: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (left, right, op) in (Integer, Integer, Integer) => {
+        if left == 0 or right == 0 { return 0 }
+        if left == -1 or right == -1 { return 0 - 1 }
+        let plan = domainPlan(op, left > 0, right > 0)
+        if plan == selectRight { return optionSieve(right, left, true) }
+        if plan == selectLeft or plan == excludeRight { return optionSieve(left, right, plan == selectLeft) }
+        if plan == mergeLists { return optionMerge(left, right) }
+        if plan == retainMatches or plan == removeMatches { return optionFilter(left, right, plan == retainMatches) }
+        if op == 38 and left <= -3 and right <= -3 { return optionMeet(left, right) }
+        return 0 - 2
+    }
+}

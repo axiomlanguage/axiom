@@ -1,0 +1,18 @@
+import { NoteSaving } from "./contract.spec.axiom"
+import Rationale from "./rationale.md"
+
+namespace SaveNotePlan {
+    status: {proposed, verified} = proposed
+    doc Rationale
+    namespace Contract {
+        order: Natural = 1
+        uses NoteSaving
+        doc "Review the proposed $NoteSaving.save contract."
+    }
+    namespace Implement {
+        order: Natural = 2
+        uses Contract
+        uses NoteSaving.save
+        todo "Implement the existing save path and collect behavioral test evidence."
+    }
+}

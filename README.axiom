@@ -1,0 +1,1049 @@
+// The Axiom project, described in Axiom.
+// Check it with `axiom verify README.axiom`; read the prose in README.md.
+
+import Language from "./docs/language.md"
+import Graph from "./docs/graph.md"
+import ProjectConfiguration from "./docs/project-configuration.md"
+import Surfaces from "./docs/surfaces.md"
+import { Work } from "./work.axiom"
+import { Roadmap } from "./roadmap.axiom"
+// What the commands do besides their result: Process runs gh, npx and the VS
+// Code CLI, Terminal reads the keys of a terminal (lib/effects.axiom).
+import { Files, Network, Process, Terminal } from "axiom:effects"
+import { Path, Version } from "axiom:values"
+import { License } from "axiom:project"
+
+Exit = {0, 1, 2, 130}
+Extension = {axiom, ax, pseudo}
+
+project Axiom {
+    doc """
+    Describe logic, architecture, configuration and documentation together.
+    Consistent, not necessarily complete, with missing pieces visible.
+    Use `.axiom` or `.ax` for models and `@axiom implements` for links from code.
+    The core also reads `.pseudo` for existing models.
+    """
+    doc Language
+
+    version: Version = "0.6.0"
+    license: License = "MIT"
+    reads: Extension = axiom
+
+    config repo {
+        url: Text = "https://github.com/DotNaos/axiom"
+    }
+
+    config ReviewPrivacy {
+        doc """
+        Use MIT for original Axiom contributions in both repositories and
+        all package metadata. Keep sketches and internal deployment files
+        out of extension packages. The review tool must skip unverified
+        file icons and reject snapshots from before the privacy cleanup.
+        Exclude agent instructions at every depth, including their Axiom
+        sources and private build settings. Check comments, identifiers,
+        examples, tests and generated files for personal details and unrelated
+        project names. Reject archives predating the source format change.
+        The agent hook adds context before a likely upstream write.
+        Only the owner publishes. Keep normal Git transport and branch
+        tracking intact for the editor. Keep drafts private and
+        preserve the technical content of the sketches without quoting
+        conversations. Use sample domains, paths and people in fixtures.
+        Read private deployment addresses from environment values. Regenerate
+        the embedded library, seed, source stamps and fixture digests after
+        changing source data. Keep third-party grants with their material.
+        """
+    }
+
+    config RepositoryFiles {
+        doc """
+        Write new source in .ax or .axiom. Git ignores other new files
+        unless their exact path names a required repository control,
+        license or reproducible build artifact. Build caches stay ignored.
+        Replace existing handwritten files one at a time. Verify equivalent
+        behavior before removing a file or generating it from Axiom.
+        Generate the Git exceptions from the compiler product list. Keep
+        agent instructions and repository goals out of review exports
+        and extension packages.
+        """
+        targetHandwrittenFilesOutsideAxiom: Natural = 0
+    }
+
+    config SourceFormats {
+        doc """
+        The CLI, editor and compiler discover models using only supported suffixes.
+        Only .axiom and .ax establish folder ownership. An unsupported suffix
+        cannot resolve an import. Only @axiom implements identifies a source
+        anchor. Never rename or convert a user's files automatically.
+        """
+    }
+
+    config PrivateCodespace {
+        doc """
+        Build the local CLI and editor extension in this checkout.
+        On attach, install the built extension once per package digest.
+        Package one filtered revision offline in the private repository.
+        Review a single snapshot outside the private repository. Never
+        copy history, replace an existing file or update a public index.
+        """
+    }
+
+    config Distribution {
+        doc """
+        Use project bundle identifiers for desktop and generated apps.
+        The deployment supplies registry and host names outside the source tree.
+        Local builds need no registry. Publishing requires AXIOM_REGISTRY.
+        Review archives omit Git history. Keep agent rules, deployment notes,
+        research data and internal plans out of the extension package.
+        Rebuild the pinned compiler from the reviewed standard library.
+        """
+        bundlePrefix: Text = "dev.axlang.axiom"
+        registryVariable: Text = "AXIOM_REGISTRY"
+        hostVariable: Text = "AXIOM_DEV_NAMES"
+    }
+
+    config Rules {
+        doc """
+        How this repository is worked on (2026-12-06). Nothing about the
+        project lives outside the repository: no pipeline on the forge and no
+        issue tracker. Open work and the order it is built in are Axiom files,
+        see $Work and $Roadmap. A change
+        is pushed to main directly, without a pull request; main is never
+        force pushed.
+        """
+        ci: {"none"} = "none"
+        issues: {"in the repository"} = "in the repository"
+        plans: {"in the repository"} = "in the repository"
+        changes: {"pushed to main"} = "pushed to main"
+        pullRequests: {"none"} = "none"
+        mainHistory: {"append only"} = "append only"
+        checks: {"local"} = "local"
+    }
+
+    component NativeCompiler {
+        doc """
+        Axiom is the source of each program and each target language.
+        Target source files, assembly and binaries are build products.
+        A target can emit object code directly. Its model names the
+        supported semantics, ABI and toolchain version. Compare each
+        change with the target toolchain before claiming compatibility.
+        The self-hosting goal covers the full product. On a fixed
+        four-hour clock, scripts/self-hosting.ax measures the share of
+        authored Axiom and the rate of removal of other authored code.
+        Axiom supplies the reserved words and global names for the
+        existing C++, Rust and TypeScript model generators.
+        Axiom propagates open contracts and parallel loops through
+        the call graph. Rust and C++ share the analysis of recursive
+        types. C++ uses the same traversal for declaration order.
+        The compiler counts distinct members of named finite domains
+        and inline bounded numeric or literal text expressions.
+        Executable membership uses the same numeric and text domains
+        as argument checks and returns a Boolean for each candidate.
+        The compiler in compiler/ is an Axiom program. It reads its own
+        contracts and bodies, checks the instructions before output, and
+        emits ARM64 and x86-64 assembly for Linux and macOS. For Linux,
+        the same instructions also feed a direct ELF executable writer.
+        A separate audit decodes the direct branches and calls of both
+        Linux compiler images and checks their destinations against
+        verified instructions and the measured layout.
+        Each image rebuilds the compiler without calling an assembler
+        or a linker. The assembly build compares output from combined
+        source with output from the individual Axiom units. A separate build starts at statements.ax.
+        It follows imports under the chosen root, keeps declarations local
+        to their files and rebuilds the compiler from that project.
+        The first build uses one pinned WebAssembly compiler generated
+        from an earlier Axiom revision. Run it locally with Node or
+        supply a trusted native compiler. The native and portable builds
+        and the editor reader build require no Rust generator.
+        A small program written in Axiom combines the compiler
+        sources. For a seed with only 8 MiB it follows references
+        from a stream entry, keeping the declarations needed to
+        translate the next stage. All final builds use every unit.
+        Axiom merges the Unicode Character Database intervals directly
+        for identifiers, uppercase names and word boundaries.
+        Standalone readers use the same interval search without
+        depending on the compiler's scanner.
+        The same compiler writes a WebAssembly module from its
+        own Axiom sources. Its portable build reproduces itself and
+        the four assembly outputs and both Linux executable images.
+        An editor can give it file buffers
+        to check, including changes that have never been saved.
+        The JavaScript host provides streams, arguments, file
+        selection and exit. The VS Code syntax adapter uses the
+        Axiom module for tokens and documentation references.
+        The web editor asks it for the imports of an unsaved file.
+        A complete group lists all paths in source order. A partial
+        group lists none. The editor decides which files to read.
+        The same diagnostic command checks supplied source files
+        on disk or in an editor snapshot. A repeated name keeps
+        its first local definition. One unknown value makes the
+        group ambiguous, even if two others disagree. Editors
+        publish supported diagnostics without the Rust inspection
+        pass. They resolve names in simple function contracts
+        and calls, including those in imported declarations.
+        An omitted effect row remains visible at the name.
+        An instance selects fields from its own declared type.
+        Direct writes inside an event use the file's value type
+        when both the event and the destination are unique. The
+        compiler reads embedded UI declarations without running
+        renderers or events. For direct calls it checks simple
+        regular expressions with the existing pattern reader.
+        A snapshot may name empty directories explicitly.
+        The editor document reader constructs declarations, scopes,
+        references and import ranges in Axiom before name lookup.
+        It works on the supplied buffer without opening a project.
+        Axiom resolves names for editor navigation in one snapshot.
+        The host maps between file addresses and editor ranges.
+        Completion reads the same snapshot for candidate names,
+        imports and finite values. Semantic colouring resolves the
+        visible names together before returning the marks.
+        The extension builds its declaration categories, keyword
+        lists and completion filters from src/editor-policy.axiom.
+        The editor and the scalar checker share exact interval
+        membership for filtering a finite list.
+        The editor works out pure calls with product inputs. The
+        workspace, editor and generator read the same argument spans.
+        The Axiom path reader separates references, calls and the
+        prefixes used for highlighting and selecting fields.
+        The compiler and editor number finite case combinations with
+        the same Axiom function. The editor lists gaps and repetitions
+        without running actions. It suppresses apparent gaps when a
+        row cannot be resolved. The editor checks the entire table
+        before working out the selected action. Rows can share
+        a line when separated by a semicolon. The native compiler
+        identifies the first missing input or the repeated row.
+        TypeScript, Rust, Swift and C++ can use the same product
+        cases. Their dispatch index uses the ordinal of each label
+        in its own type, including a Boolean input.
+        Code comments can link to a declaration in the same
+        workspace. Axiom reads these links and decides the warnings.
+        Resolve all targets together against the current buffers.
+        Code files alone do not require full project analysis.
+        Settings, executable bodies, full analysis and
+        previews still need the Rust core. It also handles inputs
+        beyond the standalone reader limits.
+        The tests also run the numerical grid example and the six editor
+        modules in web/src. The native TypeScript generator translates
+        the same six Axiom files to their checked-in TypeScript. Its
+        source stamp includes comments and whitespace. It can also
+        write scalar constants and pure functions with closed types.
+        Swift and C++ use the same call order for pure functions.
+        A caller can appear first. Generate each callee once before
+        its callers and reject cycles before writing the file.
+        The native compiler runs the six complete decision tables in
+        skills/problem-model/model.axiom, including the rule that takes
+        both origin and age. The checker reports open tasks in work.axiom
+        from either the file itself or the roadmap that imports it.
+        SwiftUI views can have typed arguments that are themselves
+        parts. Keep enum, number and part alternatives distinct
+        while resolving the destination's words. Bind native state
+        to the same file values as interactive pages.
+        A native project check can read this description. It follows
+        the same import decisions for whole documents as the workspace.
+        An attached document supplies no executable source. A pure
+        open renderer can name a JSX component as its result. Checking
+        reports the relationship without opening an editor view.
+        Finite sets of quoted text restrict a constant or a runtime
+        value by the entire decoded text, even after a text join.
+        Replacing a whole record in a mutable local
+        leaves copies held by other bindings unchanged.
+        A scalar result carries no runtime references. Returning it
+        releases the call's temporary lists, grids and joined text.
+        Arguments and earlier values remain live across nested calls.
+        Lists, records and unions share a directory of end positions.
+        Each live handle names two consecutive boundaries. Check the
+        total space before copying and publish the new end last.
+        A longer literal is evaluated in source order in bounded groups.
+        Returning an object or text keeps the allocations available.
+        A loop that can allocate and cannot assign a new reference
+        to an outer binding restores its entry counts on each back
+        edge and normal exit. Earlier grid writes remain visible.
+        The compiler stores repeated runs in the standard library as
+        references to earlier bytes of the same file. Library queries
+        and imports recover the original source from this snapshot.
+        Lean checks recognized direct local accesses against the 32
+        local words, separately from the saved allocation counts.
+        The model assumes valid calls and no hidden aliases.
+        The file compiler/import-policy.ax decides how to report
+        missing files, draft imports, ambiguous aliases and unresolved
+        references. The native compiler uses this Axiom file directly.
+        The native Rust target consumes verified records, named
+        finite sets and function bodies. It also projects open host
+        requirements from a supplied compilation group. Compare its
+        output with the CLI and editor modules and run the results.
+        The CLI and both editors use a generated copy in their Rust
+        core. Axiom selects the source part and message. The readers
+        still supply file identity, spelling and source positions.
+        The source reader in compiler/source-scanner.ax chooses the
+        token boundaries and bracket steps in the CLI, both editors
+        and the native structural reader. A host provides character
+        widths and Unicode categories. The tokens command reports
+        original text, positions, comments, matches and incomplete
+        syntax using the editor's UTF-16 coordinates. A native
+        outline still stops at the first unmatched delimiter.
+        The executable compiler reads the same Unicode letters and
+        numbers in packed source. Scopes, project imports and pattern
+        matching preserve exact spellings. Source generators encode
+        non-ASCII names by their UTF-8 bytes. Assembly and executable
+        images use the resolved numeric declaration identities.
+        Both readers use compiler/doc-scanner.ax to find references
+        in documentation. A quoted path borrows token slots only until
+        lookup ends. Lean checks advancement and restoration given a
+        bounded scan and a lookup that leaves source words unchanged.
+        The Axiom traversal in compiler/document-walk.ax owns
+        statement boundaries, lexical scopes, declaration selection,
+        function parameters, references and strict syntax findings.
+        Both token indices and native source bytes use this traversal.
+        The compiler and editors share expression precedence and the
+        short-circuit rule from compiler/expression-order.ax. Reading
+        a skipped operand cannot force its value.
+        The Axiom reader in compiler/body-reader.ax locates branches,
+        match subjects, type expressions and statement boundaries.
+        The model generators share case headings, payload bindings
+        and switch exits through compiler/name-policy.ax.
+        The structure command reads a single source without executing
+        it. The CLI and editors use the same grammar for generation,
+        diagrams and the supported forms of bounded evaluation.
+        The reader supplies loop operands and branches to the
+        evaluator and source generators. A pure function can
+        count through an inclusive integer range on hover with
+        the same saved bounds and step as native execution.
+        The Axiom reader in compiler/import-reader.ax parses file
+        and directory imports, including aliases and nested prefixes.
+        The hosts supply token access, path handling and output storage.
+        The Axiom grammar in compiler/declaration-shapes.ax reads
+        assignments and typed declarations, keeping incomplete input
+        for editors. It separates the two sides of a contract for
+        lookup, evaluation and code generation. The native workspace
+        declarations report shows the annotation and value ranges and
+        the strict grammar decision for the indexed statements.
+        The same reader selects sets and instances, including current
+        and target roles. Inside an instance it recognizes an unnamed
+        child by a capitalized type known in this file. Only a complete
+        header consumes an ordinal. The native renderer uses the ordinal
+        in the event path while keeping the displayed name empty.
+        The search in compiler/resolution.ax now selects the same
+        declaration key for workspace references, structural value
+        checks and editor navigation. The clients supply the index.
+        A nearer name shadows an outer one even when its member is
+        missing. Only a unique declaration can supply child names.
+        The definitions report lists the targets of inspected paths.
+        Lean proves selection in a model given stable indexed facts.
+        A workspace can check multiple entry files in the same
+        snapshot. After 6061 declaration records, the next record
+        uses eight free input cells. Existing references remain
+        stable. A compiled project retains separate source packing.
+        The native workspace command also emits JSON with UTF-16 spans
+        and separate marks for original and converted text. A cancelled
+        directory must be traversable under the root even if a following
+        parent step removes it from the normalized name.
+        Lean checks a report from the compiled Axiom program against
+        all 340 possible inputs to the four decision functions.
+        The command axiomc also reads structures, checks scalar assignments
+        and formats a stream. A shared Axiom function decides what to
+        copy and where to indent for the native command, the file CLI
+        and the editor core. Only the file and editor adapters apply
+        the parser's legacy type removals. The native command leaves
+        the words as written. Its read-only format check compares a
+        stream or a list of named files without the file CLI.
+        The numeric set reader computes the common period and origin
+        of two exact decimal grids in Axiom. The compiler and editor
+        share that calculation through the generated Rust projection.
+        The native compiler and editors use the same Axiom rules for
+        operator names, joined signs and spacing around ranges.
+        Both editors use src/notation-map.axiom to search the sorted
+        replacement spans. The web editor also uses its line lookup.
+        List counts and indexed reads use a shared Axiom model across
+        the native source generators and the editor. Axiom defines
+        the numeric builtin names, arities and target spellings.
+        Integer loops read both endpoints and the positive step
+        once. They include the endpoint when the step reaches it.
+        The browser's character pair example uses two such loops
+        to check the compiler's calculation for all 1,048,576 pairs.
+        The offline compiler page generates C++, Rust, Swift,
+        TypeScript, assembly, WebAssembly or a Linux executable
+        directly from an editable Axiom file. The binary search
+        example finds the first of two equal values on every target.
+        The area example accepts a function named areaμm and parameters
+        such as heightμm on every target. Renaming them consistently cannot
+        change the instructions or the result.
+        The identifier example imports the CLI rules for the length
+        and characters of an agent name. Axiom reads the declarations
+        and converts the assembled example to the compact syntax.
+        Run executes WebAssembly in an isolated worker.
+        The page, its status messages and the examples are in English.
+        The rhythm example uses the same list twice in each addition.
+        All eleven outputs must agree on the number of hits.
+        The compiler example lets you edit its Axiom units, rebuild
+        the compiler, compare every byte and run the new program.
+        The portable machine uses the native list, grid and joined
+        text limits. It checks binary64 results and prints them with
+        the Axiom formatter without extending the host interface.
+        The build in compiler/artifacts.axiom describes how to
+        reconstruct twenty-eight Rust modules, a C++ range kernel, ten TypeScript modules
+        and three web assets from Axiom. Generate 60 documents and 36
+        configuration files from src/pages and src/settings. It names every output and
+        supplies the compiler arguments for that file.
+        The native workspace reader follows relative imports
+        under a supplied root and carries the standard library with it.
+        It shares the checks for names, sign words and the language of
+        comments with the core through compiler/word-reader.ax.
+        The escape rules in compiler/source-scanner.ax supply the
+        native and portable compilers and the generated client reader.
+        Raw and escaped characters in executable text have the same
+        UTF-8 representation. Preserve lone UTF-16 units in structural
+        JSON values and reject them in executable text.
+        It checks file patterns. The reader applies
+        the stored form, English notation and operator aliases. The view
+        command converts braces, indentation and paths without editing files.
+        In the native compact view a function can name its arguments
+        in the signature. A run of consecutive equal types is written
+        once. Restoring the ordinary surface keeps the entire contract
+        and the same body for type checking and compilation.
+        The native backend omits the cell array if every emitted
+        instruction is independent of it. It checks the full program
+        before deciding which storage and helpers it needs.
+        The gallery's index and geometry are pure Axiom functions.
+        Generate the Swift implementation from the checked model and
+        compare it with the one the library includes.
+        Numeric contracts check integer candidates against ranges, finite
+        sets, union, intersection, difference and exact shifts and scales.
+        The native checker accepts constant libraries. A fractional value
+        assigned to a numeric set must be exact in the target representation.
+        The structural reader distinguishes instances by the declaration
+        of their type, including across imports. It checks assignments in
+        current and target states. The compiler can build immutable named
+        records from scalar fields and previously declared records.
+        The deltas command reports the difference between a target and
+        its nearest current state. It produces text and JSON.
+        The values and workspace commands check finite distributions
+        with exact decimal totals. The editor uses compiler/table-check.ax
+        for parsed tokens. The library in compiler/reliability.ax
+        supplies both the native and host codecs. It counts parity by
+        octet in a 48-bit sum, corrects one bit and detects
+        a double change before a caller accepts a reading.
+        The reader checks text patterns in assignments, literal matches
+        and find queries, language tags and JSON and SVG bodies. It can
+        check every color and imported drawing used by web/editor.axiom.
+        Executable code can constrain text with regular sets, check a full
+        match or search for a substring. The compiler builds the matcher
+        in Axiom. It checks typed constants and emits guards before use.
+        The ticket example exercises Unicode word characters and decimal
+        digits in a computed value. The browser and native compiler
+        include the requested tables once per program.
+        Json and Snippet literals retain their tag and raw body identity.
+        Compiled programs may compare them and never execute a snippet.
+        The svg command exports monochrome icons from rectangles,
+        circles, paths and the union, intersection and difference of
+        their filled regions. It checks the drawing before writing SVG.
+        The compiler checks its own Axiom model and can run the two
+        functions describing its delivery goals. It reports bare types,
+        values without initializers and functions without bodies. It
+        rejects unresolved calls and symbolic values before assembly.
+        Nested blocks have lexical scopes. Names may point at whole
+        configurations. The editor settings program imports actual
+        settings, example deployment data and the icon library.
+        An implementation may follow its signature in the same scope.
+        A label shared by named finite sets requires a known set.
+        An inline subset keeps the original values of a named set.
+        A known result may widen to a set that includes every possible
+        answer. A constant must belong to the required set.
+        The render command follows imports and reads the destination
+        templates as data. It reproduces web/style.css from the editor
+        sheet, including sparse rules and quoted field names. It also
+        writes the editor shell and feature guide. The board example
+        uses a destination for HTML or SwiftUI. The renderer applies
+        defaults, maps field and set values, and escapes text once.
+        It checks the output bound before writing any rendered bytes.
+        The component gallery renders with the library's own mappings,
+        drawing definitions and document frame. A name can select one
+        of the five setup screens. The original counter, plan selector,
+        settings and step examples also produce interactive pages.
+        The renderer resolves field bindings in Axiom and passes data
+        through the library's script component. Rendering does not
+        press a button. Lean checks the model of simultaneous writes
+        and the gate from a file declaration to a typed binding.
+        The native checker reads the setup
+        specification and reports operations that still need a host.
+        In a project a partial target can name its parts and their
+        dependencies. An incomplete state has no executable value.
+        The flow command writes the compiler's instruction triples
+        with their proposed stack depths and initialized locals.
+        A Lean checker follows both branches, loops and nested calls.
+        The proof assumes that machine code implements each step.
+        The structural reader stores a byte and its token together.
+        The executable reader packs five source bytes in each word.
+        Both accept up to 1939996 input bytes including separators.
+        Programs start with 1048576 cells. The entry of the compiler
+        declares both Storage and ExtendedStorage for 2097152 cells.
+        The selected size determines the allocation, cell checks and
+        path bounds together. The ordinary program keeps its limits.
+        It accepts a bounded executable subset.
+        compiler/README.md lists the boundaries, bootstrap, tests and
+        Lean 4 proofs. The existing core remains in use for the editor.
+        """
+    }
+
+    component Core {
+        doc """
+        Lexer, parser, resolver, checker, formatter, traceability and
+        configuration inspection in Rust. It has no file system, process or
+        editor dependency and also builds to WebAssembly. A type needs no
+        keyword: a name alone is a type, a name with a block a type with
+        fields and types inside it, and a type followed by a name an
+        instance, which is a value of that type; a name may stand in quotes.
+        A type is the set of the states its fields can take and an instance
+        is one of them: what it sets is held against the fields of its type
+        (docs/sketch/32-types.axiom, docs/sketch/33-states.axiom,
+        examples/types.axiom). `now Type { }` is the state that is and
+        `target Type name { }` a state to reach; the steps between them, the
+        parts a target is split into and the state of each are derived
+        (docs/sketch/34-targets.axiom, examples/targets.axiom). A tree of
+        instances is written out through a destination, an instance that
+        holds one text per type: the same structure as HTML or as SwiftUI
+        (docs/sketch/35-render.axiom, examples/ui). A function with a body
+        is read as a workflow: its input the trigger, its calls actions with
+        their contracts, with the place of every part in the text
+        (docs/sketch/36-workflow.axiom, examples/workflow.axiom). The editor
+        shows a value while the pointer rests on its name, and no line asks
+        for it (docs/sketch/56-hover.axiom; `show(name)`, `show Type = Name`
+        and `@show` are retired, `retired-show`): the core says the value,
+        where it stands and what draws it, found by its type: a function on
+        the type with `! {}` whose result something draws, or a destination
+        with a text for the type, with `$value` for what a plain value holds
+        (docs/sketch/37-embeds.axiom, examples/embeds.axiom); where the
+        result is a component imported from a `.jsx` file, the core names
+        that file as the renderer and reads nothing of it (examples/render).
+        A solid is read as the set of the points it fills: an instance of
+        `Box`, `Cylinder`, `Ball` or `Cone` is a shape, `Move`, `Turn`,
+        `Row`, `Ring` and `Mirror` make a solid from another, and `|`, `&`
+        and `\` join, intersect and cut. The core gives each solid as a
+        tree with the box it stands in and the instance of every shape
+        (docs/sketch/40-solids.axiom, examples/solid.axiom). A shape names
+        what its faces are made of in `material` (a `Material`: colour,
+        metal, rough, glow), and a `Light` stands somewhere and shines at
+        the solid; the core gives both beside the solids. A file is
+        given as source code of another programming language: its types,
+        values and functions in the form TypeScript, Rust or C++ has for them,
+        with every place that was left open or not generated named
+        (crates/axiom-core/src/generate.rs, examples/gen.axiom).
+        Imports can put the path first; a directory group shares the path
+        prefix across named files without importing any other files.
+        A folder beside a file of its name goes on with the instance that
+        file declares, so one instance can be written across files
+        (`home/pc/qa-pc.axiom` is `home.pc.qa_pc`).
+        A set says with `in` what its instances stand in, and an
+        instance elsewhere is an error (docs/sketch/44-stands-in.axiom).
+        The instances of a file and of the folders that go on with it are
+        given as boxes inside boxes, and every field whose value names
+        another instance as a link: an architecture diagram
+        (docs/sketch/45-hierarchy.axiom, crates/axiom-core/src/hierarchy.rs).
+        A file imports the standard library by a name, not a path:
+        `axiom:ui` gives layout and components modelled on HeroUI
+        (Button, Chip, Badge, Avatar, Input, Checkbox, Switch, Tabs,
+        Card, Alert, Spinner, Progress, Tooltip), each field a closed
+        set, written as HTML by its destination Html, whose `frame` is
+        the page around the structure, and drawn by what draws its type;
+        a control says what pressing it changes (`press { count = count
+        + 1 }` over the values of the file), worked out in the editor's
+        preview and by the script a page of `axiom render` carries,
+        and Input, Switch and Tab change the value their field names
+        (`checked = dark`, docs/sketch/62-events.axiom); a component
+        needs no text in a destination: a part without one is written
+        through the function on its type, by `axiom render` and the
+        preview, as RadioGroup and Radio are, built in Axiom from Row,
+        Column, Label and the surface Box
+        (docs/sketch/64-components.axiom, examples/ui/plans.axiom), and
+        what no part gives is mapped by a function onto Element, one
+        element of HTML as a structure, as Kbd is
+        (docs/sketch/66-mappings.axiom), and so is every component of
+        the library: Html has the texts Element, Void and Field and none
+        for a component, a word of a set is a class of the sheet
+        (docs/sketch/70-library.axiom);
+        `axiom:swiftui` writes the same components as SwiftUI, each mapped
+        by a function onto views of SwiftUI that are sets in its file
+        (docs/sketch/75-swiftui.axiom).
+        Button, Chip and Alert accept a geometric Icon or an explicitly
+        tagged SVG fragment as UiIcon in both HTML and SwiftUI.
+        `axiom:geometry` blends signed samples with smoothUnion and
+        gives the joint of a disk and a strip (examples/geometry/smooth-union.axiom).
+        `axiom:values` gives everyday values a project does not write
+        itself: Color, Url, Email, Percent, Length, Duration, and
+        `axiom:languages` makes a language a set (`Markdown =
+        language"markdown"`) and a function on it what draws it;
+        `Doc = Markdown`, so `doc` texts are Markdown, shown as HTML
+        by the Axiom Markdown reader on hover and in the editor's Docs
+        (docs/sketch/53-languages.axiom). `axiom:terminal` gives
+        the screens of a program in a terminal (Screen, Line, Check,
+        Task), written with the colours of ANSI by its destination
+        Terminal (docs/sketch/58-terminal.axiom), in the Tone of
+        axiom:ui. `axiom:render` gives Destination, Words and Event, which
+        every destination is written with; `axiom:effects` the effects
+        a contract names (Files, Network, Process, Terminal, Display,
+        Input, Human, Secrets, Clock, Random). `axiom:project` holds the
+        State of a roadmap, Lifecycle, License and the ClientServer
+        contract for each client that ships a local server and can
+        connect to a remote one (examples/client-server.axiom).
+        `axiom:net` holds Hostname,
+        Domain, IPv4, IPv6, Cidr, Port, Endpoint and Protocol; and
+        axiom:values also Path, Bytes, FileMode, Version, Revision and
+        Status; `axiom:operators` the table of what each sign means on a
+        set, a number, a list or any value, and the notations, which the
+        core reads (docs/sketch/61-operators.axiom). The core has them
+        built in from lib/, so nothing is fetched
+        (docs/sketch/47-components.axiom, crates/axiom-core/src/library.rs).
+        SVG icons combine two-dimensional shapes with union, intersection
+        and difference (docs/icons.md, examples/icon.axiom).
+        Tagged source keeps patterns and embedded languages inline: a
+        regex denotes a set of texts; JSON is validated and other language
+        tags preserve source without executing it (examples/foreign.axiom).
+        Reliability helpers protect a word and check arguments before
+        calling a host effect; they do not run effects from source.
+        The settings of a folder are read from `Axiom { }` of its
+        `axiom.axiom`: the surface its files are shown and stored in, the language of
+        its texts, a pattern for the names of its files and the case of the
+        names they declare, and a file is held to them
+        (compiler/filename-pattern.ax, compiler/filename-match.ax,
+        crates/axiom-core/src/settings.rs, crates/axiom-core/src/pattern.rs,
+        axiom.axiom).
+        """
+        doc Surfaces
+        path: Text = "crates/axiom-core"
+    }
+
+    component Cli {
+        doc """
+        The `axiom` command on Linux and macOS for ARM64 or x86-64
+        carries its Axiom compiler. The commands `compile`, `signatures`
+        and `flow` enter it directly. `compiler` passes the remaining
+        arguments to the same program. The CLI selects commands using
+        crates/axiom-cli/src/commands.axiom. Generation is independent
+        of an installed compiler at runtime.
+        The same Axiom policy parses file, guide, activity, invitation
+        and installation requests. It selects each option of serve,
+        give and mcp and decides when MCP reads standard input.
+        The native checker and CLI share the module endings in
+        compiler/import-policy.ax. Select the kind before applying a
+        stored surface. The CLI uses Axiom to choose which files it
+        visits, checks or displays and which operations the editor
+        can request. The same rules apply to the format walk.
+        Axiom classifies each finding and combines the results for
+        the exit status of check and verify.
+        The host converts addresses, opens files and sockets, reads
+        JSON and routes errors back to the requesting output.
+        For checks, exit 0 means no finding of the checked
+        kind, 1 means a finding, 2 means a usage, input or output failure.
+        Checking never rewrites a source file; only `fmt` writes. `check`
+        and `verify` hold every file to the settings of the folder they
+        check (`axiom.axiom` at its root). `show` prints a file in another
+        surface, without `--as` in the one the folder gives its files, and
+        writes nothing. `deltas`
+        prints the targets of a file with their steps, split and state.
+        `render` writes a structure out through a destination. `gen`
+        prints a file as source code of TypeScript, Rust or C++, or one
+        instance of it as a NixOS module (`--to nix`), and names what
+        it left open: exit 0 means generated, 1 that the file is why
+        nothing was, and it writes no file. `say` tells
+        a running editor what an agent is doing: exit 0 means heard, 1
+        refused, 2 a usage failure or no editor that answers. With `--hook`
+        it reads what a harness tells its hook and says it for the session
+        (the tool and the file, never a command or a prompt), and never
+        stops the harness: exit 0, or 1 when the hook is written wrong.
+        `invite` makes, lists and ends the codes of invited people, and
+        `give` serves one folder of published files to a code in force;
+        the file of codes keeps a hash and never a code. No gate runs
+        anywhere yet (docs/sketch/39-invite.axiom). `mcp` is the checker
+        as a server of the Model Context Protocol for a model in another
+        program: guide, check, show, format and generate on a text it is handed,
+        over its input and output or over HTTP; started as it is, it opens
+        no file and writes nothing. `guide` on the command line and `axiom_guide`
+        on the server read the same embedded skills, references and examples.
+        `show` there points at a view, one page
+        that draws the text with what was found (web/src/mcp-view.ts). With
+        `--folder` it also works in one folder through the file side of
+        `serve`: it lists the Axiom files, reads one with its version,
+        changes one place, stores a whole text or makes a new file, and
+        searches them; a write is refused when the file has changed since
+        it was read (crates/axiom-cli/src/workspace.rs).
+        """
+        path: Text = "crates/axiom-cli"
+        uses Core
+
+        verify: Path -> Exit ! {Files}
+        check: Path -> Exit ! {Files}
+        fmt: Path -> Exit ! {Files}
+        show: Path -> Exit ! {Files}
+        deltas: Path -> Exit ! {Files}
+        render: Path -> Exit ! {Files}
+        gen: Path -> Exit ! {Files}
+        guide: Text -> Exit ! {Terminal}
+        serve: Path -> Exit ! {Files}
+        mcp: Text -> Exit ! {Files, Network}
+        say: Text -> Exit ! {Network}
+        invite: Text -> Exit ! {Files}
+        give: Path -> Exit ! {Files, Network}
+        setup: Text -> Exit ! {Files, Process, Network, Terminal}
+        update: Text -> Exit ! {Files, Process, Network}
+        uninstall: Text -> Exit ! {Files, Process, Terminal}
+    }
+
+    component Installer {
+        doc """
+        `get.sh` installs the command for the person signed in to the
+        GitHub CLI (the downloads at https://axlang.dev/get, which needed
+        no account, are off the public pages since 2026-12-10 and
+        scripts/publish-get.sh refuses to push them),
+        and hands over to `axiom setup`, which asks on a
+        terminal which parts to add (the authoring skill and, when a VS
+        Code CLI is found, the editor extension), installs them and keeps
+        the choice for `axiom update`; `axiom uninstall` removes them. Its
+        screens are written in Axiom (crates/axiom-cli/src/setup.axiom, in
+        the words of `axiom:terminal`, docs/sketch/58-terminal.axiom), and its
+        run is too: crates/axiom-cli/src/setup.spec.axiom, generated as
+        setup_flow.rs with `axiom gen --to rust`. It is reached through site/install.sh, served by
+        the homepage, which holds no code of this project and runs the
+        get.sh of the downloads, or fetches it with that sign-in. Binaries and the extension package are
+        attached by hand to a release per commit; there is no CI. On a Mac
+        there is also a window for it: apps/installer/installer.axiom, in
+        the words of axiom:ui and drawn by axiom:swiftui, built by
+        apps/installer/build.sh into Install Axiom.app, which runs `axiom
+        setup` of the command it carries.
+
+        With the editor page embedded, setup also starts a per-user editor
+        at http://axiom.localhost:4872/ on macOS and Linux with a user
+        session. It serves only ~/.local/share/axiom/editor on loopback.
+        The command owns its login item, and removing it keeps the files
+        (crates/axiom-cli/src/local_editor.rs). The internal editor at
+        https://axiom.example/ uses its own server and data.
+
+        The part "skill" is two skills, axiom and problem-model
+        (docs/sketch/79-where-one-is.axiom, 2026-12-11), installed, kept current and removed together.
+        problem-model stands on Axiom and is two files: SKILL.md and
+        model.axiom, its decisions as sets and case maps (2026-12-11). Both skills are
+        the skills of the Axiom plugin.
+        For interface design, the Axiom skill recommends axiom:ui first.
+        The file owns the components, state and events. A hand-written
+        fallback is limited to a missing capability or a substantial
+        visual defect demonstrated in the target preview.
+        The skill is always the one of the repository (2026-12-11):
+        a binary can be older than main, so get.sh ends by bringing the
+        installed skill to skills/axiom of the commit, file by file,
+        through the GitHub CLI; `axiom update --skill` does only that, and
+        the skill tells an agent to run it when it starts work. Every run
+        ends in the same state, a second one writes nothing, and nothing
+        is removed unasked: a file that is no part of the skill, a skill
+        under the former name and an extension under a former id are left
+        and named.
+        """
+        path: Text = "get.sh"
+        shortcut: Text = "curl -fsSL https://os-spaces.github.io/install.sh | bash -s DotNaos/axiom"
+        uses Cli
+        uses Skill
+        uses Editor
+    }
+
+    component Homepage {
+        doc """
+        The public page: the mark as a turning body with one line on it
+        and, at its foot, what Axiom is and the way to each example; a
+        stage; one sentence about Axiom; the language in seven steps (each a
+        small text and what the checker said about it), the editor in
+        three (a function drawn as its workflow, a value shown under its
+        line, a picture of what agents do), an HTML interface that follows its
+        source, a roadmap that derives the state of its steps from now and
+        target, a 3D model in one (a short
+        text and the solid it builds, drawn beside it), and a close on ink
+        with the install command and one button that copies it, the
+        first commands and the foot; it also serves install.sh, the file
+        that command runs. Where the window has room a tour holds
+        still while the page is scrolled and shows one step at a
+        time, lighting the lines each phrase is about, before the
+        page moves on (site/read.js). Under the text of a function
+        the page has the node editor: the editor's own canvas, which
+        writes the text (site/nodes.js with the compiled canvas.js,
+        workflow.js and the canvas rules of web/style.css). Beside the
+        text of a solid it has the editor's Model view: the picture
+        follows the text, a click on a face selects the text of its
+        shape, and the caret in a part lights its faces
+        (site/solids.js with the compiled solid.js, model.js and the
+        Model rules of web/style.css). These two views are the part of
+        the editor that is public. Code is gray until the switch in the bar turns colour on;
+        the buttons are made of points that gather to a white ground
+        under the pointer. The stage is a short text and the object it says as a field
+        of points: a sketch while a line only defines, firm once a line
+        names it, and it follows the text when a visitor changes it. Its
+        reader in site/engine.js is a small one of its own, not the
+        checker. The mark is drawn with three.js, self-hosted, the one
+        library the page carries.
+
+        The docs at /docs/ are the MDX files of site/docs, among them a
+        page for solids, and /play/ is the playground, whose last
+        example is a bracket with its picture. Every text in Axiom on these pages can be changed
+        and is answered by the real core, compiled to WebAssembly
+        (axiom_core.wasm; site/core.js, site/play.js): findings, open
+        members, and the same text nested or as a stream. A text is read
+        on its own, and nothing a visitor writes leaves the browser.
+
+        scripts/build-site.mjs builds the page into out/site: it compiles
+        the MDX (with @mdx-js/mdx and Preact, at build time only), runs
+        every text through the core and fails when a text marked wrong
+        has no error or another text has one. site/publish.sh copies one
+        commit out, builds it and puts exactly the files the build lists
+        into the public repository os-spaces/axlang.dev, whose pages
+        answer at the domain. The page is public, the repository is not;
+        of the language itself only the compiled core is public (2026-12-07).
+        """
+        path: Text = "site"
+        url: Text = "https://axlang.dev/"
+        pages: Text = "os-spaces/axlang.dev"
+        uses Installer
+    }
+
+    component Editor {
+        doc "The VS Code extension: diagnostics, completion, navigation and the structural graph."
+        doc Graph
+        doc ProjectConfiguration
+        path: Text = "src"
+        uses Core
+    }
+
+    component AxiomEditor {
+        config InlineLabels {
+            doc """
+            A Label may join quoted text and scalar references on one line.
+            Only whitespace within quotes belongs to its displayed value.
+            The editor shows the result beside the source. Reference inspection
+            gives the original value and its conversion. A missing or ambiguous
+            reference leaves the preview open. Never run a call to obtain a hint.
+            """
+            maxPreview: Natural = 256
+        }
+        doc """
+        The editor for Axiom, served by `axiom serve`: one file nested
+        (braces), indented (indent) or as a stream (lines), each editable;
+        the address of a file is its path below the folder and names the
+        view (`/docs/a.axiom?view=indent`), so a link shows what its sender
+        saw; synced and saved
+        while the text reads and has no error; @draft files are edited and
+        saved as written, untranslated; the code of other languages below
+        the folder (C++, Rust, TypeScript, Markdown, …) is listed, shown in
+        one plain view and saved as written, never read as Axiom;
+        every line has its number; a
+        finding tints its whole line, the number of its line in its colour,
+        and is a row in the list below the text; a playground shows a pasted
+        text that belongs to no file. Live uses the same nested pane and
+        pictures. Only explicit creation copies source to a private site.
+        Joining reads an existing Yjs document. A background replica may
+        merge updates but cannot edit the selected file or its cursor.
+        See web/src/live-policy.axiom and web/live/session.mjs.
+        Every word is coloured by what the
+        core says it is; a name that points at a declaration stands in
+        italics. Hovering a name traces its declaration to its direct uses
+        in this file. If the card would cover code, show its count in the
+        file bar when available. Each visible use row has one branch
+        from the margin. Arrowheads point right along the branch, centered
+        beneath each reference. Grid aligns the first assignment operator and
+        right-hand side of sibling lines. It changes spacing in the view
+        only. Text, selections, clipboard contents and saved bytes stay
+        unchanged when switching views. The card counts occurrences and lists the first four.
+        With definitionsFirst = on in the folder settings, a local
+        reference before its declaration is an error. Imports and drafts
+        are exempt. This rule defaults to off. See web/src/trace.ts and
+        crates/axiom-core/src/settings.rs.
+        Set names take their hue from their common base set. Each derived
+        set has its own shade. Related sets and their members use smooth
+        colour gradients in definition order. A member keeps its colour
+        when a subset lists it again. A union of unrelated bases starts a new
+        family. References and their arrows keep the shade of their declaration.
+        The members of a routed set are wired:
+        one colour each on every place they are written; what is open is a
+        ghost line that Tab writes; a set of combinations (`2 of Color`)
+        is routed by properties (`same, not red`), counted by the core,
+        with what is left open or taken twice named; a focus folds the parts beside the one
+        at the caret to their path, or shows it alone, and blurs what is off
+        the chain of the member at the caret. A stamp in the first line
+        folds to who, when and whether the text under it changed since;
+        no signature is checked. A picture beside the text draws
+        the part at the caret; its tabs are the ways that draw it, each a
+        rendering function: what draws its type (Html), then the views
+        of `axiom:views` (docs/sketch/63-ways.axiom). Boxes shows
+        the parts as nested boxes and, in each function, its cases side by
+        side with the result expression as written. Repeated cases keep
+        separate source positions. For a pure finite table of literals,
+        the reader groups the inputs giving each result in source order.
+        The other side draws one function as
+        a workflow. Flow draws it down the page, including inside a
+        project. A test takes an input, optional expected output and sample
+        replies. The simulator follows the cases and shows the result or
+        where it stopped. A pure arithmetic result can come from the
+        bounded evaluator on Run. Test cases live in the tab until reload.
+        The layout, selection, replies and comparison are generated from
+        web/src/flow-layout.axiom, flow-view.axiom and simulation.axiom.
+        Edit opens the wiring canvas (trigger, actions, decisions, ends) and
+        writes a change made there back as one patch of the text
+        (docs/sketch/36-workflow.axiom). A node names the set it takes
+        and the set it pushes on; a wire is a tube in the colour of
+        that set, and the same set has the same colour everywhere. A third
+        side draws the solid a text builds (docs/sketch/40-solids.axiom):
+        it can be turned, moved and brought nearer, a click on a face
+        selects the instance of its shape and the caret in a part lights
+        its faces. Faces are drawn as their material under the lights of
+        the text, with the shadow of the first light, and a point of the
+        picture asks only the shapes near it, so a solid of a thousand
+        shapes still turns. A fourth side draws the instances as an
+        architecture diagram: boxes inside boxes, as written and through
+        the folders, and an arrow for every field that names another
+        instance (docs/sketch/45-hierarchy.axiom); the side Workflow draws
+        every file as a flow of its statements in those boxes
+        (docs/sketch/49-operations.axiom); a box is drawn by what
+        draws its type and shows the icon of a field of type
+        `Icon`. A fifth side, UI, draws the instance at the caret as the
+        hover would, again at every keystroke, on a canvas as in Figma,
+        a frame for each part at the top of the file
+        (docs/sketch/47-components.axiom).
+        The UI canvas fits the content of ordinary components. Windows keep
+        their viewport. A hand moves the canvas, the pointer interacts with
+        controls and frame labels move independent designs. Palette and font
+        choices apply to every UI frame without editing the source. The file
+        can declare its own Appearance for the standard Html destination.
+        The room is groups of tabs split in rows and columns, a tab
+        dragged onto an edge splits, onto a middle moves, and the room is
+        kept for each folder (docs/sketch/67-panels.axiom). The picture is
+        a tab: beside the text, below it or in its group, as
+        `views.arrangement` of web/editor.axiom says and the setting
+        Arrangement switches (docs/sketch/54-arrangement.axiom). The button What the editor
+        can do names every part of the editor with how far it is built
+        (web/features.axiom). A
+        value is shown on hover: by its shape (a set as its
+        members, a colour, an address, a number as the slider or the field
+        its set of numbers gives it, such as `10..120 by 2`, a solid as its
+        model with its sizes, an icon as its picture), or by what draws its
+        type: a destination whose text for the type is its visualiser, as a
+        document of its own in a frame without an origin and without a
+        network, or a function on the type with `! {}` that is worked out
+        and whose structure is written out through the destination of the
+        file; a field of the value it names as it is (`r.level`) is
+        offered under it and written to its own place, nothing else. Two
+        that draw one type draw nothing and say which. A change made there
+        writes the value (docs/sketch/37-embeds.axiom,
+        docs/sketch/56-hover.axiom). A value that something draws has a
+        ring at its line that opens the drawing under it, with the same
+        controls (docs/sketch/68-drawn-at-the-set.axiom). A file whose
+        ending names a language is drawn whole in the picture: an SVG as a
+        picture, Markdown as its page (docs/sketch/71-files-by-ending.axiom).
+        A narrow status bar says the problems, the caret, the language, the
+        branch and the state of the file; in the desktop app the bar is the
+        title bar. An instance that nothing else shows is
+        shown by its fields, one control each; a field the instance writes
+        is changed there. A `latex"…"` literal is shown as typeset math
+        (docs/latex.md); arithmetic over numbers and names of values, and a
+        call of a function whose contract says `! {}`, is worked out and
+        shown with its source, marked as worked out and not writable,
+        within a bound of steps and depth (crates/axiom-core/src/evaluate.rs;
+        `check` works nothing out); a function with an effect is never run,
+        and any other expression is shown as source, not as its result. A
+        function `dial: Angle -> Dial ! {}` whose `Dial` is imported from a
+        `.jsx` file draws the value with the component of that file, in the
+        same kind of frame, with Preact in it; the component is given the
+        value and `change`, and only a value the type holds is written
+        (web/src/jsx.ts, examples/render). Under the
+        file list the page shows what happens beside it: the agents that
+        said what they do (`axiom say`), under the person each says it
+        works for, and the files that changed on disk; the open file takes
+        a text that changed while the person has written nothing into it,
+        with the new lines marked, and keeps their text otherwise
+        (docs/sketch/38-activity.axiom); an open file that moved is
+        followed to its new place. The page is one layout of panels: the
+        files with the activity under them, the text with its findings
+        under it, and the picture; each edge is dragged to resize, each
+        panel collapses, and sizes and closed panels are kept in the
+        browser. Each file opened has a tab over the text; a file gone from
+        the folder keeps its tab crossed out, a moved one takes its tab
+        along. Cmd/Ctrl+P searches file names, paths and text with room
+        for skipped letters and small typos. A text match shows its line
+        and opens at the matching passage (web/src/file-search.ts).
+        The file list orders the files by what they declare: a file
+whose set says `in` stands under the file of the set it names in the
+same folder, and a file with the folder of its instance is one entry
+(docs/sketch/44-stands-in.axiom, point 5). Around the open file the
+editor shows the other files of its instance as dimmed ghost text, the
+open file's owners and its own files unfolded and the rest folded; a
+click on a ghost line edits that file there (docs/sketch/51-around.axiom). The page draws the lines, the
+        caret and the selection itself; a settings page keeps the caret, a
+        Vim mode and what is shown, in the browser. Its look, icons, file list, words
+        and keys are described in Axiom (`page`), with the design system as
+        sets every value has to be in: black, square, drawn with 1px lines,
+        the font of the system with labels as sentences since 2026-12-11
+        (the code font kept for code), pale colour for code, file types
+        and findings. The file list, search results and tabs share the
+        drawings of axiom:icons. Icons holds general symbols and ActivityIcons
+        describes actions and status. Keep product marks in their own projects.
+        ControlIcons provides controls for web and native clients.
+        Each set holds Svg fragments on the same 24 by 24 grid. A channel
+        changes a mark's presentation outside the library. The file's role comes first (description,
+        open work, roadmap, sketch), then its language or format, with a
+        plain page for an unknown file. Plain TypeScript and DOM with
+        the core as WebAssembly, embedded in the CLI binary; Preact is in
+        the page only as a text it hands to the frame of a renderer. Published as an
+        image by deploy/publish.sh (no CI) and run in the cluster on qa-vps,
+        Tailnet only, without a login; its address goes live once the private
+        Traefik serves its namespace. See deploy/README.md.
+        """
+        path: Text = "web"
+        page: Text = "web/editor.axiom"
+        image: Text = "dotnaos/axiom/axiom-editor"
+        url: Text = "https://axiom.vpn.example.net/"
+        uses Core
+        uses Cli
+    }
+
+    component AxiomDesktop {
+        doc """
+        The editor as a desktop app, the dev build Axiom Dev: a minimal
+        Tauri 2 shell (2026-12-06) around the same
+        page, whose file side is the code of `axiom serve`, answered in
+        process through the scheme axiom://localhost/ with no port. One
+        folder from the command line, the macOS open dialog or the last one.
+        Not signed yet; built for the MacBook Pro M4. See desktop/README.md.
+        """
+        path: Text = "desktop"
+        bundle: Text = "dev.axlang.axiom.dev"
+        uses AxiomEditor
+        uses Cli
+    }
+
+    component CorePackage {
+        doc "The editor-independent core packed as a tarball that other projects vendor."
+        path: Text = "scripts/pack-core.mjs"
+        uses Core
+    }
+
+    component Skill {
+        doc "The axiom and problem-model skills and their references. The plugin copies both trees to skills/."
+        path: Text = ".agents/skills"
+    }
+
+    component Sketches {
+        doc "Design sketches for where the language is going. Nothing in them runs."
+        path: Text = "docs/sketch"
+        todo "Move accepted sketches into the language and the checker."
+    }
+
+    component Proofs {
+        doc """
+        What is said about Axiom, proved, and checked by Lean 4
+        (docs/sketch/65-lean.axiom). A Lean project of its own: `lake build`
+        in it checks every proof, nothing is assumed (no `sorry`, no `axiom`
+        of Lean), and nothing else in the repository depends on it. A proof
+        is about a model of a rule written in Lean, named in the head of its
+        file with the sketch and the code; the Rust core is tested, not
+        proved. Proved so far: a list is a map from `0..n-1`, a value
+        reached inside the bound of working out is the value under every
+        larger bound, exactly one part of a group is chosen, and a page
+        that runs no function shows what the function gives.
+        """
+        path: Text = "proofs"
+    }
+
+    uses Work
+    uses Roadmap
+}

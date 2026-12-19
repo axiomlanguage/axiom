@@ -1,0 +1,9 @@
+**/*
+!package.json
+!README.md
+!LICENSE
+!language-configuration.json
+!examples/notes.axiom
+!syntaxes/axiom.tmLanguage.json
+!out/src/*.js
+!out/src/axiom_core.wasm

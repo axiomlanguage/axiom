@@ -1,0 +1,28 @@
+Icon compass {
+    fill = "#2685d7"
+    shape = (frame & disk) \ hole | needle
+
+    Rect2 frame {
+        x = 2
+        y = 2
+        width = 20
+        height = 20
+        radius = 3
+    }
+
+    Circle2 disk {
+        x = 12
+        y = 12
+        radius = 11
+    }
+
+    Circle2 hole {
+        x = 12
+        y = 12
+        radius = 8
+    }
+
+    Path2 needle {
+        d = "M 16 7 L 14 14 L 8 17 L 10 10 Z"
+    }
+}

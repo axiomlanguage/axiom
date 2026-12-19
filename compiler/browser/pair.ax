@@ -1,0 +1,17 @@
+// Check every UTF-16 surrogate pair.
+// Change 56319 to 56318 to skip 1,024 pairs and get exit code 2.
+import { pairScalar } from "../source-scanner.ax"
+
+main: Integer -> Integer ! {} = {
+    n in Integer => {
+        var expected = 65536
+        for high in 55296..56319 {
+            for low in 56320..57343 {
+                if pairScalar(high, low) != expected { return 1 }
+                expected = expected + 1
+            }
+        }
+        if expected != 1114112 { return 2 }
+        return 0
+    }
+}

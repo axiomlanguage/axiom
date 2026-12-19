@@ -1,0 +1,24 @@
+import { Manuscript, Heading, Blank, Paragraph, Section, Bullet, Markdown } from "./markdown.axiom"
+
+Manuscript page {
+    Heading "Plan of experiment 3, written before its run"
+    Blank
+    Paragraph "Written on 2026-12-11, while the main runs of experiments 1 and 2 were still\ngoing; a first look at their partial data existed (the skill did not move\naccuracy on the questions; gpt-6.2-sol answered from the note without\nlooking at base in the trial runs)."
+    Blank
+    Section "Question"
+    Blank
+    Paragraph "All runs so far use the lowest reasoning effort. Does a higher effort do\nwhat the skill is meant to do, and does the skill still change anything at\na higher effort?"
+    Blank
+    Section "Design"
+    Blank
+    Bullet "Effort `high` instead of `low`; conditions base and skill only."
+    Bullet "Part a (`data/effort1.jsonl`): the 71 questions of experiment 1, one reply"
+    Paragraph "  per cell, models claude-haiku-5-5, claude-sonnet-5-5, gpt-6.2-sol,\n  gpt-6.2-astra: 4 x 71 x 2 = 568 replies."
+    Bullet "Part b (`data/effort2.jsonl`): the 20 project versions of experiment 2,"
+    Paragraph "  two runs per cell, models claude-haiku-5-5, gpt-6.2-sol, gpt-6.2-astra:\n  3 x 20 x 2 x 2 = 240 runs."
+    Bullet "claude-haiku-4-5 takes no effort setting and is left out."
+    Blank
+    Section "Reading"
+    Blank
+    Paragraph "Description only, no test is primary: per model the accuracy at base and\nwith the skill at both efforts (part a: questions with something to notice;\npart b: correct on stale versions and share of runs that looked), with the\nsign-flip p value of skill against base at each effort. Output tokens at\nbase as the price of the higher effort."
+}

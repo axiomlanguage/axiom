@@ -1,0 +1,66 @@
+// Multisets of resolved member ordinals. A label is a conjunction.
+CombinationTerm { negated: Bool, items: List(Integer) }
+
+// C(m + n - 1, n). Stop before a large allocation, including the
+// singleton case where the row count alone never grows.
+combinationCount: (Integer, Integer) -> Integer ! {} = {
+    (members, width) in (Integer, Integer) => {
+        if members < 0 or width < 1 or members > 512 or width > 512 { return -1 }
+        var rows = 1
+        for i in 1..width {
+            rows = quotient(rows * (members + i - 1), i)
+            if rows > 512 { return -1 }
+        }
+        return rows
+    }
+}
+
+// The first row is all zeroes. Each successor preserves the longest
+// possible prefix and takes the least possible nondecreasing suffix.
+// A negative first cell denotes no rows. Validate before allocation.
+combinationRows: (Integer, Integer) -> Grid(Integer) ! {} = {
+    (members, size) in (Integer, Integer) => {
+        let rows = combinationCount(members, size)
+        if rows < 1 { return grid(1, 1, -1) }
+        var table = grid(size, rows, 0)
+        for r in 1..rows - 1 {
+            var pivot = size - 1
+            while pivot > 0 and table[pivot, r - 1] == members - 1 {
+                pivot = pivot - 1
+            }
+            let next = table[pivot, r - 1] + 1
+            for i in 0..pivot - 1 { table[i, r] = table[i, r - 1] }
+            for i in pivot..size - 1 { table[i, r] = next }
+        }
+        return table
+    }
+}
+
+// Resolve a member called same before encoding equality as zero items.
+// A single item asks for membership. A longer list is an exact multiset.
+combinationTakes: (List(CombinationTerm), List(Integer)) -> Bool ! {} = {
+    (terms, row) in (List(CombinationTerm), List(Integer)) => {
+        for term in terms {
+            let items = term.items
+            var holds = true
+            if count(items) == 0 {
+                for i in 1..count(row) - 1 {
+                    if row(i) != row(0) { holds = false }
+                }
+            } else if count(items) == 1 {
+                holds = false
+                for value in row {
+                    if value == items(0) { holds = true }
+                }
+            } else if count(items) != count(row) {
+                holds = false
+            } else {
+                for i in 0..count(row) - 1 {
+                    if items(i) != row(i) { holds = false }
+                }
+            }
+            if holds == term.negated { return false }
+        }
+        return true
+    }
+}

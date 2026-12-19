@@ -1,0 +1,107 @@
+@draft
+// Sketch 67 (2026-12-10): the room of the editor is panels with tabs, as in VS Code.
+// Tabs can move between panels by drag and drop. This work precedes drawings
+// at the set (sketch 68) and editing the editor itself (sketch 69).
+//
+// On 2026-12-11, the first implementation added splits and drag and drop.
+// web/src/room.ts models the room without a page. Tests are in
+// test/room.test.mjs; web/src/roomview.ts draws it and drags tabs and lines
+// with the pointer, so it works the same in the web view of the desktop
+// app. The text is one editor: it stands in the group with the focus,
+// another group with a file in front shows that file still, and a click on
+// it brings the editor there. The picture is one tab, `view:picture`, that
+// follows the caret as before; the arrangement says where it goes when it
+// is shown, and the tabs Text and Picture of the bar stand only while it
+// shares a group with files. While no file is open the group of the text
+// stays, empty, for the playground. Not built: Close group, a view of
+// another way than the picture, pinning, keys between groups. The room is
+// TypeScript, not Axiom: `axiom gen` writes no set that holds itself and no
+// function on texts yet (web/src/tabset.axiom is the tabs in Axiom).
+
+// 1. The room is a tree of splits. A split stands its parts in a row or in
+//    a column, each with its share of the room; a part is a split again or a
+//    group. A group is a row of tabs and the one tab in front.
+Direction = {row, column}
+rule "the room is one group, or a split of two or more parts in a row or a column, each part a split or a group"
+rule "a group shows one of its tabs; a group without tabs is closed and its room goes to its neighbours"
+
+// 2. A tab shows a file as text, or a view: what a way draws (sketch 63,
+//    Html, Boxes, Architecture, Docs, a function on the type of a part). A
+//    view follows the caret of the text that was last in front, as the
+//    picture does today, or holds one part (a file and a name) once it is
+//    pinned. A tab turns between its text and its view (the button of the
+//    picture today, Cmd/Ctrl+I): a file in text and the part at its caret
+//    drawn, in the same place.
+TabShows = {text, view}
+rule "a tab shows a file as text or what a way draws of a part; a view follows the caret until it is pinned to one part"
+
+// 3. Moving: a tab dragged onto the middle of a group goes into it; onto
+//    one of its four edges it makes a new group on that side (the half the
+//    drop lands in is lit while it is dragged). A tab dragged within its row
+//    takes another place. The line between two parts of a split is dragged
+//    to share the room anew (a double click shares it evenly), and the arrow
+//    keys move it while it has the focus. The palette and the menu of a tab
+//    have Split right, Split down, Move to the other group and Close group;
+//    Cmd/Ctrl+\ splits right.
+rule "dropping a tab on the middle of a group moves it there, on an edge splits the group to that side"
+
+// 4. What the room is, is kept for each folder, as the tabs are today: the
+//    tree, the shares, the tabs of each group, the one in front and the
+//    group that has the focus. A start puts it back; a tab of a file that is
+//    gone is dropped. A folder seen for the first time starts as the
+//    description of the page says (web/editor.axiom, `views.arrangement`):
+//    beside is two groups in a row, the text and its view; below the same in
+//    a column; tabs is one group with both.
+rule "the room is kept for each folder and put back at the start; the arrangement of the description is where a new folder starts"
+
+// 5. The arrangements of sketch 54 and the picture are no longer a place of
+//    their own: the picture is a view tab, its tabs (the ways, sketch 63)
+//    are the views a view tab can turn to, and the canvas of the UI
+//    preview (the frames of every part, as in Figma) is the view of a way
+//    that draws a page. The setting Arrangement then only says where a new
+//    folder starts.
+rule "the picture is a view tab; nothing is drawn outside a tab"
+
+// 6. Each tab has its own focus. A split can show a single function next
+//    to the entire file. The two levels of focus are
+//    Focus 1 and Focus 2 of the editor today (README.md, Focus; Cmd/Ctrl+E,
+//    the row Focus of the settings, the chip in the bar): Focus 1 folds every
+//    part beside the one at the caret to one line with its path, Focus 2
+//    shows the part at the caret alone under its path. Today the focus is a
+//    setting of the page and follows the caret.
+//    A tab of a file carries its focus and, with a focus, the part it holds:
+//    a function, a component, a namespace, named by its path. Its title says
+//    both, `board.axiom › Machines`; a tab without a focus is the file as
+//    now. The same file stands in two tabs, in one group or split beside each
+//    other, one on `Machines` in Focus 2 and one whole; both write the same
+//    text, and what is typed in one is in the other. Cmd/Ctrl+E steps the
+//    focus of the tab in front; a part opened as a tab (from the menu of the
+//    text, of the picture or of a folded line) is a new tab in Focus 2 on
+//    that part. The tab is kept with the room, and a part that is gone or
+//    renamed leaves its tab on the file, crossed out as a file that is gone.
+TabFocus = {off, one, two}
+RoomTab {
+    file: Text
+    focus: TabFocus
+    // The path of the part the tab holds, as `Machines` or `Desk.Hub`; ""
+    // while the focus is off.
+    part: Text
+}
+rule "the focus is a property of a tab: a tab shows its file whole, in Focus 1 around its part or in Focus 2 its part alone, and two tabs of one file write the same text"
+
+// Design choices for this sketch, subject to review:
+//   - two directions and nested splits, not a fixed grid
+//   - a view follows the caret unless it is pinned, as the picture does now
+//   - one window: no tab torn out into a window of its own
+//   - kept for each folder in the page's storage, as the tabs are today, not
+//     in a file of the folder
+//   - a tab with a focus holds its part and does not follow the caret out of
+//     it (Focus of today follows the caret); going into a folded line of a
+//     Focus 1 tab moves its part there
+
+// In the order it would be built:
+open "groups and splits with drag and drop and the commands, the room kept for each folder; the text tabs as they are, the picture as one view tab"
+open "the focus as a property of the tab (point 6): a file opened twice, Focus 1 and 2 held by a tab on one part, its title with the part"
+open "a tab that turns between its text and its view, and a view pinned to one part"
+open "the drawing of a set (sketch 68) opened as a view tab beside the text"
+open "keys to go from group to group, and to move a tab to the next one"

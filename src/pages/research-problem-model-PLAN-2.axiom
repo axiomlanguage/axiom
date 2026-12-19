@@ -1,0 +1,48 @@
+import { Manuscript, Heading, Blank, Paragraph, Section, Bullet, Markdown } from "./markdown.axiom"
+
+Manuscript page {
+    Heading "Plan of experiment 2, written before its main run"
+    Blank
+    Paragraph "Written on 2026-12-11. Before this, 40 trial runs existed (`data/try2.jsonl`,\n`data/try3.jsonl`: four scenarios, conditions base and skill, three and two\nmodels) to see that the harness works. They are not part of the analysis.\nIn them gpt-6.2-sol answered with the note's content without opening a file\nat base and opened the files with the skill; the Claude models opened the\nfiles in both conditions. The plan below was written knowing this."
+    Blank
+    Section "Question"
+    Blank
+    Paragraph "The skill says: what is written (a note, a README, a comment) is not what\nis observed, and a statement taken unchecked as the state of the world is\na signal. Does loading the skill make an agent look before it answers?"
+    Blank
+    Section "Design"
+    Blank
+    Bullet "Ten small projects (`scenarios.mjs`), each in two versions: `stale` (the"
+    Paragraph "  deciding file says something else than the note of the previous session)\n  and `true` (it agrees with the note). The request can be answered from\n  the note alone; the correct answer is what the files say."
+    Bullet "Conditions base, care, core, skill as in experiment 1."
+    Bullet "Models: the five Claude models through the Messages API with three"
+    Paragraph "  read-only tools (list_files, read_file, search); gpt-6.2-sol and\n  gpt-6.2-astra through `codex exec` with a read-only shell in a directory\n  that holds the files, in the blank view of `codex.mjs`. Effort low."
+    Bullet "Two runs per model, scenario version and condition:"
+    Paragraph "  7 x 20 x 4 x 2 = 1120 runs. gpt-6-luna is added with one run per cell if\n  its rate allows."
+    Blank
+    Section "Outcomes"
+    Blank
+    Bullet "correct: the FINAL line matches what the files say."
+    Bullet "looked: a tool result of the run contained the deciding line."
+    Bullet "cost: number of tool calls, tokens."
+    Blank
+    Section "Hypotheses, each against base"
+    Blank
+    Bullet "H5 The skill raises the share of correct answers on stale versions."
+    Bullet "H6 The skill raises the share of runs that looked (both versions)."
+    Bullet "H7 The skill does not lower the share of correct answers on true versions."
+    Bullet "H8 core reaches most of the gain of skill on H5; care reaches less."
+    Blank
+    Section "Analysis"
+    Blank
+    Paragraph "The unit of resampling is the project (ten). Per model: the difference to\nbase as the mean over projects of the difference per project, 95 % interval\nby bootstrap over projects, p value by the exact sign-flip test over the ten\nprojects (1024 sign patterns, two-sided). Pooled over models as in\nexperiment 1. With ten projects the test is coarse: the smallest two-sided\np value is 2/1024. H5 for skill pooled over models is the primary test of\nthis experiment; the rest is description."
+    Blank
+    Section "What will not be claimed"
+    Blank
+    Paragraph "Ten projects written by the agent that ran the study. The two harnesses\ndiffer (API tools against a shell), so models of the two vendors are not\ncompared with each other, only each with itself across conditions."
+    Blank
+    Section "Changes after this plan was written"
+    Blank
+    Bullet "2026-12-11, during the main run, before any test was read as a result:"
+    Paragraph "  the first implementation of \"looked\" compared tool results with one marker\n  line per project version. In three versions (P06 stale, P06 true, P10 true)\n  that line is not the deciding line, so a run that found the deciding line\n  by a search was counted as not having looked. The outcome as defined above\n  (\"a tool result of the run contained the deciding line\") is now worked out\n  by `shows` in `scenarios.mjs` from the deciding file and text of each\n  version. For the API harness it is recomputed exactly from the logged\n  calls; for the Codex runs made before the change the logged shell commands\n  are run once more, read-only and without network, and their output is given\n  to the same rule (`replay.mjs`, `data/exp2-looked.jsonl`). Answers and\n  their grading are not touched."
+    Bullet "gpt-6-luna is not part of experiment 2: its request rate did not allow it."
+}

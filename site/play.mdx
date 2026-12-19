@@ -1,0 +1,212 @@
+export const meta = { title: 'Playground', about: 'Write Axiom and see what the checker says, in the browser.' }
+
+# Playground
+
+Write Axiom here. The checker runs in this page and answers on every change; **Nested** and **Stream** show the same text in its two surfaces. Under the text is the node editor: a function with a body is drawn as its workflow, and wiring a dot or picking in the strip writes the text. The icon example exports SVG, and `bracket.axiom` builds a solid: its picture follows the text, and a click on a face selects the text of its shape. Nothing leaves your browser.
+
+<div class="examples" data-examples>
+
+```axiom shop.axiom flow
+Order = {small, large}
+Payment = {paid, declined}
+Result = {shipped, refused, waiting}
+effect Bank
+effect Post
+
+charge: Order -> Payment ! {Bank}
+ship: Order -> {shipped, waiting} ! {Post}
+
+handle: Order -> Result ! {Bank, Post} = {
+    order in Order => match charge(order): Payment {
+        declined => refused
+        paid => return ship(order)
+    }
+}
+```
+
+```axiom desk.axiom flow
+Port = {hdmi, usbC, aux, usbA}
+
+project Desk {
+    config setup {
+        plugged: Port = hdmi
+        spare: Port
+    }
+}
+```
+
+```axiom save.axiom flow
+Draft
+effect Storage
+SaveResult = {saved, invalid, unavailable}
+
+save: Draft | {null} -> SaveResult ! {Storage}
+```
+
+```axiom routes.axiom flow
+Port = {hdmi, usbC, aux, usbA}
+
+project Desk {
+    namespace Signal {
+        kind: Port -> {picture, sound, data} ! {} = {
+            hdmi => picture
+            usbC => picture
+            aux => sound
+            usbA => data
+        }
+    }
+
+    namespace Hub {
+        route: Port -> {shown, ignored} ! {} = {
+            hdmi => shown
+            usbC => {
+                match kind(usbC): {picture, sound, data} {
+                    picture => return shown
+                    data => return ignored
+                }
+            }
+            aux => ignored
+        }
+    }
+}
+```
+
+```axiom notes.axiom flow
+Draft
+effect Storage
+SaveResult = {saved, invalid, unavailable}
+
+project Notes {
+    component Web {
+        uses Api
+    }
+
+    component Api {
+        config {
+            maxLength: Natural = 2000
+            retries: {0, 1, 2, 3} = 3
+        }
+
+        save: Draft -> SaveResult ! {Storage}
+    }
+}
+```
+
+```axiom page.axiom flow
+Space = {0, 4, 8, 16}
+
+project Page {
+    config shape {
+        gap: Space = 8
+    }
+
+    config button {
+        pad: Space = -> shape.gap
+    }
+}
+```
+
+```axiom icon.axiom shown
+Icon compass {
+    fill = "#2685d7"
+    shape = (frame & disk) \ hole | needle
+
+    Rect2 frame {
+        x = 2
+        y = 2
+        width = 20
+        height = 20
+        radius = 3
+    }
+
+    Circle2 disk {
+        x = 12
+        y = 12
+        radius = 11
+    }
+
+    Circle2 hole {
+        x = 12
+        y = 12
+        radius = 8
+    }
+
+    Path2 needle {
+        d = "M 16 7 L 14 14 L 8 17 L 10 10 Z"
+    }
+}
+```
+
+```axiom bracket.axiom model
+// A bracket that holds a pipe to a wall: a plate with
+// four holes and a clamp on it. Lengths are millimetres,
+// angles degrees, z points up.
+
+Box plate {
+    wide = 80
+    deep = 50
+    high = 6
+    round = 2
+}
+
+// One hole, and the same hole three more times:
+// mirrored across x, and the pair across y.
+Cylinder hole {
+    radius = 2.6
+    high = 20
+    x = 30
+    y = 16
+}
+
+Mirror holes {
+    part = hole
+    across = x
+}
+
+Mirror drilled {
+    part = holes
+    across = y
+}
+
+// The clamp lies along y and stands on the plate.
+Cylinder sleeve {
+    radius = 14
+    high = 34
+    along = y
+    z = 17
+}
+
+Cylinder bore {
+    radius = 10
+    high = 40
+    along = y
+    z = 17
+}
+
+FootHeight = {10, 14, 18}
+
+Box foot {
+    wide = 28
+    deep = 34
+    high: FootHeight = 14
+    z = 10
+}
+
+// The slot the pipe is pushed in through.
+Box slot {
+    wide = 9
+    deep = 40
+    high = 20
+    z = 30
+}
+
+bracket: Solid = (plate | foot | sleeve) \ drilled \ bore \ slot
+```
+
+<div class="bottom"><button type="button" class="pb" data-link><span class="label"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg><span data-word>Copy a link to this text</span></span></button></div>
+
+</div>
+
+Put the caret on a dimension to see it in the model. Click a face to select its part in the text. In the editor, resting the pointer on `foot` gives the foot its own preview with its sizes; the height slider has the three stops written in `FootHeight`.
+
+The answers are the ones `axiom check` gives for a file on its own, with the editor's notes on what is open. For what each part of the language means, see the [docs](/docs/); for the shapes of a solid, [Solids](/docs/solids/).

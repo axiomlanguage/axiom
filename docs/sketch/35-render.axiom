@@ -1,0 +1,122 @@
+@draft
+// Sketch 35 (2026-12-08): a structure is written once and rendered through a destination.
+// The same button can become a SwiftUI button or an HTML button. The same
+// approach can draw a flow chart from a function.
+//
+// It needs no new word. A user interface is a tree of instances (sketches 32
+// and 33), a destination is an instance too, and rendering is one rule:
+// every instance is swapped for the text its type has in the destination.
+
+// 1. The words: what an interface can be made of. Types, so sets of states.
+Space = {none, sm, md, lg}
+Switch = {on, off}
+Column {
+    gap: Space = md
+}
+Button {
+    enabled: Switch = on
+}
+Title
+
+// 2. The structure: what there is and how it nests. The name of an instance
+//    is what it shows. Nothing says how a button is drawn.
+Column Board {
+    gap = lg
+    Title "Fallback"
+    Button "Check all"
+    Button "Repair" {
+        enabled = off
+    }
+}
+
+// 3. A destination: one text per word. `$name` is the name of the instance,
+//    `$children` what is written inside it, `$gap` one of its fields, `$$` a
+//    dollar sign. This is the injection: the structure asks for a Button, the
+//    destination says what a Button is here.
+Destination Html {
+    Column = """
+    <div class="column" style="gap: $gap">
+      $children
+    </div>
+    """
+    Title = '<h1>$name</h1>'
+    Button = '<button$enabled>$name</button>'
+
+    // The word for a member, by the set or by the field. A member without a
+    // word is written as it is.
+    Words Space {
+        none = "0", sm = "8px", md = "16px", lg = "32px"
+    }
+    Words enabled {
+        on = "", off = " disabled"
+    }
+
+    // What a text is replaced with before it is put into the output.
+    Words escape {
+        "&" = "&amp;", "<" = "&lt;"
+    }
+}
+
+Destination SwiftUI {
+    Column = """
+    VStack(alignment: .leading, spacing: $gap) {
+        $children
+    }
+    """
+    Title = 'Text("$name").font(.title)'
+    Button = 'Button("$name") {}.disabled($enabled)'
+    Words Space {
+        none = "0", sm = "8", md = "16", lg = "32"
+    }
+    Words enabled {
+        on = "false", off = "true"
+    }
+}
+
+// 4. The rules.
+rule "an instance is written as the text its type has in the destination"
+rule "a field that the instance leaves out takes the value its type gives it"
+rule "a type the destination has no text for is named, and its parts are still written [render-missing]"
+rule "a text asks only for what the type has [render-unknown], and a field without any value is named [render-open]"
+rule "the core knows no destination: HTML and SwiftUI are files, and so is the next one"
+
+// 5. The same rule draws anything that is a tree, not only an interface.
+//    The routes of a function are a tree of decisions (routes.rs): written as
+//    instances of Decision, Case and Result, they go through a destination
+//    that draws boxes and arrows, and that is the flow chart of the function.
+Decision "kind(port)" {
+    Case hdmi {
+        Result picture
+    }
+    Case aux {
+        Result sound
+    }
+}
+Destination Chart {
+    Decision = """
+    <g class="decision"><text>$name</text>$children</g>
+    """
+}
+
+// Built (crates/axiom-core/src/render.rs, `axiom render`, the `render`
+// operation of the core in the page): 1 to 4, for a structure and a
+// destination that are instances, in one file or in two, with what they
+// import. examples/ui/ holds the words, a structure and both destinations;
+// the page it gives was looked at in a browser, and the SwiftUI text was
+// compiled and drawn by the Swift compiler of Xcode on a Mac.
+// A value can be named in quotes for this (`"<" = "&lt;"`).
+
+// Design choices for this first cut, subject to review:
+//   - a placeholder is `$word`, as a reference in a doc text
+//   - the name of an instance is the text it shows
+//   - a destination is found by a block of plain names; no keyword marks it
+//   - what cannot be written out is said when rendering, not by `check`
+
+// Not built, in the order it would be:
+open "5: the routes of a function as a structure, so a flow chart is one more destination"
+open "a preview in the editor: the page renders the structure at the caret through a destination it is told"
+open "`for` over a set and `match` inside a structure (sketch 3); state and events are sketch 62"
+open "a destination held against the words: a text for a word that does not exist, none for one that does, said by `check`"
+open "which structure goes through which destination written in a file, so a project is rendered whole"
+open "a text per state of an instance, not only a word per member"
+open "the page of the editor itself written this way (web/editor.axiom)"

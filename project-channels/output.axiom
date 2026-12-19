@@ -1,0 +1,17 @@
+Destination
+Destination Output {
+    Channels = """
+    {"mark":"$source","contour":"$contour"}
+    $children
+    """
+    Channel = '{"id":"$id","icon":$children}'
+    Icon = '{"treatment":"$treatment"}'
+}
+
+Destination Design {
+    Blueprint = """
+    {"stroke":"$stroke","smallMinimum":$smallMinimum,"strokeTenths":$strokeTenths,"smallStrokeTenths":$smallStrokeTenths,"tinyStrokeTenths":$tinyStrokeTenths,"radius":$radius,"gridFine":$gridFine,"gridMedium":$gridMedium,"guideRadius":$guideRadius,"markPercent":$markPercent,"gridMinimum":$gridMinimum,"guidesMinimum":$guidesMinimum,"canvas":$canvas,"tile":$tile,"developmentAngle":$developmentAngle,"customNameDigest":"$customNameDigest","hueSteps":$hueSteps,"angleSteps":$angleSteps,"maximumLumaPercent":$maximumLumaPercent}
+    $children
+    """
+    Preset = '{"name":"$name","hue":$hue}'
+}

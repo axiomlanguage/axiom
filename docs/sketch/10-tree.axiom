@@ -1,0 +1,167 @@
+@draft
+// Sketch 10: the whole hierarchy as keywords, one example name per kind.
+// Names are strings ("lab-suite", "qa-pc"). No product name appears here:
+// the structure speaks in roles (vpn, vault, forge), see 15-roles.axiom.
+// Roots: suite, installation, link, central, distribution.
+
+suite "lab-suite" {
+    channel "dev"
+    channel "canary"
+    channel "beta"
+    channel "prod"
+
+    workflow {
+        step "ship-to-dev" {
+            check "build"
+            check "lint"
+        }
+    }
+
+    app "shop" {
+        repo "shop"
+        icon "dev"
+        command "ship-to-dev"
+        database
+        type "agent"
+
+        // Project management: the target, what exists, and the pieces between.
+        project {
+            target {
+                part "preview"
+            }
+            now observed
+            delta "preview" {
+                adds part "preview"
+                state
+                branch "delta/preview"
+                item "12"
+            }
+            rule now + deltas = target
+        }
+    }
+
+    role "vpn"
+    role "vault"
+    role "forge"
+    role "cluster"
+    role "sign-in"
+    role "model"
+    role "tracker"
+
+    view "project"
+    view "deltas"
+
+    // Where the model lives and how it is changed.
+    store "suite"
+    store "app"
+    store "library"
+    edit {
+        by hand
+        by agent
+        by view
+        check "lint"
+        check "examples"
+        owner approves
+    }
+}
+
+installation "sam-private" {
+    owner person "sam"
+    runs suite "lab-suite"
+    use "vpn"                           // which product fills a role: here and nowhere else
+
+    vpn "private"
+
+    host "qa-web" {
+        cluster "pilot"
+        placement "shop" {
+            on "prod" {
+                address "https://shop.example.net"
+                secret "session-key"
+            }
+        }
+
+        // The way from a branch to the main line.
+        service "merge" {
+            repository primary
+            line "dev"
+            line "main"
+            accept
+            promote
+            never rewrite
+            never force
+        }
+        service "check" {
+            runs "lint"
+            limit
+        }
+    }
+
+    mirror {
+        role "forge"
+        one way
+    }
+
+    public {
+        endpoint "chat.example.net"
+    }
+
+    user "sam" {
+        identity {
+            id
+            authenticator "hardware-key"
+        }
+        vault
+        subscription "assistant"
+        subscription "coding"
+
+        assistant "echo" {
+            identity
+        }
+
+        environment "private" {
+            machine "qa-pc" {
+                config
+            }
+            agent "akio" {
+                identity
+            }
+        }
+    }
+
+    data
+    store "installation"
+    store "observed"
+
+    gateway "door" {
+        offers "shop"
+        share "agent"
+    }
+
+    rules {
+        rule "no product in the structure"
+    }
+
+    when "merge" down
+}
+
+link "sam-private" <-> "sam-work" {
+    takes "calendar"
+    confirmed by code
+    sealed
+}
+
+central "lab-suite" {
+    serves homepage
+    serves installer
+    introduces
+    relays
+    holds no key
+    when central down
+}
+
+distribution {
+    homepage
+    installer
+    source
+}

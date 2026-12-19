@@ -1,0 +1,287 @@
+# Generated from src/settings/gitignore.axiom and compiler/artifacts.axiom.
+*
+!*/
+!*.ax
+!*.axiom
+
+# Repository files and compiler seed outside the build plan
+!/LICENSE
+!/GOALS.md
+!/compiler/seed.wasm
+
+# Generated from the build plan
+# compiler/import-policy.ax
+!/crates/axiom-core/src/import_policy.rs
+# compiler/diagnostic-policy.ax
+!/crates/axiom-core/src/diagnostic_policy.rs
+# src/implementation-policy.axiom
+!/crates/axiom-core/src/implementation_policy.rs
+# src/reserved-names.axiom targets
+!/crates/axiom-core/src/reserved_names.rs
+# src/records.axiom messages
+!/crates/axiom-core/src/records.rs
+# compiler/parallel.ax
+!/crates/axiom-core/src/parallel.cpp
+# compiler/name-policy.ax
+!/crates/axiom-core/src/name_policy.rs
+# compiler/reliability.ax
+!/crates/axiom-core/src/reliability_kernel.rs
+# compiler/table-check.ax
+!/crates/axiom-core/src/distribution_reader.rs
+# compiler/round-access.ax
+!/crates/axiom-core/src/round_access.rs
+# compiler/combination-plan.ax
+!/crates/axiom-core/src/combination_plan.rs
+# compiler/surface-plan.ax
+!/crates/axiom-core/src/surface_plan.rs
+# compiler/target-plan.ax
+!/crates/axiom-core/src/target_plan.rs
+# compiler/number-grid.ax
+!/crates/axiom-core/src/number_grid.rs
+# compiler/format-input.ax compiler/layout.ax (format-input.ax)
+!/crates/axiom-core/src/layout.rs
+# compiler/digest-input.ax compiler/digest-core.ax compiler/stamp-reader.ax (digest-input.ax)
+!/crates/axiom-core/src/digest_core.rs
+# compiler/dependency-input.ax compiler/dependency-plan.ax (dependency-input.ax)
+!/crates/axiom-core/src/dependency_plan.rs
+# compiler/filename-input.ax compiler/filename-pattern.ax compiler/filename-match.ax (filename-input.ax)
+!/crates/axiom-core/src/filename_reader.rs
+# compiler/markdown-input.ax compiler/markdown-reader.ax (markdown-input.ax)
+!/crates/axiom-core/src/markdown_reader.rs
+# compiler/colour-types.ax compiler/colour-input.ax compiler/colour-scanner.ax (colour-input.ax)
+!/crates/axiom-core/src/colour_scanner.rs
+# compiler/doc-input.ax compiler/doc-scanner.ax compiler/source-scanner.ax (doc-input.ax)
+!/crates/axiom-core/src/doc_scanner.rs
+# compiler/word-input.ax compiler/word-reader.ax (word-input.ax)
+!/crates/axiom-core/src/word_reader.rs
+# compiler/resolution-types.ax compiler/resolution-input.ax compiler/resolution.ax (resolution-input.ax)
+!/crates/axiom-core/src/resolution.rs
+# compiler/domain-input.ax compiler/domain-reader.ax (domain-input.ax)
+!/crates/axiom-core/src/domain_reader.rs
+# compiler/expression-order.ax compiler/body-types.ax compiler/body-input.ax compiler/body-reader.ax (body-input.ax)
+!/crates/axiom-core/src/body_reader.rs
+# compiler/import-types.ax compiler/import-input.ax compiler/import-reader.ax (import-input.ax)
+!/crates/axiom-core/src/import_reader.rs
+# compiler/declaration-types.ax compiler/declaration-input.ax compiler/declaration-shapes.ax compiler/document-walk.ax (declaration-input.ax)
+!/crates/axiom-core/src/declaration_shapes.rs
+# crates/axiom-cli/src/build.spec.axiom
+!/crates/axiom-cli/src/build_plan.rs
+# crates/axiom-cli/src/setup.spec.axiom
+!/crates/axiom-cli/src/setup_flow.rs
+!/web/src/tree.ts
+!/web/src/panels.ts
+!/web/src/tabset.ts
+!/web/src/flow-layout.ts
+!/web/src/flow-view.ts
+!/web/src/simulation.ts
+!/src/notation-map.ts
+# src/notation-map.axiom
+!/web/src/notation-map.ts
+!/src/editor-policy.ts
+!/src/implementation-policy.ts
+# skills-axiom-SKILL
+!/.agents/skills/axiom/SKILL.md
+# skills-axiom-assets-algorithms-README
+!/.agents/skills/axiom/assets/algorithms/README.md
+# skills-axiom-assets-mini-project-rationale
+!/.agents/skills/axiom/assets/mini-project/rationale.md
+# skills-axiom-references-algorithms
+!/.agents/skills/axiom/references/algorithms.md
+# skills-axiom-references-model
+!/.agents/skills/axiom/references/model.md
+# skills-axiom-references-modeling
+!/.agents/skills/axiom/references/modeling.md
+# skills-axiom-references-support
+!/.agents/skills/axiom/references/support.md
+# skills-axiom-references-syntax
+!/.agents/skills/axiom/references/syntax.md
+# skills-axiom-references-workflow
+!/.agents/skills/axiom/references/workflow.md
+# skills-problem-model-SKILL
+!/.agents/skills/problem-model/SKILL.md
+# AGENTS
+!/AGENTS.md
+# CLAUDE
+!/CLAUDE.md
+# README
+!/README.md
+# assets-logo-README
+!/assets/logo/README.md
+# com-github-copilot-agents-axiom-agent
+!/com.github.copilot/agents/axiom.agent.md
+# compiler-README
+!/compiler/README.md
+# compiler-declarations
+!/compiler/declarations.md
+# compiler-patterns
+!/compiler/patterns.md
+# compiler-targets-README
+!/compiler/targets/README.md
+# deploy-README
+!/deploy/README.md
+# deploy-chatgpt-README
+!/deploy/chatgpt/README.md
+# desktop-README
+!/desktop/README.md
+# docs-graph
+!/docs/graph.md
+# docs-icons
+!/docs/icons.md
+# docs-language
+!/docs/language.md
+# docs-latex
+!/docs/latex.md
+# docs-project-configuration
+!/docs/project-configuration.md
+# docs-reliability
+!/docs/reliability.md
+# docs-sketch-README
+!/docs/sketch/README.md
+# docs-surfaces
+!/docs/surfaces.md
+# proofs-README
+!/proofs/README.md
+# research-problem-model-PLAN-2
+!/research/problem-model/PLAN-2.md
+# research-problem-model-PLAN-3
+!/research/problem-model/PLAN-3.md
+# research-problem-model-PLAN
+!/research/problem-model/PLAN.md
+# research-problem-model-skill-under-test
+!/research/problem-model/skill-under-test.md
+# site-docs-cases
+!/site/docs/cases.mdx
+# site-docs-commands
+!/site/docs/commands.mdx
+# site-docs-contracts
+!/site/docs/contracts.mdx
+# site-docs-editor
+!/site/docs/editor.mdx
+# site-docs-files
+!/site/docs/files.mdx
+# site-docs-index
+!/site/docs/index.mdx
+# site-docs-parts
+!/site/docs/parts.mdx
+# site-docs-pointers
+!/site/docs/pointers.mdx
+# site-docs-sets
+!/site/docs/sets.mdx
+# site-docs-solids
+!/site/docs/solids.mdx
+# site-docs-stamp
+!/site/docs/stamp.mdx
+# site-docs-start
+!/site/docs/start.mdx
+# site-docs-surfaces
+!/site/docs/surfaces.mdx
+# site-play
+!/site/play.mdx
+# skills-axiom-SKILL
+!/skills/axiom/SKILL.md
+# skills-axiom-assets-algorithms-README
+!/skills/axiom/assets/algorithms/README.md
+# skills-axiom-assets-mini-project-rationale
+!/skills/axiom/assets/mini-project/rationale.md
+# skills-axiom-references-algorithms
+!/skills/axiom/references/algorithms.md
+# skills-axiom-references-model
+!/skills/axiom/references/model.md
+# skills-axiom-references-modeling
+!/skills/axiom/references/modeling.md
+# skills-axiom-references-support
+!/skills/axiom/references/support.md
+# skills-axiom-references-syntax
+!/skills/axiom/references/syntax.md
+# skills-axiom-references-workflow
+!/skills/axiom/references/workflow.md
+# skills-problem-model-SKILL
+!/skills/problem-model/SKILL.md
+# test-fixtures-grammars-README
+!/test/fixtures/grammars/README.md
+# Marketplace
+!/.claude-plugin/marketplace.json
+# ClaudePlugin
+!/.claude-plugin/plugin.json
+# devcontainer-devcontainer
+!/.devcontainer/devcontainer.json
+# vscode-launch
+!/.vscode/launch.json
+# vscode-tasks
+!/.vscode/tasks.json
+# deploy-chatgpt-package
+!/deploy/chatgpt/package.json
+# desktop-package
+!/desktop/package.json
+# desktop-src-tauri-tauri-conf
+!/desktop/src-tauri/tauri.conf.json
+# language-configuration
+!/language-configuration.json
+# mcp
+!/mcp.json
+# package
+!/package.json
+# AgentPlugin
+!/plugin.json
+# research-problem-model-package
+!/research/problem-model/package.json
+# site-package
+!/site/package.json
+# syntaxes-axiom-tmLanguage
+!/syntaxes/axiom.tmLanguage.json
+# tsconfig
+!/tsconfig.json
+# web-tsconfig
+!/web/tsconfig.json
+# Cargo
+!/Cargo.toml
+# crates-axiom-cli-Cargo
+!/crates/axiom-cli/Cargo.toml
+# crates-axiom-core-Cargo
+!/crates/axiom-core/Cargo.toml
+# desktop-src-tauri-Cargo
+!/desktop/src-tauri/Cargo.toml
+# proofs-lakefile
+!/proofs/lakefile.toml
+# devcontainer-vsixignore
+!/.devcontainer/vsixignore
+# vscodeignore
+!/.vscodeignore
+# deploy-Containerfile-dockerignore
+!/deploy/Containerfile.dockerignore
+# desktop--gitignore
+!/desktop/.gitignore
+# research-problem-model--gitignore
+!/research/problem-model/.gitignore
+# toolchain
+!/proofs/lean-toolchain
+!/.gitignore
+# gitattributes
+!/.gitattributes
+# project
+!/project.yaml
+# seed
+!/compiler/seed.sha256
+# unicode-data
+!/compiler/unicode-data.sha256
+# devcontainer-image
+!/.devcontainer/Dockerfile
+# deploy-image
+!/deploy/Containerfile
+# units
+!/compiler/units.txt
+# web/style.axiom
+!/web/style.css
+# web/shell.axiom
+!/web/index.html
+# web/features.axiom
+!/web/features.html
+
+# Skip these trees even if they contain Axiom files.
+node_modules/
+out/
+.vscode-test/
+artifacts/
+target/
+dist/
+/proofs/.lake/

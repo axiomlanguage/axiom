@@ -1,0 +1,31 @@
+import { Manuscript, Article, Blank, Heading, Paragraph, Example, Section, Markdown } from "./markdown.axiom"
+
+Manuscript page {
+    Article "metadata" { title = "Files and imports", group = "Language", position = "6", about = "Each file has its own names; an import brings a name from another file." }
+    Blank
+    Heading "Files and imports"
+    Blank
+    Paragraph "Each file has its own names. Two files in one folder do not see each other's declarations; a name comes from another file through an import."
+    Blank
+    Paragraph "`api.axiom`:"
+    Blank
+    Example "Draft\neffect Storage\nSaveResult = {saved, invalid, unavailable}\n\ncomponent Api {\n    save: Draft -> SaveResult ! {Storage}\n}" { language = "text" }
+    Blank
+    Paragraph "`web.axiom`:"
+    Blank
+    Example "import { Api } from \"./api.axiom\"\n\ncomponent Web {\n    uses Api\n}" { language = "text" }
+    Blank
+    Paragraph "Everything declared at the top of a file can be imported. There is no word for exporting."
+    Blank
+    Section "Other names"
+    Blank
+    Paragraph "An import can give a name another name, or bring a whole file under one name."
+    Blank
+    Example "import { Api as Backend, SaveResult } from \"./api.axiom\"\nimport * as Backend from \"./api.axiom\"" { language = "text" }
+    Blank
+    Section "How files are read"
+    Blank
+    Paragraph "`axiom check file.axiom` reads that file and what it imports, and nothing beside it. `axiom check .` reads every file of the folder. An import cannot leave the folder that is checked."
+    Blank
+    Paragraph "The texts on these pages are checked one at a time, so the two files above are shown without an answer."
+}

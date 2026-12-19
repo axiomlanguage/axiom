@@ -1,0 +1,87 @@
+@draft
+// Sketch 25: words for signs, and queries typed in a terminal. Everything that
+// can be written as a sign can be written as an English word, and the other
+// way round. Both mean the same tree. In a shell the words matter most: the
+// signs | & \ ( ) { } < > * all mean something to the shell and would have to
+// be quoted; the words do not.
+
+// 1. One operator, several spellings. The words are reserved in capitals, so
+//    names in lower case stay free.
+spelling {
+    "|" = UNION, OR
+    "&" = INTERSECT, AND
+    "\\" = MINUS, WITHOUT
+    "^" = XOR
+    "=" = EQUALS, IS
+    "!=" = NOT EQUALS, IS NOT
+    "<=" = WITHIN                       // for sets: is part of
+    "->" = TO
+    "!" = USING                         // the effects of a contract
+    "{}" = NOTHING
+    "all \\ A" = NOT A
+}
+
+// The same line twice.
+//
+//   below(shop) | below(cart) \ {n in all | n.type = "app"}
+//   below shop UNION below cart MINUS all WHERE type EQUALS "app"
+
+property for text in Text {
+    parse(words(text)) = parse(signs(text))         // a spelling never changes the tree
+}
+rule "the stored form has one spelling per operator; the others are a surface (sketch 20)"
+rule "a reserved word is never a name; a name that needs it is written in quotes"
+rule "an unknown word in capitals is a finding, not a name"
+
+// 2. A query typed in the terminal. No quotes, no signs the shell would take.
+//
+//   axiom find below chat UNION below auth WHERE type EQUALS app
+//   axiom sign below lab-suite/chat MINUS below lab-suite/chat/dev
+//   axiom show lab-suite/chat AS lines
+
+// 3. The shell asks the program, the program knows the tree. Completion,
+//    colours and the check before Enter all come from the same parser.
+tool "axiom" {
+    command "complete" {                // what can come next at the cursor
+        line: Text
+        cursor: Natural
+    }
+    command "highlight" {               // which part of the line is what, and what is wrong
+        line: Text
+    }
+}
+
+Candidate {
+    text: Text
+    is: {command, word, node, type, field, value}
+    note: Text                          // shown next to it
+}
+Mark {
+    from: Natural
+    to: Natural
+    is: {command, word, node, value, finding}
+}
+
+complete: (Line, Cursor) -> List(Candidate) ! {Files}
+highlight: Line -> List(Mark) ! {Files}
+
+example "after a path, the children of that node" {
+    complete("axiom find below lab-suite/", 27) = [node "chat", node "auth", node "todo"]
+}
+example "after a selection, what can join it" {
+    complete("axiom find below shop ", 22) = [word UNION, word INTERSECT, word MINUS, word WHERE]
+}
+example "a node that does not exist is marked before Enter" {
+    highlight("axiom find below chta") = [command 0 to 10, word 11 to 16, finding 17 to 21]
+}
+
+// The shell part is small and written by us: one completion function and one
+// line-editor hook that only pass the line on and draw the answer.
+adapter "zsh" {
+    on tab => show complete(line, cursor)
+    on change => colour highlight(line)
+    on enter with finding => keep the line, show the finding
+}
+
+rule "completion and highlighting come from the declaration of the commands (sketch 21), not from a second list"
+rule "the answer has to arrive within one frame, or the line editor feels slow"

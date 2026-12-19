@@ -1,0 +1,29 @@
+// Preserve the module selection from Project Template. The revision
+// identifies the upstream template state, not a local source checksum.
+Project { release: Text, slug: Text, revision: Text }
+
+Project settings {
+    release = "0.4.1"
+    slug = "axiom"
+    revision = "8dd8f03c8caced445a78a9b913c59965d136950f900d3baa8c3cfe725a243a78"
+}
+
+Destination
+Destination ProjectYaml {
+    Project = """
+    formatVersion: 2
+    moduleVersions:
+      agents: $release
+      project: $release
+    source: DotNaos/project-template@template-v$release
+    modules:
+    - agents
+    - project
+    packages:
+    - agents
+    - project
+    values:
+    - project.slug=$slug
+    revision: sha256:$revision
+    """
+}

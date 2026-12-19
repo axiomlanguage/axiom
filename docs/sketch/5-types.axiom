@@ -1,0 +1,42 @@
+@draft
+// Sketch 5: hierarchy for anything. A type says which fields a block of
+// that type has. `config`, `part`, `issue` and `step` are all just types.
+
+Check = {build, lint, tests, fullSuite, e2e, acceptance}
+
+Channel {
+    builtFrom: Text
+    address: Text
+}
+
+Step {
+    order: Natural
+    checks: Set(Check)
+    result: Channel
+}
+
+Channel Dev {
+    builtFrom = "dev"
+    address = "<app>.dev.example.net"
+}
+
+Step ShipToDev {
+    order = 1
+    checks = {build, lint}
+    result = Dev
+}
+
+// Now "all steps" has a name: Step. A view or a rule can walk them.
+rule for step in Step { step.order >= 1 }
+
+// A type can contain types. That is the whole hierarchy.
+Project {
+    repo: Text
+    contains Deployment
+}
+
+Deployment {
+    channel: Channel
+    host: Machine
+    address: Text
+}

@@ -1,0 +1,200 @@
+@draft
+// Sketch 29 (2026-12-06): a picture of a text. A visualiser that draws Axiom code as
+// nested rectangles, written in Axiom: one chain from text to image with no
+// open end (sketch 28), and the laws that make the picture provably the
+// picture of that text.
+//
+// At the cursor, show the remaining states and the steps that turn text into
+// an image. Tint the invalid region so the reader can see it shrink while
+// editing.
+
+// 1. The chain. Four steps, each takes all of what the step before gives.
+lex: Text -> List(Token)
+parse: List(Token) -> Tree
+layout: {node: Node, frame: Rect} -> List(Box)
+paint: List(Box) -> Image
+
+picture = lex -> parse -> layout(frame) -> paint
+
+Editor.text <-> picture <-> Screen.image
+
+// 2. The sets between the steps. Each one has a member for "reads as
+//    nothing", so a wrong or unfinished text is a state like any other and
+//    still has a picture.
+Class = {word, number, string, sign, space, comment, unknown}
+Shape = {file, block, field, value, comment, hole}
+
+Token {
+    class: Class
+    at: Range
+}
+
+Node {
+    shape: Shape
+    at: Range
+    parts: List(Node)
+}
+
+Rect {
+    x: Natural
+    y: Natural
+    w: Natural
+    h: Natural
+}
+
+Box {
+    node: Node
+    rect: Rect
+}
+
+Tree = Node where shape = file
+
+// 3. The steps are switches (sketch 28). No case is missing, so no text
+//    falls through.
+lex = {
+    letter => word
+    digit => number
+    quote => string
+    bracket | operator => sign
+    blank | newline => space
+    slash slash => comment
+    otherwise => unknown                // a class of its own, not a failure
+}
+
+parse = {
+    word "{" parts "}" => block
+    word "=" value => field
+    comment => comment
+    otherwise => hole                   // tokens that read as nothing
+}
+
+//    Cutting a length into strips. The strips are given by their borders,
+//    not by their widths: two neighbours share one border, so they can
+//    neither overlap nor leave a gap, whatever the weights are.
+cuts: {length: Natural, weights: List(Natural)} -> List(Natural)
+
+property for length in Natural, weights in List(Natural) {
+    first(cuts(length, weights)) = 0
+    last(cuts(length, weights)) = length
+    sorted(cuts(length, weights))
+}
+
+//    A node takes its frame; its parts share the inside, each as much as it
+//    has text. The only call to itself is on a part.
+layout = {
+    {node, frame} => {
+        inside = inset(frame, pad)
+        strips = split(inside, cuts(long(inside), node.parts.size))
+        return [Box { node = node, rect = frame }] + for (part, strip) in (node.parts, strips) {
+            layout(part, strip)
+        }
+    }
+}
+
+//    A point of the image takes the colour of the innermost box around it.
+paint = {
+    boxes => for point in frame { colour(innermost(boxes, point).node.shape) }
+}
+
+// 4. What "the picture of that text" means, as properties (sketch 8).
+
+// Nothing is lost on the way in.
+property for text in Text { join(lex(text)) = text }
+property for text in Text { parse(lex(text)).at = whole(text) }
+
+// The tree nests like the text.
+property for node in Node, part in node.parts { part.at within node.at }
+property for node in Node, a in node.parts, b in node.parts where a != b { (a.at & b.at) = {} }
+
+// The picture nests like the tree: this is the theorem. One box per node,
+// and one node is inside another in the text exactly when its box is inside
+// the other's box.
+property for tree in Tree, frame in Rect where roomy(tree, frame) {
+    count(layout(tree, frame)) = count(nodes(tree))
+}
+property for tree in Tree, frame in Rect, a in nodes(tree), b in nodes(tree) where roomy(tree, frame) {
+    (a.at within b.at) = (box(a).rect within box(b).rect)
+}
+property for node in Node, a in node.parts, b in node.parts where a != b {
+    (box(a).rect & box(b).rect) = {}
+}
+
+// Size means amount of text, to the point.
+property for node in Node, part in node.parts {
+    distance(area(box(part).rect) * size(node), area(inside(box(node).rect)) * size(part)) < border(node)
+}
+
+// Every point of the image belongs to exactly one innermost box, so a
+// click on the picture names one node, and one place in the text.
+property for boxes in List(Box), point in frame { count(innermost(boxes, point)) = 1 }
+
+// 5. Why this is proven and not tried. Four kinds of argument, nothing else.
+//
+//   every text has a picture     each body is a switch over a listed set
+//                                (Class, Shape): a lookup, like sketch 28
+//   the drawing ends             layout calls itself only on a part, and a
+//                                part has fewer tokens than its node
+//   the laws hold for every tree induction with the shape of the recursion:
+//                                shown for a node without parts, and for a
+//                                node given that it holds for its parts
+//   the one fact about numbers   cuts starts at 0, ends at the length and is
+//                                sorted: arithmetic on naturals
+//
+//   The theorem then needs no drawing at all: boxes of parts lie in the
+//   strips, strips lie in the inside, the inside lies in the frame, and
+//   strips between different borders are apart. A function is `proven`
+//   (sketch 8) when every property over it is; `picture` is proven when its
+//   four steps are.
+//
+//   Not provable, and not claimed: that the screen shows the image (that is
+//   the adapter at the end, it can only be observed), and that the picture
+//   is the helpful one (which shape gets which colour is taste).
+
+// 6. In the editor: what is still open, where the cursor is.
+around: {tree: Tree, cursor: Position} -> List(Node)    // the scopes around the cursor, innermost first
+open: Node -> Set(State)                                // what this scope has not placed yet
+holds: {tree: Tree, cursor: Position} -> Type           // what the chain has made up to the cursor
+region: Tree -> List(Range)                             // the smallest scopes that hold an open end
+
+//   Typing `picture = lex -> parse -> |` shows, next to the cursor:
+//
+//     chain   Text -> List(Token) -> Tree -> ... -> Image
+//     here    Tree            still to reach: Image
+//     fits    layout          Tree -> List(Box)
+//
+//   Typing inside `Hub.out => { hdmi <-> ..., usbC <-> [] | }` shows:
+//
+//     scope   Hub.out         open: {aux, usbA}       2 of 4 left
+//
+//   The region is tinted in the text itself, as a background behind the
+//   whole scope, not a line under one word. The same ranges tint the boxes
+//   in the picture: text and picture mark the same nodes, because both are
+//   drawn from `region` through the same tree.
+
+// A tint is always a whole scope, and there is none exactly when the text is valid.
+property for tree in Tree, range in region(tree) { count(nodes(tree) where at = range) = 1 }
+property for tree in Tree { (region(tree) = []) = valid(tree) }
+
+// The smallest scope: no part of a tinted scope holds all of its open ends.
+property for tree in Tree, node in nodes(tree), part in node.parts where node.at in region(tree) {
+    not (open(node) within open(part))
+}
+
+// Placing a state never grows the tint, and takes that state off the list.
+property for tree in Tree, node in nodes(tree), state in open(node) {
+    region(place(tree, node, state)) within region(tree)
+    open(place(tree, node, state)) = open(node) \ {state}
+}
+
+// Rules
+// 1. A visualiser is a chain from Text to Image whose every step is a
+//    switch over a listed set; "reads as nothing" is a member of each set.
+// 2. A step may call itself only on a part of what it was given, or it
+//    names the measure that goes down.
+// 3. What the picture has to keep is written as properties over all texts
+//    and all frames; the picture is built only when they are proven.
+// 4. Sizes are cut by borders, never added up from widths.
+// 5. The editor shows, at the cursor, the scopes around it, what each has
+//    left open, and what the chain holds there and still has to reach.
+// 6. What is not valid yet is tinted as a whole scope, in the text and in
+//    the picture, from one function.

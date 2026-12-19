@@ -1,0 +1,47 @@
+// Targets: a state to reach, the state that is, and what lies between them
+// (docs/sketch/34-targets.axiom). `axiom deltas examples/targets.axiom`
+// prints the tree below with its steps and states.
+Built = {missing, built}
+
+// The states an editor can be in: each field is one thing that is so or so.
+Editor {
+    serve: Built
+    views: {none, braces, both}
+    colours: {model, core}
+    find: Built
+    answers: Built
+}
+
+// The state that is. It is typed here; reading it from the repository is
+// not built yet.
+now Editor {
+    serve = built, views = both, colours = model, find = missing, answers = missing
+}
+
+// A target states only what it wants. What lies between it and `now` is
+// derived: colours, find and answers are one step each, serve is reached.
+target Editor Shipped {
+    serve = built, colours = core, find = built, answers = built
+
+    // The split: each part is a smaller target of the same type, and
+    // together the parts give what the target states.
+    Editor Served {
+        serve = built
+    }
+    Editor Colours {
+        colours = core
+    }
+
+    // A part that `uses` another comes after it, and can be split again.
+    Editor Answers {
+        uses Colours
+        find = built, answers = built
+        Editor Find {
+            find = built
+        }
+        Editor Ask {
+            uses Find
+            answers = built
+        }
+    }
+}

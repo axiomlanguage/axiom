@@ -1,0 +1,11 @@
+import { Manifest, StringKey, SwitchKey, ObjectKey, JsonOutput } from "./json.axiom"
+
+Manifest settings {
+    StringKey "name" { text = "problem-model-study" }
+    SwitchKey "private" { value = enabled }
+    StringKey "type" { text = "module" }
+    StringKey "description" { text = "Does the skill problem-model change what language models answer? Harness, tasks and analysis." }
+    ObjectKey "dependencies" {
+        StringKey "@anthropic-ai/sdk" { text = "*" }
+    }
+}

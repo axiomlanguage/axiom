@@ -1,0 +1,98 @@
+import { Manuscript, Heading, Blank, Paragraph, DataTable, TableRow, Example, Section, Bullet, Markdown } from "./markdown.axiom"
+
+Manuscript page {
+    Heading "Surfaces: one tree, three ways to read and write it"
+    Blank
+    Paragraph "An Axiom file is one tree. What is saved and committed is the **stored form**,\nexactly the text `axiom fmt` writes. A **surface** is a way to show and to type\nthe same tree. Braces is the default stored form. Three surfaces exist:"
+    Blank
+    DataTable {
+        TableRow "| Surface | What it looks like | Status |"
+        TableRow "| --- | --- | --- |"
+        TableRow "| `braces` | Blocks in braces, four spaces per level. The stored form. | implemented |"
+        TableRow "| `lines` | Every line is complete on its own; `at <path>` says where the next lines go. Nothing is closed. | implemented |"
+        TableRow "| `indent` | A terminal colon opens an indented body. For a function body the terminal equals opens it instead. | implemented |"
+    }
+    Blank
+    Paragraph "This is the first version of [sketch 20](sketch/20-surfaces.axiom) and\n[sketch 24](sketch/24-stream.axiom). The pipe `|` of sketch 24 is left out: `|`\nalready means set union in annotations."
+    Blank
+    Example "axiom view work.axiom --as lines            # print a file in the stream form\naxiom view notes.lines --from lines         # read a stream text, print the stored form\naxiom view - --from lines --as braces < x   # the same from standard input" { language = "sh" }
+    Blank
+    Paragraph "`show` never writes. It exits 0 when the text reads, 1 when it does not (the\nfinding goes to standard error as `file:line:column: error [code] message`),\nand 2 for usage or input errors. The editor (`axiom serve`) uses the same code\nthrough WebAssembly on every keystroke."
+    Blank
+    Section "The tree"
+    Blank
+    Paragraph "The tree is built from the stored form. It has three kinds of items:"
+    Blank
+    Bullet "**Blank**: an empty line. The formatter allows at most one in a row, none at"
+    Paragraph "  the start of the file and none right before a closing brace."
+    Bullet "**Block**: a line that ends in ` {` (one space, then the brace, nothing after"
+    Paragraph "  it), whose head before the brace is balanced and has no comment, and whose\n  matching `}` stands alone on its own line. Its children are the lines in\n  between."
+    Bullet "**Statement**: everything else. A statement starts on a line of its own and"
+    Paragraph "  continues over the following lines while a bracket, a string or a block\n  comment it opened is still open. Comments on their own lines, `x {}` on one\n  line, a text block `doc \"\"\" … \"\"\"` and a list that spans lines are statements.\n  Lines inside a string or block comment are kept byte for byte."
+    Blank
+    Paragraph "So comments and blank lines are part of the tree (rough edge 52 of the sketches),\nand a block that does not have the canonical shape, for example `} else {` or a\nhead followed by a comment, is kept whole as one statement."
+    Blank
+    Paragraph "`@draft` files are not read: they may use syntax the language does not have,\nand `fmt` does not touch them either. Files with carriage returns are refused,\nas by `fmt`."
+    Blank
+    Section "The `lines` grammar"
+    Blank
+    Example "text      = { item }\nitem      = blank | cursor | statement\nblank     = a line with nothing but spaces and tabs\ncursor    = \"at\" [ path ]                  (alone on its line, no comment)\npath      = segment { \".\" segment }\nsegment   = identifier | string | \"#\" number\nstatement = one or more lines; it ends where its brackets, strings and comments are closed" { language = "text" }
+    Blank
+    Bullet "Lines are read top to bottom. They go to the **current block**; at the start"
+    Paragraph "  that is the top of the file."
+    Bullet "`at <path>` makes the block the path names the current block. `at` alone goes"
+    Paragraph "  back to the top of the file. A cursor can name a block again later and add\n  to it."
+    Bullet "A path starts at the top of the file. A **name** segment picks the one child"
+    Paragraph "  with that name; a **`#n`** segment picks the n-th child that is not a blank line.\n  A name that more than one child has is refused with the position to use."
+    Bullet "The **name** of a statement or block head, from its first line: `x` for"
+    Paragraph "  `x: …` and `x = …`; otherwise the last of the leading identifiers and one-line\n  strings (`Axiom` for `project Axiom`, `\"shop\"` for `channel \"shop\"`). The\n  state that is, written without a name, is named `now` (`now Editor`). Lines\n  without such a start have no name and are reached by position."
+    Bullet "A cursor that names a one-line statement without a comment turns it into a"
+    Paragraph "  block: `channel \"web\"` followed later by `at \"shop\".\"web\"` is the same as\n  `channel \"web\" {` … `}`. Anything else (a multi-line statement, a comment on\n  the line) cannot hold lines and is refused."
+    Bullet "A cursor can only name something that is already there. Lines for a node"
+    Paragraph "  that comes later are not held open; the order is fixed (rough edge 72)."
+    Bullet "A statement whose first token is `at`, or that starts with `\\`, is written"
+    Paragraph "  with one leading `\\`. `\\at: Node` is the statement `at: Node`."
+    Bullet "Blank lines right before a cursor only separate sections and are not kept."
+    Paragraph "  Other blank lines are blank lines of the current block."
+    Bullet "Indentation in `lines` carries no meaning; the stored form gets its"
+    Paragraph "  indentation from the tree. The one exception are lines inside a string or a\n  block comment: `fmt` keeps them byte for byte, so `lines` shows them as they\n  are stored. A `doc \"\"\"` text two blocks deep therefore keeps its eight\n  spaces in the stream view and looks shifted. Taking that\n  indentation away and adding it back would only be exact for texts whose\n  every line has it; doing it for some texts and not for others would need a\n  mark in the stream text, so it is not done in this version."
+    Blank
+    Paragraph "Printing writes the top-level lines first, then for every block in order (a\nblock before its own children) one blank line, `at <path>` and its lines. A\nblock is shown as its head without the brace. A path segment is the name when\nno sibling has the same name, otherwise `#n`."
+    Blank
+    Example "braces                       lines\nproject \"shop\" {             project \"shop\"\n    channel \"web\" {\n        replicas 2           at \"shop\"\n    }                        channel \"web\"\n    uses \"cart\"              uses \"cart\"\n}\n                             at \"shop\".\"web\"\n                             replicas 2" { language = "text" }
+    Blank
+    Section "The `indent` grammar"
+    Blank
+    Paragraph "A head ending in `:` or `=` opens a body on the following indented line. A colon\nfollowed by a set on the same line remains an annotation. Use spaces for\nindentation (the printer uses four), and dedent to a previous level. An\nempty body still uses braces. Balanced multiline statements, comments and\nstrings keep the same meaning."
+    Blank
+    Section "Saving another surface"
+    Blank
+    Paragraph "Set `stored = indent` or `stored = lines` in the root `axiom.axiom` to make\n`check` and `verify` read that surface. The folder editor reads it too\nand writes it back on save; it shows the nested, the indented and the stream\nview of every file, whichever is stored. The settings file itself remains in braces."
+    Blank
+    Paragraph "To migrate existing braces files, run `axiom fmt . --from braces --check` first\nto list what would change, then `axiom fmt . --from braces` once with the\nnew setting present. With no `stored` setting files remain in braces; use\n`axiom view FILE --as indent` for conversion without writing. A conversion that\ndoes not round-trip is rejected, and drafts are not changed."
+    Blank
+    Section "Laws"
+    Blank
+    Paragraph "They are tests in `crates/axiom-core/src/surface/tests.rs`, over every file in\nthe repository and over 40 000 generated texts:"
+    Blank
+    Bullet "`parse(s, print(s, tree)) = tree` for all three surfaces."
+    Bullet "The stored text of a tree is formatted: `print(braces, tree) = format(print(braces, tree))`."
+    Bullet "Reading a text in `braces` and printing it in `braces` gives `format(text)`;"
+    Paragraph "  translating a file to `lines` and back gives the same bytes as `axiom fmt`."
+    Bullet "A text that reads in `lines` reads to a tree for which every law above holds."
+    Blank
+    Paragraph "A `lines` text is read by building the braces text it stands for and reading\nthat, so both surfaces share the formatter's normal form."
+    Blank
+    Section "Findings in a surface"
+    Blank
+    Paragraph "A finding points into the stored text. Reading a text in a surface also gives,\nfor every stored line, the line of that text it came from and both\nindentations, so a finding is shown at its place in the text the reader sees\n(rough edge 53). A text that does not read gives one finding at its place in\nthat text: an open bracket, string or comment, a closing bracket without an\nopening one, a cursor that is not a path (`cursor`) or names nothing that can\nhold lines (`cursor-target`)."
+    Blank
+    Section "Not in this version"
+    Blank
+    Bullet "The pipe `|` (one step deeper on the same line)."
+    Bullet "Lines that arrive before the node they belong to (rough edge 72)."
+    Bullet "Saying \"finished\" in a stream (rough edge 74): a `lines` text is always read"
+    Paragraph "  as a whole."
+    Bullet "Checking a text while it is written, rule by rule (rough edge 70): the editor"
+    Paragraph "  checks the whole text after every change."
+}

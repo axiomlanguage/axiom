@@ -1,0 +1,60 @@
+@draft
+// Sketch 39 (2026-12-08): an invitation gives a person Axiom without the repository.
+// An invitation authorizes installation of published binaries without
+// repository access. This covers the CLI, its editor, the VS Code extension
+// and later the skill. A hosted editor is a separate proposal.
+//
+// Today the install command asks the GitHub CLI for the repository, so only
+// an account that may read the repository can install. The repository stays
+// private (2026-12-06), and a binary on a public
+// page is not private. So something has to stand between the files and the
+// world and ask who is there.
+
+Code = Text
+Person = Text
+State = {inForce, ended}
+
+// 1. A code belongs to one person and is made by the owner.
+//      axiom invite new Ada      prints AX-XXXXX-XXXXX-XXXXX-XXXXX, once
+//      axiom invite list         who has one, since when, in force or ended
+//      axiom invite end Ada      from then on it installs nothing
+make: Person -> Code ! {Random, CodesFile}
+end: Person -> {ended, noCodeInForce} ! {CodesFile}
+
+// 2. The gate gives out one folder of published files, to a code in force.
+//      axiom give <folder> --codes <file>
+//      GET /v1/list           the files with size and SHA-256
+//      GET /v1/file/<name>    one file
+//    The code is sent as `authorization: Bearer <code>`.
+give: Code -> {files, refused, slowed} ! {Folder, CodesFile, Log}
+
+// 3. The rules.
+rule "the file of codes keeps the SHA-256 of a code and never the code: who reads the file cannot install"
+rule "a code is 100 bits from the system; it is not guessed, so the hash needs no salt and no slow function"
+rule "a code is never part of an address: not in a path, not in a query, so no log and no history keeps it"
+rule "the log names the person a code belongs to, the file and the answer; it never holds a code"
+rule "the gate gives out regular files that lie directly in its folder under a plain name; a link, a hidden file and a folder give nothing"
+rule "ending a code needs no restart: the file of codes is read for every request"
+rule "requests without a code in force are told why thirty times a minute and then slowed; a code in force is always served, so nobody can lock an invited person out"
+rule "the gate speaks plain HTTP on its own machine; what reaches it from outside comes through the route that holds the certificate"
+
+// Built (crates/axiom-cli/src/invite.rs): 1, 2 and the rules, with tests, and
+// tried on one machine with curl. Nothing else is: no gate runs anywhere,
+// and the install command does not know a code yet.
+
+// Design choices for this first cut, subject to review:
+//   - one code per person, used as often as they install or update; not a
+//     code that is spent by its first use
+//   - a code opens the install and nothing else
+//   - the codes are a JSON file beside the gate, not a text in Axiom: it is
+//     written by a program on every `new` and `end`, and holds no model
+//   - the gate is a command of `axiom` itself, like `serve`: one binary, no
+//     second program, no library
+
+// Not built, in the order it would be:
+open "the address: a name people outside can reach, with a certificate, on the cluster where the editor image already runs; it needs owner approval (a public route and a DNS record)"
+open "the install command with a code: site/install.sh asks for the code (or takes AXIOM_INVITE), fetches get.sh from the gate and runs it; the code is kept in a file of the person (mode 600) so an update needs no second asking"
+open "what the gate's folder holds: the output of scripts/publish-binary.sh plus the skill as one archive, which that script does not pack yet"
+open "who built a binary: the checksum guards against damage, a signature would guard against a gate that was taken over (already open under Installer)"
+open "the homepage says how to get a code: today it says the install needs a GitHub account with access"
+open "an invitation that also opens an editor running for the person; today the served editor has no login at all and stays on the private route"

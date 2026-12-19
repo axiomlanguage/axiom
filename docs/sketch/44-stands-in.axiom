@@ -1,0 +1,56 @@
+@draft
+// Sketch 44 (2026-12-10): a set says what its instances stand in.
+// Files such as cluster.axiom, device.axiom and host.axiom can sit side by
+// side. Their names alone do not describe which instances belong inside
+// others.
+//
+// Built (2026-12-10): points 2 to 4 in the core (parser.rs, `in` as a
+// statement; analysis.rs, `stands_in` and the finding `invalid-nesting`),
+// and `standsIn` over the bridge for the editor. Point 5 in the editor's
+// file list (web/src/standing.ts, web/src/files.ts `rowsOf`).
+
+// 1. What is missing. Instances nest (`Site home { Machine pc }`), and a folder
+//    continues an instance (`home/pc.axiom` is `home.pc`, work.axiom
+//    `Folders`). Nothing says which set may stand in
+//    which: a Machine inside a Cluster is read as well as one inside a Site.
+
+// 2. `in` in the body of a set names the sets its instances stand in.
+
+Zone
+Site {
+    in Zone
+}
+Machine {
+    in Site, Zone
+    hardware: Text
+}
+Host {
+    in Machine
+}
+
+// 3. An instance of a set with `in` stands directly inside an instance of
+//    one of those sets: in its braces, or in a file of the folder of that
+//    instance. Anything else is the error `invalid-nesting`, at the name
+//    of the instance:
+//
+//        Site home { Host qa_pc }     // a Host stands in a Machine
+//
+//    A set without `in` stands anywhere, as today. The parent's set is
+//    compared by the declaration it resolves to, not by its name.
+
+// 4. Information, not an error, where nothing can be said: an instance at
+//    the top of a file that is not inside another one (its folder's file is
+//    not read, or there is none), a parent whose set is not found, and a
+//    name after `in` that does not resolve (`missing-reference`, as
+//    everywhere). `in` takes paths separated by commas; anything else in
+//    the line is `unverified-reference-expression` in the strict subset.
+
+// 5. The editor orders its file list by it. A file whose top declaration is
+//    a set with `in` is shown under the file of the first set it names that
+//    stands in the same folder; a file that declares an instance continued
+//    by a folder (`home.axiom` beside `home/`) and that folder are one entry.
+//    Nothing moves on disk.
+
+// 6. Not part of it: how many instances a parent holds (one Host or many),
+//    and `in` on a field (a Network a Host is in crosses the hierarchy and
+//    stays a field: `networks: List(Network)`).

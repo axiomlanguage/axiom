@@ -1,0 +1,59 @@
+@draft
+// Sketch 19: an approval stamp. Metadata that only the owner can write: when
+// The owner last looked at this file and said yes. It blocks nothing. It only
+// answers "has this changed since I approved it, and since when".
+
+// The first line of a file: readable claims, then one signature over them.
+@approved by "sam" at 2026-12-06T08:14Z commit "8107d60" hash "sha256:9f2c41d0" sig "c2lnbmVk"
+
+project "chat" {
+    channel "dev"
+}
+
+// What a stamp claims.
+Approval {
+    by: Person
+    at: Time
+    commit: Commit          // the commit the owner looked at
+    hash: Hash              // of the file without its first line
+    sig: Signature          // over by, at, commit, hash and the path of the file
+}
+
+ApprovalState = {approved, changed, forged, none}
+
+state: File -> ApprovalState = {
+    file in File => {
+        match file.stamp: {present, missing} {
+            missing => return none
+            present => pass
+        }
+        match verify(file.stamp, publicKey(file.stamp.by)): {valid, invalid} {
+            invalid => return forged
+            valid => pass
+        }
+        match hash(file.body) = file.stamp.hash: {yes, no} {
+            yes => return approved
+            no => return changed        // show: approved at, and the difference since that commit
+        }
+    }
+}
+
+// Signing. Everyone can check a stamp; one person can make one.
+signer "sam" {
+    key in "vault"                      // a role; the product stays in a use line
+    unlock by "fingerprint" every time
+    public key in store "installation"
+}
+
+// The only way a stamp is written: `axiom approve <file>`.
+approve: File -> File ! {Sign} = {
+    file in File => {
+        claims = {by = owner, at = now, commit = head, hash = hash(file.body)}
+        return file with stamp = sign(claims, file.path)
+    }
+}
+
+rule "an edit leaves the stamp where it is; the stamp then reads changed"
+rule "a stamp that does not verify reads forged, never approved"
+rule "a missing stamp reads none; removing one shows in the history"
+rule "the stamp blocks nothing; later the merge service may ask for it"

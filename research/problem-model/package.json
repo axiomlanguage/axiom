@@ -1,0 +1,9 @@
+{
+  "name": "problem-model-study",
+  "private": true,
+  "type": "module",
+  "description": "Does the skill problem-model change what language models answer? Harness, tasks and analysis.",
+  "dependencies": {
+    "@anthropic-ai/sdk": "*"
+  }
+}

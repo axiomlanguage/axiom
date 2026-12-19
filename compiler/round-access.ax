@@ -1,0 +1,154 @@
+// A colour is the parity of column + row. Encode a parity expression
+// as 4 * invariant ID + 2 * round coefficient + constant. ID zero
+// means no invariant. A negative value means unknown.
+combineParity: (Integer, Integer) -> Integer ! {} = {
+    (a, b) in (Integer, Integer) => {
+        if a < 0 or b < 0 { return -1 }
+        let left = quotient(a, 4)
+        let right = quotient(b, 4)
+        var symbol = 0
+        if left != right {
+            if left != 0 and right != 0 { return -1 }
+            symbol = left + right
+        }
+        let roundBit = (quotient(a % 4, 2) + quotient(b % 4, 2)) % 2
+        return 4 * symbol + 2 * roundBit + (a % 2 + b % 2) % 2
+    }
+}
+
+opposite: (Integer, Integer) -> Bool ! {} = {
+    (a, b) in (Integer, Integer) => {
+        if a < 0 or b < 0 { return false }
+        if a % 4 >= 2 or b % 4 >= 2 { return false }
+        return combineParity(a, b) == 1
+    }
+}
+
+Touch = {readCell, writeCell, dimension, foldMin, foldMax, replaceValue}
+Access {
+    action: Touch
+    column: Bool
+    row: Bool
+    colour: Integer
+}
+Schedule = {serial, byRow, byColumn, takeMin, takeMax, fixedCell, mixedAxes, invalidFold, mixedFold, exposedFold}
+
+// Inspect one variable written outside the private scope of a round.
+// A direct cell access, dimension query or valid fold accounts for
+// one mention. Any other use can observe the entire shared value.
+schedule: (List(Access), Integer) -> Schedule ! {} = {
+    (uses, mentions) in (List(Access), Integer) => {
+        var rows = true
+        var columns = true
+        var writes = false
+        var colour = -1
+        var minimum = false
+        var maximum = false
+        for use in uses {
+            if use.action == replaceValue { return invalidFold }
+            if use.action == foldMin { minimum = true }
+            if use.action == foldMax { maximum = true }
+            if use.action == writeCell {
+                if not use.row and not use.column { return fixedCell }
+                rows = rows and use.row
+                columns = columns and use.column
+                if not rows and not columns { return mixedAxes }
+                if not writes { colour = use.colour }
+                if colour != use.colour { colour = -1 }
+                writes = true
+            }
+        }
+        if minimum and maximum { return mixedFold }
+        if minimum or maximum {
+            if mentions != count(uses) { return exposedFold }
+            if minimum { return takeMin }
+            return takeMax
+        }
+        if not writes or mentions != count(uses) { return serial }
+        for use in uses {
+            if use.action == readCell and not opposite(colour, use.colour) {
+                rows = rows and use.row
+                columns = columns and use.column
+            }
+        }
+        if rows { return byRow }
+        if columns { return byColumn }
+        return serial
+    }
+}
+
+scheduleIssue: (Schedule, Text, Text) -> Text ! {} = {
+    (decision, item, name) in (Schedule, Text, Text) => {
+        let loopName = join(join("`each ", item), "`")
+        let every = join("every round of ", loopName)
+        if decision == fixedCell {
+            let cell = join(join(" may write the same cell of ", name), ": one index must be `")
+            return join(join(every, cell), join(item, "`"))
+        }
+        if decision == mixedAxes {
+            let place = join(join("the rounds of ", loopName), join(" write ", name))
+            return join(place, " by row and by column; write it one way")
+        }
+        if decision == mixedFold {
+            return join(name, join(" is folded with both `max` and `min` in ", loopName))
+        }
+        if decision == exposedFold {
+            return join(join(name, " is read in "), join(loopName, " while its rounds fold it; read it after the loop"))
+        }
+        let fold = join(join(name, " = max("), join(name, ", …)` or `min` can fold them"))
+        return join(join(every, join(" gives ", name)), join(" a value; only `", fold))
+    }
+}
+// Both backends use the same ownership and reduction decisions.
+RoundOutput {
+    name: Text
+    mode: Schedule
+    floating: Bool
+}
+
+parallelHead: (Text, Text, Text, List(RoundOutput)) -> List(Text) ! {} = {
+    (first, last, step, outputs) in (Text, Text, Text, List(RoundOutput)) => {
+        var pragma = "#pragma omp parallel for schedule(static)"
+        for result in outputs {
+            if result.mode == takeMax or result.mode == takeMin {
+                var operation = "max"
+                if result.mode == takeMin { operation = "min" }
+                let fold = join(operation, join(": ", result.name))
+                pragma = join(pragma, join(" reduction(", join(fold, ")")))
+            }
+        }
+        return [
+            join("const std::int64_t each_from = ", join(first, ";")),
+            join("const std::int64_t each_to = ", join(last, ";")),
+            join("const std::int64_t each_step = ", join(step, ";")),
+            "const std::int64_t each_count = axiom_each::axiom::roundCount(each_from, each_to, each_step);",
+            "const axiom_each::Rounds each_mine = axiom_each::rounds_of(each_count);",
+            "#if defined(_OPENMP)",
+            pragma,
+            "#endif",
+            "for (std::int64_t each_k = each_mine.first; each_k < each_mine.last; ++each_k) {"
+        ]
+    }
+}
+
+parallelItem: Text -> Text ! {} = {
+    name in Text => join(join("[[maybe_unused]] const std::int64_t ", name), " = axiom_each::axiom::roundValue(each_from, each_step, each_k);")
+}
+
+exchangeLine: RoundOutput -> Text ! {} = {
+    result in RoundOutput => {
+        if result.mode == byRow or result.mode == byColumn {
+            var axis = "true"
+            if result.mode == byColumn { axis = "false" }
+            let place = join(result.name, join(", ", axis))
+            return join("axiom_each::share(", join(place, ", each_from, each_step, each_count);"))
+        }
+        var field = "MPI_INT64_T"
+        if result.floating { field = "MPI_DOUBLE" }
+        var operation = "MPI_MAX"
+        if result.mode == takeMin { operation = "MPI_MIN" }
+        let start = join("MPI_Allreduce(MPI_IN_PLACE, &", join(result.name, ", 1, "))
+        let fold = join(field, join(", ", operation))
+        return join(start, join(fold, ", MPI_COMM_WORLD);"))
+    }
+}

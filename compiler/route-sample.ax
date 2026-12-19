@@ -1,0 +1,54 @@
+import { Infix, Builtin } from "./expression-order.ax"
+import { OperandHint, OperandRule, operandHint, infixRule, builtinRule, productDigits, productOrdinal, productSize, caseImage, composeRows, selectProduct, routeStatus } from "./body-reader.ax"
+import { missingRow, multipleRows, unknownRow } from "./body-types.ax"
+
+main: Integer -> Integer ! {} = {
+    unused => {
+        let widths = [2, 31]
+        if productSize(widths) != 62 or productSize([2, 32]) != 0 { return 1 }
+        for i in 0..61 {
+            let digits = productDigits(widths, i)
+            if productOrdinal(widths, digits) != i { return 2 }
+        }
+        if count(productDigits(widths, 62)) != 0 { return 3 }
+        if productOrdinal(widths, [0, 31]) != -1 { return 4 }
+        if selectProduct(3, 1, [2, 0, 1]) != 2 { return 5 }
+        if selectProduct(3, 1, [1, 2, 2]) != -1 { return 6 }
+        if selectProduct(3, 1, [1, 2]) != -1 { return 7 }
+        if routeStatus(false, false, false) != missingRow { return 8 }
+        if routeStatus(false, false, true) != unknownRow { return 9 }
+        if routeStatus(true, true, true) != multipleRows { return 10 }
+        if operandHint(infixRule(divide), integerInput) != numberInput { return 11 }
+        if operandHint(infixRule(remainder), naturalInput) != naturalInput { return 12 }
+        if operandHint(infixRule(addition), numberInput) != declaredInput { return 13 }
+        if operandHint(infixRule(less), boolInput) != inferInput { return 14 }
+        if operandHint(infixRule(andAlso), inferInput) != boolInput { return 29 }
+        if operandHint(builtinRule(Min), declaredInput) != inferInput { return 30 }
+        if operandHint(builtinRule(Quotient), numberInput) != integerInput { return 31 }
+        if operandHint(builtinRule(Width), integerInput) != inferInput { return 32 }
+        if operandHint(builtinRule(Sqrt), naturalInput) != numberInput { return 33 }
+        let results = ["none", "name", "none"]
+        let groups = caseImage(3, [2, 0, 1], results)
+        if count(groups) != 2 { return 15 }
+        let same = groups(0)
+        let other = groups(1)
+        if count(same) != 2 or same(0) != 0 or same(1) != 2 { return 16 }
+        if count(other) != 1 or other(0) != 1 { return 17 }
+        if count(caseImage(3, [0, 1, 1], results)) != 0 { return 18 }
+        if count(caseImage(3, [0, 1], results)) != 0 { return 19 }
+        if count(caseImage(2, [0, 1], results)) != 0 { return 20 }
+        let domain = [10, 20, 30]
+        let keys = [20, 30, 10]
+        let paths = composeRows([10, 20, 30, 10], domain, keys)
+        if count(paths) != 4 or paths(0) != 2 or paths(1) != 0 or paths(2) != 1 or paths(3) != 2 { return 21 }
+        if count(composeRows([10], domain, [10, 20, 20])) != 0 { return 22 }
+        if count(composeRows([10], domain, [10, 20])) != 0 { return 23 }
+        if count(composeRows([10], domain, [10, 20, 31])) != 0 { return 24 }
+        if count(composeRows([10, 40], domain, keys)) != 0 { return 25 }
+        if count(composeRows([10], keys, keys)) != 0 { return 26 }
+        if count(composeRows([10], [10, 10], [10, 10])) != 0 { return 27 }
+        let single = composeRows([0], [0], [0])
+        if count(single) != 1 or single(0) != 0 { return 28 }
+        return 0
+    }
+}

@@ -1,0 +1,157 @@
+// Input positions start at 1. Zero denotes the distribution's name.
+// One slot per spelling holds a declaration generation and a weight
+// position. Mark returns the old field. A failed declaration leaves
+// only stale generations, including when a later declaration succeeds.
+effect Storage
+tableText: (Integer, Bool) -> Text ! {Storage}
+tableMark: (Integer, Bool, Integer) -> Integer ! {Storage}
+tableIssue: (Integer, Text, Text) -> Integer ! {Storage}
+
+// Exact decimal units. After the eighteenth digit the scale is zero,
+// so extra zeros are free but no significant digit can be discarded.
+probabilityUnits: Text -> Integer ! {} = {
+    text in Text => {
+        let one = 1000000000000000000
+        var scale = one
+        var value = 0
+        var fraction = false
+        if count(text) == 0 { return -1 }
+        for i in 0..count(text) - 1 {
+            let c = byteAt(text, i)
+            if c == 46 and i > 0 and not fraction {
+                fraction = true
+            } else {
+                if c < 48 or c > 57 { return -1 }
+                let digit = c - 48
+                if fraction {
+                    scale = quotient(scale, 10)
+                    if scale == 0 and digit != 0 { return -1 }
+                    value = value + digit * scale
+                } else {
+                    if value != 0 or digit > 1 { return -1 }
+                    value = digit * one
+                }
+                if value > one { return -1 }
+            }
+        }
+        return value
+    }
+}
+
+tableIdentifier: Integer -> Bool ! {Storage} = {
+    pos => {
+        if tableText(pos, true) != "id" { return false }
+        let name = tableText(pos, false)
+        return name != "true" and name != "false" and name != "null"
+    }
+}
+
+tableNames: (Integer, Integer) -> Bool ! {Storage} = {
+    (first, end) => {
+        if end - first < 5 { return false }
+        if tableText(first + 1, false) != "=" or tableText(first + 2, false) != "{" { return false }
+        if tableText(end - 1, false) != "}" { return false }
+        var needName = true
+        for i in first + 3..end - 2 {
+            if tableText(i, true) != "newline" {
+                if needName {
+                    if not tableIdentifier(i) { return false }
+                    if tableMark(i, true, first) == first { return false }
+                } else if tableText(i, false) != "," { return false }
+                needName = not needName
+            }
+        }
+        return not needName
+    }
+}
+
+tableEntry: (Integer, Integer) -> Bool ! {Storage} = {
+    (first, end) => {
+        if end - first != 5 or not tableIdentifier(first) { return false }
+        if tableText(first + 1, false) != ":" or tableText(first + 3, false) != "=" { return false }
+        return tableText(first + 2, true) == "id" and tableText(first + 2, false) == "Probability"
+    }
+}
+
+tableBoundary: (Integer, Integer) -> Integer ! {Storage} = {
+    (first, end) => {
+        var depth = 0
+        for i in first..end - 1 {
+            let word = tableText(i, false)
+            if depth == 0 and (word == ";" or word == "," or tableText(i, true) == "newline") { return i }
+            if word == "{" or word == "(" or word == "[" { depth = depth + 1 }
+            if depth > 0 and (word == "}" or word == ")" or word == "]") { depth = depth - 1 }
+        }
+        return end
+    }
+}
+
+TableState { declared: Integer, total: Integer, valid: Bool }
+
+tableRows: Integer -> TableState ! {Storage} = {
+    end => {
+        var declared = 0
+        var valid = true
+        var total = 0
+        var first = 1
+        while first < end {
+            let past = tableBoundary(first, end)
+            if first < past {
+                let name = tableText(first, false)
+                if name == "Outcomes" {
+                    if declared == 0 and tableNames(first, past) {
+                        declared = first
+                    } else {
+                        tableIssue(first, "distribution-outcomes", "Expected one nonempty Outcomes set of unique identifiers.")
+                        valid = false
+                    }
+                } else if not tableEntry(first, past) {
+                    tableIssue(first, "distribution-entry", "Expected an outcome entry: name: Probability = decimal.")
+                    valid = false
+                } else if tableMark(first, false, first) != 0 {
+                    tableIssue(first, "distribution-duplicate", join("Outcome ", join(name, " is listed more than once.")))
+                    valid = false
+                } else {
+                    let pos = first + 4
+                    var amount = -1
+                    if tableText(pos, true) == "number" { amount = probabilityUnits(tableText(pos, false)) }
+                    if amount < 0 {
+                        tableIssue(pos, "distribution-probability", "Use a decimal from 0 to 1 with at most 18 fractional digits (trailing zeros don't count).")
+                        valid = false
+                    } else {
+                        total = total + amount
+                        if total > 1000000000000000000 { total = 1000000000000000001 }
+                    }
+                }
+            }
+            first = past + 1
+        }
+        return TableState(declared: declared, total: total, valid: valid)
+    }
+}
+
+// The host visits distinct keys in lexical order, first the supplied
+// names and then those with no weight. Stale generations never match.
+tableCoverage: (TableState, Text, Integer, Integer) -> Bool ! {Storage} = {
+    (state, name, expected, supplied) => {
+        if state.declared == 0 { return true }
+        if expected != state.declared and supplied > 0 {
+            tableIssue(supplied, "distribution-unexpected-outcome", join("Outcome ", join(name, " is not in Outcomes.")))
+            return false
+        }
+        if expected == state.declared and supplied == 0 {
+            tableIssue(0, "distribution-missing-outcome", join("Outcomes lists ", join(name, " without a probability.")))
+            return false
+        }
+        return true
+    }
+}
+
+tableTotal: (TableState, Bool) -> Integer ! {Storage} = {
+    (state, covered) => {
+        if state.valid and covered and state.total != 1000000000000000000 {
+            return tableIssue(0, "distribution-total", "Probabilities must sum to exactly 1.")
+        }
+        return 0
+    }
+}

@@ -1,0 +1,46 @@
+// Everyday values of the standard library: `import { Color, Url } from
+// "axiom:values"` (docs/sketch/47-components.axiom, point 6). Each is a set
+// the checker already holds a value against: a text in the wrong shape, or a
+// name it does not list, is `invalid-value`. Nothing here says how a value is
+// written for HTML or SwiftUI; the destinations do (axiom:ui, axiom:swiftui).
+
+// A colour is written as `#rgb`, `#rrggbb` or `#rrggbbaa`, or by a name.
+// A named colour is the colour of that name where it is shown: the browser's
+// `red`, SwiftUI's `Color.red`. A colour by its digits is the same everywhere.
+Hex = regex"#([0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})"
+ColorName = {black, white, gray, red, orange, yellow, green, teal, cyan, blue, indigo, purple, pink, brown, transparent}
+Color = Hex | ColorName
+
+// An address on the web, and one to write to.
+Url = regex"https?://[^\s]+"
+Email = regex"[^@\s]+@[^@\s]+\.[^@\s]+"
+
+// A share of a whole, in whole percent.
+Percent = 0..100
+
+// A length with its unit: `12px`, `1.5rem`, `50%`.
+Length = regex"[0-9]+(\.[0-9]+)?(px|pt|em|rem|%)"
+
+// A span of time with its unit: `250ms`, `2s`, `5min`, `1h`.
+Duration = regex"[0-9]+(\.[0-9]+)?(ms|s|min|h)"
+
+// A path to a file or a folder, on one line: `docs/sketch`, `/etc/hosts`,
+// `~/agent-work`. The checker holds its shape, not whether it is there.
+Path = regex"[^\n]+"
+
+// A size in bytes, with a unit or without: `512`, `200M`, `2G`, `1.5GiB`.
+Bytes = regex"[0-9]+(\.[0-9]+)?(B|K|M|G|T|KB|MB|GB|TB|KiB|MiB|GiB|TiB)?"
+
+// The mode of a file, in octal: `644`, `0400`.
+FileMode = regex"[0-7]{3,4}"
+
+// A version as SemVer writes it: `0.6.0`, `1.2.0-beta.3`, `2.0.0+build.5`.
+// A tag of a release is `v` and a version: `v0.6.0`.
+Version = regex"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?"
+
+// A commit of git by its hash, whole or cut short: `1b2fca9`.
+Revision = regex"[0-9a-f]{7,64}"
+
+// How far a task is: it is `waiting`, then `running`, and at the end `done`,
+// `failed` or `skipped`. The tasks of axiom:terminal are drawn with it.
+Status = {waiting, running, done, failed, skipped}

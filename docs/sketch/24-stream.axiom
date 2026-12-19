@@ -1,0 +1,83 @@
+@draft
+// Sketch 24: a text that can be checked while it is written. With braces a
+// block is valid only once it is closed, so nothing can be checked before the
+// end. Here every line is complete on its own. The checker runs after each
+// line; when a line does not fit, the writer goes back to the last point that
+// held and continues from there.
+
+syntax {
+    surface "lines" {
+        line = statement                // complete on its own: nothing to close
+        cursor = "at" path              // the lines that follow continue at this node
+        pipe = "|"                      // one step deeper, on the same line
+    }
+}
+
+// The same tree. On the right nothing is ever left open.
+//
+//   braces                    lines                       piped
+//   project "shop" {          project "shop"              project "shop" | channel "dev" | replicas 2
+//       channel "dev" {       at "shop"                   at "shop"
+//           replicas 2        channel "dev"               uses "cart"
+//       }                     uses "cart"
+//       uses "cart"           at "shop"."dev"
+//   }                         replicas 2
+
+// A node can be described further later, from anywhere: start at its place
+// and continue. That is also how a stream picks up in the middle of a tree.
+//
+//   at "lab-suite"."chat"."dev"
+//   replicas 3
+
+// What the checker says about a text that is not finished.
+Verdict = {holds, open, refuted}
+
+check: Prefix -> Verdict
+
+// The split that makes checking early sound: more text can close what is
+// open, but it can never repair what is refuted.
+property for p in Prefix, more in Text {
+    check(p) = refuted => check(p + more) = refuted
+}
+property for p in Prefix {
+    check(p) = open => exists more in Text where check(p + more) = holds
+}
+
+Rule {
+    decided: {on every line, at the end}
+}
+rule "a value is in its set" decided on every line          // refuted at once
+rule "a used name exists" decided at the end                // open until the name arrives
+rule "now and deltas add up to the target" decided at the end
+
+// Writing as a stream with a way back.
+Stream {
+    at: Node                            // where it continues
+    held: List(Checkpoint)              // every point where check was not refuted
+}
+
+write: (Stream, Line) -> {kept(Stream), back(Checkpoint, Finding)} = {
+    (stream, line) => {
+        match check(stream.text + line): {holds, open, refuted} {
+            holds => return kept(stream + line)
+            open => return kept(stream + line)
+            refuted => return back(last(stream.held), finding)  // drop the line, keep everything before it
+        }
+    }
+}
+
+finish: Stream -> {saved(Tree), open(List(Finding))} = {
+    stream => {
+        match check(stream.text): {holds, open, refuted} {
+            holds => return saved(tree(stream.text))
+            open => return open(findings)       // visible, like todo; nothing is invented
+            refuted => unreachable              // write never keeps a refuted line
+        }
+    }
+}
+
+// For a model (sketch 23) this means: stop generating at the first refuted
+// line, hand back the finding, and continue after the last line that held.
+rule "a refuted line is never kept, so every kept prefix can still become valid"
+rule "the lines surface and the braces surface give the same tree (sketch 20)"
+rule "only the finished tree is saved; what was taken back was never stored"

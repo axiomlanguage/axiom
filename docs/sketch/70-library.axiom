@@ -1,0 +1,119 @@
+@draft
+// Sketch 70 (2026-12-10): every component of axiom:ui is a function onto an element.
+// Move the existing components to functions that return `Element`. Keep the
+// generated pages the same and use HTML as the fallback (sketch 64).
+//
+// Built (2026-12-11): all seven points (lib/ui.axiom; evaluate.rs
+// `Value::Icon`, `left_open`, `filled_now`, `defaults`; render.rs `picture`,
+// `between`, `closed`, `made`; embed.rs `writes_type`, `mapping`,
+// `reaches`). The pages of examples/ui/ are the same picture, pixel for
+// pixel, before and after, and so is a page with every component after its
+// controls are pressed.
+
+// 1. Three texts. Html writes an element, an element without content and a
+//    field of either, and nothing else of HTML:
+//        Element = '<$name$fields$press$edit>$children</$name>'
+//        Void = '<$name$fields$edit>'
+//        Field = ' $name="$value"'
+//    Beside them it keeps the frame of a page with its sheet, the script,
+//    how an event is written and what a text is escaped with. It has no
+//    text for a component any more and no words for a set. `Void` is
+//    `input` and `hr`: an element HTML does not close.
+
+// 2. A component is one function, `row: Row -> Element`, `divider: Divider
+//    -> Void`, twenty-seven of them, each next to nothing but the type it
+//    writes. The function hands on what the part holds: its fields into the
+//    class, its event, its icon, its name, what is written inside it.
+Element {
+    press: Event
+    class: Text
+}
+Row {
+    press: Event
+    gap: Space = md
+}
+row: Row -> Element ! {} = {
+    r in Row => {
+        return Element "div" {
+            class = "ax-row ax-gap-$r.gap"
+            press = r.press
+            r.children
+        }
+    }
+}
+
+// 3. A word of a set is a class of the sheet. `gap = md` was `gap: 12px`
+//    in a `style`, looked up in the words Html had for Space; it is the
+//    class `ax-gap-md` now, and the sheet says what that is. Sketch 66
+//    thought of a function `Space -> Text` here. A class is less: the
+//    function only hands the word on, so a value of the file in such a
+//    field (`gap = density`) passes through it to the page, which sets the
+//    class itself, and no part is worked out once for each member. What a
+//    person writes that is no word of a set still goes into `style`: the
+//    colour of a Swatch, the columns of a Grid, how far a Progress is.
+rule "a word of a set in a field of a component is a class of the sheet, `ax-<field>-<word>`; the function hands the word on and asks nothing of it"
+
+// 4. A field HTML sets by being there is set under `if`. `disabled`,
+//    `checked`, `aria-busy`, `aria-invalid`, `aria-selected`:
+//        if b.enabled == off { disabled = "" }
+//    Here the function does ask, so where the flag is a value of the file a
+//    page holds the part once for each member and chooses (sketch 64, point
+//    3); the preview holds the value and writes the one that stands. A
+//    field whose name is no word of Axiom is written in quotes, `"aria-busy"
+//    = "true"`.
+
+// 5. What the function is given.
+//    - An icon is a value. `icon = plus` reaches the function as the icon
+//      it names and is written as its picture where it stands in the
+//      element; `none` draws nothing.
+//    - An event the part does not write is an empty one, so `press =
+//      c.press` is written for every Column and stands for nothing on one
+//      that has none.
+//    - A text the part writes holds the values of the file, `description =
+//      "All $count changes are kept."`.
+//    - A field the type gives no value and the part does not write is left
+//      open: the render says so once (`Nowhere leaves href open.`), writes
+//      it empty and goes on. So is a field that cannot be worked out, one
+//      a function with an effect would give say (`size of Late: now has
+//      effects ({ Clock }) and is not run.`): the part is written without
+//      it, as it was when a text of Html asked for the field.
+
+// 6. Who draws a part of a library. A function is a way to draw a part,
+//    and so is a destination that has a text for its type (sketch 64).
+//    `column` would be the way for every Column, written without the frame
+//    of a page, without the values the file holds and without what a press
+//    does. So a type of a library is drawn by the destination its library
+//    maps it onto, when that destination writes whole pages: the way is
+//    still named Html, and the page is as it was. A function in the file
+//    that uses the type stays a way of its own, and so does one whose
+//    result a destination without a frame writes.
+rule "a type of a library is drawn by the destination of that library that writes whole pages, when a function of the library maps the type onto something that destination has a text for"
+
+// 7. What is not moved. SwiftUI keeps a text for every component: it has no
+//    structure like Element, and what it writes did not change. The sheet
+//    and the script of a page are still texts in the frame. A component of
+//    a project is written as sketch 64 and 66 say, from parts of the
+//    library or onto Element; it needs none of the classes above.
+
+// What was found on the way: a capitalised word alone on a line inside a
+// structure, `Divider` without a name, declared a set of that name there.
+// It was not drawn, and a `Divider Rule` beside it was then one of that set
+// and not of the library's. Html drew the second only because a text is
+// found by the name of the type. Such a word is a part without a name now
+// (docs/sketch/73-unnamed.axiom).
+
+// A field a program gives for one render (`render_given`) reaches the
+// function as the part's own fields do, since the same day. What a render
+// costs, measured on qa-pc with a page that holds every component (141
+// lines): 0.55 s in a release build, of which 0.4 s is reading and checking
+// the file and the library, as `axiom check` does; examples/ui/settings
+// 0.14 s. In a debug build the same page took 1.9 s through texts and 2.5 s
+// through functions.
+
+// The sheet and the script of a page are parts since the same day, and so
+// is the page itself (docs/sketch/74-page.axiom).
+
+// SwiftUI is a structure as well: a set for each view and for each thing
+// said about one, and a function from each component onto them, in the file
+// of its destination (docs/sketch/75-swiftui.axiom).
+open "the classes of the sheet are named by the field (`ax-gap-md`) or left as they were (`ax-size-md`, `ax-tone-accent`): one way to name them"

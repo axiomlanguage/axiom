@@ -1,0 +1,30 @@
+// Each iteration allocates a grid, a list and a joined string.
+// Only the integer result leaves sample, so the next call can reuse
+// all three regions. The caller's earlier values remain live.
+import { Terminal } from "axiom:effects"
+
+sample: Integer -> Integer ! {} = {
+    n in Integer => {
+        let cells = grid(16, 2, n)
+        let row: List(Integer) = [n, n, n]
+        let word = join("read", "ing")
+        return cells[15, 1] + row(2) + count(word)
+    }
+}
+
+main: Integer -> Integer ! {Terminal} = {
+    unused in Integer => {
+        let early = join("first", " reading")
+        let first: List(Integer) = [123, 456]
+        let guard = grid(10, 10, 789)
+        var sum = 0
+        for i in 1..100000 {
+            sum = sum + sample(i)
+        }
+        if first(1) != 456 or guard[9, 9] != 789 { return 1 }
+        line(early)
+        decimal(sum)
+        put(10)
+        return 0
+    }
+}

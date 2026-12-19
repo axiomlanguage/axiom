@@ -1,0 +1,891 @@
+// In-place cursors borrow only their own half-open byte intervals.
+// Marks are ASCII. A continuation byte can never be a delimiter.
+import { Terminal } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { mdAt, mdChange, mdStart, mdEnd, mdWindow, mdReserve, mdTrimSpaces, mdAlpha, mdSend, mdText } from "./markdown-input.ax"
+
+at: (Integer, Integer) -> Integer ! {Storage} = {
+    (p, end) in (Integer, Integer) => {
+        if p >= end { return -1 }
+        return mdAt(p)
+    }
+}
+
+run: (Integer, Integer, Integer) -> Integer ! {Storage} = {
+    (first, end, c) in (Integer, Integer, Integer) => {
+        var p = first
+        while p < end and mdAt(p) == c { p = p + 1 }
+        return p
+    }
+}
+
+seek: (Integer, Integer, Integer) -> Integer ! {Storage} = {
+    (first, end, c) in (Integer, Integer, Integer) => {
+        var p = first
+        while p < end and mdAt(p) != c { p = p + 1 }
+        return p
+    }
+}
+
+headByte: (Integer, Integer) -> Integer ! {Storage} = {
+    (first, pos) in (Integer, Integer) => {
+        var p = pos - 1
+        while p > first and mdAt(p) >= 128 and mdAt(p) < 192 { p = p - 1 }
+        return p
+    }
+}
+
+scalar: (Integer, Integer) -> Integer ! {Storage} = {
+    (p, end) in (Integer, Integer) => {
+        let lead = at(p, end)
+        if lead < 192 { return lead }
+        var value = lead % 32
+        var limit = p + 2
+        if lead >= 224 { value = lead % 16; limit = p + 3 }
+        if lead >= 240 { value = lead % 8; limit = p + 4 }
+        var i = p + 1
+        while i < limit {
+            if i >= end or mdAt(i) < 128 or mdAt(i) >= 192 { return -1 }
+            value = value * 64 + mdAt(i) % 64
+            i = i + 1
+        }
+        return value
+    }
+}
+
+white: Integer -> Bool ! {} = {
+    c in Integer => c == 32 or c >= 9 and c <= 13 or c == 133 or c == 160 or c == 5760 or c >= 8192 and c <= 8202 or c == 8232 or c == 8233 or c == 8239 or c == 8287 or c == 12288
+}
+
+word: (Integer, Integer) -> Bool ! {Storage} = {
+    (p, end) in (Integer, Integer) => {
+        let c = scalar(p, end)
+        if c < 128 { return c >= 48 and c <= 57 or c >= 65 and c <= 90 or c >= 97 and c <= 122 }
+        return mdAlpha(c)
+    }
+}
+
+step: (Integer, Integer) -> Integer ! {Storage} = {
+    (first, end) in (Integer, Integer) => {
+        var p = first + 1
+        while p < end and mdAt(p) >= 128 and mdAt(p) < 192 { p = p + 1 }
+        return p
+    }
+}
+
+skip: (Integer, Integer) -> Integer ! {Storage} = {
+    (first, end) in (Integer, Integer) => {
+        var p = first
+        while p < end and white(scalar(p, end)) { p = step(p, end) }
+        return p
+    }
+}
+
+trim: (Integer, Integer) -> Integer ! {Storage} = {
+    (first, end) in (Integer, Integer) => {
+        var p = end
+        while p > first {
+            let last = headByte(first, p)
+            if not white(scalar(last, p)) { return p }
+            p = last
+        }
+        return first
+    }
+}
+
+escaped: Integer -> Integer ! {Terminal, Storage} = {
+    c in Integer => {
+        if c == 38 { return mdText("&amp;") }
+        if c == 60 { return mdText("&lt;") }
+        if c == 62 { return mdText("&gt;") }
+        if c == 34 { return mdText("&quot;") }
+        if c == 39 { return mdText("&#39;") }
+        return mdSend(c)
+    }
+}
+
+literal: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (first, end) in (Integer, Integer) => {
+        var p = first
+        while p < end {
+            escaped(mdAt(p))
+            p = p + 1
+        }
+        return end
+    }
+}
+
+punctuation: Integer -> Bool ! {} = {
+    c in Integer => c >= 33 and c <= 47 or c >= 58 and c <= 64 or c >= 91 and c <= 96 or c >= 123 and c <= 126
+}
+
+unescape: (Integer, Integer) -> Integer ! {Storage} = {
+    (first, end) in (Integer, Integer) => {
+        var p = first
+        var dest = first
+        while p < end {
+            if mdAt(p) == 92 and punctuation(at(p + 1, end)) { p = p + 1 }
+            if dest != p { mdChange(dest, mdAt(p)) }
+            dest = dest + 1
+            p = p + 1
+        }
+        return dest
+    }
+}
+
+prefix: (Integer, Integer, Text, Bool) -> Bool ! {Storage} = {
+    (first, end, value, fold) in (Integer, Integer, Text, Bool) => {
+        if first + count(value) > end { return false }
+        var i = 0
+        while i < count(value) {
+            var c = mdAt(first + i)
+            if fold and c >= 65 and c <= 90 { c = c + 32 }
+            if c != byteAt(value, i) { return false }
+            i = i + 1
+        }
+        return true
+    }
+}
+
+allowed: (Integer, Integer) -> Bool ! {Storage} = {
+    (first, end) in (Integer, Integer) => {
+        var p = first
+        var relative = false
+        while p < end {
+            let c = scalar(p, end)
+            if c < 32 or c >= 127 and c <= 159 or white(c) { return false }
+            if c == 47 or c == 63 or c == 35 { relative = true }
+            if c == 58 and not relative {
+                if not prefix(first, p + 1, "http:", true) and not prefix(first, p + 1, "https:", true) and not prefix(first, p + 1, "mailto:", true) { return false }
+                relative = true
+            }
+            p = step(p, end)
+        }
+        return true
+    }
+}
+
+openLink: (Integer, Integer, Integer, Integer, Bool) -> Integer ! {Storage, Terminal} = {
+    (first, end, title, stopAt, image) in (Integer, Integer, Integer, Integer, Bool) => {
+        mdText("<a href=\"")
+        literal(first, end)
+        mdSend(34)
+        if title >= 0 {
+            mdText(" title=\"")
+            literal(title, stopAt)
+            mdSend(34)
+        }
+        if image { mdText(" class=\"image\"") }
+        let colon = seek(first, end, 58)
+        var external = prefix(first, end, "mailto:", false)
+        var p = colon
+        while not external and p < end {
+            if prefix(p, end, "://", false) { external = true }
+            p = seek(p + 1, end, 58)
+        }
+        if external { mdText(" rel=\"noopener noreferrer\"") }
+        return mdSend(62)
+    }
+}
+
+gap: (Integer, Integer) -> Integer ! {Storage} = {
+    (first, end) in (Integer, Integer) => {
+        var p = first
+        while p < end and (mdAt(p) == 32 or mdAt(p) == 9 or mdAt(p) == 10) { p = p + 1 }
+        return p
+    }
+}
+
+bracket: (Integer, Integer) -> Integer ! {Storage} = {
+    (first, end) in (Integer, Integer) => {
+        var p = first + 1
+        var level = 1
+        while p < end and p - first < 2048 {
+            let c = mdAt(p)
+            if c == 91 { level = level + 1 }
+            if c == 93 {
+                level = level - 1
+                if level == 0 { return p }
+            }
+            if c == 92 { p = p + 1 }
+            p = p + 1
+        }
+        return end
+    }
+}
+
+addressEnd: (Integer, Integer) -> Integer ! {Storage} = {
+    (first, end) in (Integer, Integer) => {
+        var p = first
+        var level = 0
+        while p < end {
+            let c = mdAt(p)
+            if c == 40 { level = level + 1 }
+            if c == 41 {
+                if level == 0 { return p }
+                level = level - 1
+            }
+            if white(scalar(p, end)) { return p }
+            if c == 92 and p + 1 < end { p = p + 1 }
+            p = step(p, end)
+        }
+        return end
+    }
+}
+
+mdLink: (Integer, Integer, Integer, Bool) -> Integer ! {Storage, Terminal} = {
+    (first, end, depth, image) in (Integer, Integer, Integer, Bool) => {
+        let close = bracket(first, end)
+        if at(close + 1, end) != 40 { return -1 }
+        var url = gap(close + 2, end)
+        var last = url
+        let angled = at(url, end) == 60
+        if angled {
+            url = url + 1
+            last = seek(url, end, 62)
+            if last == end or seek(url, last, 10) != last { return -1 }
+        } else {
+            last = addressEnd(last, end)
+        }
+        var p = last
+        if angled { p = p + 1 }
+        p = gap(p, end)
+        var title = -1
+        var finish = -1
+        var mark = at(p, end)
+        if mark == 34 or mark == 39 or mark == 40 {
+            if mark == 40 { mark = 41 }
+            title = p + 1
+            finish = seek(title, end, mark)
+            if finish == end { return -1 }
+            p = gap(finish + 1, end)
+        }
+        if at(p, end) != 41 { return -1 }
+        if not angled { last = unescape(url, last) }
+        if title >= 0 { finish = unescape(title, finish) }
+        let active = allowed(url, last)
+        if active { openLink(url, last, title, finish, image) }
+        if image {
+            if active and first + 1 == close { literal(url, last) } else { literal(first + 1, close) }
+        } else {
+            inline(first + 1, close, depth + 1)
+        }
+        if active { mdText("</a>") }
+        return p + 1
+    }
+}
+
+// A backtick span consumes whole runs. In an emphasis search skip
+// the first matching fence, including its contents.
+fenceEnd: (Integer, Integer, Integer, Bool) -> Integer ! {Storage} = {
+    (first, end, width, whole) in (Integer, Integer, Integer, Bool) => {
+        var p = first
+        while p < end {
+            p = seek(p, end, 96)
+            if p == end { return end }
+            let next = run(p, end, 96)
+            if next - p >= width {
+                if not whole { return p }
+                if (next - p) % width == 0 { return next - width }
+            }
+            p = next
+        }
+        return end
+    }
+}
+
+closing: (Integer, Integer, Integer, Integer) -> Integer ! {Storage} = {
+    (first, end, mark, width) in (Integer, Integer, Integer, Integer) => {
+        var p = first
+        while p < end {
+            let c = mdAt(p)
+            if c == 92 {
+                p = step(p + 1, end)
+            } else if c == 96 {
+                let next = run(p, end, 96)
+                let close = fenceEnd(next, end, next - p, false)
+                if close == end { p = next } else { p = close + next - p }
+            } else if c == mark {
+                let next = run(p, end, mark)
+                if next - p == width and p > first and not white(scalar(headByte(first, p), p)) and (mark != 95 or not word(next, end)) { return p }
+                p = next
+            } else {
+                p = p + 1
+            }
+        }
+        return end
+    }
+}
+
+codeSpan: (Integer, Integer) -> Integer ! {Storage, Terminal} = {
+    (first, end) in (Integer, Integer) => {
+        var p = first
+        var stopAt = end
+        if end - first > 1 and (mdAt(first) == 32 or mdAt(first) == 10) and (mdAt(end - 1) == 32 or mdAt(end - 1) == 10) and skip(first, end) < end {
+            p = p + 1
+            stopAt = stopAt - 1
+        }
+        mdText("<code>")
+        while p < stopAt {
+            let c = mdAt(p)
+            if c == 10 { mdSend(32) } else { escaped(c) }
+            p = p + 1
+        }
+        return mdText("</code>")
+    }
+}
+
+emphasis: (Integer, Integer, Integer, Integer, Integer) -> Integer ! {Storage, Terminal} = {
+    (p, close, mark, width, depth) in (Integer, Integer, Integer, Integer, Integer) => {
+        if mark == 126 { mdText("<del>") } else if width == 2 { mdText("<strong>") } else { mdText("<em>") }
+        inline(p + width, close, depth + 1)
+        if mark == 126 { mdText("</del>") } else if width == 2 { mdText("</strong>") } else { mdText("</em>") }
+        return close + width
+    }
+}
+
+autoLink: (Integer, Integer) -> Integer ! {Storage, Terminal} = {
+    (first, end) in (Integer, Integer) => {
+        var p = first
+        var colon = false
+        while p < end {
+            let c = mdAt(p)
+            if c == 60 or c == 32 or c == 10 { return -1 }
+            if c == 58 { colon = true }
+            if c == 62 {
+                if not colon or not allowed(first, p) { return -1 }
+                openLink(first, p, -1, -1, false)
+                literal(first, p)
+                mdText("</a>")
+                return p + 1
+            }
+            p = p + 1
+        }
+        return -1
+    }
+}
+
+inline: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (first, end, depth) in (Integer, Integer, Integer) => {
+        if depth > 16 { return literal(first, end) }
+        var p = first
+        var failed = 0
+        while p < end {
+            let c = mdAt(p)
+            let next = at(p + 1, end)
+            if c == 92 and (next == 10 or punctuation(next)) {
+                if next == 10 { mdText("<br>\n") } else { escaped(next) }
+                p = p + 2
+            } else if c == 10 {
+                if mdTrimSpaces(0) >= 2 { mdText("<br>") }
+                mdSend(10)
+                p = p + 1
+            } else if c == 96 {
+                let start = run(p, end, c)
+                let width = start - p
+                let stopAt = fenceEnd(start, end, width, true)
+                if stopAt == end {
+                    p = literal(p, start)
+                } else {
+                    codeSpan(start, stopAt)
+                    p = stopAt + width
+                }
+            } else if c == 60 or c == 91 or c == 33 and next == 91 {
+                var result = -1
+                if c == 60 { result = autoLink(p + 1, end) }
+                if c == 91 { result = mdLink(p, end, depth, false) }
+                if c == 33 { result = mdLink(p + 1, end, depth, true) }
+                if result < 0 { escaped(c); p = p + 1 } else { p = result }
+            } else if c == 42 or c == 95 or c == 126 {
+                let start = run(p, end, c)
+                var found = end
+                var width = 2
+                if start < end and not white(scalar(start, end)) and (c != 95 or p == first or not word(headByte(first, p), p)) {
+                    var bit = 2
+                    if c == 95 { bit = 8 }
+                    if c == 126 { bit = 32 }
+                    while width > 0 and found == end and (width == 2 or c != 126) {
+                        if start - p >= width and quotient(failed, bit) % 2 == 0 {
+                            found = closing(p + width, end, c, width)
+                            if found == end { failed = failed + bit }
+                        }
+                        if found == end { width = width - 1; bit = quotient(bit, 2) }
+                    }
+                }
+                if found == end { p = literal(p, start) } else { p = emphasis(p, found, c, width, depth) }
+            } else {
+                escaped(c)
+                p = p + 1
+            }
+        }
+        return end
+    }
+}
+
+// Row windows share the original buffer. The high part of the start
+// marks the first line of a list item until the inner block takes it.
+startOf: Integer -> Integer ! {Storage} = {
+    row in Integer => mdStart(row) % 300000
+}
+
+content: Integer -> Integer ! {Storage} = {
+    row in Integer => skip(startOf(row), mdEnd(row))
+}
+
+// An indentation can end inside a multi-byte space. Consume that
+// space as a whole instead of cutting its UTF-8 encoding.
+indented: (Integer, Integer, Integer) -> Integer ! {Storage} = {
+    (first, end, width) in (Integer, Integer, Integer) => {
+        var p = first + width
+        while p < end and mdAt(p) >= 128 and mdAt(p) < 192 { p = p + 1 }
+        return p
+    }
+}
+
+fence: (Integer, Integer) -> Integer ! {Storage} = {
+    (first, end) in (Integer, Integer) => {
+        let c = at(first, end)
+        if c != 96 and c != 126 { return 0 }
+        let next = run(first, end, c)
+        if next - first < 3 or c == 96 and seek(next, end, 96) < end { return 0 }
+        return next - first
+    }
+}
+
+heading: (Integer, Integer) -> Integer ! {Storage} = {
+    (first, end) in (Integer, Integer) => {
+        let stopAt = run(first, end, 35)
+        if stopAt - first > 6 { return 0 }
+        if stopAt < end and mdAt(stopAt) != 32 and mdAt(stopAt) != 9 { return 0 }
+        return stopAt - first
+    }
+}
+
+rule: (Integer, Integer) -> Bool ! {Storage} = {
+    (first, end) in (Integer, Integer) => {
+        let c = at(first, end)
+        if c != 45 and c != 42 and c != 95 { return false }
+        var p = first
+        var n = 0
+        while p < end {
+            if mdAt(p) == c { n = n + 1 } else if mdAt(p) != 32 and mdAt(p) != 9 { return false }
+            p = p + 1
+        }
+        return n >= 3
+    }
+}
+
+Marker { sign: Integer, number: Integer, width: Integer }
+
+marker: (Integer, Integer) -> Marker ! {Storage} = {
+    (first, end) in (Integer, Integer) => {
+        let none = Marker(sign: 0, number: -1, width: 0)
+        var p = first
+        var n = 0
+        while p < end and mdAt(p) >= 48 and mdAt(p) <= 57 {
+            if p - first >= 9 { return none }
+            n = n * 10 + mdAt(p) - 48
+            p = p + 1
+        }
+        let c = at(p, end)
+        if p > first {
+            if c != 46 and c != 41 { return none }
+        } else {
+            if c != 45 and c != 42 and c != 43 { return none }
+            n = -1
+        }
+        p = p + 1
+        var spaces = run(p, end, 32) - p
+        if p == end or spaces > 4 { spaces = 1 }
+        if spaces == 0 { return none }
+        return Marker(sign: c, number: n, width: p - first + spaces)
+    }
+}
+
+startsBlock: (Integer, Integer) -> Bool ! {Storage} = {
+    (first, end) in (Integer, Integer) => {
+        if first == end or at(first, end) == 62 or fence(first, end) > 0 or heading(first, end) > 0 or rule(first, end) { return true }
+        let m = marker(first, end)
+        return m.sign != 0 and (m.number < 0 or m.number == 1)
+    }
+}
+
+paragraph: (Integer, Integer, Integer, Bool) -> Integer ! {Storage, Terminal} = {
+    (row, stopAt, depth, tight) in (Integer, Integer, Integer, Bool) => {
+        if not tight { mdText("<p>") }
+        let first = startOf(row)
+        var dest = first
+        for i in row..stopAt - 1 {
+            if i > row { mdChange(dest, 10); dest = dest + 1 }
+            var p = startOf(i)
+            let end = mdEnd(i)
+            while p < end {
+                if p != dest { mdChange(dest, mdAt(p)) }
+                dest = dest + 1
+                p = p + 1
+            }
+        }
+        inline(first, trim(first, dest), depth)
+        if not tight { mdText("</p>") }
+        mdSend(10)
+        return stopAt
+    }
+}
+
+drawHeading: (Integer, Integer, Integer, Integer) -> Integer ! {Storage, Terminal} = {
+    (first, end, level, depth) in (Integer, Integer, Integer, Integer) => {
+        let start = skip(first + level, end)
+        var finish = trim(start, end)
+        var p = finish
+        while p > start and mdAt(p - 1) == 35 { p = p - 1 }
+        if p == start or mdAt(p - 1) == 32 or mdAt(p - 1) == 9 { finish = trim(start, p) }
+        mdText("<h")
+        mdSend(48 + level)
+        mdSend(62)
+        inline(start, finish, depth)
+        mdText("</h")
+        mdSend(48 + level)
+        return mdText(">\n")
+    }
+}
+
+codeBlock: (Integer, Integer, Integer) -> Integer ! {Storage, Terminal} = {
+    (row, stopAt, width) in (Integer, Integer, Integer) => {
+        let first = content(row)
+        let c = mdAt(first)
+        let indent = first - startOf(row)
+        let start = skip(first + width, mdEnd(row))
+        var p = start
+        while p < mdEnd(row) and not white(scalar(p, mdEnd(row))) { p = step(p, mdEnd(row)) }
+        mdText("<pre><code")
+        if p > start {
+            mdText(" class=\"language-")
+            literal(start, p)
+            mdSend(34)
+        }
+        mdSend(62)
+        var i = row + 1
+        while i < stopAt {
+            let a = content(i)
+            let end = mdEnd(i)
+            let next = run(a, end, c)
+            if next - a >= width and skip(next, end) == end {
+                mdText("</code></pre>\n")
+                return i + 1
+            }
+            var origin = a
+            if a - startOf(i) > indent { origin = indented(startOf(i), a, indent) }
+            literal(origin, end)
+            mdSend(10)
+            i = i + 1
+        }
+        mdText("</code></pre>\n")
+        return i
+    }
+}
+
+rowLeft: Integer -> Integer ! {Storage} = {
+    row in Integer => {
+        let start = content(row)
+        if at(start, mdEnd(row)) == 124 { return start + 1 }
+        return start
+    }
+}
+
+rowRight: Integer -> Integer ! {Storage} = {
+    row in Integer => {
+        let start = rowLeft(row)
+        let end = trim(start, mdEnd(row))
+        if end > start and mdAt(end - 1) == 124 and (end == start + 1 or mdAt(end - 2) != 92) { return end - 1 }
+        return end
+    }
+}
+
+cellEnd: (Integer, Integer) -> Integer ! {Storage} = {
+    (first, end) in (Integer, Integer) => {
+        var p = first
+        while p < end {
+            if mdAt(p) == 124 { return p }
+            if mdAt(p) == 92 and p + 1 < end { p = p + 1 }
+            p = p + 1
+        }
+        return end
+    }
+}
+
+// Zero is unaligned, bit zero means left and bit one means right.
+alignment: (Integer, Integer) -> Integer ! {Storage} = {
+    (first, end) in (Integer, Integer) => {
+        let start = skip(first, end)
+        let stopAt = trim(start, end)
+        let dashes = run(start, stopAt, 58)
+        let after = run(dashes, stopAt, 45)
+        if dashes == after or run(after, stopAt, 58) != stopAt { return -1 }
+        var side = 0
+        if start < dashes { side = 1 }
+        if after < stopAt { side = side + 2 }
+        return side
+    }
+}
+
+columns: (Integer, Bool) -> Integer ! {Storage} = {
+    (row, check) in (Integer, Bool) => {
+        var p = rowLeft(row)
+        let end = rowRight(row)
+        var n = 0
+        while p <= end {
+            let last = cellEnd(p, end)
+            if check and alignment(p, last) < 0 { return 0 }
+            n = n + 1
+            p = last + 1
+        }
+        return n
+    }
+}
+
+tableRow: (Integer, Integer, Integer) -> Integer ! {Storage, Terminal} = {
+    (row, spec, depth) in (Integer, Integer, Integer) => {
+        var p = rowLeft(row)
+        let end = rowRight(row)
+        var a = rowLeft(spec)
+        let stopAt = rowRight(spec)
+        mdText("<tr>")
+        while a <= stopAt {
+            let next = cellEnd(a, stopAt)
+            let side = alignment(a, next)
+            a = next + 1
+            if row < spec { mdText("<th") } else { mdText("<td") }
+            if side > 0 {
+                mdText(" style=\"text-align: ")
+                if side == 1 { mdText("left") } else if side == 2 { mdText("right") } else { mdText("center") }
+                mdSend(34)
+            }
+            mdSend(62)
+            if p <= end {
+                let last = cellEnd(p, end)
+                let start = skip(p, last)
+                inline(start, trim(start, last), depth)
+                p = last + 1
+            }
+            if row < spec { mdText("</th>") } else { mdText("</td>") }
+        }
+        return mdText("</tr>\n")
+    }
+}
+
+table: (Integer, Integer, Integer) -> Integer ! {Storage, Terminal} = {
+    (row, stopAt, depth) in (Integer, Integer, Integer) => {
+        mdText("<table>\n<thead>\n")
+        tableRow(row, row + 1, depth)
+        mdText("</thead>\n")
+        var i = row + 2
+        while i < stopAt and not startsBlock(content(i), mdEnd(i)) {
+            if i == row + 2 { mdText("<tbody>\n") }
+            tableRow(i, row + 1, depth)
+            i = i + 1
+        }
+        if i > row + 2 { mdText("</tbody>\n") }
+        mdText("</table>\n")
+        return i
+    }
+}
+
+numberText: Integer -> Integer ! {Terminal, Storage} = {
+    n in Integer => {
+        var factor = 1
+        while factor <= quotient(n, 10) { factor = factor * 10 }
+        while factor > 0 {
+            mdSend(48 + quotient(n, factor) % 10)
+            factor = quotient(factor, 10)
+        }
+        return 0
+    }
+}
+
+// A blank line only belongs to the list if the next nonblank line
+// continues it. Decisions about tightness precede any item output.
+items: (Integer, Integer, Marker, Integer) -> Integer ! {Storage, Terminal} = {
+    (row, stopAt, initial, depth) in (Integer, Integer, Marker, Integer) => {
+        let base = content(row) - startOf(row)
+        var column = 0
+        var loose = false
+        var empty = false
+        var i = row
+        var done = false
+        while i < stopAt and not done {
+            let start = content(i)
+            let end = mdEnd(i)
+            let indent = start - startOf(i)
+            let m = marker(start, end)
+            if start == end {
+                var next = i + 1
+                while next < stopAt and content(next) == mdEnd(next) { next = next + 1 }
+                if next == stopAt {
+                    done = true
+                } else {
+                    let a = content(next)
+                    let spaces = a - startOf(next)
+                    let other = marker(a, mdEnd(next))
+                    if spaces >= column or spaces == base and other.sign == initial.sign {
+                        while i < next {
+                            mdWindow(i, mdEnd(i), mdEnd(i))
+                            i = i + 1
+                        }
+                        empty = true
+                    } else { done = true }
+                }
+            } else {
+                if m.sign == initial.sign and indent < base + m.width and (i == row or indent < column) {
+                    if empty { loose = true }
+                    column = indent + m.width
+                    var p = start + m.width
+                    if p > end { p = end }
+                    mdWindow(i, 300000 + p, end)
+                    empty = p == end
+                } else if indent >= column {
+                    if empty { loose = true }
+                    mdWindow(i, indented(startOf(i), start, column), end)
+                    empty = false
+                } else if not empty and not startsBlock(start, end) {
+                    mdWindow(i, start, end)
+                } else { done = true }
+                if not done { i = i + 1 }
+            }
+        }
+        if initial.number >= 0 {
+            mdText("<ol")
+            if initial.number != 1 {
+                mdText(" start=\"")
+                numberText(initial.number)
+                mdSend(34)
+            }
+        } else { mdText("<ul") }
+        mdText(">\n")
+        var item = row
+        while item < i {
+            var nextItem = item + 1
+            while nextItem < i and mdStart(nextItem) < 300000 { nextItem = nextItem + 1 }
+            mdWindow(item, startOf(item), mdEnd(item))
+            var last = nextItem
+            while last > item and startOf(last - 1) == mdEnd(last - 1) { last = last - 1 }
+            mdText("<li>")
+            blocks(item, last, depth + 1, not loose)
+            if not loose { mdSend(-1) }
+            mdText("</li>\n")
+            item = nextItem
+        }
+        if initial.number >= 0 { mdText("</ol>\n") } else { mdText("</ul>\n") }
+        return i
+    }
+}
+
+quoteBlock: (Integer, Integer, Integer) -> Integer ! {Storage, Terminal} = {
+    (row, stopAt, depth) in (Integer, Integer, Integer) => {
+        var i = row
+        while i < stopAt and at(content(i), mdEnd(i)) == 62 {
+            var start = content(i) + 1
+            if at(start, mdEnd(i)) == 32 { start = start + 1 }
+            mdWindow(i, start, mdEnd(i))
+            i = i + 1
+        }
+        mdText("<blockquote>\n")
+        if depth < 16 { blocks(row, i, depth + 1, false) } else { paragraph(row, i, depth, false) }
+        mdText("</blockquote>\n")
+        return i
+    }
+}
+
+// Charge padded cells before writing a table. A very wide header
+// followed by many short lines must not expand quadratically.
+tableFits: (Integer, Integer) -> Bool ! {Storage} = {
+    (row, stopAt) in (Integer, Integer) => {
+        let width = columns(row + 1, true)
+        if width == 0 or width != columns(row, false) { return false }
+        var i = row + 2
+        while i < stopAt and not startsBlock(content(i), mdEnd(i)) { i = i + 1 }
+        return mdReserve((i - row - 1) * width)
+    }
+}
+
+blocks: (Integer, Integer, Integer, Bool) -> Integer ! {Storage, Terminal} = {
+    (row, stopAt, depth, tight) in (Integer, Integer, Integer, Bool) => {
+        var i = row
+        while i < stopAt {
+            let start = content(i)
+            let end = mdEnd(i)
+            let ticks = fence(start, end)
+            let level = heading(start, end)
+            let m = marker(start, end)
+            if start == end { i = i + 1 }
+            else if ticks > 0 { i = codeBlock(i, stopAt, ticks) }
+            else if level > 0 {
+                drawHeading(start, end, level, depth)
+                i = i + 1
+            } else if rule(start, end) {
+                mdText("<hr>\n")
+                i = i + 1
+            } else if mdAt(start) == 62 {
+                i = quoteBlock(i, stopAt, depth)
+            } else if m.sign != 0 and depth < 16 {
+                i = items(i, stopAt, m, depth)
+            } else if i + 1 < stopAt and seek(start, end, 124) < end and tableFits(i, stopAt) {
+                i = table(i, stopAt, depth)
+            } else {
+                let first = i
+                mdWindow(i, start, end)
+                i = i + 1
+                while i < stopAt and not startsBlock(content(i), mdEnd(i)) {
+                    mdWindow(i, content(i), mdEnd(i))
+                    i = i + 1
+                }
+                paragraph(first, i, depth, tight)
+            }
+        }
+        return stopAt
+    }
+}
+
+markdown: Integer -> Integer ! {Storage, Terminal} = {
+    size in Integer => {
+        if size < 0 { return -1 }
+        if size > 262144 {
+            mdText("<pre><code>")
+            literal(0, size)
+            mdText("</code></pre>\n")
+            return mdSend(-2)
+        }
+        var first = 0
+        var rows = 0
+        var common = size
+        while first < size {
+            let next = seek(first, size, 10)
+            var end = next
+            if end > first and next < size and mdAt(end - 1) == 13 { end = end - 1 }
+            // A second CR before an interior LF becomes part of the
+            // separator after dedenting and rejoining the lines.
+            if next + 1 < size and end > first and mdAt(end - 1) == 13 { end = end - 1 }
+            if skip(first, end) == end {
+                mdWindow(rows, end, end)
+            } else {
+                var p = first
+                while p < end and (mdAt(p) == 32 or mdAt(p) == 9) { p = p + 1 }
+                if p - first < common { common = p - first }
+                mdWindow(rows, first, end)
+            }
+            rows = rows + 1
+            first = next + 1
+        }
+        // Joining the dedented lines removes the final line terminator.
+        // A final empty component therefore belongs to the previous line.
+        if rows > 0 and startOf(rows - 1) == mdEnd(rows - 1) { rows = rows - 1 }
+        if common > 0 {
+            var i = 0
+            while i < rows {
+                if startOf(i) != mdEnd(i) { mdWindow(i, startOf(i) + common, mdEnd(i)) }
+                i = i + 1
+            }
+        }
+        blocks(0, rows, 0, false)
+        return mdSend(-2)
+    }
+}

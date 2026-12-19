@@ -1,0 +1,87 @@
+@draft
+// Sketch 23: a protocol for models. A model does not write Axiom text. It
+// writes a short stream of coded operations on the tree. A decoder applies
+// them, the checker runs, the stored form is saved, and the owner sees the
+// result in his own surface (sketch 20).
+
+// Two savings: only the change is written, not the file; and names that are
+// already in the tree are not spelled again, they are pointed at.
+
+protocol "wire" {
+    reads Selection as "compact" with handles   // sketch 22: any set of nodes
+    writes List(Op)
+    stored never                                // git only ever sees the stored form
+}
+
+// A handle is a short name for a node, handed out together with what the
+// model reads. It is valid for exactly that state of the tree.
+Reading {
+    tree: Hash                          // the state the handles belong to
+    nodes: List((Handle, Node))
+}
+
+Op = {
+    set(node: Handle, field: Name, value: Value)
+    add(parent: Handle, type: Type, name: Name)
+    remove(node: Handle)
+    move(node: Handle, to: Handle)
+    rename(node: Handle, name: Name)
+}
+
+// The codebook: every word of the language gets a short code, and the whole
+// alphabet may be used for codes. It is data, per model, because what counts
+// as one token differs from model to model.
+codebook "wire" for model in Model {
+    code: Word -> Text                  // "uses" => "u", "channel" => "c", "set" => "="
+    rule "two words never share a code"
+    rule "no code is the beginning of another code"     // so a stream reads without separators
+    rule "a code costs one token in this model, measured, or the word itself is kept"
+}
+
+property for word in Word, model in Model {
+    tokens(model, code(model, word)) <= tokens(model, word)     // a code never costs more than its word
+}
+property for stream in List(Op), model in Model {
+    decode(model, encode(model, stream)) = stream
+}
+
+// The same edit three ways.
+//
+//   what the model is given            1 project "chat"{2 channel "dev";3 uses "auth"}
+//
+//   what the model answers             =2 "prod"
+//                                      +1 uses "billing"
+//                                      -3
+//
+//   what the owner sees (his surface)  project "chat":
+//                                    -     channel "dev"
+//                                    +     channel "prod"
+//                                    -     uses "auth"
+//                                    +     uses "billing"
+
+apply: (Tree, Reading, List(Op)) -> {applied(Tree), refused(List(Finding))} = {
+    (tree, reading, ops) => {
+        match hash(tree) = reading.tree: {yes, no} {
+            no => return refused([stale])           // the tree moved since the model read it
+            yes => pass
+        }
+        next = fold(ops, tree)
+        match check(next): {clean, findings} {
+            findings => return refused(findings)    // all or nothing; the model gets the findings back
+            clean => return applied(next)
+        }
+    }
+}
+
+// The laws. They are properties (sketch 8).
+property for tree in Tree, edit in Edit {
+    apply(tree, reading(tree), encode(edit)) = applied(edit(tree))  // the protocol says the same as the edit
+}
+property for tree in Tree, ops in List(Op) {
+    apply(tree, reading(tree), ops) in {applied(next) | check(next) = clean} | {refused(f)}
+}
+
+rule "a stream that does not decode is refused as a whole"
+rule "the decoder and the part of the prompt that teaches the codes are generated from the codebook"
+rule "a model that cannot use the protocol writes the compact surface instead; both end in the same tree"
+rule "what a model wrote is shown to the owner as a difference before it counts as approved (sketch 22)"

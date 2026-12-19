@@ -1,0 +1,69 @@
+@draft
+// Sketch 13: the little that is central, and what it can never do.
+// One server helps installations find each other.
+// It is written as a closed list: what is not listed, it may not do.
+
+central "lab-suite" {
+    host "qa-web"
+
+    // Everything it does.
+    serves homepage
+    serves installer signed                     // signed with a key that is not on this server
+    introduces installation -> installation     // passes public keys and addresses along
+    relays sealed                               // forwards traffic it cannot open, when no direct path exists
+
+    // What it never has.
+    holds no key
+    holds no data
+    holds no account
+    reaches no installation
+}
+
+// Every installation makes its own keys and keeps them.
+installation "sam-private" {
+    key made here
+    key never leaves
+
+    gateway "door" {
+        offers "shop" message
+    }
+}
+
+// A link is trusted by the two owners, not by the server: each side shows a
+// short code, the owners compare it once. A server that hands out a wrong
+// key is caught here.
+link "sam-private" <-> "friend-home" {
+    confirmed by code
+    sealed end to end
+}
+
+// What the server still learns, said openly.
+central sees {
+    who links with whom
+    when
+    how much
+}
+
+// What happens without it. Nothing that already runs may stop.
+when central down {
+    link existing => keeps working on a direct path
+    link new => waits, or the owners swap keys by hand
+    install => from source or a copy of the installer
+}
+
+// More than one is allowed, so none is needed. Any installation may also
+// introduce and relay for the ones it is linked to.
+central "friend-relay" {
+    host "their-server"
+    introduces installation -> installation
+    relays sealed
+}
+
+// Hold everywhere.
+rule "a central server can be replaced or removed without losing data"
+rule "what a central server may do is the list above; anything else is an error"
+rule "an installer is run only when its signature matches a key kept off the server"
+
+// Proven or only observed, as in sketch 9:
+//   proven    the suite never sends anything unsealed to a central server
+//   observed  the server really holds no key (that is about a machine, not about code)

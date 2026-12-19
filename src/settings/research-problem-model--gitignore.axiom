@@ -1,0 +1,11 @@
+import { Selection, Exclude, Include, Patterns } from "./selection.axiom"
+
+Selection settings {
+    Exclude "node_modules/"
+    Exclude "codex-empty/"
+    Exclude "data/*.jsonl"
+    Exclude "paper/*.aux"
+    Exclude "paper/*.log"
+    Exclude "paper/*.out"
+    Exclude "paper/*-draft.pdf"
+}

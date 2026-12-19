@@ -1,0 +1,40 @@
+import { Terminal } from "axiom:effects"
+
+Allowed = (1..9 by 2 | {12}) \ {5}
+Words = ({"for", "if"} | {"if", "else"}) \ {"if"}
+Token = regex"[a-z]+" & Words
+Huge = 0..1000000000000 by 2 | 0..1000000000000 by 3
+Distinct = {"A", "\u0041", "B"} & {"A", "B", "C"}
+Absent = {1, 2} \ {1, 2}
+Stage = {pending, received, failed}
+
+main: Integer -> Integer ! {Terminal} = {
+    input in Integer => {
+        if not (3 in Allowed) or 5 in Allowed { return 1 }
+        if 4 in Allowed or 11 + 1 in Allowed and false { return 2 }
+        if not (join("f", "or") in Words) or "if" in Words { return 3 }
+        if "forx" in Words or not ("else" in Words) { return 4 }
+        if not (get(0) - 48 in Allowed) or get(0) != 90 { return 5 }
+        if true or get(0) in Allowed { pass }
+        if get(0) != 65 { return 6 }
+        if -1 in Natural or not (0 in Natural) { return 7 }
+        if false in {true} or not (true in Bool) { return 8 }
+        let value: Stage = failed
+        if value in {pending, received} { return 9 }
+        if not (value in {received, failed}) { return 10 }
+        if not ("for" in Token) or "if" in Token { return 11 }
+        if not (input in Integer) { return 12 }
+        if count(Allowed) != 5 or count(Words) != 2 { return 13 }
+        if count(Stage) != 3 or count(Bool) != 2 { return 14 }
+        if count(Distinct) != 2 or count(Absent) != 0 { return 15 }
+        if count(Huge) != 666666666668 { return 16 }
+        if count(Allowed \ (1..9 | {12})) != 0 { return 17 }
+        if count((Words | {"if"}) & {"for", "if"}) != 2 { return 18 }
+        if count({"A", "\u0041", "B"} \ {"B"}) != 1 { return 19 }
+        if count(0..1000000000000 by 2 | 0..1000000000000 by 3) != count(Huge) { return 20 }
+        if count((Allowed + 1) & 1..10) != 4 { return 21 }
+        let Words = "é!"
+        if count((Words)) != 3 or count(join(Words, "!")) != 4 { return 22 }
+        return 0
+    }
+}

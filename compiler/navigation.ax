@@ -1,0 +1,106 @@
+import { Terminal } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { optionStreams } from "./navigation-words.ax"
+import { optionValues } from "./navigation-values.ax"
+import { optionCandidates, optionExports } from "./navigation-options.ax"
+import { NameKind, NameResult } from "./resolution-types.ax"
+import { resolveName } from "./resolution.ax"
+import { navFail, navNat, navFile, navTarget, navSlot, navDocuments, navPath, navDescend, navDeclarations, navFolders, navImports } from "./navigation-index.ax"
+
+// A result contains a tag and one-based ordinals, never store addresses.
+// Reserve a whole answer before starting it. The host checks the closed
+// batch and its status before retaining any row.
+navResults: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (owner, key, hits) in (Integer, Integer, Integer) => {
+        var p = 0
+        if hits > 0 {
+            let slot = navSlot(owner, load(key), false)
+            if slot == 0 or load(slot + 4) != hits { return navFail(0) }
+            p = load(slot + 2)
+        }
+        if load(104) + hits > 1000000 { return navFail(0) }
+        store(104, load(104) + hits)
+        out(",[0")
+        var i = 0
+        while i < hits {
+            if p < 900000 or p + 3 > load(103) { return navFail(0) }
+            put(44)
+            decimal(load(p))
+            p = load(p + 1)
+            i = i + 1
+        }
+        if p != 0 { return navFail(0) }
+        return put(93)
+    }
+}
+
+navDestination: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (tag, file) in (Integer, Integer) => {
+        if file == 0 { return out(",[0]") }
+        if file < 1028 or file > 1024 + 4 * load(101) or file % 4 != 0 { return navFail(0) }
+        out(",[")
+        decimal(tag)
+        put(44)
+        decimal(quotient(file - 1024, 4))
+        return put(93)
+    }
+}
+
+navAnswer: (Integer, NameResult) -> Integer ! {Terminal, Storage} = {
+    (file, result) in (Integer, NameResult) => {
+        if result.kind == draftName { return out(",[1]") }
+        if result.kind == moduleName or result.kind == documentName {
+            let slot = navSlot(file, load(800000), false)
+            if slot == 0 { return navFail(0) }
+            if result.kind == moduleName { return navDestination(2, load(slot + 6)) }
+            return navDestination(3, load(slot + 6))
+        }
+        return navResults(result.owner, result.name, result.hits)
+    }
+}
+
+navQuery: Integer -> Integer ! {Terminal, Storage} = {
+    index in Integer => {
+        store(108, index + 1)
+        let file = navFile(false)
+        var limit = 2
+        if load(106) >= 2 { limit = 6 }
+        let role = navNat(limit)
+        if role == 6 { return optionExports(navTarget(file, navFile(true))) }
+        if role == 5 { return optionValues(file) }
+        if role == 2 { return navDestination(4, navTarget(file, navFile(true))) }
+        let owner = navDescend(load(file + 2), navPath(512), false)
+        let end = navPath(4096)
+        if role >= 3 { return optionCandidates(file, owner, end, role == 4) }
+        return navAnswer(file, resolveName(owner, 800000, end, role == 1))
+    }
+}
+
+// The first item is the protocol version. Mode -4 is private to the
+// numeric index. Every other caller uses the usual spelling adapters.
+navReport: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        out("{\"items\":[")
+        store(109, 0)
+        let version = navNat(3)
+        if version == 0 { return navFail(0) }
+        store(106, version)
+        decimal(version)
+        store(2048507, 0 - 4)
+        navDocuments(navNat(16384))
+        navDeclarations(navNat(333333))
+        navFolders(navNat(load(101)))
+        navImports(navNat(500000))
+        if version >= 2 {
+            optionStreams(0)
+        }
+        let queries = navNat(500000)
+        var i = 0
+        while i < queries {
+            navQuery(i)
+            i = i + 1
+        }
+        if get(0) != -1 { return navFail(0) }
+        return line("],\"complete\":true}")
+    }
+}

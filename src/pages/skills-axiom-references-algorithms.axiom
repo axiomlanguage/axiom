@@ -1,0 +1,130 @@
+import { Manuscript, Heading, Blank, Paragraph, Section, Example, Subsection, DataTable, TableRow, Numbered, Markdown } from "./markdown.axiom"
+
+Manuscript page {
+    Heading "Writing algorithm logic in Axiom"
+    Blank
+    Paragraph "This guide documents the **accepted algorithm design**, not new compiler support.\nThe current 0.6 editor checks the subset in [syntax](syntax.md); it does not fully\nparse/validate the case-body language below. Do write useful algorithm descriptions\nwhen requested. Do not replace the requested behavior with a project inventory.\nUse first-line `@draft` for complete algorithm-design files as in the bundled\n[worked examples](../assets/algorithms/README.md). Their semantics are reviewed by\nthe author/agent, not proven by the current checker."
+    Blank
+    Section "1. State the contract before the steps"
+    Blank
+    Example "f: Input -> Result ! Effects" { language = "text" }
+    Blank
+    Paragraph "The function receives **one value from `Input`**. `Input` is a domain, not a\ncollection argument by itself. A call receiving several conceptual inputs can\nuse a named aggregate input set; field/tuple destructuring syntax is not settled\nby this guide. Do not replace the domain with `arg?` parameters or invent a record\nsyntax and call it supported."
+    Blank
+    Example "SaveInput = Draft | {null}\nSaveResult = {saved, invalid, unavailable}\nsave: SaveInput -> SaveResult ! {Storage}" { language = "text" }
+    Blank
+    Paragraph "`Draft` denotes a set of possible draft values, while `{null}` is a singleton.\n`{Draft, null}` would not mean the same thing: finite braces list state/value\nmembers, not a union of a set and a value. A bare state such as `saved`\nhas no hidden payload. Model payload-carrying states explicitly when needed;\nnever assume a state tag secretly contains a record."
+    Blank
+    Paragraph "Every intended function specifies input, output and effects, even a helper left\nabstract. Missing annotations are still editable incomplete information in the\ncurrent tool, not a reason to fabricate a contract. `! {}` describes a pure\noperation. Effects are an allowed upper bound; do not add an unknown effect or\nsilently treat an external call as pure."
+    Blank
+    Section "2. Map the input cases, then describe each path"
+    Blank
+    Example "save: SaveInput -> SaveResult ! {Storage} = {\n    null => invalid\n    draft in Draft => {\n        let normalized = normalize(draft)\n        match validate(normalized): {valid, invalid} {\n            invalid => return invalid\n            valid => pass\n        }\n\n        return persist(normalized)\n    }\n}" { language = "text" }
+    Blank
+    Paragraph "`draft in Draft` binds the actual incoming value. It is not a second signature,\na loop over all drafts, or a request to pass the set itself. The two outer cases\ncover `Draft | {null}`, assuming `Draft` is the non-null draft domain described\nby the contract. State that assumption where a nominal/opaque domain requires it."
+    Blank
+    Paragraph "The right side of `=>` may be an expression or a sequential block. A short **outer\nfunction case** `null => invalid` abbreviates a block returning `invalid`. Inside\nstatement-form `match`, use explicit `return` when exiting the function, so a\nbranch performing local work can continue after the match without ambiguity.\nDo not infer evaluation order between separate outer cases; only the matching\ncase handles that input. Within its block, steps are described in source order."
+    Blank
+    Paragraph "The standalone [save example](../assets/algorithms/save.axiom) includes contracts\nfor `normalize`, `validate` and `persist`. Their bodies may remain abstract.\n`normalize` returning `Draft` does not silently establish that the result is valid;\n`validate` explicitly determines the next case."
+    Blank
+    Subsection "Show the subject's full domain at every match"
+    Blank
+    Paragraph "The accepted spelling is `match expression: Domain { ... }`. For a known finite\nresult set, write its members directly in the header so review does not require\njumping to another definition. This applies independently to **every nested\nmatch**, not just the outermost decision:"
+    Blank
+    Example "match weather(day): {dry, wet} {\n    wet => return indoor\n    dry => {\n        match energy(day): {high, low} {\n            high => return walk\n            low => return rest\n        }\n    }\n}" { language = "text" }
+    Blank
+    Paragraph "The complete [activity example](../assets/algorithms/activity.axiom) supplies the\ncontracts. `dry` describes the weather outcome; it does not preselect the energy\noutcome. The inner header therefore still exposes `{high, low}` in full."
+    Blank
+    Paragraph "The annotation describes the **matched expression's result domain**, not the\nfunction's returned result set. It is not a cast, a filter, an executable check\nor a way to omit inconvenient states. Read the helper's contract first, including\nany justified refinement at that location. The header should describe that domain,\nnot merely repeat whichever branches the author happened to write. For example,\nif `weather` declares `{dry, wet}`, writing only `{dry}` in the header does not\nremove the obligation to handle `wet`. Likewise, a complete header without a\n`wet` branch exposes an unhandled case."
+    Blank
+    Paragraph "For an opaque, large or non-finite domain, show its meaningful domain expression\nor alias rather than inventing a finite enumeration. `Item | {null}` is different\nfrom `{Item, null}`. If the expression's contract is unavailable, mark the local\nannotation/coverage as unverified; do not infer completeness from the branch list.\nA future editor can offer contract-derived annotations or hints, but no automatic\ninsertion, equality check or inlay-hint implementation is delivered by this guide."
+    Blank
+    Subsection "Keep simple prerequisite checks flat"
+    Blank
+    Paragraph "When a case only allows the next operation to proceed, write `pass` instead of\nnesting the rest of the algorithm under that case. In the accepted design, `pass`\nis an explicit no-op: the case is deliberately handled without an action there.\nExecution then follows the normal sequence of statements. It is **not `return`,\nnot loop `continue`, not `break`, and not fallthrough into another match case**.\nStatements after `pass` in the same branch still run; at the end of that branch,\nexecution resumes after the match. It is not a wildcard or an implicit success\nvalue. A later statement must still return a result on every terminal path."
+    Blank
+    Paragraph "The save example above returns early for invalid input and calls `persist` once\nafter the match. The separate [tea example](../assets/algorithms/tea.axiom) has two\nordered prerequisite checks with explicit result domains and then pours the tea.\nThe later check is not evaluated after an earlier failure. Do not replace ordered\nchecks with an eager tuple of calls or accidentally change their effect order."
+    Blank
+    Paragraph "Use nesting when different outcomes really need different subalgorithms, as in\nactivity selection, or when a nested scope owns data required by that path. A\nbinding local to a case does not automatically escape its scope because a branch\nuses `pass`. Flattening must preserve those dependencies and evaluation order.\nThe rule is **flat prerequisites, nested alternative algorithms**, not a ban on\nnesting or a requirement to split each check into another helper."
+    Blank
+    Paragraph "The `: Domain` header and `pass` belong to the accepted algorithm design. Their\nfull parser, exhaustiveness and editor support are still pending. Keep that\nboundary explicit without removing the useful detail from the description."
+    Blank
+    Section "3. Intermediate values, conditions and loops"
+    Blank
+    DataTable {
+        TableRow "| Construct | Intended behavior |"
+        TableRow "| --- | --- |"
+        TableRow "| `let x = expression` | Bind an immutable local intermediate result |"
+        TableRow "| `var x = expression` | Bind an explicitly mutable local |"
+        TableRow "| `x = expression` | Update that mutable local; no implicit variable creation |"
+        TableRow "| `match expression: Domain { ... }` | Show the subject domain locally and handle all its cases |"
+        TableRow "| `pass` | Explicit no-op; normal sequential execution continues, without exiting a function or loop |"
+        TableRow "| `if condition { ... } else { ... }` | Branch on a condition; both paths must be considered |"
+        TableRow "| `for item in values { ... }` | Visit elements of the actual collection value |"
+        TableRow "| `while condition { ... }` | Repeat while the condition holds |"
+        TableRow "| `return expression` | Exit the entire function, including nested loops/matches |"
+    }
+    Blank
+    Paragraph "Bindings stay local to their block/case; sibling cases do not share their locals.\nThis is intended scope semantics, not a claim about today's partial body parser.\nPrefer returning from all terminal paths rather than inventing implicit `null`,\nimplicit success or a last-expression-return rule for blocks. No `break`/`continue`,\nasync/await, exception or concurrency semantics are introduced by this guide."
+    Blank
+    Paragraph "An accumulator illustrates the difference between a domain and a collection:"
+    Blank
+    Example "sum: List(Natural) -> Natural ! {} = {\n    values in List(Natural) => {\n        var total = 0\n        for value in values {\n            total = total + value\n        }\n        return total\n    }\n}" { language = "text" }
+    Blank
+    Paragraph "The function accepts one finite list from `List(Natural)`. For an empty list,\n`total` remains zero. Repeated entries are counted; this is a list, not a set.\nThe accumulator is private and does not escape, so its mutation alone requires\nno external effect. A real target-language implementation must separately consider\nnumeric limits/overflow and the concrete list representation."
+    Blank
+    Paragraph "A conditional example is in [clamp.axiom](../assets/algorithms/clamp.axiom): negative\nintegers become zero, all others are returned. The branch refines what is known\nabout the value; the current checker does not prove arithmetic refinements."
+    Blank
+    Section "4. Results and subcalls must fit their caller"
+    Blank
+    Paragraph "`return persist(normalized)` already handles the call's `{saved, unavailable}`\nresults by forwarding them. Do not create redundant `saved => saved` and\n`unavailable => unavailable` branches merely to look exhaustive. Use `match` when\nyou actually inspect, transform or recover from the result."
+    Blank
+    Paragraph "Review these questions separately:"
+    Blank
+    Numbered "**Input coverage:** does every declared input have a path? A missing `null`" { ordinal = "1" }
+    Paragraph "   case is not excused by the user's choice to keep helper internals abstract.\n   Check every match header against the subject contract, independently of its\n   branch list; inner matches need their own domains."
+    Numbered "**Overlap:** could two cases handle the same input? There is no implicit" { ordinal = "2" }
+    Paragraph "   first-match-wins rule. Make the partition explicit; do not rely on ordering."
+    Numbered "**Return paths:** can a path fall off a block without a result? Consider empty" { ordinal = "3" }
+    Paragraph "   loops, skipped branches and retries exhausted, not only the happy path."
+    Numbered "**Result membership:** is each returned value in the stated result domain?" { ordinal = "4" }
+    Paragraph "   The declared union of branch-result sets is not proof that every such result\n   is actually reachable. Do not promise surjectivity or an exact runtime image."
+    Numbered "**Effects:** do subcalls fit the caller's allowed effect set? A helper declaring" { ordinal = "5" }
+    Paragraph "   `Storage` cannot be called by a supposedly pure caller without addressing that\n   contract. General effect handling/propagation is still future tooling."
+    Numbered "**Termination and conformance:** do the loops finish under their assumptions," { ordinal = "6" }
+    Paragraph "   and does real code follow the description? These are not consequences of a\n   finite input case list or a resolving implementation anchor."
+    Blank
+    Paragraph "For the save example, manually list `null -> invalid`, non-null invalid draft\n`-> invalid`, valid draft and successful persistence `-> saved`, and valid draft\nwith unavailable persistence `-> unavailable`. That is a review of the proposed\ncontracts, not an execution result. An unknown helper contract leaves dependent\nchecks open instead of justifying invented successful behavior."
+    Blank
+    Paragraph "For `save`, the branches' declared result sets combine as\n`{invalid} | {saved, unavailable} = SaveResult`. Review missing or extra declared\noutcomes against the intended contract coverage, separately from proving that\nevery outcome is reachable in real execution. Do not silently broaden a caller\nto accept an unexpected result."
+    Blank
+    Paragraph "Set operators describe sets: `A | B`, `A & B`, `A \\ B`. Do not turn `B() | C()`\ninto an implicit concurrent call, pipeline, boolean OR or nondeterministic choice.\nRuntime choice/probability operators require their own defined semantics."
+    Blank
+    Section "5. Refinement is local workflow, not a new function identity"
+    Blank
+    Paragraph "A contract-only `persist` can be entirely sufficient in `save`. Add detail only\nwhere useful or explicitly requested. Refining it should not create another\nproduct, a `persistDetailed` sibling or a cascade of mandatory helper todos."
+    Blank
+    Paragraph "The [persistence example](../assets/algorithms/persist.axiom) elaborates the **same\nintended operation**: encode once, try writing at most three times, return on\nconfirmed durable success, and return `unavailable` after exhaustion. The helper\ncontracts remain abstract. Its example assumes retries are idempotent; that is\nnot a universal storage policy. `durable` is a specified helper outcome, not\nproof about a real storage system."
+    Blank
+    Paragraph "The selected detail request is written at its relevant location:"
+    Blank
+    Example "todo[refine] \"Describe write failures and when data becomes durable.\"" { language = "text" }
+    Blank
+    Paragraph "It marks outstanding work only because the author asked for that work. It is not\nan executable step, a separate `refine` operation, or evidence of broken logic.\nOther abstract operations receive no automatic task marker. A body existing does\nnot resolve the question by itself. Review the requested details before removing\nor completing a todo. The current `@draft` file does not yield machine-extracted\ntodo markers; do not promise that editor behavior yet."
+    Blank
+    Section "6. Keep checked contracts usable during drafting"
+    Blank
+    Paragraph "Today `@draft` applies to the entire file. Its contents have no checked exports,\nsemantic navigation or completion. Do not put a widely imported checked project\ninto draft mode to add one experimental body. There is no implemented per-body\nopt-out or partial-class merge to rely on."
+    Blank
+    Paragraph "One practical authoring arrangement is a checked feature contract and a separate\ndraft algorithm description, with a short link/rationale explaining that it\nelaborates the existing operation. Import needed sets/contracts **into the draft**;\ndo not depend on definitions **exported from the draft**. Avoid maintaining two\nindependent contracts: keep a reference to the authority and review any repeated\nsignature against it. The standalone examples here are teaching files, not several\nproduction implementations that must be kept in sync."
+    Blank
+    Paragraph "When later language support arrives, removing `@draft` must follow review against\nthe actual parser and tests. A silent checker does not establish that loops,\ncoverage, effects or generics were understood."
+    Blank
+    Section "7. From Axiom to code"
+    Blank
+    Paragraph "Map each path to the existing target language and module boundaries. Preserve the\ninput partition, validation order, early returns, subcall outcomes and declared\nexternal effects. Choose idiomatic code, not a literal new wrapper for every Axiom\nblock. Derive tests for all meaningful cases, including empty collections, failures\nand exhausted retries; use mocks only at genuine external boundaries."
+    Blank
+    Paragraph "Do not replace the entire spec with vague text such as `todo \"Implement saving\"`\nwhen the user asked to see the algorithm. Conversely, do not expand all abstract\nhelpers into low-level implementation details without a request. Present the level\nof detail the user needs and leave other contracts intentionally abstract."
+    Blank
+    Paragraph "See [workflow](workflow.md) for anchors, review criteria and completion evidence.\nThe algorithm contract describes the agreed design. An executable Axiom\nimplementation is still pending."
+}

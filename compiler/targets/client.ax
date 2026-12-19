@@ -1,0 +1,37 @@
+// This client is a test artifact. The expected answer comes from
+// Axiom's signed predicate, independently of the Swift lowering.
+import { Terminal } from "axiom:effects"
+import { swiftABI } from "./profile.ax"
+import { IndexDomain, domains, containsIndex } from "./domains.ax"
+
+assertIndex: (IndexDomain, Integer) -> Integer ! {Terminal} = {
+    (domain, index) in (IndexDomain, Integer) => {
+        out("precondition(")
+        out(swiftABI(0).moduleName)
+        put(46)
+        out(domain.name)
+        put(40)
+        decimal(index)
+        if containsIndex(domain, index) { return line(") == true)") }
+        return line(") == false)")
+    }
+}
+
+main: Integer -> Integer ! {Terminal} = {
+    unused in Integer => {
+        out("import ")
+        line(swiftABI(0).moduleName)
+        for d in domains(true) {
+            assertIndex(d, -9223372036854775807 - 1)
+            assertIndex(d, -1)
+            assertIndex(d, 0)
+            assertIndex(d, 1)
+            assertIndex(d, d.words - 1)
+            assertIndex(d, d.words)
+            assertIndex(d, d.words + 1)
+            assertIndex(d, 9223372036854775807)
+        }
+        line("print(\"Swift called both index predicates successfully.\")")
+        return 0
+    }
+}

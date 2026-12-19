@@ -1,0 +1,62 @@
+Hue = 0..359
+Angle = 0..89
+PixelCount = 1..4096
+Percent = 0..100
+Derivation = {sha256}
+Stroke = {white}
+
+Preset {
+    in Blueprint
+    hue: Hue
+}
+
+Blueprint {
+    stroke: Stroke
+    smallMinimum: PixelCount
+    strokeTenths: PixelCount
+    smallStrokeTenths: PixelCount
+    tinyStrokeTenths: PixelCount
+    radius: PixelCount
+    gridFine: PixelCount
+    gridMedium: PixelCount
+    guideRadius: PixelCount
+    markPercent: Percent
+    gridMinimum: PixelCount
+    guidesMinimum: PixelCount
+    canvas: PixelCount
+    tile: PixelCount
+    developmentAngle: Angle
+    customNameDigest: Derivation
+    hueSteps: Natural
+    angleSteps: Natural
+    maximumLumaPercent: Percent
+}
+
+Blueprint blueprint {
+    stroke = white
+    smallMinimum = 26
+    strokeTenths = 50
+    smallStrokeTenths = 60
+    tinyStrokeTenths = 75
+    radius = 29
+    gridFine = 12
+    gridMedium = 16
+    guideRadius = 46
+    markPercent = 80
+    gridMinimum = 40
+    guidesMinimum = 96
+    canvas = 1024
+    tile = 824
+    developmentAngle = 45
+    customNameDigest = sha256
+    hueSteps = 65536
+    angleSteps = 90
+    maximumLumaPercent = 61
+    Preset dev { hue = 220 }
+    Preset beta { hue = 270 }
+    Preset canary { hue = 34 }
+    Preset alpha { hue = 337 }
+    Preset preview { hue = 175 }
+    Preset staging { hue = 148 }
+    Preset nightly { hue = 244 }
+}

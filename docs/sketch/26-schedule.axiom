@@ -1,0 +1,85 @@
+@draft
+// Sketch 26: where a roadmap comes from, and what time adds to it.
+// Nobody writes a roadmap. The target is typed, the present is read, and the
+// roadmap is the difference between the two (sketch 17). This sketch says
+// which of the remaining parts are typed, read or derived.
+//
+//   typed     the target, targets on the way, a date that comes from outside
+//   read      what exists now, and when each earlier state was reached
+//   derived   the deltas, their order, their priority, the pace, the forecast
+//
+// The names and dates below are examples, not the real plan.
+
+project "axiom" {
+
+    // A target on the way is a state, not a list of tasks. A later target
+    // contains the earlier one, so only the difference is written.
+    target "editor" {
+        command "serve"
+        page "editor" {
+            views = {braces, lines}
+        }
+    }
+
+    target "answers" after "editor" {
+        command "complete"
+        command "highlight"
+        page "editor" {
+            colours from "core"
+        }
+        by 2026-12-20                   // typed, because it comes from outside
+    }
+
+    target "selections" after "answers" {
+        command "find"
+    }
+
+    // What exists, read from the repository at one moment.
+    now observed at 2026-12-06T10:40Z {
+        command "serve"
+        page "editor" {
+            views = {braces, lines}
+        }
+    }
+
+    // When each earlier state was reached. Read from the history, never
+    // typed, and it only grows (the record of sketch 22).
+    history observed {
+        reached "checker" at 2026-12-05
+        reached "tree" at 2026-12-06
+        reached "editor" at 2026-12-06
+    }
+}
+
+// Everything below is derived. None of it is stored.
+//
+//   deltas     target \ now                         a set difference on the tree
+//   order      a delta comes after the deltas it uses
+//   priority   among deltas that may come next: the order of the target text
+//   pace       how much of the difference was closed per day, from `history`
+//   forecast   the moment a target is reached at that pace
+//
+//   target        delta                      after          forecast
+//   answers       add command "complete"     -              2026-12-11
+//   answers       add command "highlight"    -              2026-12-11
+//   answers       page colours from "core"   "highlight"    2026-12-14
+//   selections    add command "find"         "answers"      2026-12-17
+
+// A date is a constraint. The forecast is held against it.
+check "answers" {
+    by = 2026-12-20
+    forecast = 2026-12-14
+    holds                               // a forecast after `by` is a finding
+}
+
+// The same roadmap in the past: `now` at an earlier moment is a commit, so
+// "what was open on that day" is the same difference taken there.
+// axiom deltas --at 2026-12-05
+
+rule "a roadmap is derived from target and now, it is never typed"
+rule "a todo is a delta that is not observed yet"
+rule "order comes from `uses`, priority from the order of the target text"
+rule "a date is typed only when it comes from outside the project"
+rule "a forecast is derived from the history and never typed"
+rule "a typed date the forecast misses is a finding, not a silent slip"
+rule "the history only grows and is read, not written by hand"

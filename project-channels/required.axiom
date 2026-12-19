@@ -1,0 +1,10 @@
+import { Mark } from "./types.axiom"
+import { channels } from "./channels.axiom"
+
+config RequiredChannels {
+    source: Mark = -> channels.source
+    development: {dev} = -> channels.dev.id
+    production: {prod} = -> channels.prod.id
+    devIcon: {blueprint} = -> channels.dev.icon.treatment
+    prodIcon: {original} = -> channels.prod.icon.treatment
+}

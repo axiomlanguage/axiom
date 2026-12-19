@@ -1,0 +1,9 @@
+import { Manuscript, Heading, Blank, Paragraph, Markdown } from "./markdown.axiom"
+
+Manuscript page {
+    Heading "Claude Instructions"
+    Blank
+    Paragraph "@AGENTS.md"
+    Blank
+    Paragraph "@.agents/rules.md"
+}

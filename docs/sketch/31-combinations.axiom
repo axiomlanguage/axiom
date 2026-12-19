@@ -1,0 +1,65 @@
+@draft
+// Sketch 31 (2026-12-07): combinations. A nested match needs one case for every
+// permutation of the colours of a cat's paws, even when their order does not
+// matter.
+//
+// The idea in one line: do not list combinations, name properties, and let
+// the checker count the combinations each property takes.
+
+// 1. The order goes away in the type. `2 of Color` is the set of every choice
+//    of two colours where the order does not count: six, not nine.
+Color = {white, black, red}
+Paws = 2 of Color
+
+// 2. A case is a property of a combination, not a combination.
+look: Paws -> {plain, mixed, loud} ! {} = {
+    red => loud                         // red is among them
+    same, not red => plain              // all are one member, and none is red
+    white, black => mixed               // white is among them and black is
+}
+
+Word = {member, same, combination}
+means: Word -> Text ! {} = {
+    member => "a member alone: it is among them"
+    same => "all are one member"
+    combination => "`a + b`: exactly this combination, in any order"
+}
+rule "`not` before a word turns it around; a comma between words means and"
+rule "a member named `same` is the member"
+
+// 3. The checker counts. Every line is unfolded into the combinations it takes.
+rule "a combination no case takes is open, like a member no case takes (routes.rs)"
+rule "a combination two cases take is named `twice`; there is no rule that the first line wins"
+rule "a label that is no property of the set makes the route unclear; nothing is then called open"
+rule "more than 512 combinations are not listed; the route is unclear"
+
+example "odd" {
+    text "same => plain" and "red => loud"
+    open "white + black"
+    twice "red + red"                   // hence `same, not red` in look
+}
+
+// 4. A value of such a set is one combination, written with `+`.
+cat {
+    front: Paws = white + black         // the same value as black + white
+    back: Paws                          // open between six
+}
+rule "a value that is written as members joined by `+` and is no combination of the set is an error [invalid-value]"
+rule "in a project configuration a combination reads as one state, named in the order of the set"
+
+// 5. In the editor: an open combination is a ghost line (`white + black =>`,
+//    Tab writes it), `open:` and `twice:` stand as a note on the line of the
+//    function, the members keep their colours inside a property, and the
+//    picture draws one column per property.
+
+// Built (crates/axiom-core/src/combinations.rs, routes.rs, analysis.rs,
+// parser.rs; examples/combinations.axiom): everything above. As with every
+// route, the counting is shown in the editor and reported by no command.
+
+// 6. Not built, and open.
+todo "Places that count. Named fields stay ordered: `Cat { paw1: Color, paw2: Color }` needs `type Name { fields }` (work.axiom, NamesAndTypes), and a case then names the place: `paw1: red`. The product of sets (`Color * Color`) is the same thing without names."
+todo "Counts as words: `2 red` (exactly two are red), `some`, `most`. With two things `a, b` and `a + b` say the same; with three they do not, and only `+` is exact."
+todo "`or` between properties. Today a second line does it, and the overlap then has to be taken out by hand."
+todo "The fields of one thing as its combination: `match cat.paws`, once a thing has fields."
+todo "Report an open or a twice-taken combination in `axiom check`, together with the open states (work.axiom, Editor)."
+todo "A set of combinations inside a set expression: `Paws \ {red + red}`, `2 of Color | {none}`."

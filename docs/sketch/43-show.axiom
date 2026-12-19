@@ -1,0 +1,221 @@
+@draft
+// Sketch 43 (2026-12-09): how a type is shown is said once, for the type, and a value
+// that is worked out can be shown too.
+// The original design lets a type choose how to display its values,
+// including the results of function calls. Renderers may use another
+// language. The execution rules, the use of the name `show`, Python support
+// and the order of work below are proposals.
+//
+// Built (2026-12-09): point 2 for lines of the same file, in the core
+// (crates/axiom-core/src/embed.rs, `by_type`) and the parser; the editor
+// draws what the core chose. Two lines in one scope are a note in the row,
+// not yet a finding of `check`. Since 2026-12-10 a line comes with its type:
+// without a line in the file itself, the one of the file that writes the
+// type is used (`rule_for` in embed.rs).
+// Point 3 is built too: an instance is shown by its fields (`fields` in
+// embed.rs), and a field the instance writes is changed in its row; a
+// default of the type is shown and not written, and a field is shown by its
+// shape, not yet by the `show` line of its type.
+// Step 6 has its first cut: a `show` written in Axiom gives a structure
+// through the destination of the file; a field it names as it is can be
+// changed under it, nothing else (point 5).
+// Step 5 is built: the command is `axiom view`, and `axiom show` still
+// answers, prints the same and says the new word on standard error.
+// Steps 3 and 4 are built: arithmetic, names of values and a call of a
+// function whose contract says `! {}` are worked out for a row
+// (crates/axiom-core/src/evaluate.rs), within 100 000 steps and 64 names
+// and calls, and AGENTS.md says it is a step apart from checking. A record
+// is not worked out yet; a list and `for` over it are since sketch 64,
+// point 8.
+// The rest is not built. It rests on sketch 37 (`@show`, built), sketch 35
+// (a structure and a destination, built) and sketch 41 (a name is open, bound
+// or written, not built).
+
+// Since 2026-12-10 no line asks for a value and none says who draws a type:
+// `show(name)`, `show(name, Name)`, `show Type = Name` and `@show` are
+// `retired-show`. The editor shows a value on hover, drawn by a function on
+// its type or a destination with a text for it (sketch 56). What follows
+// keeps how it was decided.
+
+// 1. What there is today, and what is missing.
+//
+//    `@show` above a declaration asks an editor to show its value (sketch 37).
+//    Who draws it is said on that line, every time:
+//
+//        @show            by the shape of the value
+//        @show Cards      through a destination, one text per type
+//        @show Dial       by the component of an imported .jsx file
+//
+//    How a `Box` is drawn is a third place: it is fixed in the core and the
+//    editor (sketch 40), and with materials and lights an instance says part
+//    of it. So "how is this type shown" has three homes and none of them is
+//    the type.
+
+// 2. `show` for a type. One line says what shows every value of the type.
+//    It is the default sketch 37 leaves open ("say once for a type which
+//    destination shows it, instead of a name on every line").
+import Dial from "./dial.jsx"
+
+Angle = -180..180 by 5
+Tone = {plain, loud, quiet}
+Destination Cards {
+    Tone = '<b class="$value">$value</b>'
+}
+
+show Angle = Dial
+show Tone = Cards
+
+@show
+turn: Angle = 45
+
+@show
+tone: Tone = loud
+
+//    Who draws a value under `@show` is found in this order, and the first
+//    that says something wins:
+//
+//        the name on the line      `@show Stops`: this one value, this once
+//        the `show` of its type    `show Angle = Dial`
+//        the shape of the value    what the editor has for a value like it
+//
+//    A `show` line is found like any name: in the file, or imported with the
+//    type. The line in the deepest scope wins over an outer one. Two `show`
+//    lines for one type in one scope are an error, not a choice by order.
+
+// 3. An instance with fields. Without a `show` of its own it is shown by its
+//    shape: one row per field, and each field by the `show` of the field's
+//    type. So a type built from shown types is shown without a line more.
+Verification {
+    turn: Angle
+    tone: Tone
+    exact: {yes, no}
+}
+
+@show
+check: Verification {
+    turn = 45
+    tone = quiet
+    exact = yes
+}
+
+//    A change made in one row is one patch of that field, as a change of a
+//    plain value is today. This needs the open point of sketch 37, an embed
+//    that writes the fields of an instance.
+
+// 4. A value that is worked out. On the sheet the lines were of this kind:
+classify: {a, b, c, d} -> Verification ! {}
+
+@show
+result = classify(c)
+
+//    There is no value in the text here, so today there is nothing to show.
+//    Decided: Axiom may work it out, under four limits.
+rule "only a function whose contract says `! {}` is worked out; one with an effect is never run to show a value"
+rule "working out has a bound of steps and of memory, and a value that is not reached inside it is shown as not reached"
+rule "it happens only when asked: an editor that shows the line, or a command of its own; `check`, `verify`, `fmt` and opening a file work nothing out"
+rule "a value that was worked out can be looked at and not changed: there is no place in the text a change could be written to"
+//
+//    AGENTS.md says "no execution of source or doc content". That sentence
+//    stays true of checking. It has to say so, and name working out as a
+//    separate step, before any of this is built.
+//
+//    A function that is open or bound (sketch 41) is not worked out: an open
+//    one has nothing behind it, and a bound one would run foreign code, which
+//    the first rule excludes together with the rule of sketch 41 that nothing
+//    foreign is run by `check` or `verify`. Its row says which name stopped
+//    it.
+
+// 5. `show` is a name like any other, so it has the three states of
+//    sketch 41, and that is the way from a component to Axiom:
+//
+//        open      no `show` for the type: the shape decides
+//        bound     `show Angle = Dial`: a destination or a component of
+//                  another language draws it.
+//        written   Axiom says what is shown
+//
+//    Written means a function from the value to a structure of sketch 35, a
+//    tree of instances in words that are types. No new kind of value is
+//    needed for it:
+Row {
+    label: Text
+}
+Table
+
+//        show: Verification -> Table ! {} = {
+//            v in Verification => return Table {
+//                Row "turn" { v.turn }
+//                Row "exact" { v.exact }
+//            }
+//        }
+//
+//    The same destination that turns a structure into HTML or SwiftUI turns
+//    this one into what is seen, and a scene of solids (sketch 40) may be a
+//    leaf of it. The .jsx components and the texts of a destination stay as
+//    the bound state until Axiom can carry a renderer (the stage Render of
+//    roadmap.axiom); nothing has to be rewritten at once.
+//    Implementation choices on 2026-12-10, subject to review:
+rule "what a written `show` gives is looked at, not changed; only a field of the value that the structure names as it is (`v.turn`) may write back, to its own place in the text, as the row of point 3 does; what is computed never writes"
+rule "`show` says who draws a value; a material and a light (sketch 40) are fields of what is drawn: a solid is drawn by the viewer of the editor, and a written `show` may hold a solid as a leaf of its structure"
+//    Built the same day: `show Verification = view`, where `view` is a
+//    function with `! {}`, gives a structure (crates/axiom-core/src/evaluate.rs
+//    builds instances in a body), written out through a `Destination` or
+//    `Visualiser` at the top of the file that holds the `show` line: the one
+//    there is, or of several the one with a text for the type of the
+//    structure; else it is shown as Axiom text (embed.rs, `written_show`; render.rs,
+//    `through_value`). A field the structure names as it is (`r.level`) is
+//    offered under the drawing and written to its own place in the text, as
+//    a field of an instance is (point 3; `shown_by` in evaluate.rs gives the
+//    names); so are a deeper field (`r.place.x`, its value inside the braces
+//    of `place = Point { x = 3 }`) and `return r.level` in the `show` itself.
+//    Anything else of the structure is only looked at.
+
+// 6. The word. With this sketch `show` would mean three things: the command
+//    that prints a file in another surface (`axiom show --as lines`), the
+//    line `@show`, and the line `show Angle = Dial`. Decided: the word
+//    belongs to the language, where it already stands in files. The command
+//    gets another word, `axiom view <file> --as lines`, and `axiom show`
+//    keeps answering for a while and says the new word.
+open "the command that works a value out (rule three) has no word yet; `run` promises more than a bounded step for a function without effects"
+
+// 7. Other languages. Sketch 41 says how Axiom uses them (a bound name) and
+//    work.axiom how they use Axiom (the model of a file as JSON, a library
+//    per language). The remaining design choices are:
+rule "one way in for every language: the model and the values as JSON with a version; WebAssembly where the language has it built in, the installed `axiom` as a process elsewhere"
+rule "no Python source in this repository: a library for Python is written out by `axiom gen` like the ones for TypeScript and Rust"
+rule "no C interface for now: it would be a second way in to keep equal to the first"
+
+// 8. The order it would be built in. Each step shows something by itself.
+//
+//      1  `show` for a type, bound to a destination or a component (2)
+//      2  an instance shown by its fields, and a change of one field (3)
+//      3  arithmetic over numbers, then working out a function with `! {}`
+//         inside the bound (4)
+//      4  `@show` above a value that is worked out (4)
+//      5  the command renamed (6)
+//      6  a written `show` that gives a structure (5), with the stage Render
+//
+//    The sheet this began with shows its results after step 4.
+
+// 9. The request is `show(name)`, and `@show` is retired (2026-12-10). A line
+//    `show(name)` names what it shows, so it can stand after the value, in a
+//    namespace, in a project and in the body of a function; `@show` could
+//    only stand above a declaration. Everything `@show Name` said is said by
+//    `show(name, Name)`: a destination, or a component of a `.jsx` file.
+//    `@show` asks for nothing any more, and `check` says `retired-show` with
+//    the line to write instead; files are not rewritten for it.
+rule "`show(name)` and `show(name, Name)` are the only lines that ask an editor to show a value; `@show` is `retired-show`"
+//
+//    In the body of a function:
+//
+//        pressureSource = latex"\frac{\operatorname{divergence}(predicted)}{timeStep}"
+//        pressure = solvePressureWithSOR(pressureSource, mesh)
+//        velocity = latex"predicted - timeStep \cdot \operatorname{gradient}(pressure)"
+//
+//        show(velocity)
+//
+//    the line shows what the body gives the name above it: here the formula,
+//    typeset. A text, a number or a formula is shown as it is written;
+//    anything else (`show(pressure)`) is shown as its source and is not
+//    worked out, because it depends on what the function is given.
+rule "in a body, `show(name)` shows the last value the body gives `name` above the line; it works nothing out that depends on what the function is given"
+open "showing a value of a body for given inputs: the function worked out for an example call, within the bound of point 4"

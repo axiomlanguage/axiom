@@ -1,0 +1,44 @@
+// Sets of numbers: a number is not just a number, it has to be in a set.
+// A set says where its numbers lie (a range) and which of them count (a
+// step). Open this file in the editor (`axiom serve .`) and rest the pointer
+// on a name: under it stands the control its set gives it, and a value the
+// set does not hold is an error of the text.
+
+// A range holds every number from its first to its last, both among them.
+// An end that is not written is open.
+Share = 0..1
+Cold = ..0
+
+// `by` keeps every nth number, counted from the lowest (from zero where
+// nothing is lowest).
+Even = Natural by 2
+Odd = 1.. by 2
+Width = 10..120 by 2
+Angle = -180..180 by 0.5
+
+// Sets of numbers are put together like all sets.
+Depth = Natural & 5..50
+Step = Width \ {12, 14}
+Pick = {10, 14, 18, 21} & Even
+
+// A set with two ends is a slider.
+wide: Width = 80
+
+turn: Angle = -22.5
+
+share: Share = 0.25
+
+// Without a highest number there is nothing to slide along: a field, with a
+// step of the set on either side.
+pairs: Even = 4
+
+below: Cold = -3
+
+// A set that is listed stays a list.
+pick: Pick = 14
+
+// A number that only has to be a number steps by its last place.
+ratio: Number = 1.50
+
+// The set can be written where it is needed.
+rows: 1..12 by 1 = 3

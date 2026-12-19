@@ -1,0 +1,28 @@
+// A zero target ends a chain. Other bytes are one-based type IDs.
+// Return the resolution state for each declaration in source order.
+import { Terminal } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { graphGet, graphPut } from "./dependency-input.ax"
+import { resolveAliases } from "./dependency-plan.ax"
+
+main: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        let size = get(0)
+        if size < 0 or size > 255 { return 2 }
+        store(0, size)
+        var i = 0
+        while i < size {
+            let target = get(0)
+            if target < 0 { return 2 }
+            graphPut(i, 6, target)
+            i = i + 1
+        }
+        if not resolveAliases(0) { return 3 }
+        i = 0
+        while i < size {
+            put(graphGet(i, 3))
+            i = i + 1
+        }
+        return 0
+    }
+}

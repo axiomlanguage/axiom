@@ -1,0 +1,49 @@
+import { Manuscript, Heading, Blank, Paragraph, Section, Bullet, Example, Markdown } from "./markdown.axiom"
+
+Manuscript page {
+    Heading "Axiom Dev (desktop)"
+    Blank
+    Paragraph "The Axiom editor as a desktop app: one window with the page of `axiom serve` on\none folder of this machine. The desktop shell uses Tauri 2. The plan and what is still open is `namespace DesktopApp` in\n[work.axiom](../work.axiom)."
+    Blank
+    Paragraph "Only the dev build exists: **Axiom Dev**, `dev.axlang.axiom.dev`. A release\nnamed Axiom gets its own id and installs next to it. The window is titled\n**Axiom** (2026-12-06); the folder is named in the\nfile list, not in the title."
+    Blank
+    Section "What it is"
+    Blank
+    Bullet "The page is out/web as `axiom-cli` embeds it (`crates/axiom-cli/build.rs`); the"
+    Paragraph "  file side (`GET api/files`, `GET api/file?path=`, `PUT api/file` with\n  `{text, version}` and `409` when the file changed) is `axiom_cli::serve::Folder`,\n  the code `axiom serve` runs. `src-tauri/src/main.rs` answers both through the\n  scheme `axiom://localhost/`, so nothing listens on a port and the origin\n  stays the same between starts (local storage keeps the playground and the view)."
+    Bullet "No UI library, no Tauri plugin, no IPC command, no auto-update, no store."
+    Paragraph "  The folder dialog is `NSOpenPanel` of the app itself (`objc2-app-kit`, which\n  Tauri already builds), not a plugin."
+    Blank
+    Section "Use"
+    Blank
+    Example "\"Axiom Dev.app/Contents/MacOS/axiom-desktop\" ~/notes          # this folder\n\"Axiom Dev.app/Contents/MacOS/axiom-desktop\" '#play=cHJvamVjdCBBIHsKfQo'\nopen -a \"Axiom Dev\" --args ~/notes" { language = "sh" }
+    Blank
+    Paragraph "Without a folder it opens the last one; without any, the page opens the\nplayground. It asks nothing at the start: the open dialog during the launch\nwas a modal panel behind other windows, and while it was open the app did\nnot quit (2026-12-10). Another folder is opened while the app runs: the name\nof the folder over the files (or \"Open folder…\" without one), Cmd+O or the\npalette show the open dialog of the app (a panel of its own, `NSOpenPanel`),\nand the recent folders. The last folder is kept in\n`~/Library/Application Support/dev.axlang.axiom.dev/last-folder`, the recent\nones beside it in `recent-folders`."
+    Blank
+    Paragraph "The development bundle identifier changed. Existing installations keep\ntheir data in the previous app directory. Reopen the project folder on\nthe first launch of this build to populate its recent list."
+    Blank
+    Paragraph "`desktop/quit-test.sh <binary>` starts the app without a folder and with\none, asks it to quit as `osascript … quit` and Cmd+Q do, and fails when it\nis still running after five seconds; it puts the kept folders back after."
+    Blank
+    Section "Build"
+    Blank
+    Paragraph "Needs Rust, Node and macOS (the dev build is for the owner's MacBook Pro M4). Build\nthe page first, then the app; keep the Cargo target under\n`~/agent-work/.cache/`, never `/tmp`."
+    Blank
+    Example "npm ci && npm run build                    # in the repository: out/web\ncd desktop\nnpm ci\nCARGO_TARGET_DIR=~/agent-work/.cache/axiom-desktop-target npx tauri build --bundles app" { language = "sh" }
+    Blank
+    Paragraph "The app lands in `$CARGO_TARGET_DIR/release/bundle/macos/Axiom Dev.app`. It is\nnot signed; signing is a later step with its own approval.\nTests: `cargo test` in `desktop/src-tauri`."
+    Blank
+    Paragraph "The icon is [icon.svg](icon.svg): the mark of\n[assets/logo/axiom-mark.svg](../assets/logo/axiom-mark.svg) in `#f2f2f2` on a\nblack superellipse that fills the macOS icon grid (824 of 1024 px), so macOS\nputs no grey plate behind it (2026-12-06). When the mark changes, copy its paths into icon.svg and run\n`npx tauri icon icon.svg -o src-tauri/icons` (keep `32x32.png`, `128x128.png`,\n`128x128@2x.png`, `icon.icns`)."
+    Blank
+    Section "Built"
+    Blank
+    Paragraph "2026-12-06, MacBook Pro M4, main at a65f19e, by the session that\nkeeps the logo, directly on the Mac in the local desktop session:\n`npm ci && npm run build`, then `npx tauri build --bundles app` with 4 jobs\nat low priority, target under `~/agent-work/.cache/axiom-desktop-target`\n(the first build took 1 min 18 s of compiling). `cargo test` in\n`desktop/src-tauri`: 3 passed. The bundle is 13.6 MiB, signed ad hoc by the\nlinker only, and was copied to `/Applications/Axiom Dev.app`."
+    Blank
+    Paragraph "Started once with `open -g \"/Applications/Axiom Dev.app\" --args <this\nrepository>`: the window `axiom-self — Axiom Dev` showed the file tree, a file\nin the Nested view and the finding line. Looked at as a picture of the window\nonly; nothing was clicked or typed, so saving, the folder dialog and\n`#play=` are not checked on the Mac. The app came to the front although it\nwas started with `-g`: Tauri activates the app at launch ignoring other apps.\nSince then it is built with `activate_ignoring_other_apps(false)` and\nactivates at launch only when no other app is active."
+    Blank
+    Paragraph "2026-12-06, again on macOS, main at 547a981, over SSH from a development host.\nRebuilt to check `open -g` using `npm run build` with the rustup toolchain (the Homebrew\nRust has no wasm32 target), `npx tauri build --bundles app` with 4 jobs at\nnice 10 in the same target (21 s), installed to `/Applications/Axiom Dev.app`\n(the previous bundle kept in `~/agent-work/.cache/axiom-desktop-tmp`).\nStarted with `open -g -a \"/Applications/Axiom Dev.app\" --args <this\nrepository>`: the app in front was Claude before and 6 s after the start\n(`lsappinfo front`), and the window `axiom-self — Axiom Dev` (1280 by 820)\nwas on screen behind it (CGWindowList). No picture was taken; saving, the\nfolder dialog and `#play=` are still not checked on the Mac."
+    Blank
+    Paragraph "2026-12-07, on macOS, main at 9ebe96a: the page with the wiring, ghost lines, focus, settings, Vim, the\nstamp fold and the new picture. `npm run build:web`, then `npx tauri build"
+    Paragraph "--bundles app` with 4 jobs at nice 10 in the same target (1 min 07 s; bundle\n13.9 MiB), `cargo test --locked` in `desktop/src-tauri`: 3 passed. Installed\nto `/Applications/Axiom Dev.app` (the previous bundle kept in\n`~/agent-work/.cache/axiom-desktop-tmp/AxiomDev-before-9ebe96a.app`).\nStarted with `open -g -a \"/Applications/Axiom Dev.app\" --args <this\nrepository>`: the app in front stayed the same and the window `Axiom` (1280\nby 820) was there. That the app runs the new page is known from two things:\nthe binary holds the new modules, and at that start the page wrote\n`axiom-editor-settings` into the app's local storage, a key only the page\nsince 2b539d7 writes. The same page was loaded in WebKit without a window\nfrom `axiom serve` on this folder: no script error, 99 rows, 4 ghost lines,\n80 wired names in `examples/routes.axiom`. A picture of the app's own window\ntaken while it was behind other windows is empty grey; whether WebKit paints\na window that was never in front was not settled, and nobody looked at the\nwindow in front. Nothing was clicked or typed in the app, so saving, the\nfolder dialog and `#play=` are still not checked on the Mac. The app was\nquit again after the check."
+    Blank
+    Paragraph "2026-12-07, again on macOS, main at e6525d7: the page with combinations and the file list whose icons say what\na file is for. `npx tauri build --bundles app` with 4 jobs at nice 10 in the\nsame target (bundle 14 MiB), `cargo test --locked` in `desktop/src-tauri`:\n3 passed. An instance of the app that had been running since 13:41 was quit\n(the screen was locked), the new bundle installed to\n`/Applications/Axiom Dev.app` (the previous one kept in\n`~/agent-work/.cache/axiom-desktop-tmp/AxiomDev-before-e6525d7.app`) and\nstarted with `open -g -a \"/Applications/Axiom Dev.app\" --args <this\nrepository>`; it was left running. That it carries the new page is known\nfrom the binary only (it holds `folderOpen` and `byName`); nobody looked at\nits window, and nothing was clicked or typed in it."
+}

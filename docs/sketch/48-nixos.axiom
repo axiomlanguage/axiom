@@ -1,0 +1,178 @@
+@draft
+// Sketch 48: the NixOS configuration of a host written in Axiom, its
+// secrets named and never held, and the Nix that NixOS builds generated
+// from it.
+// Generate the host configuration from a model. The initial pilot
+// used the host, NixOS option and secret declarations as inputs.
+// Points 1 to 5 and the pilot of point 6 use the generator in
+// crates/axiom-core/src/generate/nix.rs.
+
+
+// 1. Where the configuration is written. Every host of the model has a file
+//    of its own (`private/home/pc/qa-pc.axiom`, `Host qa_pc`). The module
+//    NixOS builds for it is one instance inside it:
+//
+//        Host qa_pc {
+//            hostname = "qa-pc"
+//            NixOS nixos {
+//                imports = ["./disk.nix", "../../modules/base.nix"]
+//                Networking networking {
+//                    host_name = "qa-pc"
+//                }
+//                User ada {
+//                    uid = 1001
+//                    extra_groups = ["kvm"]
+//                    Group ada {
+//                        gid = 1001
+//                    }
+//                }
+//                Environment environment {
+//                    system_packages = ["pkgs.tmux", "pkgs.zsh"]
+//                }
+//                Settings "example.heavyBuild" {
+//                    enable = true
+//                    slots = 1
+//                }
+//            }
+//        }
+
+// 2. The sets: NixOS's options, mirrored. As model/cloud/ mirrors the
+//    resource types of a Terraform provider, model/types/nixos.axiom mirrors
+//    the options of NixOS: a field is named like the option in snake_case
+//    (`extra_groups` for `extraGroups`), an instance is the attribute set
+//    under its name. There is a set for what every host has:
+//
+//        NixOS         the module: `imports` (the modules of the host configuration
+//                      that stay hand-written, a path each)
+//        User, Group   users.users.<name>, users.groups.<name>
+//        Networking    networking: host name, domain, resolvers
+//        Environment   environment: system_packages
+//        FileSystem    fileSystems."<mount point>"
+//        Service       systemd.services.<name>
+//        Secret        point 4
+//
+//    Every other option is written with `Settings`, a set without fields
+//    that takes any field and any instance inside (`Settings "nix.gc"`,
+//    `Settings "example.chatSessionPublisher"`), until it gets a set of its
+//    own. A set gets fields when a host needs them; nothing here lists all of
+//    NixOS.
+//
+//    A Nix expression is a value of the set `Nix` (`"pkgs.tmux"`,
+//    `"lib.mkDefault \"qa-pc\""`, `"config.example.resourceBudget.workCpus"`):
+//    a package, a path, a priority or another option has no value in Axiom,
+//    so it is kept as the text Nix reads. Nothing but Nix checks it.
+
+// 3. How Nix is produced: `axiom gen --to nix`, not a destination.
+//
+//    Two ways were weighed.
+//
+//    a. A render destination (sketch 35): `Destination Nix` with one text per
+//       set, `User = "users.users.$name = { uid = $uid; … };"`. The mapping
+//       is a file the owner can edit, and the core knows no destination. But a
+//       text of a destination writes one value per `$field`: a list, a field
+//       left open (most NixOS options are, so the module's default holds),
+//       an attribute set inside an attribute set and Nix's escaping would
+//       each need a new rule of render, and every option would need a text.
+//       `$children` joins texts, so the result is only as valid Nix as every
+//       text is.
+//
+//    b. An emitter, `axiom gen --to nix` (chosen). Nix is a language of data:
+//       an attribute set, a list, a text, a number. An instance is that in
+//       Axiom, so one generic rule writes every instance, NixOS's and every
+//       module of the host configuration alike, without a text per option. The core
+//       learns Nix's literals, as it knows those of TypeScript and Rust, and
+//       nothing of NixOS: what `users.users` is, is said by the sets of
+//       point 2. The cost: the names follow a rule (`snake_case` becomes
+//       `camelCase`, a name in quotes stays as written), and an expression is
+//       an opaque text of `Nix`.
+//
+//    `gen` wrote no instance before; for Nix it writes one, named by its
+//    path in the file (`qa_pc.nixos`), or the only one at the top.
+//
+//    The rule, point by point:
+//    - an instance is an attribute set: the values it writes, then the values
+//      its set gives the fields it leaves out, then the instances written in
+//      it, each under its name; a field nobody gives a value is not written,
+//      so the module that declares the option keeps its own default;
+//    - a name: `snake_case` becomes `camelCase`; a name in quotes is written
+//      as it stands; a dot separates attributes (`"example.rebuild"`), and
+//      the same attribute set written twice is one;
+//    - a set with a field `under` puts its instances there, counted from the
+//      top of the module, under their own names: `User ada` is
+//      `users.users.ada` wherever it stands, and `under` is no option;
+//    - a text is a Nix string; a text in three quotes is a block of lines,
+//      each ending in a newline, as Nix's `''` writes it; a number, `true`,
+//      `false`, `null` are themselves; a member or another name is its name
+//      as a text; `[a, b]` is a list; `Key(name: "a", public_key: "b")` is an
+//      attribute set;
+//    - a value of a field whose set is `Nix` is written as it stands;
+//    - what cannot be written is noted and left out: a pointer, a set
+//      declared inside the instance, an attribute given twice.
+//
+//    The file it writes says it is generated and from which file.
+
+// 4. A secret is named, never held. The model is a Git repository: no value,
+//    no hash and no encrypted copy goes into it. A secret is an instance of
+//    `Secret` inside the host's module and says three things:
+//
+//        Secret github_read {
+//            // where its value lives
+//            project = "github-host-reader"
+//            config = "prd"
+//            key = "HOST_KEY_QA_PC"
+//            // which host gets it, where and as whom: the host is the one
+//            // whose module it stands in
+//            path = "/persist/secrets/github-read/app-key.pem"
+//            owner = "root", mode = "0600"
+//            // which services read it
+//            services = ["example-github-read-token"]
+//            delivery = sops
+//        }
+//
+//    It goes `under` example.secrets.files, an option of the host configuration
+//    nix/modules/secrets.nix, which wires it into the flow that exists: the
+//    host's `example-refresh-secrets` downloads each named Doppler config
+//    with an identity that is already authorised, encrypts it with the
+//    host's age key into /var/lib/example-sops/<project>--<config>.json, and
+//    sops-nix installs the key from there at `path`, with `owner`, `group`
+//    and `mode`, restarting the services. `delivery = manual` says the file
+//    is put there by hand, as it is today; it is only recorded.
+//
+//    A password is a Secret too: a user names its path
+//    (`hashed_password_file: Nix = "config.sops.secrets.oliPassword.path"`).
+//    Agents never read a value; a new one is created through the
+//    secret-handoff skill, which writes it into Doppler unseen.
+//
+//    Not decided by an agent: a value inline in the model, even encrypted.
+//    The owner's words name all secrets and passwords, not where their values go;
+//    the recommendation is that they stay in Doppler.
+
+// 5. The generated file stands where the host configuration reads it
+//    (nix/hosts/<host>/default.nix), next to the files it imports. Those
+//    stay hand-written until they are written in the host's file one by
+//    one.
+
+// 6. The pilot, qa-pc (2026-12-10): its default.nix written in
+//    model/private/home/pc/qa-pc.axiom and generated. Evaluated on qa-pc,
+//    the hand-written and the generated file in one tree, both through
+//    `lib.mkHost` as the flake builds it: the same derivation of the whole
+//    system (`nix eval …toplevel.drvPath`). Against the host configuration main the
+//    only difference nix-diff finds is the copy of the repository source the
+//    Systems Console carries. Its four secrets are recorded as `manual`; the
+//    check `axiom-secrets` of the host configuration moves one to `sops` and finds
+//    it in sops-nix with its owner, mode, path and restarted unit, and the
+//    refresh command passes shellcheck. Not deployed.
+
+rule "the model names a secret and never holds its value, a hash of it or an encrypted copy"
+rule "gen writes one instance; the meaning of NixOS is in the sets of the model, not in the core"
+rule "an option nobody gives a value is not written, so the module's own default holds"
+
+// Not built, in the order it would be:
+open "the files a host imports written in its file too, module by module, until nix/hosts/<host>/ holds only generated Nix"
+open "the generated file kept in step: a check that it is what `axiom gen` writes from the model (the host configuration has no Axiom yet)"
+open "systems-config: qa-pc builds from the copy in the deployment configuration, which the generated file does not reach yet"
+open "a field declared in quotes in a set (`\"allowedTCPPorts\": List(Natural)`): an instance does not find it, so such options stay `Settings`"
+open "an attribute whose own name has a dot (boot.kernel.sysctl.\"net.ipv4.ip_forward\"): a dot always separates attributes"
+open "a pointer between values, and a reference to a Secret that gives its path in Nix"
+open "the instances a folder continues (qa_pc/), so a host's module can be split into files"
+open "Axiom comments written into the Nix as comments"

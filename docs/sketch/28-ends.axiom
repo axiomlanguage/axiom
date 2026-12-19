@@ -1,0 +1,136 @@
+@draft
+// Sketch 28 (2026-12-06): no open end. Everything is a set of states, and a program is
+// valid when every state that can arise has a place to go.
+//
+// A value written directly is already decided. A
+// transformation takes a set of states in, and every one of them has to
+// find an output. An output is a set again; what happens with it has to be
+// said, or it is an error. When nothing is left open, no state is left in
+// the program.
+
+// 1. Decided and open. A constant is a set with one member: nothing is left
+//    to decide, so it is valid as it stands. A set with more members is a
+//    decision somebody still has to take.
+logo = "assets/chat/logo.svg"           // one state: decided
+port: {hdmi, usbC, aux, usbA}           // four states: open
+
+// 2. A transformation is a switch. Whatever comes in, one case takes it.
+//    A member without a case is an error, not a default.
+signal: {hdmi, usbC, aux, usbA} -> {picture, sound, data}
+
+signal = {
+    hdmi => picture
+    usbC => picture
+    aux => sound
+    usbA => data
+}
+
+// 3. Wiring. `{...}` is what a socket gives, `[...]` what a plug takes,
+//    `<->` joins the two. A joint holds when everything the socket can give
+//    is something the plug takes.
+Tv {
+    in: {hdmi}
+}
+
+Laptop {
+    out: {usbC}
+}
+
+Cable(P) {
+    a: [P]
+    b: [P]
+}
+
+Adapter {
+    from: {hdmi}
+    to: {usbC}
+}
+
+Tv.in <-> Cable(hdmi) <-> Adapter <-> Cable(usbC) <-> Laptop.out
+
+//    Tv.in <-> Cable(usbC)             error: {hdmi} is not within [usbC]
+
+// 4. One in, many out. A hub turns one socket into a set of sockets. Each of
+//    them is a state of the program now: wired, or ended on purpose with `[]`.
+Hub {
+    in: [usbC]
+    out: {hdmi, usbC, aux, usbA}
+}
+
+Laptop.out <-> Hub.in
+
+Hub.out => {
+    hdmi <-> Cable(hdmi) <-> Tv.in
+    usbC <-> []                         // nothing plugged in, and that is said
+    aux <-> []
+    usbA <-> []
+}
+
+//    Leaving `usbA` out is the error "open end: Hub.out usbA". With all four
+//    lines the hub is fully described although three sockets are empty.
+
+// 5. The same rule for every result. What a function gives back is a set of
+//    states like the sockets of the hub. The caller takes each one, passes
+//    the whole set on to something that takes all of it, or ends it.
+loadConfig("app.conf") => {
+    config in Config => start(config)
+    useDefaults => start(defaults)
+    stop => []                          // ends here, on purpose
+}
+
+// 6. The outside. State that changes and effects live at the ends of the
+//    wiring, behind adapters (sketch 9): a disk, a screen, a network. The
+//    program between the ends keeps nothing; it only says which state goes
+//    where. An end that reaches the outside is closed by its adapter, which
+//    puts every raw answer into exactly one class.
+
+// 7. A second spelling, proposed. The spelling above was the first that
+//    came to mind (2026-12-06). It uses two
+//    kinds of bracket for one idea, a second arrow, and a sign with nothing
+//    in it for an end. The same model with what the language already has:
+//
+//      gives and takes   fields with sets, not `{...}` against `[...]`
+//      one arrow         `->`, in the direction the state moves; the arrow
+//                        of a function and of a chain (sketch 29)
+//      a case            a chain that starts with the member it takes
+//      the end           the word `end`; `|` ends several members in one line
+Port = {hdmi, usbC, aux, usbA}
+
+Wire(P in Port) {
+    takes: {P}
+    gives: {P}
+}
+
+Splitter {
+    takes: {usbC}
+    gives: Port
+}
+
+Laptop -> Splitter => {
+    hdmi -> Wire -> Tv                  // which Wire it is follows from both sides
+    usbC | aux | usbA -> end
+}
+
+loadConfig("app.conf") => {
+    config in Config -> start
+    useDefaults -> start(defaults)
+    stop -> end
+}
+
+//    A member that is in no line is still the error `open-end`. `end` can
+//    be searched and counted (rough edge 94), which `[]` cannot.
+
+// Rules
+// 1. Every value is a set of states. One member means decided.
+// 2. A set with more than one member has to reach a switch with a case for
+//    every member, or a place that takes the whole set.
+// 3. Every case gives an output, and rule 2 holds for that output again,
+//    until it is decided, ended or outside.
+// 4. `a <-> b` holds when what a gives is within what b takes, and the other
+//    way round for what b gives.
+// 5. `[]` ends a state on purpose. A state that is neither taken nor ended
+//    is the error `open-end`, reported where the state arises.
+// 6. Effects and changing state exist only behind adapters. A function
+//    without `!` between two ends cannot keep anything.
+// 7. A program is valid when it has no open end. Then every state it can be
+//    in is written down, and none of it is hidden in the program.

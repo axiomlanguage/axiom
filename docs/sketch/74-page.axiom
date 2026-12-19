@@ -1,0 +1,138 @@
+@draft
+// Sketch 74: the page is a structure.
+// Apply the mapping in sketch 66 to the HTML page first, then to SwiftUI
+// (sketch 75).
+//
+// Built (2026-12-11): all six points (lib/ui.axiom `Document`, `document`, `Script`,
+// `script`; lib/ui-sheet.axiom; lib/ui-script.axiom; render.rs `around`,
+// `elsewhere`, `set_named`; evaluate.rs `Value::Part`, `part_named`). Every
+// page of the repository that draws with axiom:ui holds the same title,
+// the same rules, the same parts and the same script before and after; in
+// a browser the rules it reads, the text and the place of every part are
+// equal, and a press, a switch, a tab and typing work as before.
+
+// 1. What Html still holds. The line a page begins with, an element, an
+//    element without content, a field of either, how an event is written,
+//    and what a text is escaped with:
+//        frame = """
+//        <!doctype html>
+//        $Document
+//        """
+//        Element = '<$name$fields$press$edit>$children</$name>'
+//        Void = '<$name$fields$edit>'
+//        Field = ' $name="$value"'
+//    The head, the sheet, the body and the script were 350 lines of text
+//    in it. They are parts now.
+
+// 2. The page is a part, and a function writes it. It is named `Document`:
+//    a `Page` of axiom:ui is one page of several that a `Pages` shows, since
+//    the same day. `Document` is the part a
+//    structure is put in when it is written out whole; its name is the
+//    title. `document` maps it onto elements, as `button` maps a Button.
+Element {
+    lang: Text
+}
+Void {
+    charset: Text
+}
+Document
+document: Document -> Element ! {} = {
+    d in Document => {
+        return Element "html" {
+            lang = "en"
+            Element "head" {
+                Void "meta" {
+                    charset = "utf-8"
+                }
+                Element "title" {
+                    d.name
+                }
+            }
+            Element "body" {
+                d.children
+            }
+        }
+    }
+}
+
+// 3. `$Document` in a frame. A word with a capital letter in the frame of a
+//    destination names a set: one part of it is put around the structure,
+//    named as the root of the structure and holding it, and is drawn as
+//    any part is, here through `document`. A frame that asks for a set its file
+//    does not know says so (`render-unknown`) and writes the structure
+//    alone. A frame without such a word is the text it was (SwiftUI).
+rule "a word with a capital letter in a frame names a set; one part of it stands around the structure and is drawn as any part is"
+
+// 4. The sheet is a sheet. What a component looks like was CSS in the
+//    frame. It is lib/ui-sheet.axiom now, `Sheet look` with 222 rules of
+//    axiom:css (docs/sketch/52-css.axiom), and `import { look } from
+//    "axiom:ui-sheet"` writes it out alone. A property that is misspelt is
+//    an error in that file. The page names it inside its `style`:
+//        Element "style" {
+//            look
+//        }
+//    Html has no text for a Sheet and no function maps one. Then the part
+//    is written by the destination in the file of its type that has a
+//    text for it, Css, and what that one writes stands in the page as it
+//    is written. This is the rule an icon had for itself.
+rule "a part the destination has neither a text nor a function for is written by the one other destination in the file of its type that has a text for it, and stands as written"
+
+// 5. A part a file declares, named alone inside a part a body builds,
+//    stands there as the part it is. `look` above is not worked out into
+//    its 222 rules and their fields to be handed on; whoever writes the
+//    structure writes it as it would where it is declared. A name of the
+//    body (`d.children`, `b.icon`) is worked out as before.
+rule "a part a file declares, named alone inside a part a body builds, is handed on as it is and written where it stands"
+
+// 6. The script. Where a part says what an event does, the page carries a
+//    script (docs/sketch/62-events.axiom, point 6). It is a part of the set
+//    `Script` of the destination's file, the last one the frame hands to
+//    its Document, holding what the page works with in `value`. `script` maps
+//    it onto an element `script` around a `Program`, and the program is
+//    written by the destination JavaScript of lib/ui-script.axiom, by the
+//    rule of point 4. JavaScript has no structure here, so the program is
+//    one text of that destination: the 100 lines are where they say what
+//    language they are, and no longer in Html.
+Script {
+    value: Text
+}
+Program {
+    value: Text
+}
+script: Script -> Element ! {} = {
+    s in Script => {
+        return Element "script" {
+            Program "page" {
+                value = s.value
+            }
+        }
+    }
+}
+
+// What the pages show. The seven pages of the repository that draw with
+// axiom:ui (examples/ui, examples/apps, apps/installer) were written out
+// by the core before this change and after it. Title, head and body are
+// equal but for the ends of lines between parts and one line of the
+// script, and the sheet is equal rule for rule: a browser reads the same
+// 224 rules from both. In the browser the text, the number of parts and
+// the place and size of every part are equal; a Spinner turns, so its
+// place was left out. The script took the part before it for the
+// structure, and a line ends between the two now: it passes over that,
+// which is its one new line.
+
+// Found on the way: `axiom check` asked for the set of every value of a
+// file once for every reference in it, before it asked whether the
+// reference stands in that value. It asks where the reference stands
+// first (analysis.rs). Measured on qa-pc, release builds of both states in
+// one run: `axiom check examples/ui/settings.axiom` 0.19 s before, 0.04 s
+// now; `axiom check web/style.axiom` (4600 lines) 1.75 s before, 0.37 s
+// now; `axiom render examples/ui/settings.axiom` 0.19 s before, 0.06 s
+// now, with the sheet read as Axiom; `axiom render
+// examples/ui/components.axiom` 0.28 s before, 0.10 s now.
+
+open "the program of a page is JavaScript in one text: a structure for it, or the program written in Axiom and generated"
+open "the core knows the names `Script` and `value`, as it knew the text `Script` before"
+open "`$Document` is a word in a text: the frame as the function alone, with the first line of a page as a part of its own"
+// SwiftUI is a structure since the same day, and its components are
+// functions onto it (docs/sketch/75-swiftui.axiom).
+open "the frame of SwiftUI, its state and its 720 lines of Swift as parts"

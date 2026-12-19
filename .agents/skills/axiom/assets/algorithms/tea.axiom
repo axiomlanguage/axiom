@@ -1,0 +1,24 @@
+@draft
+// Fictional tea preparation: two ordered checks, then the final operation.
+// The kettle helpers describe effects; they do not access any real device.
+TeaOrder
+effect Kettle
+waterLevel: TeaOrder -> {enough, low} ! {}
+heatWater: TeaOrder -> {hot, heaterUnavailable} ! {Kettle}
+pourTea: TeaOrder -> {served} ! {Kettle}
+
+brew: TeaOrder -> {served, needsWater, heaterUnavailable} ! {Kettle} = {
+    order in TeaOrder => {
+        match waterLevel(order): {enough, low} {
+            low => return needsWater
+            enough => pass
+        }
+
+        match heatWater(order): {hot, heaterUnavailable} {
+            heaterUnavailable => return heaterUnavailable
+            hot => pass
+        }
+
+        return pourTea(order)
+    }
+}

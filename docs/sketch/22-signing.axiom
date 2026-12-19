@@ -1,0 +1,115 @@
+@draft
+// Sketch 22: signing parts of the tree. The model is a tree, and a part of it
+// is a set of nodes. Signing takes a set, so it works top down, bottom up and
+// with every set operation. Nothing is ever taken back by deleting: the record
+// of signatures only grows.
+
+// 1. Selections: sets of nodes, for the whole language, not only for signing.
+//    The same expressions feed `show`, `find`, views, sharing and rules.
+below: Node -> Set(Node)                // the node and everything under it
+above: Node -> Set(Node)                // the node and every node on the way to the root
+children: Node -> Set(Node)
+all: Set(Node)                          // the whole tree
+
+A | B                                   // union: in A or in B
+A & B                                   // intersection: in both
+A \ B                                   // difference: in A, not in B
+A ^ B                                   // in exactly one of the two
+all \ A                                 // complement
+A <= B                                  // A is part of B
+node in A
+{node in A | node.type = "app"}         // the part of A that satisfies a rule
+
+property (below(n) & above(n)) = {n} for n in Node
+property (A \ B) | (A & B) = A for A, B in Set(Node)
+
+// 2. The same on the command line. A path names a node.
+//    --include adds a set, --exclude removes one; they read left to right.
+tool "axiom" {
+    command "sign" {
+        select: Selection
+    }
+    command "revoke" {
+        select: Selection
+        reason: Text
+    }
+    command "signed" {                  // which nodes are signed now, by whom, since when
+        select: Selection = all
+    }
+}
+
+example "everything under chat, nothing above it" {
+    run "axiom sign --below /lab-suite/chat"
+    signs below("lab-suite"."chat")
+}
+example "chat and its parents, not what else hangs under them" {
+    run "axiom sign --above /lab-suite/chat"
+    signs above("lab-suite"."chat")
+}
+example "under chat, but not the dev channel" {
+    run "axiom sign --below /lab-suite/chat --exclude --below /lab-suite/chat/dev"
+    signs below("lab-suite"."chat") \ below("lab-suite"."chat"."dev")
+}
+example "take one app back" {
+    run "axiom revoke --below /lab-suite/chat --reason \"changed the channel\""
+}
+
+// 3. What a signature covers. Every node has two hashes, so a parent can be
+//    signed without its children and a subtree with one signature.
+own: Node -> Hash                       // its own lines, without the blocks under it
+deep: Node -> Hash                      // own(node) together with deep of every child
+
+rule "signing below(n) signs deep(n): one signature for the whole subtree"
+rule "signing above(n) signs own of n and of every parent: the frame, not the content"
+rule "any other set is signed node by node with own"
+
+// 4. The record: a list that only grows. Sign and revoke are both entries.
+Entry {
+    act: {sign, revoke}
+    select: Selection                   // as written, so the intent stays readable
+    nodes: List((Node, Hash))           // what it resolved to at that moment
+    by: Person
+    at: Time
+    commit: Commit
+    previous: Hash                      // of the entry before: the list is a chain
+    sig: Signature                      // over everything above
+}
+
+record "signatures" {
+    entries: List(Entry)
+    rule "an entry is only ever added at the end"
+    rule "no entry is changed or removed; taking back is a revoke entry"
+    rule "every entry names the hash of the one before it"
+}
+
+// 5. The state of a node is read from the record, never stored.
+SignState = {signed, changed, revoked, forged, none}
+
+state: Node -> SignState = {
+    node in Node => {
+        match last(entry in record where node in entry.nodes): {found, missing} {
+            missing => return none
+            found => pass
+        }
+        match verify(entry): {valid, invalid} {
+            invalid => return forged
+            valid => pass
+        }
+        match entry.act: {sign, revoke} {
+            revoke => return revoked
+            sign => pass
+        }
+        match hash(node) = entry.hash(node): {yes, no} {
+            yes => return signed
+            no => return changed            // signed at, and what changed since
+        }
+    }
+}
+
+view "signed" for tree {
+    node => mark state(node)            // the tree with one mark per node
+}
+
+rule "a parent shows signed below only when every node under it is signed"
+rule "revoking a set that was never signed adds an entry and changes nothing"
+rule "the record blocks nothing; later the merge service may ask for a set to be signed"

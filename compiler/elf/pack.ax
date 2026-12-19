@@ -1,0 +1,282 @@
+// Read the ten little-endian ET_REL objects made from templates.ax.
+// Keep only the text, local entry offsets and named relocation sites.
+// Object padding, section order and symbol numbering are immaterial.
+import { Terminal, Files, Process } from "axiom:effects"
+import { Storage } from "../host.ax"
+import { linuxSymbols } from "../linux-parts.ax"
+
+field: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (offset, width) in (Integer, Integer) => {
+        if offset < 0 or offset + width > load(65536) { return stop(1) }
+        var n = 0
+        var i = width
+        while i > 0 {
+            i = i - 1
+            n = n * 256 + load(offset + i)
+        }
+        return n
+    }
+}
+
+small: Integer -> Integer ! {Terminal, Storage} = {
+    p in Integer => {
+        if field(p + 4, 4) != 0 { return stop(1) }
+        return field(p, 4)
+    }
+}
+
+matches: (Integer, Text) -> Bool ! {Terminal, Storage} = {
+    (p, expected) in (Integer, Text) => {
+        var i = 0
+        while i < count(expected) {
+            if field(p + i, 1) != byteAt(expected, i) { return false }
+            i = i + 1
+        }
+        return field(p + i, 1) == 0
+    }
+}
+
+section: Integer -> Integer ! {Terminal, Storage} = {
+    i in Integer => {
+        if i < 1 or i >= field(60, 2) { return stop(1) }
+        return small(40) + 64 * i
+    }
+}
+
+namedSection: Text -> Integer ! {Terminal, Storage} = {
+    name in Text => {
+        let names = small(section(field(62, 2)) + 24)
+        var i = 1
+        while i < field(60, 2) {
+            if matches(names + field(section(i), 4), name) { return i }
+            i = i + 1
+        }
+        return stop(1)
+    }
+}
+
+symbolId: Integer -> Integer ! {Terminal, Storage} = {
+    p in Integer => {
+        let words = linuxSymbols(0)
+        var i = 0
+        var id = 1
+        var length = 0
+        var equal = true
+        while i < count(words) {
+            let c = byteAt(words, i)
+            if c == 32 {
+                if equal and field(p + length, 1) == 0 { return id }
+                equal = true
+                length = 0
+                id = id + 1
+            } else {
+                if equal and field(p + length, 1) != c { equal = false }
+                length = length + 1
+            }
+            i = i + 1
+        }
+        return 0
+    }
+}
+
+pieceId: Integer -> Integer ! {Terminal, Storage} = {
+    p in Integer => {
+        for i in 0..4 {
+            if field(p + i, 1) != byteAt("Piece", i) { return -1 }
+        }
+        var j = p + 5
+        var n = 0
+        while field(j, 1) != 0 {
+            let c = field(j, 1)
+            if c < 48 or c > 57 or j >= p + 8 { return stop(1) }
+            n = 10 * n + c - 48
+            j = j + 1
+        }
+        if n > 255 or j == p + 5 { return stop(1) }
+        return n
+    }
+}
+
+indexSymbols: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (textId, symbols, length) in (Integer, Integer, Integer) => {
+        let names = small(section(field(symbols + 40, 4)) + 24)
+        let first = small(symbols + 24)
+        let bytes = small(symbols + 32)
+        if bytes > 24000 or bytes % 24 != 0 or small(symbols + 56) != 24 { return stop(1) }
+        var i = 0
+        while i * 24 < bytes {
+            let row = first + 24 * i
+            let name = names + field(row, 4)
+            let id = symbolId(name)
+            store(66000 + i, id)
+            if field(row + 6, 2) == textId {
+                let at = small(row + 8)
+                if at >= length { return stop(1) }
+                let partId = pieceId(name)
+                if partId >= 0 {
+                    if load(70000 + at) != 0 { return stop(1) }
+                    store(70000 + at, partId + 1)
+                } else {
+                    if id > 0 {
+                        if id < 22 or id > 30 or load(68000 + id) != 0 { return stop(1) }
+                        store(68000 + id, at + 1)
+                    }
+                }
+            }
+            i = i + 1
+        }
+        return quotient(bytes, 24)
+    }
+}
+
+indexFixups: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (table, length, symbols) in (Integer, Integer, Integer) => {
+        let first = small(table + 24)
+        let last = first + small(table + 32)
+        if last > load(65536) or small(table + 56) != 24 { return stop(1) }
+        var row = first
+        while row < last {
+            let at = small(row)
+            let index = field(row + 12, 4)
+            if at + 4 > length or index >= symbols or load(90000 + at) != 0 { return stop(1) }
+            if load(66000 + index) == 0 { return stop(1) }
+            store(90000 + at, row)
+            row = row + 24
+        }
+        if row != last { return stop(1) }
+        return 0
+    }
+}
+
+// Carry the unfinished digit across object boundaries within one CPU.
+// The two words follow the object length and precede the symbol table.
+packDigit: Integer -> Integer ! {Terminal} = {
+    n in Integer => put(byteAt("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/", n))
+}
+
+packByte: Integer -> Integer ! {Terminal, Storage} = {
+    n in Integer => {
+        if n < 0 or n >= 256 { return stop(1) }
+        var bits = load(65537) * 256 + n
+        var scale = load(65538) * 256
+        while scale >= 64 {
+            scale = quotient(scale, 64)
+            packDigit(quotient(bits, scale))
+            bits = bits % scale
+        }
+        store(65537, bits)
+        return store(65538, scale)
+    }
+}
+
+packPair: Integer -> Integer ! {Terminal, Storage} = {
+    n in Integer => {
+        packByte(n % 256)
+        return packByte(quotient(n, 256))
+    }
+}
+
+packPiece: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (code, start, end) in (Integer, Integer, Integer) => {
+        packByte(load(70000 + start) - 1)
+        packPair(end - start)
+        for id in 22..30 {
+            let at = load(68000 + id) - 1
+            if at >= start and at < end {
+                packByte(id)
+                packPair(at - start)
+            }
+        }
+        packByte(0)
+        var p = start
+        while p < end {
+            let row = load(90000 + p)
+            if row > 0 {
+                if p + 4 > end { return stop(1) }
+                packPair(p - start + 1)
+                packPair(field(row + 8, 4))
+                packByte(load(66000 + field(row + 12, 4)))
+                let low = field(row + 16, 4)
+                let high = field(row + 20, 4)
+                if high == 0 and low < 128 {
+                    packByte(128 + low)
+                } else {
+                    if high != 4294967295 or low < 4294967168 { return stop(1) }
+                    packByte(low - 4294967168)
+                }
+            }
+            p = p + 1
+        }
+        packPair(0)
+        for i in start..end - 1 { packByte(field(code + i, 1)) }
+        return 0
+    }
+}
+
+packObject: (Integer, Integer) -> Integer ! {Terminal, Storage, Process, Files} = {
+    (arg, machine) in (Integer, Integer) => {
+        fileInput(arg)
+        var size = 0
+        var c = get(0)
+        while c != -1 {
+            if size >= 65536 { return stop(1) }
+            store(size, c)
+            size = size + 1
+            c = get(0)
+        }
+        store(65536, size)
+        if field(0, 4) != 1179403647 or field(4, 2) != 258 or field(16, 2) != 1 or field(18, 2) != machine or field(58, 2) != 64 { return stop(1) }
+        let textId = namedSection(".text")
+        let code = small(section(textId) + 24)
+        let length = small(section(textId) + 32)
+        if length < 1 or length > 20000 or code + length > size { return stop(1) }
+        for i in 0..length - 1 {
+            store(70000 + i, 0)
+            store(90000 + i, 0)
+        }
+        for id in 22..30 { store(68000 + id, 0) }
+        let symbols = namedSection(".symtab")
+        let fixes = section(namedSection(".rela.text"))
+        if field(fixes + 40, 4) != symbols or field(fixes + 44, 4) != textId { return stop(1) }
+        let n = indexSymbols(textId, section(symbols), length)
+        indexFixups(fixes, length, n)
+        var first = 0
+        while first < length {
+            let next = first + 1
+            var end = next
+            while end < length and load(70000 + end) == 0 { end = end + 1 }
+            packPiece(code, first, end)
+            first = end
+        }
+        return 0
+    }
+}
+
+main: Integer -> Integer ! {Terminal, Storage, Process, Files} = {
+    unused in Integer => {
+        if argumentByte(10, 0) < 0 or argumentByte(11, 0) != -2 { return 2 }
+        line("// Generated from the Axiom instruction selectors by elf/pack.ax.")
+        line("linuxFragments: Integer -> Text ! {} = {")
+        line("    cpu in Integer => {")
+        for group in 0..1 {
+            var machine = 62
+            if group == 0 {
+                line("        if cpu == 1 {")
+                out("            return ")
+            } else {
+                machine = 183
+                out("        return ")
+            }
+            put(34)
+            store(65537, 0)
+            store(65538, 1)
+            for part in 1..5 { packObject(group * 5 + part, machine) }
+            if load(65538) > 1 { packDigit(quotient(load(65537) * 64, load(65538))) }
+            put(34)
+            put(10)
+            if group == 0 { line("        }") }
+        }
+        line("    }")
+        return line("}")
+    }
+}

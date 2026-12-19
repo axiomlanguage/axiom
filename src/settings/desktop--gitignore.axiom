@@ -1,0 +1,7 @@
+import { Selection, Exclude, Include, Patterns } from "./selection.axiom"
+
+Selection settings {
+    Exclude "node_modules/"
+    Exclude "src-tauri/target/"
+    Exclude "src-tauri/gen/"
+}

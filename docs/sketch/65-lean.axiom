@@ -1,0 +1,69 @@
+@draft
+// Sketch 65: what is said about Axiom is proved, and Lean checks the proof.
+// Use Lean 4 to check proofs of the mathematical models behind Axiom.
+//
+// Built (2026-12-10): points 1 to 4 (proofs/: lakefile.toml, lean-toolchain,
+// Axiom.lean, Axiom/Basis.lean, Bounds.lean, Choice.lean, Page.lean,
+// Rests.lean).
+
+// 1. Lean 4 is the tool that checks a proof about Axiom. The proofs are a
+//    Lean project of their own in `proofs/`, built with `lake build` there.
+//    Nothing else in the repository needs Lean: the core, the command line,
+//    the editor and the extension are built and tested without it, and
+//    nothing of `proofs/` is shipped. The version is the one
+//    `proofs/lean-toolchain` names. The project takes no package, not Mathlib
+//    either: what is proved so far needs lists, numbers and options, which
+//    Lean has.
+rule "the core, the command line and the editor never depend on Lean"
+rule "`lake build` in `proofs/` is a check like the others: run when `proofs/` or what it proves changes, and listed in the change"
+
+// 2. What a proof here is about. A sketch says a rule in words; a file in
+//    `proofs/Axiom/` writes the rule as a small model in Lean and proves
+//    what the words claim. Its head names the sketch and the code. It is a
+//    proof about the model: that the Rust core does what the model does is
+//    not proved, it is read and tested. A proof still does two things a test
+//    does not: it holds for every input, and writing the model shows where
+//    the words of a sketch were not exact.
+rule "a file of proofs names the sketch and the code it is about, and says what the model leaves out"
+
+// 3. Nothing is assumed. Lean has a keyword `axiom` that takes a statement
+//    without a proof, and `sorry` that leaves one open; neither is used. A
+//    warning is an error in this project, so a `sorry` does not build, and
+//    `proofs/Axiom.lean` lists every theorem that is claimed and fails when
+//    one rests on anything assumed (`#rests_on_nothing_assumed`,
+//    Rests.lean). The keyword has nothing to do with the name of the
+//    language.
+rule "no `sorry` and no `axiom` of Lean in `proofs/`; a theorem that is claimed stands in the list of `proofs/Axiom.lean`"
+
+// 4. What is proved.
+//    - Basis.lean (sketch 59; sketch 64, point 6): a map from `0..n-1` to
+//      `A` and a list of `A` are the same, each written as the other and
+//      back; a tuple is the product, the one thing two maps go through.
+//    - Bounds.lean (sketch 43, point 4): for a model of the evaluator with
+//      numbers, a sum, a comparison, a choice and calls of functions that
+//      may call themselves, a value reached inside a bound is the value
+//      under every larger bound. The bound decides whether a value is
+//      shown, never which one.
+//    - Choice.lean (sketch 62, point 7; sketch 64, point 5): the part that
+//      was pressed is on and a part with another name is off; with parts of
+//      different names and a value that names one of them exactly one is
+//      on; with a value that names none, none is.
+//    - Page.lean (sketch 64, point 3): a page that chooses between a part
+//      worked out once for each member shows, for each of those members,
+//      what the function gives, and has nothing for any other value.
+//    - Models.lean (sketch 76, points 4 and 6; a design, no code): a model
+//      whose values are written in another and read back stands on what
+//      that one stands on; a map carried by a carried map is carried all
+//      the way; a run of carried steps, read at its end, is the run above.
+//    The third of these found something the sketches do not say: two Radios
+//    of one group with the same name are both on. `check` names the two as
+//    information (`ambiguous-definition`) and not as what goes wrong.
+
+open "two parts of one group with the same name are both chosen; `check` says `ambiguous-definition` as information: a warning where a group chooses by name"
+open "the kernel as a model: sets, membership, maps and their contracts (`A -> B ! {}`), and what `check` reports proved against it"
+open "an Axiom file written out as Lean (`axiom gen --to lean`): a set a type, a contract a statement, an `example` and a `property` a theorem that is still to prove"
+open "the model of the evaluator and the evaluator of the core run on the same examples, so that the two cannot drift apart unseen"
+open "the bound as the core has it: steps counted across the whole run beside the depth"
+open "an effect as state that is handed along (sketch 64, point 7), and a function without effects as one that leaves the state"
+open "Mathlib, when a proof needs the reals or more of set theory; it is large and not taken before that"
+open "Lean on the machines that build Axiom: today it is fetched with nix for the run (`nix shell nixpkgs#lean4`)"

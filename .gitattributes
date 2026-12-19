@@ -1,0 +1,8 @@
+* text=auto eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.wasm binary
+AGENTS.md export-ignore
+GOALS.md export-ignore
+private/repository.axiom export-ignore
+src/pages/AGENTS.axiom export-ignore

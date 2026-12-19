@@ -1,0 +1,5 @@
+import { Manifest, StringKey, JsonOutput } from "./json.axiom"
+
+Manifest settings {
+    StringKey "type" { text = "module" }
+}

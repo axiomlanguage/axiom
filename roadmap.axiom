@@ -1,0 +1,272 @@
+// The roadmap of Axiom: the stages in the order they are built, what each one
+// has to show, and which stages it builds on. A stage is a state of the
+// project, not a list of tasks; the tasks are the `todo` lines in work.axiom.
+// There are no dates and no durations: a stage is over when it shows what it
+// promised.
+//
+// This file is the typed stand-in for something that should not be typed.
+// A roadmap is the difference between a target and what exists; its order
+// and priority follow from that, and time is read from the history
+// (docs/sketch/17-deltas.axiom, docs/sketch/26-schedule.axiom). The first
+// cut of that is built (docs/sketch/34-targets.axiom, examples/targets.axiom)
+// and this file is not written with it yet: until it is, the stages below
+// play the targets on the way, `state` is typed by hand and `Shows:` is prose.
+
+import { Work } from "./work.axiom"
+// done, active, next, later (axiom:project).
+import { State } from "axiom:project"
+
+namespace Roadmap {
+    doc """
+    How to read it: exactly one stage is `active`, the one after it is `next`.
+    `uses` names the stages a stage builds on, so the order can be changed
+    wherever no `uses` line forbids it. The order is pending decision.
+    """
+
+    namespace Checker {
+        doc """
+        Goal: the language decides something. Sets, typed fields and
+        contracts are checked, and what is not decided is said out loud.
+        Shows: `axiom verify README.axiom` and `axiom verify work.axiom`
+        exit 0, and a value outside its set makes them fail.
+        """
+        state: State = done
+    }
+
+    namespace Tree {
+        doc """
+        Goal: one tree that loses nothing, and more than one way to write
+        it. The stored text stays the nested one.
+        Shows: `axiom view --as lines` and back gives the same bytes for
+        every file in the repository.
+        """
+        state: State = done
+        uses Checker
+    }
+
+    namespace Editor {
+        doc """
+        Goal: A user reads and edits Axiom in a browser, nested or as a stream,
+        and a valid edit is saved without a click.
+        Shows: the page answers at its address in the cluster without an SSH
+        forward, an edit made there is saved, an invalid one is not.
+        Since 2026-12-08 a function is also drawn as a workflow on a canvas
+        that writes a change back into the text
+        (docs/sketch/36-workflow.axiom), and a value is shown where it is
+        written and can be changed there (docs/sketch/37-embeds.axiom; since
+        2026-12-10 on hover, docs/sketch/56-hover.axiom); what agents say they do and the
+        files that change beside the page are shown under the file list,
+        and the open file follows the disk
+        (docs/sketch/38-activity.axiom).
+        Open work: $Work.Editor, $Work.VisualEditor, $Work.Embeds, $Work.Activity
+        """
+        state: State = active
+        uses Tree
+    }
+
+    namespace Render {
+        doc """
+        Goal: a user interface is written in Axiom and rendered. The
+        structure is written once; a destination says what each word is
+        swapped for, so the same structure is a page or a SwiftUI view, and
+        the same rule draws anything that is a tree, such as the flow chart
+        of a function (docs/sketch/35-render.axiom).
+        Prioritized on 2026-12-08. The first cut is built: `axiom
+        render` writes a tree of instances out through a destination, and
+        examples/ui holds one structure with HTML and SwiftUI. Since
+        2026-12-10 the standard library `axiom:ui` holds components with
+        HTML and SwiftUI, and the editor draws a structure of them beside
+        its text, live (docs/sketch/47-components.axiom). Since 2026-12-10
+        a button in the preview does something: `press { count = count + 1 }`
+        over the values of the file (docs/sketch/62-events.axiom).
+        Shows: the editor shows the rendered structure next to its text,
+        a function is drawn as a flow chart through a destination, and a
+        button in a structure does something.
+        Open work: $Work.Render, $Work.Components
+        """
+        state: State = next
+        uses Checker
+    }
+
+    namespace Deltas {
+        doc """
+        Goal: this file is checked, not trusted. A target, the state that
+        is and the deltas between them, which have to add up to the target
+        (docs/sketch/17-deltas.axiom, docs/sketch/34-targets.axiom).
+        Moved forward on 2026-12-08, so it no longer waits for
+        Names and Selections. The first cut is built: `now` and `target`
+        are typed states of one type, a target is split into parts,
+        `axiom deltas` prints the steps and the state of each, and a split
+        that lacks or adds something is named (examples/targets.axiom).
+        Shows: `axiom verify roadmap.axiom` fails when a stage says `done`
+        and its check does not hold, when a `todo` belongs to no stage, and
+        when the stages do not reach the target.
+        Open work: $Work.Roadmap
+        """
+        state: State = later
+        uses Checker
+    }
+
+    namespace Answers {
+        doc """
+        Goal: the core answers for unfinished text: what each part of a line
+        is and what may come next. Colours and completion come from that one
+        answer, in the editor and in zsh, with words such as `UNION` next to
+        the signs (docs/sketch/25-words.axiom).
+        Shows: the editor colours a file without a guessing model, and Tab in
+        zsh completes a query and marks a wrong one before Enter.
+        Open work: $Work.Surfaces
+        """
+        state: State = later
+        uses Tree
+    }
+
+    namespace Rename {
+        doc """
+        Goal: nothing is called `axiom` any more, and DotNaos/architecture
+        runs on the core from `main`.
+        Shows: no crate, language id or extension id says `axiom`; `.axiom`
+        files stay readable.
+        The breaking part needs the owner's approval.
+        Open work: $Work.AxiomOnTheAxiomCore
+        """
+        state: State = later
+        uses Checker
+    }
+
+    namespace Names {
+        doc """
+        Goal: a hierarchy is declared once with `type` and quoted names are
+        checked, so `project "chat"` is as exact as `component Core`
+        (docs/sketch/5-types.axiom, docs/sketch/10-tree.axiom).
+        Shows: a block of an undeclared type and a misspelt quoted name are
+        findings.
+        Open work: $Work.NamesAndTypes
+        """
+        state: State = later
+        uses Checker
+    }
+
+    namespace Selections {
+        doc """
+        Goal: any part of the tree has a name. `below`, `above` and
+        `children` are sets of nodes with union, intersection, difference
+        and complement, and a node keeps its identity when the file is
+        edited (docs/sketch/22-signing.axiom).
+        Shows: `axiom find` prints a selection, and the same selection names
+        the same nodes after an edit elsewhere in the file.
+        Open work: $Work.Selections
+        """
+        state: State = later
+        uses Tree
+        uses Names
+    }
+
+    namespace Signing {
+        doc """
+        Goal: A user approves a set of nodes, top down or bottom up, and takes
+        an approval back, in a record that only grows.
+        Shows: `axiom sign`, `axiom revoke` and `axiom signed` agree with the
+        record, and a change below a signed node shows as unsigned.
+        The signer is still to be decided.
+        Open work: $Work.ApprovalStamp
+        """
+        state: State = later
+        uses Selections
+    }
+
+    namespace Wire {
+        doc """
+        Goal: a model changes the tree with short coded operations and a
+        text is checked while it is written (docs/sketch/23-wire.axiom,
+        docs/sketch/24-stream.axiom).
+        Shows: the same edits cost fewer tokens than in the compact surface,
+        measured on real edits, and a refuted line is reported before the
+        text ends.
+        """
+        state: State = later
+        uses Selections
+        uses Answers
+    }
+
+    namespace Bodies {
+        doc """
+        Goal: a function has a body, and the body is held against its
+        contract, its examples and its properties
+        (docs/sketch/8-examples.axiom).
+        Shows: a body that breaks an example does not verify.
+        Open work: $Work.Verify
+        """
+        state: State = later
+        uses Names
+    }
+
+    namespace Tools {
+        doc """
+        Goal: the tools are declared in Axiom and checked against their
+        code: the commands of the CLI, README.md rendered from README.axiom,
+        the editor's own page (docs/sketch/21-tools.axiom).
+        Shows: a command that exists in the code and not in Axiom, or the
+        other way round, is a finding.
+        Open work: $Work.AxiomInAxiom
+        """
+        state: State = later
+        uses Bodies
+        uses Answers
+    }
+
+    namespace Site {
+        doc """
+        Goal: the whole Axiom website is written in Axiom: the homepage,
+        its look, the docs and the playground. What site/ serves is the
+        output of axiom render and axiom gen, as the editor's page is
+        (web/shell.axiom, web/style.axiom).
+        Shows: every file site/publish.sh copies is either generated from
+        an Axiom source, and a test says so, or named in Axiom as a file
+        that stays written by hand.
+        Open work: $Work.Homepage
+        """
+        state: State = later
+        uses Render
+    }
+
+    namespace Languages {
+        doc """
+        All product logic, platform mappings and compiler passes live
+        in Axiom. Remove every generated file and rebuild from Axiom,
+        a declared seed and platform tools. A new language is an Axiom
+        model of its semantics, types, runtime and versioned ABI.
+        It can emit disposable text or write the binary directly.
+        The portable Axiom seed already starts the native, portable and
+        editor reader builds without the Rust generator. Regenerate the
+        character tables from Unicode data independently of Cargo.
+        State the supported subset. Reject unknown features before
+        output. Check each version against real programs. Compare
+        the rebuilt artifacts and prove their effects from the bytes.
+        Open work: $Work.Generate, $Work.AxiomInAxiom
+        """
+        state: State = later
+        uses Tools
+    }
+
+    namespace Levels {
+        doc """
+        Goal: one function from intent down to machine instructions and
+        across to UI, and Axiom's own tools written in Axiom
+        (docs/sketch/2-levels.axiom, docs/sketch/3-ui.axiom).
+        Shows: one function runs on Arm64 and in a browser from the same
+        source, and its examples hold on every level.
+        The native compiler in compiler/ can rebuild itself on ARM64 and
+        x86-64. The tests compare three builds starting at the entry file
+        and repeat this check on a combined source. The proof project
+        covers arithmetic, memory, file ownership, import traversal, instance
+        identity, expressions and control flow in models of the executable
+        subset. The compiler exports SVG from named shapes. Lean checks
+        the drawing limits and mask operations on the shape model.
+        Open work: $Work.AxiomInAxiom
+        """
+        state: State = later
+        uses Bodies
+        uses Tools
+    }
+}

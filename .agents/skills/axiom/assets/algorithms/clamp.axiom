@@ -1,0 +1,11 @@
+@draft
+// Accepted design. Arithmetic/domain refinements are not proven by the current checker.
+clampCount: Integer -> Natural ! {} = {
+    count in Integer => {
+        if count < 0 {
+            return 0
+        } else {
+            return count
+        }
+    }
+}

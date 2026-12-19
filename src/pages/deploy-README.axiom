@@ -1,0 +1,76 @@
+import { Manuscript, Heading, Blank, Paragraph, DataTable, TableRow, Section, Example, Bullet, Markdown } from "./markdown.axiom"
+
+Manuscript page {
+    Heading "The Axiom editor in the cluster"
+    Blank
+    Paragraph "The cluster runs a pinned editor image. The deployment configuration\nsupplies the private host names and registry address. Keep these values\noutside the source tree."
+    Blank
+    Paragraph "`axiom serve` is one static binary with the page and the core embedded. It\nneeds no runtime, no database and nothing on the network except its port. The\nimage is that binary on an empty base, about 1.6 MB compressed."
+    Blank
+    DataTable {
+        TableRow "| What | Where |"
+        TableRow "| --- | --- |"
+        TableRow "| Address | Private ingress with TLS. Use the host configured by the operator. |"
+        TableRow "| Image | `$AXIOM_REGISTRY/dotnaos/axiom/axiom-editor:sha-<commit>`, deployed by digest |"
+        TableRow "| Built by | [deploy/publish.sh](publish.sh) using an authenticated self-hosted publisher |"
+        TableRow "| Image definition | `publish.sh` writes the image directly; [`deploy/Containerfile`](Containerfile) builds the same image with BuildKit. Keep the two in step. |"
+        TableRow "| Manifests | DotNaos/gitops: `apps/base/axiom-editor`, `clusters/pilot/apps/axiom-editor`, the Flux Kustomization `axiom-editor`, `deployments/apps.json`, and the `axiom` route in `clusters/pilot/apps/private-app-domains/registry.json` |"
+        TableRow "| Files | Retained local volume for project data and a synchronized, read-only checkout |"
+    }
+    Blank
+    Paragraph "The manifests follow the other small apps: restricted pod security, a quota,\n`runAsNonRoot` with user 10001, read-only root, no capabilities, default-deny\nnetwork policies with ingress only from Traefik, probes on `/healthz`, one\nreplica with `Recreate` because there is one writer."
+    Blank
+    Paragraph "**The service has no login.** Anyone who reaches the route can edit the files,\nso it stays on the private ingress; it gets no public route."
+    Blank
+    Section "Publishing a new image"
+    Blank
+    Paragraph "Run the build from a clean checkout on a Linux host. The script needs\nGit, Node.js, npm, Rust with the WebAssembly and musl targets, tar, gzip,\nsha256sum and jq. A local build needs no registry credentials."
+    Blank
+    Example "deploy/publish.sh" { language = "sh" }
+    Blank
+    Paragraph "For a direct push, set `AXIOM_REGISTRY` to the private registry host and\noptional port, without a scheme or repository path. Sign in with the\npublisher account through the host's credential helper. The script checks\nthat a destination is configured before starting the build."
+    Blank
+    Example "deploy/publish.sh --push" { language = "sh" }
+    Blank
+    Paragraph "To publish a previously built layout, use `crane push <layout> <image>`\nand compare `crane digest <image>` with the recorded digest."
+    Blank
+    Paragraph "`publish.sh` clones the commit clean, runs `npm ci`, `npm run build`,\n`cargo test --workspace`, the musl release build and a smoke test, writes the\none layer and the OCI layout itself (so the digest is known before the push),\npushes `sha-<commit>` and checks that the registry reports the same digest.\nWithout `--push` it only builds. The password never appears on a command line\nor in the terminal."
+    Blank
+    Paragraph "Then pin the printed `sha-<commit>@sha256:…` in\n`apps/base/axiom-editor/app.yaml` in DotNaos/gitops, validate with\n`kustomize build | kubeconform`, open the pull request and merge it (gitops has\nno CI); Flux rolls it out."
+    Blank
+    Paragraph "Use a publisher identity scoped to the Axiom image repository. Manage\ncredentials through the private deployment environment."
+    Blank
+    Section "The MCP server beside it"
+    Blank
+    Paragraph "Run `axiom mcp` as a separate deployment on port 4871. It opens no\nworkspace files and needs no data volume. Route `/mcp` to it ahead of the\neditor route and pin its image independently. The public connector needs\nits own HTTPS endpoint and access policy. Keep the editor on the private\ningress. Verify the connector from an authorized client and verify that\nother clients cannot access it."
+    Blank
+    Section "Shown inside Chat"
+    Blank
+    Paragraph "DotNaos Chat lists the editor as the app plugin `axiom` and frames this\naddress (DotNaos/chat `docs/axiom-plugin.md`). The editor allows a frame only\nfrom origins named with `--allow-frame`; they are arguments of the Deployment\nin DotNaos/gitops `apps/base/axiom-editor/app.yaml`, next to `--allow-host`.\nThe image must be built from a commit that knows the flag."
+    Blank
+    Section "The dev editor"
+    Blank
+    Paragraph "Three scripts in [dev-host](dev-host) maintain the development checkout."
+    Blank
+    Bullet "`install.sh` writes the systemd user units `axiom-dev.service`,"
+    Paragraph "  `axiom-dev-update.service` and `axiom-dev-update.timer`, copies the other two\n  scripts to `~/.local/share/dotnaos/axiom-dev/bin` and runs the first update."
+    Bullet "`update.sh` (every 5 minutes) fetches `main` into the host's own checkout,"
+    Paragraph "  builds the page and the binary there (`npm ci`, `npm run build`,\n  `cargo build --release`, two jobs, niced) and restarts the editor only when a\n  new binary was built. A commit that does not build, or a binary that does not\n  answer `/healthz`, keeps the previous one."
+    Bullet "`run.sh` starts `axiom serve` on that checkout, on `127.0.0.1:18351`."
+    Blank
+    Paragraph "The dev editor serves the repository itself, so `README.axiom`, `work.axiom`\nand `roadmap.axiom` are there as `main` has them. An edit made there is not\ncommitted and lasts until `main` moves."
+    Blank
+    Paragraph "The default service listens on loopback. Before installing or updating\nthe service behind an ingress, put all allowed host names in\n`$AXIOM_DEV_HOME/hosts.env`. The default directory is\n`~/.local/share/dotnaos/axiom-dev`. Use a single space-separated list.\nFor example, a test deployment could use"
+    Blank
+    Example "AXIOM_DEV_NAMES=\"dev.example.org editor.example.org\"" { language = "text" }
+    Blank
+    Paragraph "Reinstall the units once to enable the optional environment file. After\nediting it, restart `axiom-dev.service`. The service reads this file outside\nthe Git checkout. The production image remains pinned."
+    Blank
+    Section "Not done"
+    Blank
+    Bullet "Never put a plain copy of this repository on the volume: it goes stale. It is there only as the synced clone `DotNaos/axiom/`."
+    Bullet "The clone is read only in the editor. Saving an edit there as a commit (a service with its own credentials and a commit rule) is later work, see `work.axiom`, namespace `Editor`; the owner's files at the top stay on the volume."
+    Bullet "The volume is not in the live backup yet."
+    Bullet "The Containerfile itself has not been built with BuildKit; `publish.sh` is"
+    Paragraph "  what publishes."
+}

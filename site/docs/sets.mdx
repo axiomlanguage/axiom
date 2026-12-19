@@ -1,0 +1,94 @@
+export const meta = { title: 'Sets', group: 'Language', order: 1, about: 'In Axiom a type is a set: the values that may stand in a place.' }
+
+# A type is a set.
+
+A type is the set of values that may stand in a place. The smallest one lists its members.
+
+```axiom options.axiom
+Mode = {fast, safe}
+RetryCount = {0, 1, 2, 3}
+
+config SaveOptions {
+    mode: Mode = safe
+    retries: RetryCount = 2
+    enabled: Bool = true
+    label: Text = "Save notes"
+}
+```
+
+`name: Set = value` says three things: the name, the set it is held to and the member chosen. The set can be named, as `Mode`, or written where it is used.
+
+## A value outside its set
+
+```axiom options.axiom wrong
+config SaveOptions {
+    retries: {0, 1, 2, 3} = 7
+    limit: Natural = -1
+    enabled: Bool = "yes"
+}
+```
+
+Each of the three is refused on its own line. The line stays as it is; nothing is changed for you.
+
+## The sets that are built in
+
+| Set | Its values |
+| --- | --- |
+| `Text` | a text in quotes |
+| `Bool` | `true` and `false` |
+| `Number` | a number |
+| `Integer` | a whole number |
+| `Natural` | a whole number from zero up |
+
+A name alone on a line, such as `Draft`, declares a set without saying what is in it. That is enough to use it in a contract.
+
+## Sets of numbers
+
+A number is rarely just a number. A width lies between two ends, a count is whole, a size comes in steps. A range says where the numbers lie, and `by` which of them count.
+
+```axiom sizes.axiom
+Width = 10..120 by 2
+Even = Natural by 2
+Share = 0..1
+
+wide: Width = 80
+pairs: Even = 4
+part: Share = 0.25
+```
+
+| Written | Holds |
+| --- | --- |
+| `10..120` | every number from 10 to 120, both among them |
+| `0..` | every number from 0 up; `..0` every number up to 0 |
+| `10..120 by 2` | every second number counted from 10 |
+| `Natural by 2` | the even numbers; `1.. by 2` the odd ones |
+
+`by` counts from the lowest number of the set, and from zero where nothing is lowest. `wide: Width = 81` is refused like any value outside its set. In the editor, a number under a line `show(name)` gets the control its set gives it: a slider between two ends, a field with steps otherwise.
+
+## Sets from sets
+
+A set can be made from others: `A | B` holds what is in either, `A & B` what is in both, `A \ B` what is in the first and not in the second.
+
+```axiom ports.axiom
+Port = {hdmi, usbC, aux, usbA}
+Video = {hdmi, usbC}
+Other = Port \ Video
+
+config desk {
+    screen: Video = hdmi
+    extra: Other = aux
+}
+```
+
+## Not chosen yet
+
+A place may have its set and no member yet. That is not an error. It is open, and it is shown as open until a member is chosen.
+
+```axiom desk.axiom
+Port = {hdmi, usbC, aux, usbA}
+
+config setup {
+    plugged: Port = hdmi
+    spare: Port
+}
+```

@@ -1,0 +1,548 @@
+// Parse one immutable document. Token positions may be byte offsets
+// or indices. A matched group can be skipped without scanning its body.
+// The adapter stores nesting, so no parser call recurses on the host.
+import { Terminal } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { WalkScope, WrittenFields } from "./declaration-types.ax"
+import { bindingSlice, shapeVerified, headWord, headLabel, shapeHead } from "./declaration-shapes.ax"
+import { declFace, declIs, declTouch, declSelect, declNext, declToken, declClose, declLine, declUpper, declTag, declFrame, declEnter, declLeave, declKnown, declWrite, declUse, declDoc, declImport, declNotice, declAngle } from "./declaration-input.ax"
+
+// Keep one depth and three low bits for line start, import and remember.
+// A newline inside a grouped import keeps the import context. A name
+// before as is the source of the alias and adds no local part spelling.
+knownStep: (Integer, Integer, Bool, Bool, Bool) -> Integer ! {} = {
+    (state, k, importing, beforeAs, capital) in (Integer, Integer, Bool, Bool, Bool) => {
+        var depth = state - state % 8
+        let active = state % 4 - state % 2
+        let first = depth == 0 and state % 2 == 1
+        if k == 10 {
+            if depth == 0 { return 1 }
+            return depth + active + 1
+        }
+        if k == 40 or k == 91 or k == 123 { depth = depth + 8 }
+        if (k == 41 or k == 93 or k == 125) and depth > 0 { depth = depth - 8 }
+        if k == 256 {
+            if first and importing { return 2 }
+            if capital and (first or (active == 2 and not beforeAs)) {
+                return depth + active + 4
+            }
+        }
+        return depth + active
+    }
+}
+
+noFields: Integer -> WrittenFields ! {} = {
+    end in Integer => {
+        return WrittenFields(annotated: false, first: end, typeEnd: end, assigned: false, valueStart: end, stopAt: end)
+    }
+}
+
+walkSeparator: (Integer, Bool) -> Bool ! {} = {
+    (k, commas) in (Integer, Bool) => {
+        return k == 10 or k == 59 or (commas and k == 44)
+    }
+}
+
+walkStop: (Integer, Integer, Bool) -> Integer ! {Terminal, Storage} = {
+    (first, end, commas) in (Integer, Integer, Bool) => {
+        var p = first
+        while p < end {
+            let k = declToken(p, end)
+            if walkSeparator(k, commas) { return p }
+            if k == 40 or k == 91 or k == 123 {
+                let close = declClose(p, end)
+                if close < end { p = close }
+            }
+            p = declNext(p, end)
+        }
+        return end
+    }
+}
+
+// The caller knows that first names a word or a quoted type. Keep the
+// final identifier, so a trailing dot and whitespace stay out of the span.
+walkPath: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (first, end) in (Integer, Integer) => {
+        var last = first
+        var dot = declNext(first, end)
+        while declToken(dot, end) == 46 {
+            let word = declNext(dot, end)
+            if declToken(word, end) != 256 { return last }
+            last = word
+            dot = declNext(last, end)
+        }
+        return last
+    }
+}
+
+// Newlines are tokens in a query even when they are not significant in
+// a type annotation. A partial query leaves its name visible.
+walkQuery: (Integer, Integer) -> Bool ! {Terminal, Storage} = {
+    (opening, end) in (Integer, Integer) => {
+        let close = declClose(opening, end)
+        if close == end { return false }
+        let valueAt = declNext(opening, close)
+        if declToken(valueAt, close) != 257 { return false }
+        let comma = declNext(valueAt, close)
+        if declToken(comma, close) != 44 { return false }
+        let pattern = declNext(comma, close)
+        return pattern < close and declTag(pattern, "regex") and declNext(pattern, close) == close
+    }
+}
+
+walkCollect: (Integer, Integer, Bool) -> Integer ! {Terminal, Storage} = {
+    (first, end, literals) in (Integer, Integer, Bool) => {
+        var p = first
+        var number = false
+        while p < end {
+            let k = declToken(p, end)
+            var next = declNext(p, end)
+            if literals and k == 123 {
+                let close = declClose(p, end)
+                if close < end { next = declNext(close, end) }
+            }
+            if k == 256 {
+                var skip = number and declIs(p, "of")
+                if p != first and declIs(p, "by") {
+                    var step = next
+                    if declToken(step, end) == 43 or declToken(step, end) == 45 { step = declNext(step, end) }
+                    if declToken(step, end) == 259 { skip = true }
+                }
+                if not skip {
+                    let last = walkPath(p, end)
+                    next = declNext(last, end)
+                    let following = declToken(next, end)
+                    skip = following == 58 or declSelect(p, "true false null") != 0
+                    if following == 40 and last == p {
+                        if declIs(p, "Grid") { skip = true }
+                        if declSelect(p, "find matches") != 0 and walkQuery(next, end) { skip = true }
+                    }
+                    if not skip { declUse(p, last, "") }
+                }
+            }
+            number = k == 259
+            p = next
+        }
+        return end
+    }
+}
+
+walkDocumentation: (Integer, Integer) -> Bool ! {Terminal, Storage} = {
+    (p, end) in (Integer, Integer) => {
+        return p < end and (declToken(p, end) == 257 or declTag(p, "markdown"))
+    }
+}
+
+walkDocs: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (first, end) in (Integer, Integer) => {
+        var p = first
+        while p < end {
+            let next = declNext(p, end)
+            if declIs(p, "doc") and walkDocumentation(next, end) { declDoc(next) }
+            p = next
+        }
+        return end
+    }
+}
+
+walkIn: (Integer, Integer, Bool) -> Integer ! {Terminal, Storage} = {
+    (start, end, strict) in (Integer, Integer, Bool) => {
+        var p = declNext(start, end)
+        let last = walkStop(p, end, false)
+        var plain = p < last
+        while p < last and plain {
+            if declToken(p, last) != 256 {
+                plain = false
+            } else {
+                let name = walkPath(p, last)
+                declUse(p, name, "in")
+                p = declNext(name, last)
+                if p < last {
+                    plain = declToken(p, last) == 44
+                    p = declNext(p, last)
+                }
+            }
+        }
+        if strict and not plain {
+            declNotice(start, start, "unverified-reference-expression", "`in` takes the names of sets, separated by commas.", "information")
+        }
+        return last
+    }
+}
+
+// Only literal angle tokens adjacent to an ASCII capitalized name start
+// a diagnostic. The sink formats the suggested edit using original text.
+walkAngles: (Integer, Integer) -> Bool ! {Terminal, Storage} = {
+    (first, end) in (Integer, Integer) => {
+        var p = first
+        while p < end {
+            let open = declNext(p, end)
+            if declToken(p, end) == 256 and declUpper(p) and declToken(open, end) == 60 and declTouch(p, open) {
+                var depth = 1
+                var cursor = declNext(open, end)
+                while cursor < end and depth != 0 {
+                    let k = declToken(cursor, end)
+                    if k == 60 { depth = depth + 1 }
+                    if k == 62 { depth = depth - 1 }
+                    if k == 263 { depth = depth - 2 }
+                    cursor = declNext(cursor, end)
+                }
+                if not declAngle(p, open, cursor, depth == 0) { return false }
+                p = cursor
+            } else {
+                p = open
+            }
+        }
+        return true
+    }
+}
+
+walkBinding: (Integer, Integer, Integer, Bool) -> Integer ! {Terminal, Storage} = {
+    (name, marker, last, strict) in (Integer, Integer, Integer, Bool) => {
+        let first = declNext(marker, last)
+        let typed = declToken(marker, last) == 58
+        let part = bindingSlice(first, last, typed)
+        if typed and not walkAngles(first, part.typeEnd) { return -1 }
+        if not typed and not part.function and declUpper(name) and not walkAngles(first, last) { return -1 }
+        if strict and not shapeVerified(first, last, typed, part) {
+            declNotice(name, name, "unverified-expression", "This declaration is outside the verified structural subset.", "information")
+        }
+        var label = "value"
+        if part.function { label = "function" }
+        let fields = WrittenFields(annotated: typed, first: first, typeEnd: part.typeEnd, assigned: part.valueStart < last, valueStart: part.valueStart, stopAt: last)
+        declWrite(name, label, fields, name, false)
+        if typed {
+            var until = part.typeEnd
+            if part.effect < last { until = part.effect }
+            walkCollect(first, until, true)
+        }
+        if part.effect < last {
+            walkCollect(declNext(part.effect, part.typeEnd), part.typeEnd, false)
+        } else {
+            if part.function { declNotice(name, name, "missing-effects", "", "information") }
+        }
+        return walkCollect(part.valueStart, last, true)
+    }
+}
+
+// The scope adapter records a new region, including a function's local
+// parameters, before the first child can be read. The walk owns the depth
+// limit. Expression bodies are closed immediately by walkFunction.
+walkOpen: (Integer, Integer, Integer, Integer, Integer, WalkScope) -> Integer ! {Terminal, Storage} = {
+    (name, ordinal, opening, close, owner, scope) in (Integer, Integer, Integer, Integer, Integer, WalkScope) => {
+        if not declEnter(name, ordinal, opening, close, owner) { return -1 }
+        let first = declNext(opening, close)
+        if scope.depth == 128 {
+            declNotice(first, first, "analysis-limit", "Nesting limit reached; this region has not been checked.", "information")
+            declLeave(0)
+            return declNext(close, scope.limit)
+        }
+        return first
+    }
+}
+
+// A composed label contains a quoted part and at least one more part.
+// Accept only literals and identifier paths, separated by whitespace.
+// A plain named part still goes through shapeHead.
+labelPartsEnd: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (first, end) in (Integer, Integer) => {
+        var p = first
+        var count = 0
+        var literal = false
+        while p < end and (declToken(p, end) == 257 or declToken(p, end) == 256) {
+            let k = declToken(p, end)
+            var last = p
+            if k == 257 {
+                literal = true
+            } else {
+                last = walkPath(p, end)
+            }
+            count = count + 1
+            p = declNext(last, end)
+            if p < end and declTouch(last, p) and (declToken(p, end) == 256 or declToken(p, end) == 257) { return first }
+        }
+        if not literal or count < 2 { return first }
+        return p
+    }
+}
+
+walkLabel: (Integer, WalkScope) -> Integer ! {Terminal, Storage} = {
+    (p, scope) in (Integer, WalkScope) => {
+        let end = scope.limit
+        let first = declNext(p, end)
+        let after = labelPartsEnd(first, end)
+        if after == first { return p }
+        let k = declToken(after, end)
+        if after < end and k != 123 and not walkSeparator(k, true) { return p }
+        declUse(p, p, "")
+        walkCollect(first, after, false)
+        let fields = WrittenFields(annotated: true, first: p, typeEnd: first, assigned: true, valueStart: first, stopAt: after)
+        let ordinal = declWrite(p, "instance", fields, p, true)
+        if k != 123 { return after }
+        return walkOpen(p, ordinal, after, declClose(after, end), p, scope)
+    }
+}
+
+walkHead: (Integer, WalkScope) -> Integer ! {Terminal, Storage} = {
+    (p, scope) in (Integer, WalkScope) => {
+        let head = shapeHead(p, scope.limit, declKnown(p))
+        if head.kind == 0 {
+            if declIs(p, "Label") { return walkLabel(p, scope) }
+            return p
+        }
+        var owner = 0 - 1
+        if head.kind != 1 {
+            owner = head.first
+            declUse(owner, walkPath(owner, head.until), "")
+        }
+        let fields = WrittenFields(annotated: head.kind != 1, first: head.first, typeEnd: head.until, assigned: false, valueStart: head.after, stopAt: head.after)
+        let ordinal = declWrite(head.name, headLabel(head.kind), fields, p, head.kind == 5)
+        if head.opening == scope.limit { return head.after }
+        let close = declClose(head.opening, scope.limit)
+        return walkOpen(head.name, ordinal, head.opening, close, owner, scope)
+    }
+}
+
+walkKeyword: (Integer, Integer, Integer, WalkScope, Bool) -> Integer ! {Terminal, Storage} = {
+    (p, second, word, scope, strict) in (Integer, Integer, Integer, WalkScope, Bool) => {
+        let end = scope.limit
+        var name = second
+        var after = declNext(second, end)
+        if word == 6 and declToken(second, end) == 123 {
+            name = p
+            after = second
+        } else {
+            if declFace(name, end) != 256 and declFace(name, end) != 257 { return p }
+        }
+        if declToken(after, end) == 10 {
+            let next = declNext(after, end)
+            if declToken(next, end) == 123 { after = next }
+        }
+        if word <= 6 and declToken(after, end) == 123 {
+            declWrite(name, "", noFields(end), p, false)
+            return walkOpen(name, 0, after, declClose(after, end), 0 - 1, scope)
+        }
+        let last = walkStop(after, end, not scope.local)
+        let equals = declToken(after, end) == 61
+        if strict and (word != 7 or after != last) {
+            declNotice(p, p, "unverified-declaration", "Only blocks and opaque effects are verified in this subset.", "information")
+        }
+        let start = declNext(after, last)
+        let fields = WrittenFields(annotated: false, first: end, typeEnd: end, assigned: equals, valueStart: start, stopAt: last)
+        declWrite(name, "", fields, p, false)
+        if equals { walkCollect(start, last, true) }
+        return last
+    }
+}
+
+walkBodyEnd: (Integer, WalkScope, Bool) -> Integer ! {Terminal, Storage} = {
+    (body, scope, block) in (Integer, WalkScope, Bool) => {
+        if block { return declClose(body, scope.limit) }
+        return walkStop(body, scope.limit, not scope.local)
+    }
+}
+
+walkFunction: (Integer, Integer, WalkScope, Bool) -> Integer ! {Terminal, Storage} = {
+    (start, open, scope, strict) in (Integer, Integer, WalkScope, Bool) => {
+        let end = scope.limit
+        let close = declClose(open, end)
+        let equalAt = declNext(close, end)
+        if declToken(equalAt, end) != 61 { return start }
+        if strict {
+            declNotice(start, start, "unverified-function-body", "Function bodies are not verified.", "information")
+        }
+        declUse(start, start, "")
+        let body = declNext(equalAt, end)
+        let block = declToken(body, end) == 123
+        var opening = equalAt
+        if block { opening = body }
+        let last = walkBodyEnd(body, scope, block)
+        if not declEnter(start, 0, opening, last, 0 - 2) { return -1 }
+        var p = declNext(open, close)
+        var parameter = true
+        while p < close {
+            let k = declToken(p, close)
+            if parameter and k == 256 { walkParameter(p) }
+            parameter = k == 44
+            p = declNext(p, close)
+        }
+        if block {
+            let first = declNext(body, last)
+            if scope.depth < 128 { return first }
+            declNotice(first, first, "analysis-limit", "Nesting limit reached; this region has not been checked.", "information")
+            declLeave(0)
+            return declNext(last, end)
+        }
+        if body < last and declIs(body, "todo") {
+            declNotice(body, body, "open-description", "Function body is still open.", "information")
+        }
+        walkDocs(body, last)
+        declLeave(0)
+        return last
+    }
+}
+
+walkParameter: Integer -> Integer ! {Terminal, Storage} = {
+    p in Integer => {
+        return declWrite(p, "parameter", noFields(p), p, false)
+    }
+}
+
+retiredShow: (Integer, Integer, Bool) -> Integer ! {Terminal, Storage} = {
+    (first, last, rule) in (Integer, Integer, Bool) => {
+        if rule {
+            return declNotice(first, last, "retired-show", "`show Type = Name` is retired and draws nothing: a function on the type draws it, found by its contract (`draw: Type -> Shape ! {}`, with a destination of the file that writes `Shape` or a component of a `.jsx` file as `Shape`).", "warning")
+        }
+        return declNotice(first, last, "retired-show", "`show` is retired and shows nothing: the editor shows a value while the pointer rests on its name.", "warning")
+    }
+}
+
+walkShow: (Integer, Integer, WalkScope) -> Integer ! {Terminal, Storage} = {
+    (p, second, scope) in (Integer, Integer, WalkScope) => {
+        if not declLine(p, false) { return p }
+        let end = walkStop(p, scope.limit, not scope.local)
+        if not declLine(end, true) { return p }
+        let call = declToken(second, end) == 40
+        var first = second
+        if call { first = declNext(second, end) }
+        if declToken(first, end) != 256 { return p }
+        let after = declNext(walkPath(first, end), end)
+        if call {
+            var close = after
+            if declToken(after, end) == 44 {
+                let renderer = declNext(after, end)
+                if declToken(renderer, end) != 256 { return p }
+                close = declNext(walkPath(renderer, end), end)
+            }
+            if declToken(close, end) != 41 or declNext(close, end) != end { return p }
+            retiredShow(p, close, false)
+        } else {
+            if scope.local or declToken(after, end) != 61 { return p }
+            let renderer = declNext(after, end)
+            if declToken(renderer, end) != 256 { return p }
+            let last = walkPath(renderer, end)
+            if declNext(last, end) != end { return p }
+            retiredShow(p, last, true)
+        }
+        return end
+    }
+}
+
+walkStatement: (Integer, WalkScope, Bool) -> Integer ! {Terminal, Storage} = {
+    (p, scope, strict) in (Integer, WalkScope, Bool) => {
+        let end = scope.limit
+        let commas = not scope.local
+        let k = declToken(p, end)
+        let second = declNext(p, end)
+        if walkSeparator(k, commas) { return second }
+        let word = headWord(p)
+        if word == 14 {
+            if walkDocumentation(second, end) {
+                declDoc(second)
+                return declNext(second, end)
+            }
+            if declToken(second, end) == 256 {
+                let last = walkStop(second, end, commas)
+                let name = walkPath(second, last)
+                if strict and declNext(name, last) != last {
+                    declNotice(p, p, "unverified-doc-expression", "Only a single documentation reference is verified.", "information")
+                }
+                declUse(second, name, "doc")
+                return last
+            }
+        }
+        if word == 11 or (declIs(p, "from") and declToken(second, end) == 257) {
+            let last = walkStop(second, end, commas)
+            let accepted = declImport(p, last)
+            if accepted < 0 { return -1 }
+            if strict and accepted == 0 {
+                declNotice(p, p, "unverified-import-syntax", "Incomplete or unsupported import syntax.", "information")
+            }
+            return last
+        }
+        if word == 15 {
+            let last = walkStop(second, end, commas)
+            if strict and (declToken(second, last) != 257 or declNext(second, last) != last) {
+                declNotice(p, p, "unverified-todo-syntax", "Only a todo with one string is verified.", "information")
+            }
+            declNotice(p, p, "open-description", "Description is still open.", "information")
+            return last
+        }
+        if word == 8 and (declFace(second, end) == 256 or declFace(second, end) == 257) {
+            declNotice(p, p, "type-word", "The word `type` is not needed: a name alone is a set. `axiom fmt` takes it out.", "warning")
+            return second
+        }
+        if word >= 1 and word <= 10 {
+            let result = walkKeyword(p, second, word, scope, strict)
+            if result != p { return result }
+        }
+        if word == 20 and scope.depth > 0 { return walkIn(p, end, strict) }
+        if word == 16 or word == 19 {
+            let last = walkStop(second, end, commas)
+            if strict and (word == 19 or declToken(second, last) != 256 or declNext(walkPath(second, last), last) != last) {
+                declNotice(p, p, "unverified-reference-expression", "Only a single uses reference is verified in this subset.", "information")
+            }
+            return walkCollect(second, last, false)
+        }
+        var name = p
+        if word == 17 or word == 18 { name = second }
+        let marker = declNext(name, end)
+        let sign = declToken(marker, end)
+        if sign == 58 or sign == 61 {
+            let face = declFace(name, end)
+            if face == 256 or (name == p and face == 257) {
+                return walkBinding(name, marker, walkStop(declNext(marker, end), end, commas), strict)
+            }
+        }
+        if k == 256 and declToken(second, end) == 40 {
+            let result = walkFunction(p, second, scope, strict)
+            if result != p { return result }
+        }
+        if declIs(p, "show") {
+            let result = walkShow(p, second, scope)
+            if result != p { return result }
+        }
+        if not scope.local {
+            let result = walkHead(p, scope)
+            if result != p { return result }
+        }
+        let stopAt = walkStop(p, end, commas)
+        if k == 64 and second < end and declIs(second, "show") and declTouch(p, second) {
+            retiredShow(p, second, false)
+        } else {
+            if strict {
+                declNotice(p, p, "unverified-syntax", "This syntax is outside the verified structural subset.", "information")
+            }
+        }
+        return walkDocs(p, stopAt)
+    }
+}
+
+// Retire the temporary records allocated for each statement upon its
+// scalar return. The next statement only sees the committed scope.
+walkStep: (Integer, Integer, Bool) -> Integer ! {Terminal, Storage} = {
+    (p, end, strict) in (Integer, Integer, Bool) => {
+        let scope = declFrame(0)
+        if p > scope.limit or scope.limit > end { return -1 }
+        if p == scope.limit {
+            if scope.depth == 0 or declToken(p, end) != 125 { return -1 }
+            declLeave(0)
+            return declNext(p, end)
+        }
+        let next = walkStatement(p, scope, strict)
+        if next > scope.limit { return -1 }
+        return next
+    }
+}
+
+walkDocument: (Integer, Integer, Bool) -> Bool ! {Terminal, Storage} = {
+    (start, end, strict) in (Integer, Integer, Bool) => {
+        var p = start
+        while p < end {
+            let next = walkStep(p, end, strict)
+            if next <= p or next > end { return false }
+            p = next
+        }
+        return true
+    }
+}

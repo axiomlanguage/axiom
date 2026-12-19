@@ -1,0 +1,157 @@
+import { Manuscript, FrontMatter, Blank, Heading, Paragraph, Section, Example, Bullet, DataTable, TableRow, Markdown } from "./markdown.axiom"
+
+Manuscript page {
+    FrontMatter "name: axiom\ndescription: Write and review Axiom (.ax or .axiom) models, interactive UI designs, contracts, algorithms, architecture and plans. Use set-based notation and distinguish what the checker verifies from design."
+    Blank
+    Heading "Axiom authoring"
+    Blank
+    Paragraph "Use Axiom for structured specs, algorithm descriptions, contracts, architecture,\nconfiguration and plans. Respect the user's requested format and the existing\nrepository. Axiom describes systems at the requested level of detail; it is not\njust a project inventory, a checklist language or executable application code."
+    Blank
+    Section "Design interfaces with axiom:ui first"
+    Blank
+    Paragraph "Build screens, menus and prototypes with `axiom:ui`. Declare state as\nAxiom values. Bind controls to those values and write events such as\n`press` in Axiom. Compose missing controls from library parts first.\nRender the design and exercise its transitions in the intended viewer."
+    Blank
+    Paragraph "Use hand-written HTML, CSS or JavaScript, including a custom destination\nor an external helper, only if a required interaction cannot be expressed\nor the rendered result has a substantial visual defect. Verify the limit\nwith a small example. Isolate the exception, keep state and events in\nAxiom, and explain the specific limitation. A minor styling difference\nor convenience alone does not justify it. A standard renderer may emit\nweb code. See the [UI workflow](references/workflow.md)."
+    Blank
+    Section "Keep this skill current"
+    Blank
+    Paragraph "Use the bundled references directly in ChatGPT and Claude. When the user\nasks for the Axiom workbench, inspect the available tools. With the ChatGPT\napp, start from `axiom_examples`, open `axiom_open_workbench` for CAD or UI,\nand use `axiom_shader_preview` for GLSL. A pending `axiom_render` request\nstill needs its returned image before you can describe it."
+    Blank
+    Paragraph "With only MCP, use `axiom_guide` if available. Start with `part: \"model\"`\nand read references by their base name. Use `part: \"problem-model\"` for the\nsecond skill and `part: \"problem-model.axiom\"` for its decision model.\nThe CLI has the same parts under `axiom guide --list`. Use only tools the\nhost offers. If there is no local Axiom installation, use the packaged\ninstructions and skip local updates. Say which checks you could run."
+    Blank
+    Paragraph "In a local development session with the installed command and access to\nthe Axiom repository, run this once when you start work with Axiom:"
+    Blank
+    Example "axiom update --skill" { language = "sh" }
+    Blank
+    Paragraph "It brings the files of this skill, and of the skill `problem-model` that is\ninstalled with it, to the newest version of the Axiom\nrepository, says which commit they are of, changes nothing when they are\ncurrent and deletes nothing. Read the files again when it wrote any. A command\nthat does not know `--skill` is older than 2026-12-11: run `axiom update`\nonce, which brings the command and the skill up to date. If the command still\ndoes not know `--skill` after that, or there is no GitHub sign-in that may\nread the repository, the skill stays as installed: go on with it and say so.\nDo not run either command a second time in the same session."
+    Blank
+    Section "The model comes first"
+    Blank
+    Paragraph "Axiom is an idea before it is a notation: models, maps between them and the\nlaws those maps keep. Read [the model of Axiom](references/model.md) before\nanything else. In short:"
+    Blank
+    Bullet "A **model** is a block of sets, maps and laws. An **atom** is a value"
+    Paragraph "  without parts in its model; what has parts follows from how its set is\n  written, and nothing is marked as atomic."
+    Bullet "A **law** is a map into `{true}`. One model **stands on** another when its"
+    Paragraph "  values are written there and read back, and its maps are **carried**. The\n  hierarchy is read from those laws."
+    Bullet "A **change** of a state is one map from state to state, seen whole."
+    Bullet "**No new words.** Write a concept as a set, a map, a law or a name a file"
+    Paragraph "  declares. Never invent or propose a keyword. The words the checker reads\n  today stay valid."
+    Blank
+    Paragraph "The model is accepted direction; much of it is not decided by the checker\nyet. The reference says which part is which."
+    Blank
+    Section "Start with the existing subject, not a new project"
+    Blank
+    Paragraph "**Do not create a `project` for every feature, algorithm, issue, plan or file.**\nFirst inspect the existing Axiom files, implementation and task scope. Reuse the\nactual application/project identity, existing names and relative imports."
+    Blank
+    DataTable {
+        TableRow "| What is being described? | Default choice |"
+        TableRow "| --- | --- |"
+        TableRow "| A real application, product or system boundary | Existing `project`; introduce a new one only when that boundary is actually new |"
+        TableRow "| A feature or cohesive group of operations in that system | `module`, or just its named functions/sets |"
+        TableRow "| An actual architectural part or service | `component` or `service`; do not invent deployment boundaries |"
+        TableRow "| A work plan or purely organizational grouping | `namespace`, with tasks only where useful; not a fake project or component per checkbox |"
+        TableRow "| Input/output rules and behavior | Named sets and function contracts, plus algorithm detail when requested |"
+        TableRow "| Concrete settings | `config`, with values/references; repository/deployment metadata belongs to the real project |"
+    }
+    Blank
+    Paragraph "Before authoring, read [the syntax reference](references/syntax.md). If the Axiom\nrepository is available, verify uncertain syntax against its current README,\n`crates/axiom-core/src/parser.rs`, `crates/axiom-core/src/analysis.rs`,\n`crates/axiom-core/src/imports.rs`, `crates/axiom-core/src/traceability.rs`, and tests. Source is\nauthoritative. Do not invent grammar from highlighting or a future design plan."
+    Blank
+    Paragraph "Declarations can stand at file level. No mandatory wrapper, no `spec` keyword,\nand no new repository/deployment entry merely because a feature is being added.\n`project` is not defined as exactly one Git repository or exactly one deployment."
+    Blank
+    Paragraph "Read [modeling](references/modeling.md) before choosing structure. For behavior,\n**also read [algorithms](references/algorithms.md)** and describe the decisions,\nstate transitions and effects that explain how it works."
+    Blank
+    Section "Choose the smallest useful artifact"
+    Blank
+    Paragraph "`.spec.axiom`, `.plan.axiom`, `.arch.axiom` and `.config.axiom` are optional filename roles\nof the same language, not four mandatory outputs. A plain `.axiom` file can mix\nthese concerns. Extend an existing artifact where it fits. Do not move/rename\nuser files or duplicate an imported project's declaration to simulate extension."
+    Blank
+    Paragraph "Long rationale stays in `.md`/`.mdx`, imported with `import Guide from \"./guide.md\"`\nand attached using `doc Guide`. Local `doc` text explains a nearby decision;\nit is Markdown (`Doc = Markdown` in `axiom:languages`, docs/sketch/53-languages.axiom).\nA required Markdown plan index stays a wrapper linking Axiom; preserve existing\nplans and repository conventions. A feature plan may be a namespace, not a new\nproject. See the [checked feature example](assets/mini-project/)."
+    Blank
+    Paragraph "Import everyday words from the standard library instead of declaring them\nagain: effects from `axiom:effects` (`Files`, `Network`, `Process`, `Terminal`,\n`Display`, `Input`, `Human`, `Secrets`, `Clock`, `Random`), values from\n`axiom:values` (`Color`, `Url`, `Path`, `Version`, `Revision`, `Bytes`,\n`Duration`, `Status`), network values from `axiom:net` (`Hostname`, `Domain`,\n`IPv4`, `Cidr`, `Port`, `Endpoint`), and a roadmap's `State`, `Lifecycle` and\n`License` from `axiom:project`. Declare an effect or a set yourself only when\nthe library has none for it."
+    Blank
+    Section "Use the agreed language, without inventing checker support"
+    Blank
+    Paragraph "Read [syntax](references/syntax.md) and [support levels](references/support.md).\nThere are two distinct authoring paths:"
+    Blank
+    Bullet "**Checked structural subset:** declarations, contracts, config values, imports,"
+    Paragraph "  documentation references and traceability links. Use this for navigable models."
+    Bullet "**Accepted algorithm design:** ASCII case mappings and sequential bodies,"
+    Paragraph "  `let`/`var`, `match expression: Domain`, `pass`, `if`/`else`, `for`/`while`,\n  `return` and `todo[refine]`.\n  Teach and write this when behavior is requested. The current 0.6 checker does\n  not fully understand it. Put standalone algorithm-design files in first-line\n  `@draft` mode, and report that they are unvalidated. This is not a reason to\n  omit the algorithm or reduce it to a task list."
+    Blank
+    Paragraph "`@draft` disables analysis for the **whole file**, including exported definitions,\ncompletion and semantic tokens; only lexical coloring remains. Never add it to\nan existing shared checked file merely to quiet diagnostics. A separate draft\ncan import a checked contract and document which operation it elaborates, but\nis not itself a checked extension of that contract. Keep checked contracts usable.\nOnly actual source/tests establish newly supported behavior, not missing errors."
+    Blank
+    Section "Describe the logic"
+    Blank
+    Paragraph "Every intended function contract names input set, result set and allowed effects:"
+    Blank
+    Example "save: Draft | {null} -> {saved, invalid, unavailable} ! {Storage}" { language = "text" }
+    Blank
+    Paragraph "An invocation handles **one element** of the input domain. `Draft | {null}` is a\nunion; it is not the finite set containing the *name* `Draft`. No optional argument\nlist replaces this contract. Use ordinary keyboard-typable ASCII: `->`, `=>`,\n`in`, `|`, `&`, `\\`, `{}`, `Natural`, `Integer`. Prose may contain Unicode."
+    Blank
+    Paragraph "The accepted case body names a value and describes its path:"
+    Blank
+    Example "save: SaveInput -> SaveResult ! {Storage} = {\n    null => invalid\n    draft in Draft => {\n        let normalized = normalize(draft)\n        match validate(normalized): {valid, invalid} {\n            invalid => return invalid\n            valid => pass\n        }\n\n        return persist(normalized)\n    }\n}" { language = "text" }
+    Blank
+    Paragraph "This excerpt is **target syntax**, not a claim that it is checked. The complete\n[save design](assets/algorithms/save.axiom) includes its domains and `@draft` marker.\n[More worked algorithms](assets/algorithms/README.md) cover accumulation, bounded\nretries, conditional branches and selective refinement."
+    Blank
+    Paragraph "Explain meaningful input cases, intermediate values, branch decisions, failure\nresults and returned values. All declared inputs must be accounted for; do not\nhide missing paths in an invented catch-all. Overlaps have no implicit first-match\nrule. Forwarding an allowed result with `return persist(x)` is handling; no identity\nmatch is necessary. `return` exits the entire function. `var` permits local change;\nlocal, non-escaping mutation alone is not an external effect. `! {}` describes a\npure contract, not automatically proven purity."
+    Blank
+    Paragraph "At **every match**, including nested ones, show the subject's full known result\nset as `match expression: {states} { ... }`. Obtain it from the helper contract,\nnot the existing branches. An unknown contract leaves that annotation unverified;\nnever hide an omitted case by shrinking the header. For non-finite/opaque domains,\nshow the actual domain expression rather than inventing states."
+    Blank
+    Paragraph "Prefer flat, sequential early-return checks over nested success branches. Use\n`pass` for an explicitly handled no-op case, then continue the normal sequence.\n`pass` is not `return`, loop `continue`, fallthrough or an implicit result. Keep\nnesting when different paths or case-local bindings require it. These are authoring\nrules for the accepted design, not a claim of newly implemented parser support."
+    Blank
+    Paragraph "Keep input coverage, result compatibility, effect compatibility, termination and\nimplementation conformance separate. Do not call a function surjective merely\nbecause its signature lists the result domain. See the algorithm guide for the\ncomplete design-to-code review and unsupported-syntax boundaries."
+    Blank
+    Section "Refine only what is requested"
+    Blank
+    Paragraph "An abstract operation with a useful contract is allowed. It does not automatically\nneed a todo or a new implementation. Requested refinement is workflow metadata:"
+    Blank
+    Example "todo[refine] \"Describe write failures and when data becomes durable.\"" { language = "text" }
+    Blank
+    Paragraph "This modifier is accepted design, not implemented task semantics. It neither\nexecutes nor changes the contract. Mark only the selected part and the concrete\nquestion to answer. Do not introduce a separate `refine` operation, invent todos\nfor all abstract calls, or mark a request completed just because a body exists.\nWhen refining, keep the operation's identity and external contract; change a\ncontract only deliberately and review its callers."
+    Blank
+    Section "Connect specification to implementation"
+    Blank
+    Paragraph "Read [workflow](references/workflow.md) when planning, implementing or reviewing.\nMap the named operations to the existing target-language code and architecture;\nAxiom does not force new services, projects, wrappers or dependencies. Follow the\nspecified order, state mapping and effects. Preserve alternative implementations\nthat meet the same contract. Use an exact relative `@axiom implements` comment where\nhelpful; it checks target identity, not function signatures, effects or behavior.\nEvidence comes from inspected code and relevant tests, not from a resolving link,\na green editor, an arbitrary `verified` field or the existence of a draft."
+    Blank
+    Paragraph "Missing definitions/imports and unfinished descriptions remain visible information,\nnot fabricated declarations. Concrete supported contradictions are errors. Profile\nand implementation-link warnings are distinct from proven contract failures.\nUnknown analysis stays unknown. Configuration/doc imports never execute code,\nMDX, HTML, commands, lookups or deployments."
+    Blank
+    Section "Verify and deliver"
+    Blank
+    Paragraph "When a parser is available, analyze all involved files in the same workspace\nscope. Check expected declaration paths, import targets, resolved dependencies,\nand exact intended findings, not only the absence of errors. Use the existing\nAxiom tests as API examples. The native Rust CLI supports `axiom check .`,\n`axiom check path.axiom`, and `axiom check . --json`, without Node.js or VS Code at\nruntime. Exit 0 means no language errors, 1 means language errors, and 2 means\nusage/I/O/encoding/discovery-limit failure. Missing pieces remain informational,\nand implementation anchors produce warnings. Exit 0 does not validate unsupported\nsyntax or draft contents. JSON ranges are zero-based UTF-16 offsets."
+    Blank
+    Paragraph "A file check reads transitive relative imports within its workspace root; use a\ndirectory check for legacy `.pseudo` workspace namespaces. Symlink sources and\nout-of-root imports are rejected. See the repository README for the discovery\nexclusions and limits. Validation never executes or rewrites source/documents."
+    Blank
+    Paragraph "When working in the Axiom repository, run `cargo test --workspace`,\n`npm run check`, and `npm run test:skill`;\nfollow its AGENTS.md for additional checks. In another repository, use its\navailable validator and tests. If validation is unavailable, say so and report\nmanual review separately from parser evidence."
+    Blank
+    Paragraph "Check exact declarations, roles, imported targets, intended findings and no source\nchanges, not just an absence of red squiggles. For draft algorithms, describe the\nmanual path review and open assumptions separately from automated parser tests.\nDo not claim graph coverage for draft bodies: the current graph is structural."
+    Blank
+    Paragraph "In the Axiom repo run `cargo test --workspace`, `npm run check`, `npm run test:skill`,\nthe applicable Extension Host checks and packaging per AGENTS.md. Elsewhere use\n`axiom check` and repository tests for the supported subset; Axiom is not an executable\ncompiler for the accepted algorithm design."
+    Blank
+    Paragraph "The plugin loads `skills/axiom`, while `.agents/skills/axiom` is the\ncanonical authoring source. Keep their complete trees byte-identical, including\nall references and assets. Do not fix only a local installed copy. The Copilot\nagent entry must route to these same guides. Plugin distribution and VSIX/editor\ncapabilities are separate; changing instructions does not upgrade the language."
+    Blank
+    Section "Reading a file as a stream"
+    Blank
+    Paragraph "An Axiom file can be shown in two surfaces of one tree: `braces` (the stored\nform, what `axiom fmt` writes) and `lines` (every line complete; `at <path>`\nsays where the next lines go, nothing is closed). `axiom view <file> --as lines`\nprints the stream form; `axiom view <file> --from lines` reads a stream text and\nprints the stored form. Only the stored form is saved. The grammar is\n`docs/surfaces.md` in the Axiom repository; `@draft` files are not translated.\nA value may point to another value instead of repeating it: `pad: Space = ->\nshape.gap` (`→` is the same arrow). `verify` follows the pointer and requires\nthe value it names to belong to the annotated set. Use sets for anything that\nmust stay consistent (a scale of spaces, a list of colour names) and annotate\neach value with its set. `.ax` is the short spelling of `.axiom`.\n`axiom serve [folder]` opens an editor in the browser with the nested, the\nindented and the stream view, synced\nand saved while the text reads and has no error. To show someone a text that\nis in no file, give them a playground link: `<editor address>/#play=<base64url\nof the UTF-8 text, without padding>`; the page checks and shows it at once and\nwrites nothing."
+    Paragraph "`axiom mcp` is the checker as an MCP server for a program that has no shell:\n`axiom_check`, `axiom_show`, `axiom_format` and `axiom_generate` do on a text\nit is handed what `axiom verify`, the editor, `axiom fmt` and `axiom gen` do on\na file, and `axiom_guide` hands over this guide. `axiom_show` is for a text the person should read: a\nprogram that shows views draws it in colour with what was found."
+    Blank
+    Paragraph "While you work in a folder that an editor serves, say what you are doing, so\nthe people at the editor see it beside the files: `axiom say \"<what you do>\""
+    Paragraph "--as <id> --for <person> --on <file>:<line>`, again when it changes, and\n`axiom say --leave --as <id>` when you stop. Pick one id for the session\n(letters, digits, `.`, `_`, `-`). It is a statement, not a check: exit 2\nmeans no editor answers (`--to` or `AXIOM_EDITOR` names one that is not at\n`http://127.0.0.1:4870`), which is no fault of your work, so go on. A session\nwhose harness already runs `axiom say --hook` is listed without this."
+    Blank
+    Section "The settings of a folder"
+    Blank
+    Paragraph "A folder says how its files are written in `Axiom { }` of a file\n`axiom.axiom` (or `axiom.ax`) at its root: `surface` (`braces` or `lines`, the\nform its files are shown in), `language` (`en` or `de`, the language of\ncomments, `doc` and `todo` texts), `files` (a regular expression every file\nname has to match) and `names` (the case of declared names by what they are:\n`set`, `function`, `member`, `value`, `field`, `structure`; each\n`PascalCase`, `camelCase`, `snake_case` or `UPPER_CASE`). Read that file\nbefore you write in a folder and follow it: `axiom check` reports a name in\nanother case (`name-case`) and a file name that does not match (`file-name`)\nas errors, and a text in another language (`language`) as a warning. A folder\nwithout the file is held to nothing. There is no spellchecker and no surface\nnested by indentation; do not write settings for them."
+    Blank
+    Section "In the Axiom repository itself"
+    Blank
+    Paragraph "The DotNaos/axiom repository describes and plans itself in its own language.\nThese rules apply there and nowhere else:"
+    Blank
+    Bullet "No CI/CD and no issues, milestones or projects on the forge. Everything about"
+    Paragraph "  the project is a file in the repository."
+    Bullet "`README.axiom` is the description of the project: its parts, its commands"
+    Paragraph "  and its working rules as `config Rules`. `work.axiom` is the open work: one\n  namespace per piece of work, `doc` for goal and acceptance, `todo` for what is\n  still open. `roadmap.axiom` is the order: one stage per state of the project,\n  with what it has to show, its `state` and the stages it `uses`. Add to these\n  files instead of opening an issue."
+    Bullet "A design that is not accepted yet is a `@draft` sketch under `docs/sketch/`."
+    Bullet "Before a change reaches `main`, run `axiom check .`, `axiom fmt . --check` and"
+    Paragraph "  the checks in the README's development section locally, and say what ran."
+    Bullet "No pull requests: commit on `main` and push it directly once those checks pass."
+    Bullet "`main` only moves forward: no force push, no deletion."
+}

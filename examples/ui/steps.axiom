@@ -1,0 +1,68 @@
+// The steps of a way, written in this file from parts of the library: no
+// destination has a text for Steps or Step. `for` writes what stands in its
+// braces once for each part of a list, `if` a field or a part only when it
+// holds (docs/sketch/64-components.axiom, point 8). `selected = at` chooses
+// the Step named as the value `at`; pressing another sets `at` to its name.
+//
+//     axiom render examples/ui/steps.axiom > steps.html
+import { Card, Column, Row, Label, Box, Flag, Html } from "axiom:ui"
+import { Event } from "axiom:render"
+
+Steps {
+    selected: Text = ""
+}
+
+Step {
+    press: Event = selected
+    selected: Flag = off
+}
+
+steps: Steps -> Column ! {} = {
+    s in Steps => {
+        return Column {
+            gap = sm
+            Row {
+                gap = sm
+                for step in s.children {
+                    step
+                }
+            }
+            if count(s.children) > 3 {
+                Label "A long way." { muted = on, size = sm }
+            } else {
+                Label "A short way." { muted = on, size = sm }
+            }
+        }
+    }
+}
+
+step: Step -> Box ! {} = {
+    s in Step => {
+        return Box {
+            press = s.press
+            padding = sm
+            radius = md
+            stroke = thick
+            if s.selected == on {
+                border = accent
+                fill = raised
+            } else {
+                border = line
+            }
+            Label s.name
+        }
+    }
+}
+
+at: Text = "Pay"
+
+Card Checkout {
+    padding = lg
+    Steps Way {
+        selected = at
+        Step "Plan"
+        Step "Pay"
+        Step "Done"
+    }
+    Label "Now: $at" { muted = on, size = sm }
+}

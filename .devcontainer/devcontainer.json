@@ -1,0 +1,23 @@
+{
+  "name": "Axiom",
+  "build": {
+    "dockerfile": "Dockerfile"
+  },
+  "remoteUser": "vscode",
+  "remoteEnv": {
+    "PATH": "${containerEnv:PATH}:${containerWorkspaceFolder}/target/debug"
+  },
+  "postCreateCommand": "bash .devcontainer/setup.sh build",
+  "postAttachCommand": "bash .devcontainer/setup.sh attach",
+  "waitFor": "postCreateCommand",
+  "customizations": {
+    "vscode": {
+      "settings": {
+        "files.associations": {
+          "*.ax": "axiom",
+          "*.axiom": "axiom"
+        }
+      }
+    }
+  }
+}

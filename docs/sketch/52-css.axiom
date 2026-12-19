@@ -1,0 +1,43 @@
+@draft
+// Sketch 52: style sheets in Axiom (axiom:css).
+// The page structure lives in web/shell.axiom. Its styles should be editable
+// in Axiom too.
+//
+// Built (2026-12-10): points 1 to 5. lib/css.axiom is `axiom:css`;
+// web/style.axiom is the editor's whole sheet in it, and web/style.css is
+// what `axiom render web/style.axiom` writes (test/tree.test.mjs). Point 6
+// is open.
+
+// 1. A sheet is a structure, as a page is (sketch 35): a `Sheet` holds
+//    `Part`s, a part holds rules. A `Rule` is named by its selector and sets
+//    properties as fields: `Rule "header, nav" { gap = "var(--pad)" }`. A
+//    property with a dash is a quoted name: `"font-size" = "13px"`.
+
+// 2. A rule can only set a property `Rule` declares, so a misspelt property
+//    is `unknown-field`, an error in the file, where CSS would drop it
+//    silently. `Vars` is a rule that sets custom properties (`--gap`) and so
+//    anything; `Face` is a font the sheet ships, named by its family.
+
+// 3. What only holds under a condition is a block around rules: `Media
+//    "(max-width: 700px)"`, `Container`, `Supports`; `Keyframes caret` with
+//    rules `from`, `to`, `"50%"`. `Comment "model:begin"` writes a comment into
+//    the sheet, for the tools that cut a sheet at its marks
+//    (scripts/build-site.mjs).
+
+// 4. Parts keep apart what CSS repeats. A sheet sets one selector in more
+//    than one place, and the order counts; two instances with one name in
+//    one block are one instance in Axiom. Each part is a block of its own,
+//    named for what it styles, so `Rule nav` may stand in two parts.
+
+// 5. The destination Css of the library writes it out. Its texts use
+//    `$fields`, new in render for this: every field the instance sets
+//    itself, in the order written, one to a line, each through the
+//    destination's text `Field` (`$name: $value;`). A field that is not set
+//    writes nothing, so a rule writes only what it says.
+
+// 6. Open: the values are texts as CSS has them (`"var(--pad)"`). The design
+//    system of the page (web/editor.axiom: Space, Radius, the colours) is
+//    sets already; next, a property takes a member of such a set (`gap =
+//    pad`) and the destination writes `var(--pad)`, so a rule cannot leave
+//    the design system. After that the shell can be drawn with the components
+//    of `axiom:ui` (sketch 50), their rules living in the same sheet.

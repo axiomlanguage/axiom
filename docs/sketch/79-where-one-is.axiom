@@ -1,0 +1,219 @@
+@draft
+// Sketch 79 (2026-12-11): knowing which model one is in, and when to leave it.
+// A first version of this method is in skills/problem-model. The checker
+// does not implement it.
+
+// 1. Where one is, is a value. Working in a model means holding four
+//    things, and an agent that cannot say them does not know where it is:
+Position {
+    atoms: Text                                 // what is taken as whole
+    maps: Text                                  // what can be done with them
+    laws: Text                                  // what has to hold
+    below: Text                                 // what this model stands on
+}
+rule "the model one works in is a value one can say: its atoms, its maps, its laws and what it stands on"
+
+// 2. The four moves are maps from a position to a position. They are the
+//    lines of sketch 78 walked: up and down along `on`, across to a model
+//    at the same height, and a new point where there was none.
+Move = {up, down, across, new}
+move: (Position, Move) -> Position ! {}
+rule "there are four moves: up, down, across to a model that exists, and a new model with new atoms"
+
+// 3. A move has a way back or it is no move. It is the pair of maps of
+//    sketch 76 with its two laws, tried on one real example before the new
+//    model is relied on. Without it the subject was changed, not the model.
+rule "a move is a pair of maps with the laws back and carried; what does not come back was not moved but dropped"
+
+// 4. What a person has and an agent has not. A person feels a model stop
+//    fitting: it gets tedious, it repeats, a question will not form. The
+//    feeling starts the move. A language model takes the model a request
+//    arrives in and stays there; it can build and translate models when
+//    asked, and nothing in it asks. So the start of a move has to be a
+//    check that is run, at stated moments, and each check is a law of the
+//    current model that cannot be written or does not hold:
+//    - the same shape a third time: a map without a name;
+//    - exceptions pile up: the atoms are cut in the wrong place;
+//    - the question cannot be asked in the words at hand;
+//    - two sources disagree about one thing: two models, no map between;
+//    - a statement about the world read from a text: written taken for
+//      observed (sketch 78, point 4);
+//    - two tries changed nothing that is known.
+//    This session gave the example of the fifth: the agent asked whether a
+//    build should go to an address its README described, and the address
+//    answered 404.
+rule "a signal to move is a law of the current model that cannot be said or does not hold; an agent has to check for it, a person feels it"
+
+// 5. What the skill is and is not. It is the list of checks, the four
+//    moves, the way back, when to stay, and one line to say when moving.
+//    It is not a drive. An agent that does not run the checks is not
+//    reminded by anything, and whether the checks make its work better is
+//    not shown yet.
+
+// 6. A review of the skill and sketches 76 and 79 on 2026-12-11 identified
+//    three changes.
+//    - A position needs the goal beside it. Atoms, maps, laws and below
+//      say the model; whether it is the right one is decided by what is
+//      asked: "can the question be answered from here?".
+//    - "A way back" is three things. To return to the point one came
+//      from, keep the reference. To have again the state one had, keep
+//      the information. To go on in the new model, keep what the goal
+//      needs. The law back of sketch 76 is high to low to high,
+//      decode(encode(h)) = h; it does not give encode(decode(l)) = l. Odd
+//      and even is a model of the numbers that is enough for some goals
+//      and gives no 7 back.
+//    - A signal starts a look at its cause, not a move. Two sources that
+//      disagree may be one model and one stale source; two tries without
+//      result may be one missing measurement.
+rule "a position is held with a goal: the model is right when the question asked can be answered from it"
+rule "a move says what it keeps and what it loses; only where the state is needed again does it need the law back"
+rule "a signal starts a look at its cause; it decides neither that the atoms are wrong nor that the model is left"
+
+// 7. Exceptions and repetition are the two signals that carry the rest.
+//    What is an exception in one model may follow one
+//    rule in another: 255 + 1 gives 0, 250 + 10 gives 4, and addition
+//    modulo a number says both. A case that rule predicts confirms it
+//    only when it tells the candidates apart: 240 + 30 gives 14 modulo
+//    64, 128 and 256 alike, 100 + 100 gives 8, 72 or 200. What
+//    repeats has a part that stays, a part that varies and something that
+//    decides how often: a function with parameters, or a loop with its
+//    state, step and stop. A pattern is a hypothesis. Repetition starts the
+//    search and does not decide its end.
+rule "piled exceptions and repeated work are each a hint at one structure not yet said: what stays, what varies, under which condition"
+
+// 8. Two loops. The inner loop works in the model. The outer one watches
+//    whether another description would do the work better, and the model
+//    is then something the agent changes. A repetition that got a name is
+//    an atom one level up. It is like the game of life in one way: there
+//    the rules stay and patterns appear; here a pattern seen is taken as a
+//    unit in a further model, with laws of its own, and the rules below
+//    go on holding.
+rule "work is two loops: act in the model, and watch whether another description does the work better"
+
+// 9. What drives the next step. For an agent, curiosity is looking for
+//    a gain in knowledge the task needs, a point, a line or a rule; fun is
+//    the description getting better; boredom is the next round expected
+//    to add little, and it starts a summary, an operation or a look at
+//    the approach. Repeating stays right where it adds something: a
+//    measurement taken again, a hundred files worked through.
+//    In the skill these are lines an agent reads, still no drive in it.
+
+// 10. The revised skill gives a short, sequential account of the task,
+//    a model, numbered steps, a
+//    move with what it keeps and loses, a check with its status, and a
+//    result that is code, a formula or a diagram. The agent of this
+//    sketch put it into English, added two signals of the first version
+//    (a statement read and not observed; the person's words not mapping)
+//    and one worked example, and landed it. ChatGPT then corrected that example
+//    (modulo arithmetic is a known model, so the move is across; a case
+//    the rule predicts confirms nothing when every candidate gives it)
+//    and gave the budget that keeps the answer short.
+
+// 11. A first run with ChatGPT used the stairs problem (steps of 1 or 2,
+//    never two 2s in a row). Its protocol gave four findings. An
+//    exception carries information (the forbidden case (2,2) says the
+//    last step matters); a state is the past, compressed to what decides
+//    which steps are allowed next; abstraction is loss under control,
+//    allowed where the goal does not need what goes; and a change of model
+//    is not always needed, the recurrence a(n) = a(n-1) + a(n-3) follows
+//    from the endings (1) and (1,2) directly. ChatGPT's reading of the
+//    run: the counterexample refuted the hypothesis (Fibonacci), not the
+//    model, which already forbade (2,2); where paths are merged into a
+//    state their number has to be carried; and the protocol was longer
+//    than the answer, whose formula was missing as the artifact. In the
+//    skill: a wrong hypothesis inside the model is its own diagnosis,
+//    MINIMIZE_STATE, and a result is not finished without its artifact.
+rule "a counterexample speaks first against the hypothesis and only then against the model"
+rule "a state is the past compressed to what the goal needs of the future; what is merged keeps its count"
+
+// 12. Before building the model, distinguish what is known, what can be
+//    obtained and what remains out of reach. In one case an assistant
+//    made a judgement based only on the sources it
+//    happened to have. The person then handed in three documents and a
+//    fact, one after another, and each turned the judgement; at the end
+//    the person asked about two further sources the assistant had not
+//    thought of. What the assistant did well: it named what it could not
+//    open and drew nothing from it, and it said what it still knew too
+//    little about. What was missing stood before the first judgement: a
+//    survey of the sources there are for the question, sorted into what
+//    is there, what can be got and how, and what cannot be got, and one
+//    question to the person for everything only the person has. In the
+//    skill this is the block SOURCES in step 01, before LOCATE; unknown
+//    in the state is now reachable or closed; a new source that turns
+//    the model sends the work back to SOURCES.
+rule "before a model: sort what the goal needs into what is there, what can be got and how, and what cannot be got; a model built on what was at hand is a model of the sources"
+
+// 13. Measured, the same day (research/problem-model: plans written before
+//    the runs, all replies, the analysis and a paper). The experiment
+//    measured the skill before point 12. Seven
+//    models (Claude Haiku 4.5 and 5.5, Sonnet 5.5, Opus 5.5, Fable 5.2,
+//    GPT-6.2 Sol and Astra), each without guidance, with one sentence
+//    asking for care, with the checks alone (steps 04 to 06, 459 words)
+//    and with the whole skill.
+//    On 71 questions that are answered by thinking (changed classics,
+//    a claim against its details, a structure in disguise, a process with
+//    an exception, questions left undecided, and twins with nothing to
+//    notice; 3,976 replies) no model got better with the skill. Over the
+//    models it is 2.5 points worse where there is something to notice
+//    (95 % interval 4.8 to 0.4 worse; p 0.044, corrected for three tests
+//    0.100). The three strongest models answer all of it without the
+//    skill. Haiku 4.5 fills in the answer form every time and writes the
+//    name of the familiar problem where the model goes; the GPT models
+//    say `undetermined` three times as often where there is an answer.
+//    On ten small projects with a note of the session before, which the
+//    files either contradict or confirm (1,120 runs with tools to read
+//    the files), the skill makes the two weakest agents right: Haiku 4.5
+//    from 65 % to 95 % where the note is stale, GPT-6.2 Sol from 60 % to
+//    100 % (over the models 10.0 points, exact p 0.031). The checks alone
+//    do the same; the sentence asking for care does nothing; a higher
+//    effort of thinking does nothing for Sol either. Sol without the
+//    skill often opens no file at all. Haiku 4.5 opens it, writes that
+//    it contradicts the note, and in a fifth of the cases answers with
+//    the note all the same.
+//    So the checks do not make these models think better about what
+//    stands before them. One of them, a statement read and not observed,
+//    makes smaller models look and believe what they see. It names a
+//    situation that can be told from outside and a step to take. Point
+//    12 says the same thing one step earlier.
+rule "a check works where it names a situation that can be told from outside and a step to take; a form to fill in checks nothing"
+rule "what was looked up outranks what a note says, and the note is said to be stale"
+
+// 14. The skill stands on Axiom (2026-12-11). What is a
+//    decision in it is a set of cases and a map that gives each case its
+//    step, in skills/problem-model/model.axiom, checked; SKILL.md carries
+//    the same blocks in their places and the prose around them, and a test
+//    holds the two equal and counts that no map leaves a case out.
+//    Three refinements followed. Classify the availability of each source
+//    using the eight cases in `Reach`. Test a remembered limit or read its
+//    current source before treating it as binding. Record where a rule
+//    came from and when. If current behaviour contradicts it, ask once.
+//    Not measured: whether a model follows the blocks better than the
+//    notation before. The skill grew from 2,407 to about 3,360 words.
+rule "what is a decision in a skill is a set of cases and a map from each case to its step; a case left out can then be seen"
+rule "a limit is a source: cannot and may not are tried or read before they are said"
+rule "a rule carries who started it, the question it answered and its date"
+
+// 15. The roadmap is a map (2026-12-11). The givens are the lines of the
+//    immediate context that ask for something; the requirements are what
+//    has to be handed in; `roadmap: Given -> Requirement`, and the goal is
+//    its image. `delivery: Requirement -> Delivery` gives every
+//    requirement a state, and the answer carries it: RESULT has one line
+//    for each, and that part is no longer left to choice. What Axiom does
+//    of this today: `check` holds the sets and names, the editor counts
+//    the cases of a map over a set by its members; no command reports a
+//    requirement left out. The skill is now about 3,800 words.
+rule "the goal of work that is handed in is a set: the image of the map from the givens to the requirements"
+rule "an answer that hands something in says the state of every requirement, none left out"
+
+open "a command that reports a member of a set no case of a map takes: then a requirement left out is an error, not something to see"
+open "whether a model follows the Axiom blocks better than the notation before: the projects of the study, the two models that moved"
+open "the survey of sources (point 12), measured: projects where the deciding fact is not in the note at all, can be got, or cannot"
+open "the skill over long work, for which it was written: the map of moves and the compressed state were never exercised by the study"
+open "what may be relied on: a convention a task plainly stands on is no open assumption; a claim against its details is settled by the details and said, not answered with undetermined"
+open "the model named only after the task's conditions were read against it, so that the familiar name does not come first"
+//    Since the same day `axiom setup` installs it next to the skill
+//    `axiom`, and get.sh keeps both current.
+open "a position written into the work itself: a line at the head of a plan or a hand-over that says atoms, maps, laws and below"
+open "the known models as a library to go across to: graph, table, state and steps, vector space, grammar, each with its laws"
+open "a drive and not only checks: what in an agent's loop would make it look for a better model unasked; curiosity and boredom are named in the skill (point 9) and nothing runs them"
+open "the answer like a program: whether it reads well for small questions, and where it should give way to plain text"

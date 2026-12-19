@@ -1,0 +1,333 @@
+import { Terminal, Process, Files } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { readFrame, renderDocument } from "./component-frame.ax"
+import { hasTemplate } from "./component-render.ax"
+import { retainSelectors } from "./component-selector.ax"
+import { functionName, signature } from "./contracts.ax"
+import { eventType } from "./field-types.ax"
+import { resetPictures } from "./inline-svg.ax"
+import { checkRequires, readRequires } from "./frame-support.ax"
+import { viewRole } from "./native-view.ax"
+import { namedRole, recordSpace } from "./named-records.ax"
+import { endedDeclaration } from "./open-contracts.ax"
+import { stateInterpolate } from "./file-state.ax"
+import { pageNames, pagePrepare, pageValues, pageCheckSource, pageFill } from "./page-bindings.ax"
+import { pagePayload } from "./page-json.ax"
+import { pageCapture, pageClone } from "./page-variants.ax"
+import { partSeparator, readParts, renderPart } from "./parts.ax"
+import { projectEnter } from "./project-snapshot.ax"
+import { hostUseSlot, projectDeclare, projectFind, projectKey, projectReference } from "./project-symbols.ax"
+import { renderAtom, renderByte, renderFill, renderLiteral, renderSpan } from "./render-text.ax"
+import { atomEnd, atomStart, atomStep, checkWords, destinationWords } from "./render-words.ax"
+import { advance, expect, fail, skipSpace, sourceByte, token } from "./scan.ax"
+import { taggedName } from "./tagged.ax"
+import { identifierWidth } from "./unicode.ax"
+
+// A destination (-21) owns a list of (type, template, previous) nodes.
+// Each key is the resolved declaration, including the declaring file.
+// Zero denotes the special Field template. Neither these descriptors
+// nor the structure (-22) has a machine-level value representation.
+partDomain: Integer -> Integer ! {Terminal, Storage} = {
+    ty in Integer => {
+        if ty < 344 or ty >= 8192 { return 0 }
+        let kind = load(signature(ty))
+        if kind == -13 or kind == -20 or kind == -6 { return 1 }
+        return 0
+    }
+}
+
+// The normal alias declaration stores its resolved parent at +1.
+// Collection aliases may encode non-signature tags, so recheck the
+// result at the point of use before looking up any type descriptor.
+partReference: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        let ty = projectReference(0)
+        if ty >= 344 and ty < 8192 and load(signature(ty)) == -5 {
+            return load(signature(ty) + 1)
+        }
+        return ty
+    }
+}
+
+partTemplate: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (destination, ty) in (Integer, Integer) => {
+        var slot = load(destination + 1)
+        while slot != 0 {
+            if load(slot) == ty { return load(slot + 1) }
+            slot = load(slot + 2)
+        }
+        return 0
+    }
+}
+
+// A separate destination may import only Destination and Words. Its
+// dictionary is the file that declared Destination. A local binding
+// takes precedence. Never search the entire project by spelling.
+destinationKey: Integer -> Integer ! {Terminal, Storage} = {
+    owner in Integer => {
+        let raw = token(0)
+        if raw < 301 { return fail(38) }
+        if owner != 0 and load(90) != 0 and owner != load(90) {
+            if projectFind(projectKey(load(90), raw)) == 0 {
+                let id = projectFind(projectKey(owner, raw))
+                if id > 0 and id < 8192 and id != 302 {
+                    if load(signature(id)) == -5 { return load(signature(id) + 1) }
+                    return id
+                }
+            }
+        }
+        return partReference(0)
+    }
+}
+
+destinationTemplate: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (base, owner) in (Integer, Integer) => {
+        var ty = 0
+        if namedRole("Field") == 0 {
+            ty = destinationKey(owner)
+            if partDomain(ty) == 0 { ty = viewRole(0) }
+        }
+        if partTemplate(base, ty) != 0 { return fail(38) }
+        advance(0)
+        expect(61)
+        if renderLiteral(0) == 0 { return fail(38) }
+        let span = renderSpan(0)
+        let slot = destinationTriple(0)
+        store(slot, ty)
+        store(slot + 1, span)
+        store(slot + 2, load(base + 1))
+        store(base + 1, slot)
+        return advance(0)
+    }
+}
+
+// Projects retire the structural rows before reading declarations.
+// The next free cell is shared with mapping nodes and selector pairs.
+destinationTriple: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        if load(90) == 0 { return recordSpace(3) }
+        let p = load(203)
+        if p < 2032760 or p > 2048497 { return fail(2) }
+        store(203, p + 3)
+        return p
+    }
+}
+
+// Capture each template once. Resolve its references only after the
+// last group, including forward references within word definitions.
+checkDestination: Integer -> Integer ! {Terminal, Storage} = {
+    base in Integer => {
+        let prior = load(76)
+        let position = load(2)
+        store(76, base)
+        checkWords(base)
+        checkRequires(base, 0)
+        let frame = load(base + 4)
+        if frame != 0 {
+            store(2, quotient(frame, 2000000))
+            renderFill(frame, base, 0, 0, 0, 0)
+            if load(base + 5) == 0 { return fail(38) }
+        }
+        checkRequires(base, 1)
+        var slot = load(base + 1)
+        while slot != 0 {
+            var ty = load(slot)
+            if eventType(ty) == 1 { ty = 0 }
+            let span = load(slot + 1)
+            store(2, quotient(span, 2000000))
+            renderFill(span, ty, 0, 0, 0, 0)
+            slot = load(slot + 2)
+        }
+        store(2, position)
+        return store(76, prior)
+    }
+}
+
+readDestination: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (base, owner) in (Integer, Integer) => {
+        store(base, -21)
+        expect(123)
+        while token(0) != 125 {
+            if namedRole("Words") == 1 and sourceByte(skipSpace(load(3))) != 61 {
+                destinationWords(base, owner)
+            } else {
+                if namedRole("Requires") == 1 and sourceByte(skipSpace(load(3))) != 61 {
+                    readRequires(base, owner)
+                } else {
+                    if namedRole("frame") == 1 {
+                        readFrame(base)
+                    } else {
+                        destinationTemplate(base, owner)
+                    }
+                }
+            }
+            partSeparator(0)
+        }
+        if load(base + 1) == 0 { return fail(38) }
+        checkDestination(base)
+        return expect(125)
+    }
+}
+
+declareStructure: Integer -> Integer ! {Terminal, Storage} = {
+    ty in Integer => {
+        advance(0)
+        let name = renderSpan(0)
+        let position = load(signature(ty) + 10)
+        let destination = position > 0 and position + 11 <= load(25) and taggedName(position, position + 11, "Destination") == 1 and identifierWidth(position + 11, 1) < 0
+        var id = 0
+        let quoted = token(0) == 264 or token(0) == 270
+        if quoted {
+            // A quoted title has no callable or importable identifier.
+            if destination or load(98) != 0 { return fail(38) }
+            renderAtom(name, 0)
+            id = load(5) + 1
+            if id >= 8192 { return fail(2) }
+            store(5, id)
+            advance(0)
+        } else {
+            if destination and hostUseSlot(token(0)) != 0 and load(90) != 0 and load(98) == 0 {
+                id = projectDeclare(2)
+            } else {
+                id = projectDeclare(0)
+            }
+            functionName(0)
+        }
+        let base = signature(id)
+        if id == 302 or load(base) != 0 { return fail(8) }
+        store(base + 11, load(65))
+        if destination {
+            if load(98) != 0 { return fail(38) }
+            store(base + 3, name)
+            readDestination(base, load(signature(ty) + 11))
+            return id
+        }
+        store(base, -22)
+        store(base + 1, ty)
+        store(base + 2, name)
+        store(base + 3, load(2))
+        store(base + 4, load(98))
+        if quoted and load(signature(ty)) == -13 and token(0) != 123 and endedDeclaration(0) == 1 { return id }
+        if token(0) != 123 { return fail(36) }
+        readParts(ty, 0)
+        return id
+    }
+}
+
+// Decode quoted names exactly once. A selector is data and never
+// contributes an import path, a field access or an expression.
+renderName: (Integer, Integer) -> Integer ! {Terminal, Storage, Process, Files} = {
+    (span, arg) in (Integer, Integer) => {
+        var p = atomStart(span)
+        let end = atomEnd(span)
+        var i = 0
+        while p < end {
+            let pair = atomStep(span, p)
+            if argumentByte(arg, i) != pair % 256 { return 0 }
+            p = quotient(pair, 256)
+            i = i + 1
+        }
+        if argumentByte(arg, i) == -1 { return 1 }
+        return 0
+    }
+}
+
+// Only --to can narrow selection. A destination imported by the
+// requested file is not owned by that file.
+selectedDestination: Integer -> Integer ! {Terminal, Storage, Process, Files} = {
+    base in Integer => {
+        if load(197) == 0 { return 1 }
+        if load(base + 11) != load(197) { return 0 }
+        var arg = 7
+        if argumentByte(5, 0) != 45 { arg = 8 }
+        if argumentByte(arg, 0) == -2 { return 1 }
+        return renderName(load(base + 3), arg)
+    }
+}
+
+// Rendering runs only after the normal project checker has succeeded.
+// The retained packed input and its owner table are immutable. Verified
+// instructions are dead here. Reuse [400000,940000) for a bounded output
+// transaction, leaving all project metadata untouched even on failure.
+renderProject: Integer -> Integer ! {Terminal, Storage, Process, Files} = {
+    unused in Integer => {
+        projectEnter(1985200)
+        let named = argumentByte(5, 0) >= 0 and argumentByte(5, 0) != 45
+        var root = 0
+        var id = 364
+        while id <= load(5) {
+            let base = signature(id)
+            if load(base + 11) == 1985200 {
+                let structure = load(base) == -22 and load(base + 4) == 0
+                let record = load(base) == -10 and load(base + 4) > 0
+                if (structure and (not named or renderName(load(base + 2), 5) == 1)) or (record and (not named or renderName(load(base + 4), 5) == 1)) {
+                    if root != 0 {
+                        var at = load(base + 3)
+                        if record { at = load(base + 5) }
+                        store(2, at)
+                        return fail(37)
+                    }
+                    root = base
+                }
+            }
+            id = id + 1
+        }
+        if root == 0 { return fail(37) }
+        let ty = load(root + 1)
+        var name = load(root + 2)
+        var start = load(root + 3)
+        if load(root) == -10 {
+            name = load(root + 4)
+            start = load(root + 5)
+        }
+        store(98, 0)
+        store(3, start)
+        advance(0)
+        var found = 0
+        id = 364
+        while id <= load(5) {
+            let base = signature(id)
+            if load(base) == -21 and selectedDestination(base) == 1 and hasTemplate(base, ty) == 1 {
+                if found != 0 { return fail(37) }
+                found = base
+            }
+            id = id + 1
+        }
+        if found == 0 { return fail(37) }
+        retainSelectors(0)
+        store(76, found)
+        store(75, 400000)
+        store(77, 940000)
+        store(208, 0)
+        var scratch = 2048524
+        while scratch <= 2048534 {
+            store(scratch, 0)
+            scratch = scratch + 1
+        }
+        pageNames(0)
+        if load(found + 7) == 1 {
+            if partTemplate(found, 0 - 2) == 0 or partTemplate(found, 0 - 5) == 0 { return fail(38) }
+            pageCheckSource(0)
+            store(2048524, 2)
+        }
+        let body = pagePrepare(ty, name, readParts(ty, 1), 0, 0)
+        if load(2048525) != 0 {
+            pageCheckSource(0)
+            store(2048524, 1)
+            let live = pageFill(pageClone(body, 0, 0))
+            renderPart(ty, stateInterpolate(name), live, 0)
+            let template = pageCapture(400000)
+            store(2048524, 0)
+            resetPictures(0)
+            store(2048530, pagePayload(template, pageValues(0), load(2048525), load(2048526)))
+        }
+        renderDocument(ty, stateInterpolate(name), pageFill(body))
+        renderByte(10)
+        var p = 400000
+        while p < load(75) {
+            put(load(p))
+            p = p + 1
+        }
+        return 0
+    }
+}

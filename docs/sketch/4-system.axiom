@@ -1,0 +1,23 @@
+@draft
+// Sketch 4: the system level. Same shape again: intent, then a target.
+
+import { Shell } from "./targets/shell.axiom"
+
+Machine = {qaPc, qaBook, qaWeb}
+Status = {green, red, unknown}
+effect Reach
+
+// Intent.
+probe: Machine -> Status ! {Reach}
+
+example probe(qaPc) in {green, red}     // a check never ends in unknown
+
+// How it is done with a shell.
+probe on Shell = {
+    machine in Machine => {
+        match run "ssh -o BatchMode=yes -o ConnectTimeout=5 {machine.name} true": {ok, failed} {
+            ok => return green
+            failed => return red
+        }
+    }
+}

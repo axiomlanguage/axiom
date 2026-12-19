@@ -1,0 +1,44 @@
+export const meta = { title: 'Install and a first file', group: 'Start', order: 2, about: 'Install the axiom command and check a first text.' }
+
+# Install and a first file
+
+CLI and VS Code downloads are not public. Use the [browser playground](/play/) to follow this guide without installing anything.
+
+## A first file
+
+A file ends in `.axiom` (or `.ax`). Write this into `notes.axiom`:
+
+```axiom notes.axiom
+Draft
+effect Storage
+SaveResult = {saved, invalid, unavailable}
+
+project Notes {
+    component Api {
+        config {
+            maxLength: Natural = 2000
+        }
+
+        save: Draft -> SaveResult ! {Storage}
+    }
+}
+```
+
+It says: there are drafts, there is a storage, saving a draft ends in one of three ways and may touch the storage, and a note is at most 2000 long.
+
+## Check it
+
+```sh
+axiom check notes.axiom
+axiom check .
+```
+
+The first line checks one file, the second every file of the folder, read together. A finding is printed as `file:line:column: kind [code] message`. The command ends with 0 when there is no error, with 1 when there is one, and with 2 when it could not read what it was given.
+
+## Look at it
+
+```sh
+axiom serve
+```
+
+opens the editor for this folder in the browser: the text nested or as a stream, checked on every change and saved while it reads. More on [the editor](/docs/editor/).

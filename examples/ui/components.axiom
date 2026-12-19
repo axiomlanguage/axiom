@@ -1,0 +1,246 @@
+// Every component of the standard library, arranged. Open it in the editor
+// (`axiom serve examples`) with the caret in Gallery: the picture draws it in
+// its tab Html beside the text and follows what is typed. `axiom render
+// examples/ui/components.axiom Gallery` writes it as one page;
+// `--to axiom:swiftui` as a SwiftUI view.
+import {
+    Column, Row, Grid, Spacer, Divider, Title, Label, Button, Chip, Badge,
+    Avatar, Swatch, Link, Kbd, Input, Checkbox, Switch, Tabs, Tab, Card, CardHeader, CardBody,
+    CardFooter, Alert, Spinner, Progress, Tooltip, plus, search, close, check,
+    chevron
+} from "axiom:ui"
+
+Column Gallery {
+    gap = xl
+    padding = sm
+    Column Buttons {
+        gap = sm
+        Title "Buttons" {
+            size = sm
+        }
+        Row Variants {
+            Button Solid {
+                tone = accent
+            }
+            Button Soft {
+                variant = soft
+                tone = accent
+            }
+            Button Outline {
+                variant = outline
+                tone = accent
+            }
+            Button Ghost {
+                variant = ghost
+                tone = accent
+            }
+        }
+        Row Tones {
+            Button Neutral
+            Button Good {
+                tone = good
+            }
+            Button Warn {
+                tone = warn
+            }
+            Button Bad {
+                tone = bad
+            }
+        }
+        Row Icons {
+            Button Add {
+                icon = plus
+                tone = accent
+            }
+            Button Find {
+                icon = search
+                variant = outline
+            }
+            Button Next {
+                icon = chevron
+                variant = soft
+            }
+            Button Dismiss {
+                icon = close
+                variant = ghost
+                tone = bad
+            }
+        }
+        Row States {
+            Button Small {
+                size = sm
+            }
+            Button Large {
+                size = lg
+            }
+            Button Disabled {
+                enabled = off
+            }
+            Button Saving {
+                loading = on
+                tone = accent
+            }
+        }
+    }
+    Column Marks {
+        gap = sm
+        Title "Chips, badges, avatars and colours" {
+            size = sm
+        }
+        Row Chips {
+            Chip reachable {
+                icon = check
+                tone = good
+            }
+            Chip "not checked"
+            Chip unreachable {
+                tone = bad
+                variant = solid
+            }
+            Chip draft {
+                tone = warn
+                variant = outline
+            }
+        }
+        Row People {
+            gap = lg
+            Badge "3" {
+                Avatar Sam {
+                    tone = accent
+                }
+            }
+            Avatar Echo {
+                tone = good
+            }
+            Avatar Kai {
+                size = lg
+                tone = warn
+            }
+            Badge new {
+                tone = accent
+            }
+        }
+        // A colour of axiom:values: by its digits, or by a name of the set.
+        Row Colours {
+            gap = lg
+            Swatch Sky {
+                color = "#86d9ea"
+            }
+            Swatch Leaf {
+                color = green
+            }
+            Swatch Ink {
+                color = "#17171c"
+            }
+            Link "The source" {
+                href = "https://github.com/axiomlanguage/axiom"
+            }
+            Row Keys {
+                gap = xs
+                Kbd "Ctrl"
+                Kbd "K"
+            }
+        }
+    }
+    Column Forms {
+        gap = sm
+        Title "Inputs" {
+            size = sm
+        }
+        Grid Fields {
+            Input Email {
+                kind = email
+                placeholder = "you@example.com"
+            }
+            Input Host {
+                text = "qa pc"
+                hint = "A host name has no space."
+                invalid = on
+            }
+        }
+        Row Choices {
+            gap = lg
+            Checkbox "Remember me" {
+                checked = on
+            }
+            Checkbox "Locked" {
+                enabled = off
+            }
+            Switch "Wake on LAN" {
+                checked = on
+            }
+            Switch Quiet
+        }
+        Tabs Views {
+            Tab Overview {
+                selected = on
+            }
+            Tab Machines
+            Tab Settings
+            Tab Archive {
+                enabled = off
+            }
+        }
+        Tabs Lines {
+            variant = underlined
+            Tab Code
+            Tab Preview {
+                selected = on
+            }
+        }
+    }
+    Grid Surfaces {
+        columns = 2
+        Card Server {
+            CardHeader "Build server" {
+                Label "qa-pc, NixOS"
+            }
+            CardBody Health {
+                Progress Disk {
+                    value = 72
+                    tone = warn
+                }
+                Progress Memory {
+                    value = 38
+                }
+            }
+            Divider Line
+            CardFooter Actions {
+                Chip reachable {
+                    tone = good
+                }
+                Spacer Gap
+                Tooltip "Checks every machine now" {
+                    open = on
+                    Button "Check" {
+                        size = sm
+                        variant = soft
+                    }
+                }
+            }
+        }
+        Column Notices {
+            gap = sm
+            Alert "Deploy finished" {
+                tone = good
+                description = "Release 0.6.0 is live on qa-web."
+            }
+            Alert "qa-book is unreachable" {
+                tone = bad
+                description = "Last seen 4 minutes ago."
+            }
+            Alert "Backups are paused" {
+                tone = warn
+                variant = solid
+            }
+            Row Waiting {
+                Spinner Loading {
+                    size = sm
+                }
+                Label "Reading the fleet" {
+                    muted = on
+                }
+            }
+        }
+    }
+}

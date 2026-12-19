@@ -1,0 +1,69 @@
+@draft
+// Sketch 16: where the model itself lives and how it is changed.
+// Files in version control are the truth. A fact is written in exactly one
+// store, and the store is chosen by who owns that fact.
+
+Visibility = {public, private}
+
+// What is the same for every installation.
+store "suite" {
+    in repo "architecture"
+    visibility: Visibility = private        // public later, after the owner has read it once
+    holds channel, workflow, role, view, rule
+    lists app                               // names only: every app describes itself
+}
+
+// What one app is. It sits next to the code, so one change can touch both
+// and the code can be checked against it.
+store "app" {
+    in repo of app
+    folder "axiom"
+    holds type, contract, example, roadmap, command, icon
+}
+
+// What one installation is. Never public, one repository per installation.
+store "installation" {
+    in repo "systems"
+    visibility: Visibility = private
+    holds vpn, host, placement, user, environment, gateway, share, use
+}
+
+// What every installation can reuse: how targets and products are driven.
+store "library" {
+    in repo "axiom"
+    holds target, provider
+}
+
+// What was seen, not decided. This is data, not model, and is not a file.
+store "observed" {
+    in database of installation
+    holds probe result, reached stage
+}
+
+// Between stores: by name and version, never by path. A lock file records
+// which version was read, so a check gives the same answer tomorrow.
+import suite "lab-suite" at "1.4"
+lock "axiom.lock"
+
+// How a change is made. Everything that edits ends up writing a file.
+edit {
+    by hand                 // editor with highlighting and completion
+    by agent                // proposes a change, never writes the main line directly
+    by view                 // a picture that writes the same file back
+
+    through change request
+
+    before merge {
+        check lint
+        check examples
+        show difference "what leaves an installation"
+        show difference "roadmap"
+    }
+
+    owner approves share, use, central, rule
+}
+
+rule "one fact is written in exactly one store"
+rule "nothing private is in the suite store"
+rule "a store reads another only through a pinned import"
+rule "what is observed is never written into the model by a tool"

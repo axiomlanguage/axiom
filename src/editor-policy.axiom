@@ -1,0 +1,81 @@
+// One policy for completion and semantic tokens. A spelling belongs to
+// the language. Cursor offsets and the VS Code theme belong to the host.
+editorWords: Bool -> List(Text) ! {} = {
+    structuresOnly in Bool => {
+        let structures: List(Text) = ["project", "component", "module", "namespace", "service"]
+        if structuresOnly { return structures }
+        let extra: List(Text) = [
+            "type", "effect", "config", "const", "value", "doc", "uses", "requires",
+            "provides", "connect", "return", "match", "if", "else", "with", "todo",
+            "import", "from", "as"
+        ]
+        return structures + extra
+    }
+}
+
+isStructure: Text -> Bool ! {} = {
+    word in Text => {
+        for item in editorWords(true) {
+            if word == item { return true }
+        }
+        return false
+    }
+}
+
+literalWord: Text -> Bool ! {} = {
+    word in Text => { return word == "true" or word == "false" or word == "null" }
+}
+
+// An empty answer requests the domain of this declaration. Even an
+// empty finite list gives an enum. An unresolved name does not.
+fixedRole: Text -> Text ! {} = {
+    kind in Text => {
+        if kind == "document" or isStructure(kind) or kind == "config" { return "namespace" }
+        if kind == "set" or kind == "effect" { return "type" }
+        if kind == "function" or kind == "parameter" { return kind }
+        if kind == "instance" or kind == "target" or kind == "now" { return "variable" }
+        return ""
+    }
+}
+
+ValueRole { finite: Bool, local: Bool }
+valueRole: ValueRole -> Text ! {} = {
+    facts in ValueRole => {
+        if facts.finite { return "enum" }
+        if facts.local { return "variable" }
+        return "property"
+    }
+}
+
+SuggestionFacts {
+    context: Text
+    kind: Text
+    role: Text
+    self: Bool
+}
+offer: SuggestionFacts -> Bool ! {} = {
+    facts in SuggestionFacts => {
+        if facts.kind == "document" { return facts.context == "doc" or facts.context == "reference" }
+        if facts.context == "doc" { return false }
+        if facts.context == "uses" { return isStructure(facts.kind) and not facts.self }
+        if facts.context == "effect" { return facts.kind == "effect" }
+        if facts.context == "type" {
+            return facts.role == "type" or facts.role == "enum" or facts.role == "function" or facts.role == "namespace"
+        }
+        return true
+    }
+}
+
+// A plain list can contain signs and commas. Stop marking members at
+// the effect row of an annotation or at a nested expression.
+EditorToken { kind: Text, text: Text }
+plainMember: EditorToken -> Bool ! {} = {
+    token in EditorToken => {
+        if token.kind == "id" or token.kind == "number" or token.kind == "string" { return true }
+        return token.text == "," or token.text == "+" or token.text == "-"
+    }
+}
+
+stateName: EditorToken -> Bool ! {} = {
+    token in EditorToken => { return token.kind == "id" and not literalWord(token.text) }
+}

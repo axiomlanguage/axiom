@@ -1,0 +1,37 @@
+@draft
+// Sketch 1: the kernel. Everything else is written with these four things.
+// Nothing here has to run yet.
+
+// 1. Sets: which values exist.
+Status = {green, red, unknown}
+Count = Natural
+
+// A record is a set of named fields. A colon inside the braces makes it one.
+Point = {x: Integer, y: Integer}
+
+// 2. Contracts: what something does. Input -> output ! effects.
+//    No "!" means it touches nothing outside.
+effect Reach
+
+increment: Count -> Count
+distance: {from: Point, to: Point} -> Natural
+probe: Machine -> Status ! {Reach}
+
+// 3. Bodies: how it does it. One case per kind of input.
+increment = {
+    n in Count => n + 1
+}
+
+distance = {
+    {from, to} => abs(to.x - from.x) + abs(to.y - from.y)
+}
+
+// 4. Blocks: how things are put together.
+component Doctor {
+    uses probe
+    hostWrites: {false} = false
+}
+
+// Examples say what must hold. Every level below has to pass them.
+example increment(41) = 42
+example distance(from = {x = 0, y = 0}, to = {x = 3, y = 4}) = 7

@@ -1,0 +1,9 @@
+# Proofs about Axiom, checked by Lean 4 (docs/sketch/65-lean.axiom).
+# `lake build` in this folder checks them all; a warning is an error, so a
+# proof that is left open with `sorry` does not build.
+name = "axiom"
+defaultTargets = ["Axiom"]
+
+[[lean_lib]]
+name = "Axiom"
+leanOptions = { warningAsError = true }

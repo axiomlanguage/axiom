@@ -1,0 +1,136 @@
+import { Terminal, Process, Files } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { command, commandWord } from "./command.ax"
+import { signature } from "./contracts.ax"
+import { renderProject } from "./destinations.ax"
+import { tokenReport } from "./token-report.ax"
+import { navReport } from "./navigation.ax"
+import { navLinks } from "./navigation-paths.ax"
+import { sourceReport } from "./editor-input.ax"
+import { writeFlow } from "./flow.ax"
+import { checkFormat, formatStream } from "./format.ax"
+import { moduleInput } from "./inputs.ax"
+import { assemble } from "./instructions.ax"
+import { reportOpen } from "./open-contracts.ax"
+import { compileProject } from "./project-snapshot.ax"
+import { advance, fail, vocabulary } from "./scan.ax"
+import { declarations } from "./scopes.ax"
+import { writeSignatures } from "./signatures.ax"
+import { outline } from "./structure.ax"
+import { verifyTexts } from "./text.ax"
+import { generateScalars } from "./swift-source.ax"
+import { generateRust } from "./rust-entry.ax"
+import { generateTypescript } from "./typescript.ax"
+import { compileUnits } from "./units.ax"
+import { checkValues } from "./values.ax"
+import { verifyCode } from "./verify.ax"
+import { workspace } from "./workspace.ax"
+import { emitLinux } from "./linux-image.ax"
+import { emitWasm } from "./wasm.ax"
+import { ExtendedStorage, readProgram, checkProgram, compileBodies } from "./lowering.ax"
+
+main: Integer -> Integer ! {Terminal, Storage, Process, Files, ExtendedStorage} = {
+    unused in Integer => {
+        let request = command(0)
+        var mode = request
+        if request > 20 {
+            mode = request - 20
+        }
+        if request > 40 {
+            mode = request - 40
+        }
+        let generating = request == 16 or request == 36 or request == 76
+        let rust = request == 76 or (generating and (load(64) != 0 or commandWord(4) == 49))
+        if request == 66 or generating { mode = 6 }
+        if mode == 0 {
+            return 0
+        }
+        if mode == 17 { return tokenReport(0) }
+        if mode == 19 {
+            let action = commandWord(1)
+            if action == 43 { return navReport(0) }
+            if action == 44 or action == 45 { return navLinks(action) }
+            return sourceReport(action)
+        }
+        if mode == 11 {
+            return workspace(0)
+        }
+        if mode == 9 or mode == 10 {
+            return moduleInput(mode - 7)
+        }
+        if mode == 12 { return checkFormat(0) }
+        if mode == 8 {
+            return formatStream(0)
+        }
+        if mode == 7 {
+            return checkValues(0)
+        }
+        if mode == 5 {
+            return outline(0)
+        }
+        if mode == 6 {
+            store(97, 1)
+            store(0, machine(0))
+        } else {
+            store(0, mode)
+            if mode == 13 or mode == 14 { store(0, mode - 12) }
+        }
+        vocabulary(0)
+        if request > 40 {
+            compileProject(0)
+        } else {
+            if load(64) == 0 {
+                if request <= 20 {
+                    readProgram(1024)
+                } else {
+                    advance(0)
+                    declarations(0)
+                }
+            } else {
+                compileUnits(load(64))
+            }
+        }
+        checkProgram(mode != 6)
+        if mode == 6 and load(12) == 0 {
+            if load(89) == 0 { return fail(11) }
+            verifyTexts(0)
+            if generating {
+                if rust { return generateRust(0) }
+                if commandWord(4) == 48 or commandWord(4) == 56 { return fail(48) }
+                return generateTypescript(0)
+            }
+            if request == 66 { return renderProject(0) }
+            if reportOpen(0) > 0 { return 0 }
+            if load(89) == 1 { return line("Native constants checked.") }
+            return line("Native declarations checked.")
+        }
+        // The TypeScript writer still reads verified numeric descriptors.
+        compileBodies(generating and commandWord(4) == 33)
+        if commandWord(1) == 34 {
+            verifyCode(1)
+            return writeFlow(0)
+        }
+        if mode == 18 and commandWord(1) != 31 {
+            verifyCode(1)
+            return emitWasm(0)
+        }
+        verifyCode(0)
+        if generating {
+            if rust { return generateRust(0) }
+            if commandWord(4) == 48 { return generateScalars(0) }
+            if commandWord(4) == 56 { return generateScalars(1) }
+            return generateTypescript(0)
+        }
+        if request == 66 { return renderProject(0) }
+        if mode == 6 {
+            if reportOpen(0) > 0 { return 0 }
+            if load(signature(302)) == 0 {
+                return line("Native library contracts and bodies checked.")
+            }
+            return line("Native contracts and bodies checked.")
+        }
+        if commandWord(1) == 31 { return writeSignatures(0) }
+        if mode == 13 or mode == 14 { return emitLinux(mode - 12) }
+        return assemble(302, commandWord(1) == 57)
+    }
+}

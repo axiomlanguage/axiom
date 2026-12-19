@@ -1,0 +1,92 @@
+// Render sketch 80 from the repo root with:
+// axiom render docs/inline-preview.axiom Editor --to docs/inline-preview.axiom Svg > docs/inline-preview.svg
+// Sample strings are display data. No proposed syntax is evaluated.
+import { Destination, Words } from "axiom:render"
+
+Mockup
+Example {
+    sourceLine: Natural
+    sourceY: Natural
+    unit: Text
+    line: Natural
+    y: Natural
+    prefix: Text
+    suffix: Text
+    value: Text
+    typeName: Text
+    shown: Text
+}
+
+Mockup Editor {
+    Example "user.name" {
+        sourceLine = 1, sourceY = 92, unit = ""
+        line = 5, y = 224
+        prefix = "Hello ", suffix = ""
+        value = "Alex", typeName = "Text", shown = '"Alex"'
+    }
+    Example "temperature" {
+        sourceLine = 2, sourceY = 125, unit = ' " °C"'
+        line = 6, y = 257
+        prefix = "Temperature: ", suffix = " °C"
+        value = "21", typeName = "Number", shown = "21"
+    }
+    Example "price" {
+        sourceLine = 3, sourceY = 158, unit = ' " CHF"'
+        line = 7, y = 290
+        prefix = "Price: ", suffix = " CHF"
+        value = "42", typeName = "Number", shown = "42"
+    }
+}
+
+Destination Svg {
+    Mockup = """
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 864 396" role="group" aria-labelledby="title description">
+      <title id="title">Axiom editor mockup: inline text previews</title>
+      <desc id="description">Labels combine literal text with references. Each result appears in gray after the source. Focus a label row to inspect its value.</desc>
+      <style>
+        text { font: 17px ui-monospace, Menlo, Consolas, monospace; fill: #f2f2f2 }
+        .ui { font: 15px system-ui, sans-serif }
+        .gutter { text-anchor: end; fill: #86898e }
+        .muted { fill: #a8a8a8 }
+        .component { fill: #86d9ea }
+        .literal, .Text { fill: #8fdcae }
+        .ref { fill: #b9a4ff }
+        .Number { fill: #ecd08a }
+        .hint { fill: #a8a8a8; user-select: none }
+        .hit { fill: transparent }
+        .inspect, .focus { visibility: hidden; pointer-events: none }
+        .sample:last-child .inspect, .sample:last-child .focus { visibility: visible }
+        svg:has(.sample:is(:hover,:focus)) .sample:not(:hover):not(:focus) :is(.inspect,.focus),
+        svg:has(.sample:hover) .sample:focus:not(:hover) :is(.inspect,.focus) { visibility: hidden }
+        .sample:hover .inspect, .sample:hover .focus, .sample:focus .inspect, .sample:focus .focus { visibility: visible }
+      </style>
+      <rect width="864" height="396" fill="#050506"/>
+      <path d="M0 52H864 M0 326H864 M59 52V326" stroke="#27272b"/>
+      <text class="ui" x="22" y="32" style="font-weight:600">Axiom</text>
+      <text class="muted" x="98" y="32">receipt.ax</text>
+      <text class="ui muted" x="838" y="32" text-anchor="end">Inline preview</text>
+      <text class="gutter" x="39" y="191">4</text>
+      $children
+    </svg>
+    """
+    Example = """
+    <text class="gutter" x="39" y="$sourceY">$sourceLine</text>
+    <text x="82" y="$sourceY"><tspan class="ref">$name</tspan> = <tspan class="$typeName">$shown</tspan></text>
+    <g class="sample" tabindex="0" role="group" aria-label="$name, $typeName, displayed as $value">
+      <rect class="hit" x="0" y="$y" width="864" height="33" transform="translate(0 -23)"/>
+      <g class="focus">
+        <rect x="60" y="$y" width="804" height="33" fill="#18181e" transform="translate(0 -23)"/>
+        <rect x="59" y="$y" width="2" height="33" fill="#b9a4ff" transform="translate(0 -23)"/>
+      </g>
+      <text class="gutter" x="39" y="$y">$line</text>
+      <text x="82" y="$y" xml:space="preserve"><tspan class="component">Label</tspan> <tspan class="literal">"$prefix"</tspan> <tspan class="ref">$name</tspan><tspan class="literal">$unit</tspan></text>
+      <text x="579" y="$y" class="hint" xml:space="preserve">$prefix$value$suffix</text>
+      <g class="inspect">
+        <text x="82" y="367" class="ref">$name</text>
+        <text x="245" y="367">$typeName<tspan class="muted"> → </tspan>Text</text>
+        <text x="579" y="367">$shown<tspan class="muted"> → </tspan><tspan class="literal">"$value"</tspan></text>
+      </g>
+    </g>
+    """
+    Words escape { "&" = "&amp;", "<" = "&lt;", ">" = "&gt;" }
+}

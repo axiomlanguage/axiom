@@ -1,0 +1,28 @@
+Attributes
+LineKind = {automatic, textFile}
+Ending = {lf, crlf}
+Lines { kind: LineKind = textFile, ending: Ending }
+Binary
+Private
+
+Attributes settings {
+    Lines "*" { kind = automatic, ending = lf }
+    Lines "*.bat" { ending = crlf }
+    Lines "*.cmd" { ending = crlf }
+    Binary "*.wasm"
+    Private "AGENTS.md"
+    Private "GOALS.md"
+    Private "private/repository.axiom"
+    Private "src/pages/AGENTS.axiom"
+}
+
+Destination
+Words
+Destination Git {
+    Attributes = "$children"
+    Lines = "$name $kind eol=$ending"
+    Binary = "$name binary"
+    Private = "$name export-ignore"
+    Words LineKind { automatic = "text=auto", textFile = "text" }
+    Words Ending { lf = "lf", crlf = "crlf" }
+}

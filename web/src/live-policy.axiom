@@ -1,0 +1,41 @@
+// One source pane. A file or the playground can stay open while a private
+// Yjs document is in memory. Only the chosen document can see input, draw
+// a remote cursor or change the pane. Late replies still acknowledge edits
+// in the background. A connection attempt never owns the pane.
+LiveState {
+    document: Text
+    shown: Text
+    connecting: Bool
+    composing: Bool
+    pending: Bool
+}
+
+// Local -> connecting -> visible. The live tab is transient and never part
+// of the stored folder tabs. Switching to a file clears shown, returning
+// sets it to document again. On failure stay local or keep the pending
+// updates in memory for retry. Leaving must never discard an unsent edit.
+visible: LiveState -> Bool ! {} = {
+    state in LiveState => {
+        return state.document != "" and state.shown == state.document and not state.connecting
+    }
+}
+
+mayEdit: LiveState -> Bool ! {} = {
+    state in LiveState => {
+        return visible(state) and not state.composing
+    }
+}
+
+mayLeave: LiveState -> Bool ! {} = {
+    state in LiveState => {
+        return not state.connecting and not state.composing and not state.pending
+    }
+}
+
+// A live view has no disk target. It must never enter the playground URL
+// or the browser's saved playground, even while the source is invalid.
+keepPlayground: Text -> Bool ! {} = {
+    shown in Text => {
+        return shown == ""
+    }
+}

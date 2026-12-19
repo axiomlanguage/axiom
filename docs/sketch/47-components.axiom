@@ -1,0 +1,202 @@
+@draft
+// Sketch 47 (2026-12-10): a standard library of components, more control over how they
+// look, and the editor drawing them beside their text.
+// The playground puts board.axiom beside a live HTML preview. The editor
+// should offer the same feedback while arranging components from the
+// library.
+//
+// It needs no new word either. Sketch 35 gives the structure and the
+// destination, sketch 43 the `show` line that says who draws a type. This
+// sketch puts components into a library, says where it lives, adds a frame
+// to a destination, and lets the editor draw what a `show` line draws.
+//
+// Built (2026-12-10): points 1 to 6 as written below, icons included. lib/ui.axiom,
+// lib/swiftui.axiom and lib/values.axiom (crates/axiom-core/src/library.rs),
+// the frame (render.rs, `framed`), the preview (preview.rs, the `preview`
+// operation of the core, web/src/ui.ts) and `axiom render <file>` without
+// `--to`.
+
+// Since 2026-12-10 no line asks for a value and none says who draws a type:
+// `show(name)`, `show(name, Name)`, `show Type = Name` and `@show` are
+// `retired-show`. The editor shows a value on hover, drawn by a function on
+// its type or a destination with a text for it (sketch 56). What follows
+// keeps how it was decided.
+
+// 1. More control means fields, and every field is a closed set. What a
+//    component can be is listed, so a wrong value is a finding of `check`,
+//    not a page that looks odd:
+//
+//      layout      Column, Row and Grid with gap, padding, align, justify,
+//                  wrap, width and columns; Spacer takes what is left,
+//                  Divider draws a line
+//      variants    solid, soft, outline, ghost (Button, Chip, Alert)
+//      sizes       sm, md, lg
+//      tones       neutral, accent, good, warn, bad: what a colour means,
+//                  not which colour it is; the destination picks the colour
+//      states      enabled, loading, checked, selected, invalid, open
+//      slots       what is written inside an instance is its children:
+//                  CardHeader, CardBody and CardFooter inside a Card, Tabs
+//                  holding Tab, a Badge on the Avatar it holds, a Tooltip at
+//                  the Button it holds
+//      icons       a field `icon: Icon` (docs/icons.md, sketch 45, point 9) on
+//                  Button, Chip and Alert, drawn before the text; the library
+//                  has plus, minus, check, close, search and chevron, and
+//                  `none`, which the destination writes as nothing
+//                  (`Words icon { none = "" }`)
+import { Column, Row, Title, Button, Chip, Card, CardHeader, CardFooter, Spacer, plus, check } from "axiom:ui"
+
+Column Board {
+    gap = lg
+    Row Head {
+        gap = md
+        Title "Machines"
+        Spacer Gap
+        Button "Check all" {
+            icon = plus
+            tone = accent
+        }
+    }
+    Card Server {
+        CardHeader "Build server"
+        CardFooter State {
+            Chip reachable {
+                icon = check
+                tone = good
+            }
+            Button Repair {
+                variant = ghost
+                enabled = off
+            }
+        }
+    }
+}
+
+//    Two things changed in rendering for this (render.rs, `field`): a word
+//    the destination has for a member in the block of the field wins over
+//    drawing an icon, and only a field whose type is `Icon` is drawn as one,
+//    so `padding = none` stays a member of Space beside the icon `none`.
+//    The shapes inside the picture of an icon are named after the icon, so
+//    several icons stand in one page.
+
+// 2. The library lives in the repository under lib/ and is built into the
+//    core. A file imports it by a name, not a path: `axiom:ui` for the
+//    components and their HTML, `axiom:swiftui` for the same components as
+//    SwiftUI. So the command line, the editor in the browser and the VS Code
+//    extension check against the same library, of the version of the core
+//    they run, and nothing is fetched. An import of a name the core does
+//    not have is `missing-import`, as a file that is not there.
+rule "a file imports the standard library by a name that starts with `axiom:`; the core has the files and nothing is fetched"
+rule "a file of the library is checked like any other: it has no finding of its own"
+
+// 3. A component says what it is, a destination what it becomes. Nothing in
+//    the components names HTML. The destination Html of `axiom:ui` has one
+//    text per component, words for the members of the sets, and a `frame`:
+//    the page around the whole structure, with what the components look
+//    like. `$children` in the frame is the structure, `$name` the name of its
+//    root. A destination without a frame writes the structure alone, as
+//    before.
+//
+//    The library says `show Button = Html` for every component, so a
+//    structure of them is drawn by Html with no line more. A file that wants
+//    a component drawn its own way writes its own `show` line, which is
+//    deeper and wins (sketch 43, point 2):
+//
+//        Destination Mine {
+//            Button = '<a class="link">$name</a>'
+//        }
+//        show Button = Mine
+//
+//    `axiom render board.axiom` writes the structure by those lines;
+//    `--to axiom:swiftui` by another destination of the library, and `--to
+//    file.axiom` by one of a file, as before.
+rule "a component names no HTML: a destination says what it becomes, and the `show` lines of the library choose Html"
+rule "a destination may hold a `frame`: the text the whole structure is put in, with `$children` and `$name`"
+
+// 4. The editor draws what a `show` line draws. The picture beside the text
+//    has a side UI: the instance at the top of the file that holds the
+//    caret, drawn as `show(name)` would draw it, again at every
+//    keystroke. Above it the instances that can be drawn, to go to their
+//    text; zoom, `-` and `+` and Fit, as on the playground; under it what
+//    could not be written. The page is drawn in the frame of an embed
+//    (sketch 37): no origin, no network, nothing run but what tells its
+//    size. It is the picture panel's fifth side, not a panel of its own.
+rule "the UI preview draws the instance at the caret by the `show` line of its type, as `show(name)` would; there is no second way to say how a component looks"
+rule "the preview is looked at, not changed: a change is made in the text"
+
+// 5. One mechanism for every picture made of instances: the face of a box
+//    of the architecture diagram (sketch 45, point 7), a value under `show(name)`
+//    and the UI preview all go through the `show` line of the type and a
+//    destination (crates/axiom-core/src/embed.rs, `by_type`). Agreed with
+//    the session that builds sketch 45 on 2026-12-10.
+
+// 6. Everyday values come with the library too, so a project does not write
+//    them itself. The library provides Color alongside other shared types.
+//    `axiom:values` holds:
+//
+//      Color       `#rgb`, `#rrggbb` or `#rrggbbaa` (Hex), or a name of
+//                  ColorName: black, white, gray, red, orange, yellow, green,
+//                  teal, cyan, blue, indigo, purple, pink, brown, transparent
+//      Url         an address that starts with http:// or https://
+//      Email       a name, `@` and a domain
+//      Percent     0..100
+//      Length      a number with px, pt, em, rem or %
+//      Duration    a number with ms, s, min or h
+//
+//    Each is a set the checker already holds a value against: a text in
+//    another shape is `invalid-value`. A named colour is the colour of that
+//    name where it is shown, the browser's `teal` or SwiftUI's `.teal`; a
+//    colour by its digits is the same everywhere. Html writes a Color as it
+//    is (every name is one CSS knows); SwiftUI writes `Color(axiom: "…")`, and
+//    its frame says what that is. axiom:ui uses them: Swatch shows a colour
+//    beside its name, Link leads to a Url, Progress counts in Percent. Under
+//    `show(name)` the editor shows a Color as a swatch, by its digits or, when
+//    the type is `Color` or `Colour`, by its name (web/src/embeds.ts).
+import { Color } from "axiom:values"
+
+accent: Color = "#86d9ea"
+leaf: Color = teal
+
+//    A bare name the set does not list, `odd: Color = magenta`, is a missing
+//    reference, and a missing reference is information, not an error
+//    (AGENTS.md). That rule stays: a closed set that wants an unknown name to
+//    be an error would need a word that says so, and none is proposed here.
+//    A quoted name of the set, `"teal"`, is taken as the member.
+rule "a project imports Color, Url, Email, Percent, Length and Duration from `axiom:values` and writes none of them itself"
+rule "a named colour is the colour of that name where it is shown; a colour by its digits is the same everywhere"
+
+// Design choices for this first cut, subject to review:
+//   - the components follow the list of HeroUI and are written anew in Axiom;
+//     nothing of its source or its styles is taken
+//   - `axiom:ui` as the name of the import, lib/ as the folder
+//   - tones say what a colour means (good, bad), not which colour it is
+//   - Chip is the word in a pill, Badge the mark on the corner of what it
+//     holds, as in HeroUI; the playground of the site keeps its own Badge
+//   - the page of Html follows the light or dark of the editor
+//     (`light-dark()` in its frame); the editor says which one
+//   - the preview lays the page out as wide as the panel and only scales
+//     it: Fit makes it fit in height, never larger than 100 %
+//   - a whole page (`<!doctype html>`) is laid out in a window of
+//     1280 × 800 instead and fitted: the editor's own page fills its window
+//     and has no height of its own (web/shell.axiom)
+//   - the frame has no network: a style sheet the page links to with a path
+//     of the folder is read from the folder and put into the page; for
+//     `x.css` beside which there is `x.axiom`, the Axiom file is written
+//     out by its `show` line at every change (web/style.axiom), so the
+//     look written in Axiom is seen as it is written.
+//   - the values live in a file of their own, `axiom:values`, because they
+//     are not about components; the named colours are the fifteen SwiftUI
+//     and CSS both know, not the 148 of CSS
+
+// Not built, in the order it would be:
+open "more icons, and an icon of its own as a component (an Icon written where a component stands)"
+open "a destination that adds to another: a project's own components beside the ones of Html, without writing Html again"
+open "a click on the preview selects the text of the component under it"
+open "the component of a .jsx file drawn in the preview, as under `show(name)`"
+open "more of HeroUI: Select, Radio, Slider, Modal, Dropdown, Table, Accordion, Pagination, Breadcrumbs, Kbd, Skeleton"
+// Since 2026-12-10 a button of the preview does something: sketch 62.
+// Typing into an Input, choosing a Tab and turning a Switch or Checkbox
+// change the value their field names (sketch 62, point 7).
+// A page written by `axiom render` reacts too, through the destination's
+// text `Script` (sketch 62, point 6).
+open "a colour in other notations (`rgb()`, `oklch()`) and a tone (`accent`) as a Color, so a value can follow the theme"
+open "the playground of the site drawing `axiom:ui`, so its example needs no words of its own"

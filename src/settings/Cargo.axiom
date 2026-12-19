@@ -1,0 +1,28 @@
+import { BuildFile, Table, Items, Property, Space, Features, Library, Flag, TomlOutput } from "./toml.axiom"
+
+BuildFile settings {
+    Table "workspace" {
+        Items "members" { value1 = "crates/axiom-core", value2 = "crates/axiom-cli" }
+        Property "resolver" { text = "2" }
+    }
+    Space
+    Table "workspace.package" {
+        Property "version" { text = "0.6.0" }
+        Property "edition" { text = "2021" }
+        Property "license" { text = "MIT" }
+    }
+    Space
+    Table "workspace.dependencies" {
+        Library "serde" { version = "1", Features { value1 = "derive" } }
+        Library "serde_json" { version = "1", Features { value1 = "raw_value" } }
+        Property "regex" { text = "1" }
+        Property "url" { text = "2" }
+    }
+    Space
+    Table "profile.release" {
+        Flag "lto" { active = yes }
+        Property "opt-level" { text = "s" }
+        Flag "strip" { active = yes }
+    }
+    Space
+}

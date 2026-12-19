@@ -1,0 +1,60 @@
+@draft
+// Sketch 69 (2026-12-10): the editor comes with its own Axiom, and a person changes it.
+// Expose the editor's own Axiom files so a user can change the editor while
+// it is running.
+//
+// Nothing of it is built.
+
+// 1. What is Axiom today, and what is not. Written in Axiom and turned into
+//    what the page loads by `axiom render`:
+//        web/style.axiom      the look, written out as web/style.css
+//        web/shell.axiom      the page: the bar, the panes, the buttons
+//        web/parts.axiom      the parts the page is built from
+//        web/editor.axiom     the description: settings, views, the list
+//        web/features.axiom   what the editor can do, as a page
+//        lib/views.axiom      the views of the picture, by what they take
+//        lib/icons.axiom      the icons
+//    Not Axiom: what the page does (web/src/*.ts: typing, the files, the
+//    commands, the picture), the core (Rust, run as WebAssembly), and the
+//    desktop app and `axiom serve` (Rust). A change to those needs a build.
+rule "what the editor is in Axiom can be changed without a build; what it is in TypeScript or Rust cannot, until it is written in Axiom"
+
+// 2. The editor carries its Axiom. The desktop app and `axiom serve` carry
+//    the Axiom of their editor, as they carry the standard library under
+//    `axiom:`; the file list shows it under System (the row of the
+//    folder's system), read only, as `editor:`.
+rule "the editor's own Axiom is in the editor, read only, beside the standard library"
+
+// 3. A variant of one's own. Edit the editor makes a copy of `editor:` in a
+//    folder of one's own (the desktop app's data folder, or a folder of the
+//    served folder that `axiom serve` is told). Its files are changed like any
+//    other. Apply renders them with the core the page already has (no
+//    toolchain, nothing installed) and loads the page from the variant;
+//    a change of the look is seen at once, without Apply.
+rule "Apply renders the variant with the core the editor already has and loads the page from it"
+
+// 4. The way back. Reset goes back to the editor as it came, and keeps the
+//    variant to be applied again. A variant that does not load (a page that
+//    does not render, a script that fails) starts the editor as it came, and
+//    says why. A newer editor than the one the variant was copied from is
+//    said, with what changed in its Axiom; the variant is not changed by it.
+rule "the editor as it came is always one step away, and a variant that fails never keeps it from starting"
+
+// 5. Nothing runs that should not. Rendering the variant is `axiom render`:
+//    only arithmetic and functions whose contract says `! {}`, within the
+//    bounds of sketch 43 (AGENTS.md). `check`, `verify` and `fmt` run
+//    nothing. What the page does stays the TypeScript that came with it,
+//    until a part of it is written in Axiom (events, sketch 62).
+rule "a variant changes what the editor is written of, never what it may run"
+
+// Design choices for this sketch, subject to review:
+//   - the variant is one for the person, not one for each folder
+//   - the editor's Axiom shows as `editor:`, read only, beside `axiom:`
+//   - the first step is the look and the page, not what the page does
+
+// In the order it would be built, after sketches 67 and 68:
+open "decide how far the first step goes (proposed: style, shell and parts, rendered live, with Reset)"
+open "`editor:` in the editor and the desktop app, read only"
+open "Edit the editor, Apply and Reset, for style.axiom, shell.axiom and parts.axiom"
+open "the description (web/editor.axiom) and the views of the picture in the variant"
+open "what the page does, written in Axiom part by part: commands, keys, the menus"

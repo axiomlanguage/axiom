@@ -1,0 +1,38 @@
+// A coherent nine-byte input, eight little-endian bytes and one
+// check byte. Only a validated reading can reach the output operation.
+import { Terminal } from "axiom:effects"
+import { validateWord, admitted } from "./reliability.ax"
+
+Reading = 0..63
+
+publishReading: Reading -> Integer ! {Terminal} = {
+    reading => {
+        decimal(reading)
+        put(10)
+        return 0
+    }
+}
+
+main: Integer -> Integer ! {Terminal} = {
+    unused => {
+        var data = 0
+        var scale = 1
+        for i in 1..7 {
+            let part = get(0)
+            if part < 0 { return 1 }
+            data = data + scale * part
+            scale = scale * 256
+        }
+        var high = get(0)
+        if high < 0 { return 1 }
+        if high >= 128 { high = high - 256 }
+        data = data + high * scale
+        let check = get(0)
+        if check < 0 or get(0) >= 0 { return 1 }
+        let result = validateWord(data, check, 0, 63)
+        if admitted(result) {
+            return publishReading(result.data)
+        }
+        return 1
+    }
+}

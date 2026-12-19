@@ -1,0 +1,14 @@
+import { Manifest, StringKey, SwitchKey, ObjectKey, JsonOutput } from "./json.axiom"
+
+Manifest settings {
+    StringKey "name" { text = "@dotnaos/axiom-desktop" }
+    SwitchKey "private" { value = enabled }
+    StringKey "version" { text = "0.0.0" }
+    StringKey "license" { text = "MIT" }
+    ObjectKey "scripts" {
+        StringKey "tauri" { text = "tauri" }
+    }
+    ObjectKey "devDependencies" {
+        StringKey "@tauri-apps/cli" { text = "2.13.0" }
+    }
+}

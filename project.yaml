@@ -1,0 +1,14 @@
+formatVersion: 2
+moduleVersions:
+  agents: 0.4.1
+  project: 0.4.1
+source: DotNaos/project-template@template-v0.4.1
+modules:
+- agents
+- project
+packages:
+- agents
+- project
+values:
+- project.slug=axiom
+revision: sha256:8dd8f03c8caced445a78a9b913c59965d136950f900d3baa8c3cfe725a243a78

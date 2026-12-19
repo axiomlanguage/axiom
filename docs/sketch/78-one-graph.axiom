@@ -1,0 +1,103 @@
+@draft
+// Sketch 78 (2026-12-11): one graph, and a place in it for everything.
+// A name has a place in the graph of all models, even if one file can show
+// only a small part of it. This graph is a proposal. Point 6 describes
+// what the repository supports today.
+
+// 1. The name sketch 77 left open. All models with the maps between them,
+//    taken as one thing, is one graph. Its points are what a file names:
+//    a model, a set, a value, a map, a law. Its lines are three, and each
+//    is already there without a word:
+//    - in: a set in its model, a part in its value, a member in its set.
+//      Written by standing inside a block.
+//    - to: a map goes from a set to a set. Written by `->`.
+//    - on: a model stands on another. Written by nothing; read from the
+//      two maps between them and their laws (sketch 76, point 5).
+//    Mathematics calls the models with their law-keeping maps a category;
+//    a graph is how one is drawn.
+rule "all models and the maps between them are one graph with three lines: in, to and on; none of the three is a word"
+
+// 2. One codebase. A file writes a piece of the graph, a repository a
+//    larger piece, and `import` is how one piece names a point of another.
+//    So every `.axiom` file there is writes the same one thing, and a
+//    codebase is the part of it somebody keeps together. What is missing
+//    for that to be true beyond one folder is a name for a point in
+//    another repository (sketch 77: `import … from` has no answer yet).
+rule "a file is a piece of the graph and an import is a line out of it; there is one graph, kept in many places"
+
+// 3. Everything has a place. A place is not a path. It is what a thing is
+//    in and what it stands on, and a thing can be reached from several
+//    sides: the graph is no tree. A project, a machine and a person are
+//    points like a number is.
+Machines {
+    Machine = {qaPc, qaBook, qaWeb}
+    Cores = 1..256
+    cores: Machine -> Cores ! {}
+}
+Projects {
+    Project = {chat, auth, axiom}
+    Service = {chatServer, authServer}
+    of: Service -> Project ! {}
+}
+//    Where a service runs is a map between the two models and belongs to
+//    neither, as `encode` does in sketch 76:
+runsOn: Projects.Service -> Machines.Machine ! {}
+//    Up from `chat` are what it is for and who decides about it. Down from
+//    it are its services, their code in TypeScript and Rust (sketch 77,
+//    point 7), the machine code, `qaPc`, its parts, and from there the
+//    hierarchy of sketch 77 down to charge and light. Hardware is not
+//    beside the graph. It is where the lines called `on` end.
+rule "a place is what a thing is in and what it stands on; projects, machines and people are points of the same graph as numbers and bytes"
+
+// 4. Written and observed. A description says what is meant; the world
+//    says what is. For a machine both exist: the file says where a
+//    service runs, and the machine reports where it does.
+reported: Projects.Service -> Machines.Machine ! {Network}
+asWritten: Projects.Service -> {true} ! {Network} = {
+    s => reported(s) == runsOn(s)
+}
+//    That is the observed law of sketch 77, point 4, one level up: it is
+//    measured, not proved, and where it fails the graph shows two lines
+//    where one was written.
+rule "a line is written, observed or both; where the two differ is a finding, not an error of the description"
+
+// 5. Drawing it. A picture of the graph is a map from a piece of it onto
+//    a page, like every other map onto a destination (sketches 64, 74).
+//    The whole is never drawn. A view names three things:
+//    - a point to start from;
+//    - which lines to follow: `in` zooms, `on` goes down a level or up
+//      one, `to` goes sideways;
+//    - how far.
+//    The picture of sketch 77 (a brace down to light) is the view from
+//    `{` along `on`. A project page is the view from a project along `in`.
+//    A rack is the view from a machine along `on`, upwards: what stands
+//    on it.
+View {
+    from: Text
+    along: {"in", "to", "on"}
+    depth: 0..16
+}
+rule "a drawing is a view: a point, the lines followed and a depth; zooming follows in, changing level follows on"
+
+// 6. What is there today. `src/graph.ts` reads files, declarations,
+//    containment, imports and references of one workspace into a graph of
+//    at most 300 points (docs/graph.md); the editor draws a hierarchy from
+//    it, and the architecture model shows it under `/graph`. That is `in`
+//    and part of `to`, inside one folder. Not there: the line `on` (no
+//    hierarchy is derived, sketch 76), a point in another repository, a
+//    machine as a value, an observed line.
+
+// 7. What "universal" does and does not say. Everything that can be
+//    written down has a place (sketch 77, point 8); the graph holds what
+//    somebody wrote, not what is. And one graph is not one reader: a
+//    piece is kept by somebody and shown to some, and a line into a piece
+//    a reader may not see ends at a point without content.
+rule "the graph is universal as a way to write, not as a store: it holds what was written, and each piece keeps its own readers"
+
+open "a name for a point in another repository, so a line can leave a folder"
+open "the lines `on` derived from the laws and drawn, with what is not carried"
+open "one place that reads the pieces of several repositories together; the project inventory is the start of it"
+open "machines as values: read from the description of every machine, not typed a second time"
+open "observed lines: what a machine reports, drawn next to what is written"
+open "a view written as a map onto a page in the words of axiom:ui, with the point, the lines and the depth as its input"
+open "who may read which piece, and what a line into a piece one may not read shows"

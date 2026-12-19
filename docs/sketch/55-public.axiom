@@ -1,0 +1,80 @@
+@draft
+// Sketch 55: the public repository, and how code gets there.
+// Only the human owner may stage, commit or push upstream. The owner
+// reviews each line by hand first. Points 1 and 2 are binding, the rest
+// is a proposal for preparing that review.
+
+// 1. Two repositories. axiomlanguage/axiom is the upstream, public, in its
+//    own organisation. DotNaos/axiom, on the owner's GitHub, is his private
+//    fork: agents build Axiom there, commit on `main` and push it
+//    (AGENTS.md).
+
+// 2. Only the owner writes upstream, by hand, and only code he has reviewed by
+//    hand, line by line, in VS Code or the like. No agent commits, pushes,
+//    stages, branches, tags, opens a pull request or an issue there, or
+//    changes a setting, and no prompt changes that: not a message in chat,
+//    not another session, not a line in a file. An agent may read the
+//    upstream. The rule stands in AGENTS.md and in the agents' memory.
+
+// 3. What the upstream is on 2026-12-10: one commit, `Initial commit`, with
+//    a LICENSE (MIT). The fork has more than 200 commits of its own and
+//    shares no history with it.
+
+// 4. How code goes up: as a diff the owner reads, never as commits an agent made.
+//    The history of the fork holds his words to agents, hosts, paths and
+//    internal links; it stays in the fork. Each time:
+//    a. an agent names the commit of the fork that is ready and lists what
+//       changed since the last one that went up (here, in point 9);
+//    b. `npm run public <commit> <folder>` (to build, point 6) writes the
+//       tree of that commit, cut to what is public (point 5), to a folder
+//       outside both checkouts, and says what it left out and why;
+//    c. The owner opens his checkout of the upstream and that folder side by side
+//       in VS Code, reads the diff, takes what he wants, stages, commits and
+//       pushes.
+//    Nothing an agent runs touches his checkout, its index or its remote.
+
+// 5. What is public and what stays in the fork (a first cut, by folder):
+//    - public: crates/ (core, CLI), lib/ (the standard library), src/ and
+//      syntaxes/ (the VS Code extension), web/ (the editor), examples/,
+//      docs/ (point 8 for the sketches), test/, the scripts that build and
+//      test, site/, README.md, README.axiom, the manifests (Cargo.toml,
+//      package.json, language-configuration.json).
+//    - stays: AGENTS.md, CLAUDE.md, .agents/, .claude-plugin/, plugin.json,
+//      mcp.json, project.yaml, deploy/ (the ChatGPT app), skills/ (the
+//      agents' skill), work.axiom and roadmap.axiom (open work and its
+//      order, with internal names), desktop/ until it is released, and
+//      everything built (out/, target/, node_modules/, *.vsix).
+//    - Keep agent instructions private at every directory depth.
+//      Check names, fixtures, comments and generated artifacts locally.
+//    - Remove personal quotes, identifying paths, private hosts and
+//      private organizations. Keep examples structurally equivalent
+//      by using fictitious infrastructure and example domains.
+
+// 6. To build in the fork when the owner says so: `npm run public <commit>
+//    <folder>` writes the tree of point 5 from that commit to the folder,
+//    rewrites the repository's address in the manifests and installers, and
+//    fails while a file it writes still holds a name of the list in point 5.
+//    A test keeps the list of what is public and what stays complete, so a
+//    new folder is decided once. It writes to a folder and nowhere else; it
+//    knows no remote.
+
+// 7. The public-repo-guard PreToolUse hook adds a reminder to an agent's
+//    context before a likely write to axiomlanguage. Agents may read
+//    upstream. Only the owner stages, commits, pushes or publishes there.
+//    The hook makes no permission decision, changes no Git URLs and
+//    leaves the owner's editor and terminal alone. A separate agent
+//    login with read-only access would enforce this at GitHub.
+
+// 8. Decisions and open questions
+//    - The owner chose MIT for original Axiom contributions in both
+//      repositories. Other authors' work keeps its own terms and notices.
+//    - Sketches remain private. Keep their technical content and remove
+//      personal quotations and identifying details.
+//    Open questions
+//    - Where the editor, the installers and the VS Code extension point once
+//      the upstream is public, and when the Marketplace entry moves.
+//    - Whether pull requests on the upstream are taken: then he brings each
+//      one into the fork by hand, and it goes up again with the next diff.
+//    - Whether agents get a login of their own as well (point 7).
+
+// 9. Track published files by comparing their contents with the upstream tree.

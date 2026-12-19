@@ -1,0 +1,51 @@
+@draft
+// Sketch: a machine, described in the language itself.
+// An instruction has an input, a meaning and the text it is written as.
+// With `means`, the examples of a program can be run without the real chip.
+
+target Arm64 {
+    Reg = {x0 .. x30, sp}
+    Imm = Integer
+    Label = Name
+
+    state reg: Reg -> Integer       // what each register holds
+    state mem: Address -> Integer
+
+    mov: {dst: Reg, value: Reg | Imm} {
+        means reg[dst] = value
+        text "mov {dst}, {value}"
+    }
+
+    add: {dst: Reg, a: Reg, b: Reg | Imm} {
+        means reg[dst] = reg[a] + b
+        text "add {dst}, {a}, {b}"
+    }
+
+    sub: {dst: Reg, a: Reg, b: Reg | Imm} {
+        means reg[dst] = reg[a] - b
+        text "sub {dst}, {a}, {b}"
+    }
+
+    ldr: {dst: Reg, from: Reg, step: Imm} {
+        means {
+            reg[dst] = mem[reg[from]]
+            reg[from] = reg[from] + step
+        }
+        text "ldr {dst}, [{from}], #{step}"
+    }
+
+    cbz: {test: Reg, to: Label} {
+        means if reg[test] = 0 { jump to }
+        text "cbz {test}, {to}"
+    }
+
+    b: {to: Label} {
+        means jump to
+        text "b {to}"
+    }
+
+    ret {
+        means jump reg[x30]
+        text "ret"
+    }
+}

@@ -1,0 +1,139 @@
+import { Terminal, Process, Files } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { libraryKey } from "./embedded.ax"
+import { workspaceLibrary } from "./workspace.ax"
+import { treeByte } from "./structure-lex.ax"
+import { ownsFolder } from "./import-policy.ax"
+import { pathEquals, pathForm, pathKind, pathRelative } from "./workspace-paths.ax"
+
+// A path here is an editor spelling, never an instruction to the
+// filesystem. File scope uses exact lowercase suffixes, while an
+// explicit relative import accepts either case. A pseudo file with
+// imports becomes scoped in the snapshot.
+navScoped: Integer -> Bool ! {Terminal, Storage} = {
+    n in Integer => ownsFolder(pathForm(1940000, n, true))
+}
+
+navLibraryName: Integer -> Bool ! {Terminal, Storage} = {
+    n in Integer => {
+        if n <= 6 or pathEquals(1940000, 6, "axiom:") == 0 { return false }
+        var i = 6
+        while i < n {
+            let c = treeByte(1940000 + i)
+            if c != 45 and (c < 97 or c > 122) and (c < 48 or c > 57) { return false }
+            i = i + 1
+        }
+        return true
+    }
+}
+
+navLibraryKey: Integer -> Integer ! {Terminal, Storage} = {
+    n in Integer => {
+        var i = 1
+        while count(libraryKey(i)) > 0 {
+            let key = libraryKey(i)
+            if count(key) == n {
+                var j = 6
+                while j < n and byteAt(key, j - 6) == treeByte(1940000 + j) {
+                    j = j + 1
+                }
+                if j == n { return i }
+            }
+            i = i + 1
+        }
+        return 0
+    }
+}
+
+navRelative: Integer -> Bool ! {Terminal, Storage} = {
+    n in Integer => {
+        if pathRelative(1940000, 1940000 + n) == 0 or pathKind(n) == 0 { return false }
+        var i = 0
+        while i < n {
+            let c = treeByte(1940000 + i)
+            if c < 32 or c == 92 { return false }
+            i = i + 1
+        }
+        return true
+    }
+}
+
+// Keep a literal percent distinct from an escape. Encode UTF-8 bytes
+// within components. Only the host joins a URL to the encoded address.
+navComponent: Integer -> Integer ! {Terminal, Storage} = {
+    c in Integer => {
+        if c >= 48 and c <= 57 { return put(c) }
+        if c >= 65 and c <= 90 { return put(c) }
+        if c >= 97 and c <= 122 { return put(c) }
+        if c == 45 or c == 95 or c == 46 or c == 47 or c == 33 or c == 126 { return put(c) }
+        if c >= 39 and c <= 42 { return put(c) }
+        let digits = "0123456789ABCDEF"
+        put(37)
+        put(byteAt(digits, quotient(c, 16)))
+        return put(byteAt(digits, c % 16))
+    }
+}
+
+// Each path row has a file-scope flag, an address or null, and a
+// library flag. Unknown library names retain their public address.
+navLink: (Integer, Integer) -> Integer ! {Terminal, Storage, Process, Files} = {
+    (arg, action) in (Integer, Integer) => {
+        var n = 0
+        var c = argumentByte(arg, n)
+        while c >= 0 {
+            if n >= 4095 { return stop(1) }
+            store(1940000 + n, c)
+            n = n + 1
+            c = argumentByte(arg, n)
+        }
+        let library = navLibraryName(n)
+        var key = 0
+        if library { key = navLibraryKey(n) }
+        if action == 45 {
+            if key == 0 { return stop(1) }
+            let end = workspaceLibrary(key, 1)
+            for i in 1..end - 1 { put(load(i)) }
+            return 0
+        }
+        if arg > 2 {
+            put(44)
+        }
+        if navScoped(n) {
+            out("[true,")
+        } else {
+            out("[false,")
+        }
+        if not library and not navRelative(n) { return out("null,false]") }
+        put(34)
+        var i = 0
+        if library {
+            out("axiom:///")
+            i = 6
+        }
+        while i < n {
+            navComponent(treeByte(1940000 + i))
+            i = i + 1
+        }
+        if library {
+            out(".axiom")
+        }
+        if key > 0 { return out("\",true]") }
+        return out("\",false]")
+    }
+}
+
+navLinks: Integer -> Integer ! {Terminal, Storage, Process, Files} = {
+    action in Integer => {
+        if action == 45 {
+            if argumentByte(2, 0) == -2 or argumentByte(3, 0) != -2 { return stop(2) }
+            return navLink(2, action)
+        }
+        put(91)
+        var arg = 2
+        while argumentByte(arg, 0) != -2 {
+            navLink(arg, action)
+            arg = arg + 1
+        }
+        return line("]")
+    }
+}

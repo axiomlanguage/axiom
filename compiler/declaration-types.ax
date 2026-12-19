@@ -1,0 +1,38 @@
+// Header and contract cursors use the exclusive end for missing separators.
+BindingSlice {
+    typeEnd: Integer
+    effect: Integer
+    valueStart: Integer
+    function: Bool
+    assigned: Bool
+}
+
+ContractSlice { arrow: Integer, bang: Integer }
+
+// Kinds 1..5 are set, instance, now, target and an unnamed part.
+// A zero kind rejects the entire header. A missing block equals end.
+HeadSlice {
+    kind: Integer
+    first: Integer
+    until: Integer
+    name: Integer
+    opening: Integer
+    after: Integer
+}
+
+// Cursors are meaningful only in their own snapshot. Empty annotations
+// and assignments have explicit presence bits and can have empty spans.
+WrittenFields {
+    annotated: Bool
+    first: Integer
+    typeEnd: Integer
+    assigned: Bool
+    valueStart: Integer
+    stopAt: Integer
+}
+
+WalkScope {
+    limit: Integer
+    depth: Integer
+    local: Bool
+}

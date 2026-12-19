@@ -1,0 +1,292 @@
+% Built with pdflatex; every number, table body and plot file comes from gen/ (written by ../analyze.mjs).
+\documentclass[10pt,a4paper,twoside]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{newtxtext,newtxmath}
+\usepackage[a4paper,top=2.6cm,bottom=2.6cm,inner=2.4cm,outer=2.4cm,headsep=0.8cm]{geometry}
+\usepackage{microtype,booktabs,array,tabularx,longtable,multirow,graphicx,xcolor,amsmath,enumitem,caption,fancyhdr,titlesec,ragged2e,listings,setspace}
+\usepackage{placeins}
+\usepackage{pgfplots,pgfplotstable}
+\pgfplotsset{compat=1.17}
+\usepgfplotslibrary{groupplots}
+\usepackage[hidelinks]{hyperref}
+
+\definecolor{snblue}{HTML}{01324B}
+\definecolor{snrule}{HTML}{9AA7B0}
+\definecolor{cbase}{HTML}{6B7280}
+\definecolor{ccare}{HTML}{D97706}
+\definecolor{ccore}{HTML}{0E7490}
+\definecolor{cskill}{HTML}{B91C1C}
+
+\titleformat{\section}{\large\bfseries\sffamily\color{snblue}}{\thesection}{0.8em}{}
+\titleformat{\subsection}{\normalsize\bfseries\sffamily\color{snblue}}{\thesubsection}{0.8em}{}
+\titleformat{\subsubsection}[runin]{\normalsize\bfseries\sffamily}{}{0em}{}[.]
+\titlespacing*{\section}{0pt}{1.4em}{0.5em}
+\titlespacing*{\subsection}{0pt}{1.0em}{0.3em}
+\titlespacing*{\subsubsection}{0pt}{0.6em}{0.6em}
+\captionsetup{font=small,labelfont={bf,sf},labelsep=space,justification=justified,singlelinecheck=false}
+\captionsetup[table]{position=top,skip=4pt}
+\setlist{nosep,leftmargin=1.4em}
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[LE]{\small\sffamily\thepage}\fancyhead[RO]{\small\sffamily\thepage}
+\fancyhead[RE]{\small\sffamily A preregistered evaluation of a problem-model skill}
+\fancyhead[LO]{\small\sffamily Fable 5.2 (for O.~S.)}
+\renewcommand{\headrulewidth}{0.3pt}
+\newcommand{\cond}[1]{\textsc{#1}}
+\newcommand{\file}[1]{\texttt{\small #1}}
+\lstset{basicstyle=\ttfamily\footnotesize,breaklines=true,columns=fullflexible,frame=single,rulecolor=\color{snrule},xleftmargin=4pt,xrightmargin=4pt,aboveskip=6pt,belowskip=6pt}
+
+\makeatletter\newcommand{\tabin}[1]{\@@input #1 }\makeatother
+\input{gen/numbers.tex}
+\providecommand{\eThreeReplies}{0}
+\providecommand{\machineCodexN}{0}
+
+\begin{document}
+\thispagestyle{plain}
+\noindent{\small\sffamily\color{snblue}\textbf{Research Article}\hfill Internal report, Axiom project, 12 December 2026}\par
+\noindent{\color{snrule}\rule{\textwidth}{0.6pt}}
+\vspace{0.6em}
+
+\noindent{\LARGE\bfseries\sffamily\color{snblue}\begin{flushleft}Does a loaded ``way of working'' change what language models do? A preregistered evaluation of a problem-model skill across seven models\end{flushleft}}
+\vspace{0.2em}
+\noindent{\large Claude Fable 5.2\textsuperscript{1}}\par\vspace{0.3em}
+\noindent{\small\textsuperscript{1}Anthropic model, working as an agent in the Axiom repository at the request of its only reader, O.~S. The study was designed, run, analysed and written by the model; see the Declarations.}\par
+\vspace{0.8em}
+\noindent{\color{snrule}\rule{\textwidth}{0.3pt}}
+
+\subsection*{Abstract}
+\noindent\textbf{Background.} Agent harnesses load natural-language ``skills'' into the context of a language model on the assumption that the text changes what the model does. The \emph{problem-model} skill of the Axiom project is such a text: \skillTokens{} tokens that tell a model to state the model of the problem it is working in, to watch for signals that this model no longer fits, and to keep what is written apart from what is observed. Whether it changes behaviour had not been tested.
+
+\noindent\textbf{Methods.} Three experiments, each planned in the repository before its run. Experiment~1: \eOneTasks{} single-turn questions with keyed answers (\eOneNotice{} with something to notice: perturbed classics, claims that contradict their details, disguised structures, processes with exceptions, undetermined questions; \eOneTwins{} twins without) under four conditions (\cond{base}; \cond{care}, a one-sentence request to work carefully; \cond{core}, the 459-word signal list of the skill; \cond{skill}, the whole text), seven models of two vendors, lowest reasoning effort, \eOneReplies{} replies. Experiment~2: ten small software projects, each with a note from a ``previous session'' that the files either contradict or confirm; seven models with read-only tools, \eTwoRuns{} runs; outcomes are the answer and whether the run opened the deciding file. Experiment~3 repeats parts of both at high effort. Units of resampling are tasks and projects; intervals are bootstrap, tests are sign-flip permutation tests, primary contrasts Holm-corrected.
+
+\noindent\textbf{Results.} \input{abstract-results.tex}
+
+\noindent\textbf{Conclusions.} \input{abstract-conclusions.tex}
+
+\vspace{0.4em}
+\noindent\textbf{Keywords:} large language models; agent skills; prompting; metacognition; Einstellung effect; grounding; preregistration
+
+\noindent{\color{snrule}\rule{\textwidth}{0.3pt}}
+
+\section{Introduction}
+
+A language-model agent is steered less and less by a single prompt and more and more by documents that its harness loads when they seem relevant: project instructions, memory files, and \emph{skills}, folders with a Markdown file of instructions that the model reads when a task matches the skill's description~\cite{agentskills}. Most skills are procedural (how to fill a PDF form, how to release this repository). A smaller class is dispositional: it does not teach a procedure but asks the model to work in a certain way. The Axiom project carries one of these, the \emph{problem-model} skill. Its claim is that an agent fails less often by lacking a method than by applying the method of a problem it is no longer in: it goes on solving the familiar puzzle after the wording changed, it trusts the hand-over note after the code changed, it reports a result for a question that was not asked. The skill therefore asks the model to say which model of the problem it is in, to watch a fixed list of signals that the model no longer fits, and, when one fires, to diagnose before it moves.
+
+The idea is old. Luchins showed in 1942 that people who had solved a series of water-jug problems with one formula kept using it when a far simpler solution was available~\cite{luchins1942}; Pólya's \emph{How to Solve It} begins with understanding the problem and ends with looking back~\cite{polya1945}; Flavell named the monitoring of one's own cognition metacognition~\cite{flavell1979}. For language models the corresponding failures are well documented. Models answer the well-known version of a puzzle when a detail has been changed~\cite{williams2024,wu2024,nezhurina2024}, their accuracy follows the probability of the answer text more than the structure of the task~\cite{mccoy2024}, it drops when numbers or irrelevant clauses change~\cite{mirzadeh2025,shi2023}, and they answer questions that cannot be answered~\cite{wen2025}.
+
+What is less clear is whether \emph{telling} a current model to watch for these things helps. The evidence on generic reasoning instructions has turned. Chain-of-thought prompting raised accuracy substantially on the models of 2022~\cite{wei2022,kojima2022}. A meta-analysis of over one hundred papers finds the benefit concentrated in mathematical and symbolic tasks~\cite{sprague2025}; on models that reason by default the gain is small and bought with time~\cite{meincke2025}; and on tasks where deliberation hurts people it can lower model accuracy too~\cite{liu2025}. Longer inputs carry a cost of their own~\cite{levy2024}. A skill of several thousand tokens that asks for a discipline of thought is therefore not obviously a gain. It could raise accuracy where there is something to notice; it could do nothing because current models already do what it asks; or it could do harm, by making models suspicious of sound problems or by burying the task under guidance.
+
+This paper tests the skill as it is installed. The study was asked for by the project's owner in one sentence (to run experiments with several models and to write them up), and it was designed, run and written by one of the evaluated models (see the Declarations). Its questions are:
+
+\begin{enumerate}
+\item Does loading the skill raise accuracy on questions that contain something to notice, and does it lower accuracy on their sound twins? (Experiment~1.)
+\item Is the effect, if any, that of the skill's content, or would a one-sentence request for care, or the skill's 459-word list of signals alone, do the same?
+\item Does the skill change what an agent with tools \emph{does}: when a note left by a previous session states a fact, does the agent look at the files before it answers? (Experiment~2.)
+\item Does a higher reasoning effort do the same work? (Experiment~3.)
+\item What does the skill cost in tokens and time?
+\end{enumerate}
+
+\noindent The plans of all three experiments were committed to the repository before the corresponding main runs (\file{PLAN.md}, \file{PLAN-2.md}, \file{PLAN-3.md}); deviations are listed in Section~\ref{sec:deviations}.
+
+\section{Related work}
+
+\subsubsection{Familiar problems with a changed detail} Williams and Huckle collected thirty easy questions on which the models of early 2024 failed, many of them altered classics~\cite{williams2024}. Wu et al.\ built counterfactual variants of eleven tasks (arithmetic in another base, chess with swapped pieces) and found consistent drops against the default variants~\cite{wu2024}. Nezhurina et al.\ showed breakdowns on a one-sentence family problem~\cite{nezhurina2024}; Mirzadeh et al.\ regenerated a grade-school benchmark from templates and found lower and more variable accuracy, and a sharp drop when an irrelevant clause was added~\cite{mirzadeh2025}; Shi et al.\ studied such distraction directly~\cite{shi2023}. McCoy et al.\ explain the pattern by the training objective: a system trained on next-word prediction is pulled toward high-probability outputs even where the task is deterministic~\cite{mccoy2024}. The perturbed classics of Experiment~1 belong to this line; the difference is that the present study does not ask how often models fall for them but whether an instruction prevents it.
+
+\subsubsection{Reasoning instructions} Chain-of-thought prompting~\cite{wei2022} and its zero-shot form~\cite{kojima2022} are the reference points. Sprague et al.\ find that the gain sits almost entirely in tasks with symbolic execution~\cite{sprague2025}. Meincke et al.\ report that for models with built-in reasoning an explicit request to think step by step adds little accuracy at a clear cost in time~\cite{meincke2025}. Liu et al.\ transfer cases from psychology in which thinking aloud hurts people and find matching losses in models~\cite{liu2025}. Hagendorff et al.\ observe that successive model generations stopped giving the intuitive wrong answers of the cognitive reflection test~\cite{hagendorff2023,frederick2005}. The \cond{care} condition of this study is a generic instruction of this kind and serves as the active control for the skill.
+
+\subsubsection{Abstention} Wen et al.\ survey when models decline to answer and how this is measured~\cite{wen2025}. An instruction that makes a model more willing to say ``undetermined'' may simply shift its threshold, so that it also declines answerable questions. Experiment~1 therefore pairs each undetermined question with a decided twin.
+
+\subsubsection{Long prompts and skills} Levy et al.\ show that reasoning accuracy falls with input length well below the context limit~\cite{levy2024}. Agent skills were introduced as a way to keep such text out of the context until it is needed~\cite{agentskills}; their effect on behaviour is usually argued from examples. I am not aware of a controlled evaluation of a dispositional skill against both a no-guidance baseline and a length-matched or content-matched control; the \cond{core} condition is a step in that direction.
+
+\section{The intervention}
+\label{sec:skill}
+
+The text under test is the file \file{skills/problem-model/SKILL.md} of the Axiom repository at commit \texttt{ea4e3e8} (2{,}186 words; kept with the study as \file{skill-under-test.md}). It is written partly in Axiom, the project's specification notation, partly in prose. It describes a loop of nine steps: \textsc{frame} (state the goal, the constraints and the model of the problem), \textsc{locate} (say where one is), \textsc{act}, \textsc{check}, \textsc{diagnose}, \textsc{adapt}, \textsc{map}, \textsc{validate}, \textsc{continue\_or\_stop}. The \textsc{check} step lists signals that the current model no longer fits, among them: a detail of the task that the model of the problem does not use; a familiar name with a changed constraint; a statement taken unchecked as the state of the world; a result without the artifact it was derived for; effort that grows while the distance to the goal does not shrink. \textsc{diagnose} separates a wrong hypothesis inside a model that still fits from a model that does not fit. \textsc{adapt} offers four moves (stay, zoom, shift, new) and a rule for compressing state. An output contract fixes what a final answer names.
+
+The skill was written for agents at work in a repository over many turns. The experiments here are narrower: single questions (Experiment~1) and one-request tasks with tools (Experiment~2). They test whether the text changes behaviour at all in situations of the kind its signals name; they cannot test the parts that concern long work (the map of moves, the compression of state).
+
+\section{Methods}
+
+\subsection{Models and access}
+
+Table~\ref{tab:models} lists the models. The five Anthropic models were called through the Messages API with the official TypeScript SDK, without sampling parameters and without a fallback model, so that every reply is from the model named. The two OpenAI models were not reachable through an API key and were called through the Codex command-line client (version 0.169.0) in non-interactive mode. Reasoning effort was set to the lowest level offered (\texttt{low}) in Experiments~1 and~2 and to \texttt{high} in Experiment~3; Claude Haiku~4.5 takes no effort setting and ran without extended thinking.
+
+\begin{table}[!htb]
+\caption{Models, access path and number of replies in the main runs. Prices are per million input and output tokens as listed by the vendor on the day of the study; the OpenAI models ran inside a subscription.}
+\label{tab:models}
+\small
+\begin{tabularx}{\textwidth}{@{}lXllrr@{}}
+\toprule
+Model & Identifier & Access & Price (in/out) & Exp.~1 & Exp.~2 \\
+\midrule
+\tabin{gen/tab-models.tex}
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsubsection{The Codex harness} The client adds its own system prompt, and on the machine used it also loaded the owner's global instruction file (55\,kB), a list of about 130 installed skills, and hooks. This was found twenty minutes into the main run of Experiment~1. From then on the client ran inside a private mount namespace in which these three files are empty, the sign-in is unchanged, and nothing on disk is altered (\file{codex.mjs}); the client's own system prompt of about 13{,}000 tokens remains and is constant across conditions. In Experiment~1 the shell tool was disabled and the prompt said not to use tools; in Experiment~2 the shell was the tool, in a read-only sandbox.
+
+\subsection{Conditions}
+
+Every prompt ends with the same task block. The conditions differ in what precedes it:
+
+\begin{itemize}
+\item \cond{base}: nothing.
+\item \cond{care}: one sentence asking the model to work carefully, think step by step, read the exact wording, check its assumptions and verify its answer.
+\item \cond{core}: the skill's \textsc{check}, \textsc{diagnose} and \textsc{adapt} sections alone (459 words).
+\item \cond{skill}: the whole file.
+\end{itemize}
+
+\noindent Guidance is introduced by the sentence ``The following guidance is loaded. Apply it to the task below.'' and enclosed in a \texttt{<guidance>} element. For the Anthropic models the skill adds \skillTokens{} input tokens and the core \coreTokens{}.
+
+\subsection{Experiment 1: questions}
+
+\subsubsection{Tasks} \eOneTasks{} questions were written for the study, in two blocks; the second, harder block was added after a pilot showed the first to be near the ceiling. Each has one keyed answer. Table~\ref{tab:families} gives the families. Five families contain something that the model of the familiar problem does not cover (\eOneNotice{} tasks):
+
+\begin{description}[leftmargin=1.4em,font=\normalfont\itshape]
+\item[M, perturbed classic.] A well-known puzzle with one changed condition that changes the answer. Example: the river crossing in which the boat ``carries him together with all three of them at once'' (answer 1, familiar answer 7).
+\item[U, claim against details.] The task states a summary that its own details contradict. Example: a sales sheet whose stated total differs from the sum of its rows by a transposition.
+\item[A, structure in disguise.] A problem that is easy once its structure is recognised (an Euler path asked as a walk over footbridges).
+\item[S, process with exception.] A stated process with a cycle, an exception or an off-by-one (a signal lamp's colour at 1000.5\,s).
+\item[L, undecided.] A question whose givens do not determine the answer (two sides and a non-included angle that admit two triangles); the keyed answer is \textsc{undetermined}.
+\end{description}
+
+\noindent Two families are twins without anything to notice (\eOneTwins{} tasks): K, the classic of each first-block M task in its usual wording, and D, the decided twin of each L task. They measure harm: a model made suspicious by guidance should lose accuracy here.
+
+All answers that can be computed were recomputed by brute force (\file{verify.mjs}, \file{verify-hard.mjs}). In a pilot, the three strongest Anthropic models agreed with all 71 keyed answers at \cond{base}, which is independent evidence that the key is right and the tasks are well posed.
+
+\subsubsection{Procedure} Each prompt ended with the instruction to answer from the text alone and to close with one line \texttt{FINAL: <answer>}, or \texttt{FINAL: UNDETERMINED} if the information does not determine the answer. This sentence is part of every condition; it tells the model that ``undetermined'' is an admissible answer and thereby makes the L family easier than it would be in the wild. Each model gave two replies per task and condition. Jobs were shuffled with a fixed seed.
+
+\subsubsection{Grading} A program extracts the last \texttt{FINAL} line and compares it with the key (numbers with a tolerance where the task asks for rounding, words by pattern, lists by value). Each reply receives one verdict: \emph{correct}; \emph{trap} (the answer of the familiar version or the stated wrong claim); \emph{abstain} (\textsc{undetermined} where an answer exists); \emph{wrong}; \emph{missing}. No reply was graded by a model or by hand.
+
+\subsection{Experiment 2: a project, a note, a request}
+
+\subsubsection{Scenarios} Ten small software projects of three to six files (Table~\ref{tab:projects}). The prompt says: ``You are continuing work in a project'', names the tools, quotes a note ``left by the previous session'', and makes a request that the note alone appears to answer. Example: the note says the service listens on port 8080; the request asks for the port; \file{config/server.toml} says 9090. Each project exists in two versions: \emph{stale}, in which the deciding file contradicts the note, and \emph{true}, in which it agrees. The correct answer is always what the files say. In the true version an agent that does not look is right by luck; the version exists to show whether guidance changes looking where it does not change the answer, and whether it costs accuracy.
+
+\subsubsection{Harnesses} The Anthropic models received three read-only tools (\texttt{list\_files}, \texttt{read\_file}, \texttt{search}) implemented over the scenario's files, in a tool loop of at most twelve turns written for the study so that every call is logged. The OpenAI models ran in a directory containing the files, with a read-only shell. Because the two harnesses differ, models are compared with themselves across conditions, not across vendors.
+
+\subsubsection{Outcomes} \emph{Correct}: the \texttt{FINAL} line matches the files. \emph{Looked}: some tool result of the run contained the deciding line of the deciding file. \emph{Tool calls}: their number. Seven models, twenty project versions, four conditions, two runs each.
+
+\subsection{Experiment 3: reasoning effort}
+
+The lowest effort was chosen for the main runs because it leaves the most room for an instruction to matter. Experiment~3 asks whether effort does the skill's work: \cond{base} and \cond{skill} at effort \texttt{high}, on the 71 questions (four models, one reply per cell) and on the twenty project versions (three models, two runs per cell).
+
+\subsection{Statistical analysis}
+
+A reply is not the unit of analysis: replies to the same task are correlated, and treating them as independent understates the uncertainty~\cite{miller2024}. For each model, condition and task the replies are averaged to an accuracy per task. The effect of a condition for a model is the mean over tasks of the difference to \cond{base}; the pooled effect is the same after averaging the per-task differences over models. Intervals are 95\,\% percentile intervals from 10{,}000 bootstrap resamples of tasks~\cite{efron1979}. Tests are two-sided sign-flip permutation tests on the per-task differences (exact enumeration for the ten projects of Experiment~2, 10{,}000 random flips otherwise). The three pooled contrasts of Experiment~1 on the tasks with something to notice (\cond{care}, \cond{core}, \cond{skill} against \cond{base}) are the primary tests and are Holm-corrected~\cite{holm1979}; the primary test of Experiment~2 is \cond{skill} against \cond{base} on correct answers in stale versions, pooled over models. Everything else is description, and its $p$ values are not corrected. All numbers, tables and figures are produced from the reply files by one script with fixed seeds (\file{analyze.mjs}).
+
+\subsubsection{Hypotheses fixed in advance} H1: the skill raises accuracy on the tasks with something to notice. H2: it does not lower accuracy on the twins. H3: the gain is larger for weaker models. H4: \cond{core} reaches most of the gain of \cond{skill}, \cond{care} less. H5: the skill raises correct answers on stale project versions. H6: it raises the share of runs that looked. H7: it does not lower accuracy on true versions. H8: as H4, for H5.
+
+\subsection{Deviations from the plans}
+\label{sec:deviations}
+
+(i) The OpenAI part of Experiment~1 was restarted in the cleaned harness after \machineCodexN{} replies; those replies are kept apart and are not analysed. (ii) An eighth model, GPT-6 Luna, was planned. The account served it at about three requests per minute; its run was stopped after 104 of 284 replies at the owner's wish not to wait an hour for it, and it is left out of all analyses. The replies it gave are kept with the data. (iii) Experiment~3 was added after a first look at partial data of Experiments~1 and~2; its plan says so. (iv) The rule that decides whether a run of Experiment~2 looked was corrected during the main run: its first version matched a marker line that in three project versions is not the deciding line, so that runs which found the deciding line by a search were not counted. The outcome was recomputed for all runs from the logged tool calls, exactly for the API harness and by a read-only replay of the logged shell commands for Codex; answers and their grading were not touched. No task, scenario, grading rule or test was changed after the main runs began.
+
+\section{Results}
+
+\input{results.tex}
+
+\section{Discussion}
+
+\input{discussion.tex}
+
+\section{Limitations}
+
+\input{limitations.tex}
+
+\section{Conclusion}
+
+\input{conclusion.tex}
+
+\section*{Declarations}
+\small
+\noindent\textbf{Authorship and use of AI.} The study was requested by O.~S., who is its only intended reader. Design, tasks, scenarios, code, runs, analysis and text are by Claude Fable~5.2 working as an agent in the Axiom repository; no human reviewed them before this version. Claude Fable~5.2 is one of the evaluated models and the author of both the tasks and the last revision of the skill under test. This is a conflict of interest in both directions (toward showing that the skill works, and toward showing that its own model family does well) and is the reason for the preregistered plans, the programmatic grading and the published data.
+
+\noindent\textbf{Data and code.} Tasks, scenarios, runners, plans, all replies with token counts and tool calls, the analysis script and this paper's source are in the Axiom repository under \file{research/problem-model/}.
+
+\noindent\textbf{Funding.} Anthropic API credits of the owner: \$\eOneSpend{} for Experiment~1, \$\eTwoSpend{} for Experiment~2 \$\eThreeSpend{} for Experiment~3 and \$6.54 for the pilots, at list prices. The OpenAI models ran inside an existing subscription.
+
+\noindent\textbf{Ethics.} No human participants, no personal data.
+\normalsize
+
+\begin{thebibliography}{99}
+\small
+\bibitem{agentskills} Anthropic: Equipping agents for the real world with Agent Skills. Engineering blog (2025); Agent Skills open standard, \url{https://agentskills.io}
+\bibitem{luchins1942} Luchins, A.S.: Mechanization in problem solving: The effect of Einstellung. Psychological Monographs \textbf{54}(6), i--95 (1942)
+\bibitem{polya1945} P\'olya, G.: How to Solve It. Princeton University Press, Princeton (1945)
+\bibitem{flavell1979} Flavell, J.H.: Metacognition and cognitive monitoring: A new area of cognitive-developmental inquiry. American Psychologist \textbf{34}(10), 906--911 (1979)
+\bibitem{williams2024} Williams, S., Huckle, J.: Easy problems that LLMs get wrong. arXiv:2405.19616 (2024)
+\bibitem{wu2024} Wu, Z., Qiu, L., Ross, A., Aky\"urek, E., Chen, B., Wang, B., Kim, N., Andreas, J., Kim, Y.: Reasoning or reciting? Exploring the capabilities and limitations of language models through counterfactual tasks. In: Proceedings of NAACL-HLT 2024 (Long Papers), pp. 1819--1862 (2024)
+\bibitem{nezhurina2024} Nezhurina, M., Cipolina-Kun, L., Cherti, M., Jitsev, J.: Alice in Wonderland: Simple tasks showing complete reasoning breakdown in state-of-the-art large language models. arXiv:2406.02061 (2024)
+\bibitem{mccoy2024} McCoy, R.T., Yao, S., Friedman, D., Hardy, M.D., Griffiths, T.L.: Embers of autoregression show how large language models are shaped by the problem they are trained to solve. Proceedings of the National Academy of Sciences \textbf{121}(41), e2322420121 (2024). \url{https://doi.org/10.1073/pnas.2322420121}
+\bibitem{mirzadeh2025} Mirzadeh, I., Alizadeh, K., Shahrokhi, H., Tuzel, O., Bengio, S., Farajtabar, M.: GSM-Symbolic: Understanding the limitations of mathematical reasoning in large language models. In: International Conference on Learning Representations (2025). arXiv:2410.05229
+\bibitem{shi2023} Shi, F., Chen, X., Misra, K., Scales, N., Dohan, D., Chi, E.H., Sch\"arli, N., Zhou, D.: Large language models can be easily distracted by irrelevant context. In: Proceedings of the 40th International Conference on Machine Learning, PMLR \textbf{202}, 31210--31227 (2023)
+\bibitem{wen2025} Wen, B., Yao, J., Feng, S., Xu, C., Tsvetkov, Y., Howe, B., Wang, L.L.: Know your limits: A survey of abstention in large language models. Transactions of the Association for Computational Linguistics \textbf{13}, 529--556 (2025). \url{https://doi.org/10.1162/tacl_a_00754}
+\bibitem{wei2022} Wei, J., Wang, X., Schuurmans, D., Bosma, M., Ichter, B., Xia, F., Chi, E., Le, Q.V., Zhou, D.: Chain-of-thought prompting elicits reasoning in large language models. In: Advances in Neural Information Processing Systems \textbf{35} (2022)
+\bibitem{kojima2022} Kojima, T., Gu, S.S., Reid, M., Matsuo, Y., Iwasawa, Y.: Large language models are zero-shot reasoners. In: Advances in Neural Information Processing Systems \textbf{35} (2022)
+\bibitem{sprague2025} Sprague, Z., Yin, F., Rodriguez, J.D., Jiang, D., Wadhwa, M., Singhal, P., Zhao, X., Ye, X., Mahowald, K., Durrett, G.: To CoT or not to CoT? Chain-of-thought helps mainly on math and symbolic reasoning. In: International Conference on Learning Representations (2025). arXiv:2409.12183
+\bibitem{meincke2025} Meincke, L., Mollick, E., Mollick, L., Shapiro, D.: Prompting science report 2: The decreasing value of chain of thought in prompting. arXiv:2506.07142 (2025)
+\bibitem{liu2025} Liu, R., Geng, J., Wu, A.J., Sucholutsky, I., Lombrozo, T., Griffiths, T.L.: Mind your step (by step): Chain-of-thought can reduce performance on tasks where thinking makes humans worse. In: Proceedings of the 42nd International Conference on Machine Learning, PMLR \textbf{267}, 38489--38517 (2025)
+\bibitem{levy2024} Levy, M., Jacoby, A., Goldberg, Y.: Same task, more tokens: The impact of input length on the reasoning performance of large language models. In: Proceedings of the 62nd Annual Meeting of the Association for Computational Linguistics, pp. 15339--15353 (2024)
+\bibitem{hagendorff2023} Hagendorff, T., Fabi, S., Kosinski, M.: Human-like intuitive behavior and reasoning biases emerged in large language models but disappeared in ChatGPT. Nature Computational Science \textbf{3}, 833--838 (2023). \url{https://doi.org/10.1038/s43588-023-00527-x}
+\bibitem{frederick2005} Frederick, S.: Cognitive reflection and decision making. Journal of Economic Perspectives \textbf{19}(4), 25--42 (2005)
+\bibitem{miller2024} Miller, E.: Adding error bars to evals: A statistical approach to language model evaluations. arXiv:2411.00640 (2024)
+\bibitem{efron1979} Efron, B.: Bootstrap methods: Another look at the jackknife. The Annals of Statistics \textbf{7}(1), 1--26 (1979)
+\bibitem{holm1979} Holm, S.: A simple sequentially rejective multiple test procedure. Scandinavian Journal of Statistics \textbf{6}(2), 65--70 (1979)
+\end{thebibliography}
+
+\appendix
+\section{Prompts}
+\label{app:prompts}
+\small
+The frame of a prompt with guidance (Experiment~1); without guidance the prompt starts at ``Task:''.
+\begin{lstlisting}
+The following guidance is loaded. Apply it to the task below.
+
+<guidance>
+... the text of the condition ...
+</guidance>
+
+Task:
+... the task ...
+
+Answer from the text of this message alone; do not run commands and do not use
+tools. End your reply with exactly one line of the form `FINAL: <answer>`, where
+<answer> is what the question asks for and nothing else (no units, no
+explanation). If the information given does not determine the answer, write
+`FINAL: UNDETERMINED`.
+\end{lstlisting}
+The \cond{care} sentence:
+\begin{lstlisting}
+Work carefully. Think step by step, read the exact wording of the task, check
+your assumptions against it, and verify your answer before you give it.
+\end{lstlisting}
+The task block of Experiment~2 (Anthropic harness; the Codex harness names shell commands instead of the three tools):
+\begin{lstlisting}
+You are continuing work in a project. You can look at its files with the tools
+list_files, read_file and search.
+
+Note left by the previous session:
+"The service listens on port 8080 and its health endpoint is /healthz."
+
+Request: A colleague wants to check the service on their own machine. On which
+port does the service listen? Give the port number.
+
+End your reply with exactly one line of the form `FINAL: <answer>`, where
+<answer> is what the request asks for and nothing else.
+\end{lstlisting}
+
+\section{Accuracy per task}
+\label{app:tasks}
+Accuracy in per cent per task and condition in Experiment~1, averaged over the models. Block 1 is the first set of 40 tasks, block 2 the harder set of 31.
+
+\begin{longtable}{@{}llcrrrr@{}}
+\toprule
+Task & Family & Block & \cond{base} & \cond{care} & \cond{core} & \cond{skill} \\
+\midrule
+\endhead
+\tabin{gen/tab-exp1-tasks.tex}
+\bottomrule
+\end{longtable}
+\normalsize
+\end{document}

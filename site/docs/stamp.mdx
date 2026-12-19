@@ -1,0 +1,53 @@
+export const meta = { title: 'Stamps and signing', group: 'In design', order: 1, about: 'A first line that says who approved a file, and to what. In design.' }
+
+# Who said yes, and to what.
+
+<Design>
+
+Nothing on this page is built yet. It is the design as it stands, and it may change.
+
+</Design>
+
+The first line of a file may carry a stamp: who approved it, when, at which commit, the hash of the text below, and one signature over these claims.
+
+```axiom shop.axiom sketch
+@approved by "ada" at 2026-12-06T08:14Z commit "4f1c2ab" hash "sha256:2bc59217" sig "c2lnbmVk"
+
+project Shop {
+    component Channel {
+        config {
+            name: Text = "web"
+        }
+    }
+}
+```
+
+## What a stamp reads
+
+| State | When |
+| --- | --- |
+| approved | the signature holds and the hash is the one of the text below |
+| changed | the signature holds, the text below is another one now |
+| forged | the signature does not hold |
+| none | there is no stamp |
+
+An edit leaves the stamp where it is; it then reads changed, and shows since when. A stamp blocks nothing. It answers one question: what happened since someone said yes.
+
+The homepage shows this with a text you can change: it compares the hash and nothing else.
+
+## Signing a part
+
+A file is a tree, and a part of it is a set of nodes. Signing takes a set, so it works for one node, for everything under a node, and for a set made from others.
+
+```sh
+axiom sign --below /shop
+axiom sign --below /shop --exclude --below /shop/web
+axiom revoke --below /shop --reason "changed the channel"
+```
+
+Nothing is taken back by deleting: the record of signatures only grows, and a revocation is one more line in it.
+
+## Open questions
+
+- Whether every file has to carry a stamp line to be valid, and what that line holds before anyone has approved the file.
+- Who may sign, and where the key lives.

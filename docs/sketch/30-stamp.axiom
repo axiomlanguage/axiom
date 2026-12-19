@@ -1,0 +1,98 @@
+@draft
+// Sketch 30: every file carries its stamp, and a part of a file can be
+// signed. 2026-12-07: The metadata must stand in every file, a file
+// without it is not valid; and partial signing. This sketch says what the
+// line holds at each moment, where the rule applies and how the files that
+// exist get it. It builds on sketch 19 (the stamp) and sketch 22 (signing
+// sets of nodes). Not accepted yet.
+//
+// Built already (crates/axiom-core/src/stamp.rs, README.md "The stamp"): the
+// core reads an `@approved` line and says whether the text under it is the
+// one it names; the editor folds the line. Not built: everything below.
+
+// 1. The first line of every file is its stamp. It has one of three forms.
+@draft                                  // syntax the language does not have yet; nothing is checked
+@open                                   // nobody approved this text yet
+@approved by "sam" at 2026-12-06T08:14Z commit "8107d60" hash "sha256:9f2c41d0" sig "c2lnbmVk"
+
+// `open` is the word the language already has for what is not decided yet
+// (an open state, an open description). The line holds nothing else: a hash
+// in it would be stale after every edit and claim nothing.
+
+StampState = {draft, open, approved, changed, forged}
+
+state: File -> StampState | {missing} = {
+    file in File => {
+        match file.firstLine: {draft, open, approved, other} {
+            other => return missing         // an error, see 2
+            draft => return draft
+            open => return open
+            approved => pass
+        }
+        match hash(file.body) = file.stamp.hash: {yes, no} {
+            no => return changed            // approved at, and what changed since
+            yes => pass
+        }
+        match verify(file.stamp, publicKey(file.stamp.by)): {valid, invalid} {
+            invalid => return forged
+            valid => return approved
+        }
+    }
+}
+
+// 2. Where the rule applies.
+rule "a file without a stamp is not valid: error [missing-stamp] at its first line"
+rule "the rule is about files: `axiom check`, the editor on a folder, the extension on a saved document"
+rule "a text that is no file needs none: a playground, a text on standard input, an example in the docs"
+rule "the stamp policy applies only to recognized model files"
+rule "a Markdown or MDX file that is imported is no Axiom file and has no stamp"
+rule "`fmt` and both surfaces keep the first line as it is; the stream form carries the same line"
+rule "an edit never changes the stamp; only `axiom stamp`, `axiom approve` and `axiom sign` write it"
+
+// 3. How the files that exist get it: one command, run once per repository.
+tool "axiom" {
+    command "stamp" {                   // writes `@open` as the first line of every file that has no stamp
+        paths: List(Path) = ["."]
+        rule "a file that has a stamp is not touched"
+        rule "prints every file it changed; `--check` changes nothing and lists them"
+    }
+}
+
+example "this repository" {
+    run "axiom stamp ."
+    changes 60 files                    // every .axiom and .ax file that is no draft
+    then "axiom check ." reports no missing-stamp
+}
+
+// 4. A part of a file. A stamp line may stand above any block; it then
+//    covers that block and everything in it (deep, sketch 22). The first
+//    line covers the whole file, the inner stamps included.
+@open
+project Chat {
+    @approved by "sam" at 2026-12-07T09:30Z commit "2b539d7" hash "sha256:41c0aa17" sig "c2lnbmVk"
+    config release {
+        channel: Channel = dev
+    }
+
+    namespace Desk {                    // not approved: no line, nothing claimed
+    }
+}
+
+rule "a stamp above a block covers deep(block): its own lines and every block in it"
+rule "a block without a stamp claims nothing; only the first line of a file is required"
+rule "the record of sketch 22 is the truth; a stamp line is what its newest entry for that node says, written into the text so a reader sees it"
+rule "a stamp line that the record does not hold reads forged"
+
+// 5. In the editor (web/). The stamp of a part folds like the stamp of the
+//    file: one short line with who, when and its state.
+view "stamp" for editor {
+    fold line => "approved by sam · 2026-12-07 · changed since"
+    action "sign this part" on the part at the caret = sign below(part)
+    action "sign the file" = approve file
+    rule "signing happens where the key is, never in the server that serves the page"
+}
+
+// 6. Still open, and not for this sketch to settle.
+todo "The signer: where the key lives and how it is unlocked (sketch 19); without it nothing reads approved."
+todo "Node paths that survive an edit, so a stamp above a block still belongs to it after a rename (sketch 22)."
+todo "What the merge service asks for: nothing today, the stamp blocks nothing."

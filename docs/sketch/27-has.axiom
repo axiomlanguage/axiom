@@ -1,0 +1,95 @@
+@draft
+// Sketch 27: a thing that also has what another type has.
+//
+// 2026-12-06: One project has a logo, another a 3D model. Say once what
+// a logo is, and let a project have one, without writing the same fields into
+// every project. Is that a union, an interface, inheritance, a header file?
+//
+// It is not a union. A union (`|`) is "one or the other": a model is a
+// Blender file or a glTF file. Wanted here is "this, and also that". Both
+// are ordinary set operations, and a type (sketch 5) is a set of records, so
+// nothing new is needed in the kernel; only one word, `has`.
+
+// 1. Declared once: what a logo is. Its fields, their sets, and what holds
+//    unless a block says otherwise. `owner` is the block that has it.
+Logo {
+    file: Path = "assets/{owner.name}/logo.svg"
+    mark: Path = "assets/{owner.name}/mark.svg"
+    background: Colour = paper
+}
+
+// A union: a model is one of these, and each has its own fields. `of` says
+// which files are one: the file is the thing, so its path is not a field
+// somebody types but where the part was found.
+Blend of "*.blend" {
+    collection: Text = "Export"
+}
+
+Gltf of "*.glb" | "*.gltf" {
+}
+
+Model = Blend | Gltf
+
+// 2. Said per thing: that it has one. Only what differs is written.
+project "chat" {
+    has Logo                                    // every field by its default
+    has Model -> "models/chat.blend"            // the file says it is a Blend
+}
+
+project "auth" {
+    has Logo {
+        background = night                      // one field differs
+    }
+}
+
+project "notes" {
+}                                               // no logo, no model
+
+// 3. Read back. A part is nested under its owner, named after its type.
+chat.logo.file              // "assets/chat/logo.svg", from the default
+chat.model                  // a Blend: read from the file it points to
+chat.model.file             // "models/chat.blend"
+chat.model.collection       // "Export"
+auth.logo.background        // night
+notes.logo                  // finding: "notes" has no Logo
+
+Logo                        // as a set: every logo there is
+Project where has Logo      // every project that has one: {"chat", "auth"}
+
+// 4. A type can demand a part. That is the interface: whoever is an App has
+//    a logo, and a view can rely on it without asking.
+App {
+    has Logo
+    contains Deployment
+}
+
+// 5. What it is underneath.
+//    type Logo           a set of records
+//    its defaults        a function from the owner to a record
+//    has Logo            logo: Logo = the defaults for this owner, with the
+//                        written fields laid over them
+//    has Model -> "f"    the part is the file f (the pointer of a value, `->`,
+//                        aimed at a file); its alternative is the type whose
+//                        `of` takes the file, the rest by default
+
+// Rules
+// 1. `has K` gives the block exactly one part of type K. Its name is the
+//    type in lower case; `has Logo as wordmark` gives another name, and is
+//    how a block has two of one type.
+// 2. Parts are nested, never merged into the owner: `chat.logo.file`. Two
+//    types may both have a `file` without meeting.
+// 3. A field without a default has to be written; leaving it out is a finding
+//    at the `has` line.
+// 4. A value outside the set of its field is `invalid-value`, as everywhere.
+// 5. A default is derived, not copied: change it in the type and every part
+//    that did not write the field follows.
+// 6. A part that is a file is pointed to, not described: `has Model ->
+//    "models/chat.blend"`. The alternative of a union is then read from the
+//    file. A file that is missing, or that no alternative takes, is a finding
+//    at the `has` line. Fields can still follow in braces where they differ.
+//    Without a file the alternative is named: `has Model = Blend { ... }`.
+// 7. `contains K` (sketch 5) is "any number of"; `has K` is "exactly one".
+//
+// Compared with C++: the type is the declaration and the block is the
+// initialisation, but there is no header file. A type lives in any file and
+// is imported like every other name, and its defaults live with it.

@@ -1,0 +1,62 @@
+@draft
+// Sketch 51 (2026-12-10): the editor shows the files around the open one, so the file
+// list need not be opened.
+// Opening private.axiom showed only `Zone private`. Its child files were
+// visible only in the file list. Show that context beside the open file.
+//
+// Built (2026-12-10): points 2 to 5 and 7 in the editor (web/src/around.ts,
+// the rows `other` and `head` in web/src/view.ts, web/src/app.ts
+// `aroundRows`, test/around.test.mjs). Ghost files are shown as stored on
+// disk in every view of the editor.
+
+// 1. What is missing. One instance is written across files (work.axiom
+//    `Folders`): `private.axiom` declares `private`, the files of `private/`
+//    stand inside it, recursively. The editor shows one file, so the
+//    instance is never seen whole; the file list has to be opened to see
+//    what stands in it, and opened again to go there.
+
+// 2. The document of a file. Above and below the open file the editor shows
+//    the other files of its instance in the order of the file list (sketch 44,
+//    point 5; web/src/tree.axiom): first the files it stands in, from the top
+//    owner down, then the file, then what stands in it, depth first. Each
+//    other file is ghost text: dimmed, its line numbers its own, under a line
+//    that names it. A file inside another is indented one step more, as if it
+//    were written in its owner's braces. Its imports are left out: they say
+//    where a name comes from, not what stands there.
+//
+//        private.axiom                               ghost, the top owner
+//        Zone private
+//            private/home.axiom                      ghost
+//            Site home { kind = residence … }
+//                private/home/pc.axiom               the open file
+//                Machine pc { … }
+//                    private/home/pc/qa-pc.axiom     ghost
+//                    Host qa_pc { … }
+
+// 3. One open file. Only the open file takes keys; a click in a ghost line
+//    opens that file with the caret on the line clicked, and the line stays
+//    where it was on the screen, so the document does not jump: what is
+//    edited changes, not what is seen. Saving, conflicts, tabs and the
+//    findings stay those of the open file.
+
+// 4. Folding. Every other file can be folded to its name line, with what
+//    stands in it; the open file and the files it stands in cannot. A fold is
+//    kept per file in this browser, and the line clicked stays where it was.
+//    Which files start folded: point 7.
+
+// 5. Following the disk. The text of a ghost file comes from what the file
+//    list read (web/src/standing.ts); when a file changes on disk, it is read
+//    again and its ghost lines with it. A file of the instance that cannot be
+//    read is its name line alone.
+
+// 6. Not part of it: editing two files at once, a ghost section coloured
+//    like the open file (it is plain dimmed text at first), a file that only
+//    imports another (imports are not standing in), and the side views
+//    (picture, workflow), which keep showing the open file.
+
+// 7. What the document holds and how deep it starts unfolded. Asked with
+//    three choices (the whole instance folded, the whole instance unfolded,
+//    only above and below), the choice on 2026-12-10 was the whole
+//    instance, the top owner with everything in it.
+//    The open file's owners and its own files start unfolded, every other
+//    file is folded to its name line and unfolds with a click.

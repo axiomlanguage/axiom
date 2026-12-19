@@ -1,0 +1,37 @@
+import { Manuscript, Article, Blank, Heading, Paragraph, Example, Section, Bullet, Markdown } from "./markdown.axiom"
+
+Manuscript page {
+    Article "metadata" { title = "Two surfaces", group = "Language", position = "7", about = "One tree, two ways to write it: nested in braces, or as a stream of whole lines." }
+    Blank
+    Heading "One tree, two ways to write it."
+    Blank
+    Paragraph "A file in Axiom is one tree. **Nested** is how it is stored: blocks in braces, four spaces a level. **Stream** shows the same tree with every line whole: a block is only its head, and `at` says where the next lines go."
+    Blank
+    Paragraph "Press **Stream** over the text."
+    Blank
+    Example "Port = {hdmi, usbC, aux, usbA}\n\nproject Desk {\n    config setup {\n        plugged: Port = hdmi\n        spare: Port\n    }\n}" { language = "axiom desk.axiom" }
+    Blank
+    Paragraph "Both can be changed, and what the checker finds stands at the same place in either."
+    Blank
+    Section "Why a stream"
+    Blank
+    Paragraph "In a stream nothing is ever closed. Every line can be read when it arrives, and a text can be added to at any place by naming the place:"
+    Blank
+    Example "at Desk.setup\nextra: Port = aux" { language = "text" }
+    Blank
+    Paragraph "That suits a text that is written piece by piece, by a person or by a program."
+    Blank
+    Section "The rules of a stream"
+    Blank
+    Bullet "Lines go to the current block. At the start that is the top of the file."
+    Bullet "`at Desk.setup` makes the block that path names the current one. `at` alone goes back to the top."
+    Bullet "A path starts at the top of the file. A name picks the child with that name."
+    Bullet "A line can only go to a place that is already there."
+    Bullet "Indentation carries no meaning."
+    Blank
+    Section "On the command line"
+    Blank
+    Example "axiom view desk.axiom --as lines\naxiom view desk.lines --from lines" { language = "sh" }
+    Blank
+    Paragraph "The first prints a file as a stream, the second reads a stream and prints the stored form. `show` never writes. Only the stored form is saved; it is exactly what `axiom fmt` writes."
+}

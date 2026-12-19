@@ -1,0 +1,72 @@
+@draft
+// Sketch 42 (2026-12-08): what the settings of a folder do not say yet.
+// Keep the settings in Axiom so the same tools can read them and check the
+// files they govern.
+//
+// Built (crates/axiom-core/src/settings.rs, axiom.axiom of this repository):
+// `surface` with braces and lines, `files`, `names`, `language`. This sketch
+// records the original design and the remaining scope.
+// Implemented: indent in the core and CLI, explicit stored surfaces, and
+// opt-in CLI spelling with a local language word list and project terms.
+// Deferred: native editor indent editing/diagnostics and localized keywords.
+
+// 1. A third surface: nested by indentation, with a colon instead of braces.
+//    The same tree as the two there are; only how a body is opened and closed
+//    differs. A head that opens a body ends with `:`, the body stands deeper,
+//    and it ends where the indentation does.
+Surface = {braces, indent, lines}
+
+//        module Shop:
+//            doc "What the shop does."
+//            type Order:
+//                total: Natural
+//            save: Order -> {saved, invalid}
+//
+//    Open: `total: Natural` and `type Order:` both hold a colon. A colon at
+//    the end of a line opens a body, one with something after it annotates;
+//    whether that reads well enough, or whether a head gets no sign at all and
+//    the indentation alone opens the body, is a matter of taste. A function
+//    with a body (`save: Order -> Result = {`) needs its own answer: `=` at
+//    the end of the line, then the cases deeper.
+//    Tabs or spaces, and how many, would be a setting (`indent: Natural = 4`).
+
+// 2. The surface a folder is stored in. Today `surface` says how a text is
+//    shown (`axiom show`, the view the editor opens in); what is saved is
+//    always the form with braces, and `axiom fmt` writes only that.
+//    `stored: Surface = lines` would make `fmt` write the stream form and
+//    `check` read it. It is a one-way door for a repository (every file is
+//    rewritten once), so it is a setting someone turns on, never a default.
+
+// 3. Spelling. A word of a comment, a `doc`, a `todo` or a name (split at its
+//    capitals and `_`) is looked up in a list of words of the folder's
+//    language; one that is in no list is a finding, and the folder names the
+//    words of its own.
+Axiom {
+    spelling: Switch = on
+    words = {Axiom, Traefik, Tailnet}
+}
+
+//    Not built because it needs lists of words, and that is a decision about
+//    what the project carries: the usual lists are the Hunspell dictionaries
+//    (English under a permissive licence, German under the GPL), a few
+//    megabytes each, and the core is also the 300 KB WebAssembly file of the
+//    public page. Three ways: the lists are files beside the binary that
+//    `axiom` fetches once; the lists are compiled in for the command and left
+//    out of the page; or no list at all, and a word is only held against the
+//    other words of the folder (a word written once that differs by one
+//    letter from a word written often). The third needs nothing and finds
+//    less.
+
+// 4. The language of the words of the language itself. `language` today is
+//    the language of what a person writes for a reader. Whether `typ`,
+//    `wenn` and `gib` should read as `type`, `if` and `return` in a folder
+//    written in German is a different question: it would be one more surface
+//    (the tree stays the same, the words of the surface change), and a file
+//    of a German folder would not read in an English one without being shown
+//    in its surface.
+
+// 5. Smaller: a folder below the root with settings of its own; a file that
+//    says its own language (an example written in German in an English
+//    repository is a warning today); more languages than en and de; a rule
+//    for the names of folders; the editor and the language server showing
+//    these findings, which today only `axiom check` and `axiom verify` do.

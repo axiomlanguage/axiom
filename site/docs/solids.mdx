@@ -1,0 +1,169 @@
+export const meta = { title: 'Solids', group: 'Language', order: 8, about: '3D models in Axiom: a solid is a set of points, built with the operators of sets and drawn from the text.' }
+
+# Solids
+
+A solid is the set of the points it fills. So solids are put together like every other set of the language, with the same three operators.
+
+| Written | Means |
+| --- | --- |
+| `a | b` | the points of either: the two joined |
+| `a & b` | the points of both: what they share |
+| `a \ b` | the points of `a` that are not in `b`: `b` cut out of `a` |
+
+`&` and `\` hold tighter than `|`, as in every other set. The text below says a block and a ball and builds one solid with each operator.
+
+```axiom sets.axiom model
+Box block {
+    wide = 40
+    deep = 40
+    high = 40
+}
+
+Ball ball {
+    radius = 26
+}
+
+joined: Solid = block | ball
+shared: Solid = block & ball
+cut: Solid = block \ ball
+```
+
+The row above the picture names every solid of the text; the last one is shown until another is picked. Change `radius` and the picture follows. Drag turns the solid, Shift and drag moves it, **Fit** shows the whole again. A click on a face selects the text of the shape it belongs to, and the caret in a part lights the faces of that part. Click a parameter under the model to select that assignment in the text. For dimensions such as `radius` and `high`, the measurement is marked on the model as well. On this page the wheel scrolls the page; with Ctrl or Cmd, or a pinch, it comes nearer.
+
+## Shapes
+
+A shape is an instance: the name of its kind, a name of its own and its sizes. Lengths are millimetres, angles are degrees, and z points up. A shape stands with its middle at the origin until `x`, `y` and `z` place it.
+
+| Name | Fields |
+| --- | --- |
+| `Box` | `wide` (along x), `deep` (y), `high` (z); `round`, the radius of its edges |
+| `Cylinder` | `radius`, `high`; `round`; `along`, the axis it lies along (`x`, `y` or `z`; `z` when not said) |
+| `Ball` | `radius` |
+| `Cone` | `radius` (its base), `top` (its other end, 0 for a point), `high`; `along` |
+
+A size can refer to another part's field directly, for example `radius = sleeve.radius`. In the editor, rest the pointer on the name of an instance to give it its own view. The sliders edit numeric literals without replacing references or expressions. A constraint such as `high: Height = 14` with `Height = {10, 14, 18}` limits the slider to those values.
+
+## A solid made from another
+
+These five name the solid they are made from in `part`. `part` takes an expression, so `part = a | b` mirrors both.
+
+| Name | Fields |
+| --- | --- |
+| `Move` | `part`; `x`, `y`, `z` |
+| `Turn` | `part`; `x`, `y`, `z`: degrees about each axis, x first, through the origin |
+| `Row` | `part`, `count`; `x`, `y`, `z`: the step from one copy to the next |
+| `Ring` | `part`, `count`; `about`: the axis the copies stand around (`z` when not said) |
+| `Mirror` | `part`, `across`: the part and its image on the other side |
+
+```axiom plate.axiom model
+Box plate {
+    wide = 80
+    deep = 50
+    high = 6
+    round = 2
+}
+
+Cylinder hole {
+    radius = 2.6
+    high = 20
+    x = 30
+    y = 16
+}
+
+Mirror pair {
+    part = hole
+    across = x
+}
+
+Mirror holes {
+    part = pair
+    across = y
+}
+
+Cylinder pin {
+    radius = -> hole.radius
+    high = 24
+    x = -> hole.x
+    y = -> hole.y
+    z = 9
+}
+
+pinned: Solid = (plate \ holes) | pin
+```
+
+`Solid` is the set of all solids. The annotation `: Solid` on the last line lets the editor show the value before every name in it resolves.
+
+## Materials and lights
+
+A face is drawn as what it is made of. A `Material` says it, and a shape or a solid made from another names it in `material`:
+
+```axiom painted.axiom model
+Material steel {
+    colour = "#aeb4bd"
+    metal = 1
+    rough = 0.35
+}
+
+Material paint {
+    colour = "#c0392b"
+    rough = 0.4
+}
+
+Light sun {
+    x = 120
+    y = -160
+    z = 220
+    colour = "#fff4e0"
+}
+
+Box plate {
+    wide = 80
+    deep = 50
+    high = 6
+    round = 2
+    material = steel
+}
+
+Ball knob {
+    radius = 12
+    z = 12
+    material = paint
+}
+
+Cylinder hole {
+    radius = 5
+    high = 20
+    x = 28
+}
+
+lamp: Solid = (plate | knob) \ hole
+```
+
+| Name | Fields |
+| --- | --- |
+| `Material` | `colour`, a text like `"#c0392b"`; `metal`, from 0 to 1; `rough`, from 0 (a mirror) to 1 (chalk), 0.5 when not said; `glow`, how much it shines by itself |
+| `Light` | `x`, `y`, `z`: where it stands; `colour`; `strength`, 1 when not said |
+
+A shape wears its own material. A solid made from another hands its material to the shapes in it that name none. The wall a cut leaves wears the material of what was cut, unless the cutter names one. A shape without a material is drawn in the ink of the page.
+
+A light shines from where it stands at the middle of the solid. The first light of the text throws the shadow; up to four are drawn. A text without a light is lit from over the shoulder of whoever looks.
+
+A size that follows another is a [pointer](/docs/pointers/). The pin above points at the hole for its radius and its place: change `radius` or `x` of the hole and the pin follows.
+
+`Box`, `Solid` and the other names are known only where a text declares nothing under them. A text with its own `Box` keeps it.
+
+## The picture
+
+`axiom serve` draws the solid of the open file as the third side of its picture, **Model**; the views on this page are that view. For every point of the picture a ray asks the tree of the solid how far away it is, on the graphics card. No mesh is made, so a cut is exact at every zoom. A point asks only the shapes near it, so a solid of many hundred shapes still turns.
+
+Under the picture stand the name of the solid, the size of the box it stands in and what could not be read: a size left open, a name that is no solid, a solid made of itself. Take `high` out of the plate above to see such a note. It is a note of the picture, not a finding of `axiom check`.
+
+## What is open
+
+- No file for a printer or for another CAD system is written yet. STL and 3MF need a mesh, which this drawing never makes; STEP needs exact faces written down.
+- Nothing is drawn flat and pushed out. Every solid starts from the four shapes above.
+- `round` rounds the edges of one shape. The edge a cut or a join leaves cannot be rounded.
+- There is no arithmetic over sizes. `radius = -> hole.radius` follows a size; `hole.radius + 1` cannot be said, so a clearance is written as its own number.
+- A solid stands on nothing: no ground takes its shadow. No picture is laid on a face, nothing is of glass, and a light shines every way.
+- Every length is a millimetre. There is no set for a length yet.
+- The fields of a shape are not checked by the language: `Box` with a field `depth` is a note under the picture, not a finding in the text.

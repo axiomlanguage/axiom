@@ -1,0 +1,42 @@
+@draft
+// Sketch 2: one thing on three levels. Each level writes only what is new.
+
+import { Arm64 } from "./targets/arm64.axiom"
+
+// Level 1, intent: what.
+sum: List(Natural) -> Natural
+
+example sum([]) = 0
+example sum([1, 2, 3]) = 6
+
+// Level 2, algorithm: how. No machine yet.
+sum = {
+    values in List(Natural) => {
+        var total = 0
+        for value in values {
+            total = total + value
+        }
+        return total
+    }
+}
+
+// Level 3, machine: exactly. `on` names the target.
+// `at` says where a value lives. The lines below are Arm64's own words.
+sum on Arm64 = {
+    values in List(Natural) => {
+        values.first at x0      // address of the first number
+        values.length at x1
+        result at x0
+
+        mov x2, 0               // total
+        label next
+        cbz x1, done            // nothing left
+        ldr x3, x0, 8           // read one number, step 8 bytes
+        add x2, x2, x3
+        sub x1, x1, 1
+        b next
+        label done
+        mov x0, x2
+        ret
+    }
+}

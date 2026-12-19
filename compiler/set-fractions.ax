@@ -1,0 +1,102 @@
+import { Terminal } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { signature } from "./contracts.ax"
+import { fail } from "./scan.ax"
+import { setProduct } from "./set-exact.ax"
+
+// A fractional constant uses the Number representation only if that
+// exact decimal can be represented without rounding by binary64.
+// The scale is 10^k for 1 <= k <= 18 and the numerator is reduced.
+// Cancel each 5. All remaining denominators are powers of two.
+setBinary: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (n, scale) in (Integer, Integer) => {
+        var remaining = scale
+        var coefficient = n
+        while remaining > 1 {
+            if coefficient % 5 != 0 {
+                return 0
+            }
+            coefficient = quotient(coefficient, 5)
+            remaining = quotient(remaining, 10)
+        }
+        if coefficient < -9007199254740991 or coefficient > 9007199254740991 {
+            return 0
+        }
+        return 1
+    }
+}
+
+// Compare two exact decimal representations by promoting both to their
+// common scale. Only fractional candidates reach this path, so neither
+// Integer nor Natural can hold them.
+setFraction: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (node, n, scale) in (Integer, Integer, Integer) => {
+        let kind = load(node)
+        let a = load(node + 1)
+        let b = load(node + 2)
+        if kind > 7 {
+            let left = setFraction(a, n, scale)
+            if kind == 124 {
+                if left == 1 {
+                    return 1
+                }
+                return setFraction(b, n, scale)
+            }
+            if left == 0 {
+                return 0
+            }
+            let right = setFraction(b, n, scale)
+            if kind == 38 {
+                return right
+            }
+            return 1 - right
+        }
+        if kind == 4 or kind == 5 or kind == 7 {
+            return 0
+        }
+        let units = load(node + 4)
+        var common = units
+        if scale > units {
+            common = scale
+        }
+        let multiple = quotient(common, units)
+        let value = setProduct(n, quotient(common, scale))
+        let low = setProduct(a, multiple)
+        if (kind % 2 == 1 or kind == 6) and value < low {
+            return 0
+        }
+        if kind >= 2 and value > setProduct(b, multiple) {
+            return 0
+        }
+        let stride = setProduct(load(node + 3), multiple)
+        if stride > 0 and value % stride != low % stride {
+            return 0
+        }
+        return 1
+    }
+}
+
+// Remember both the checked exact value and its literal for emission.
+// A reference to a constant goes through the same membership check.
+setFractionalConstant: (Integer, Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (id, ty, n, scale, spelling) in (Integer, Integer, Integer, Integer, Integer) => {
+        if ty != 344 {
+            if ty <= 344 or ty >= 8192 or load(signature(ty)) != -2 {
+                return fail(6)
+            }
+            if setFraction(load(signature(ty) + 1), n, scale) == 0 {
+                return fail(6)
+            }
+        }
+        if setBinary(n, scale) == 0 {
+            return fail(21)
+        }
+        let base = signature(id)
+        store(base, -3)
+        store(base + 1, 344)
+        store(base + 2, spelling)
+        store(base + 3, n)
+        store(base + 4, scale)
+        return id
+    }
+}

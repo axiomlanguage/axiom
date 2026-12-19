@@ -1,0 +1,184 @@
+import { Terminal } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { deltaEnd } from "./delta-terms.ax"
+import { svgByte, svgText } from "./inline-svg.ax"
+import { digit } from "./scan.ax"
+import { treeByte } from "./structure-lex.ax"
+import { treeNext } from "./structure.ax"
+import { svgError, svgField, svgValue } from "./svg-shapes.ax"
+
+// Keep the original decimal digits. Normalize only the point position
+// and removable zeros. Never round an oversized dimension into range.
+// Four scratch cells hold the first and last significant digit positions,
+// the original decimal point (if any), and the highest power of ten.
+svgDigits: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (start, end, slot) in (Integer, Integer, Integer) => {
+        var p = start
+        var dot = 0
+        var first = 0
+        var last = 0
+        var size = 0
+        var power = 0
+        while p < end and (digit(treeByte(p)) == 1 or (treeByte(p) == 46 and dot == 0)) {
+            if treeByte(p) == 46 {
+                dot = p
+            } else {
+                if first == 0 and treeByte(p) != 48 {
+                    first = p
+                    if dot == 0 {
+                        power = 0 - 1
+                    } else {
+                        power = dot - p
+                    }
+                }
+                if first != 0 and dot == 0 {
+                    power = power + 1
+                }
+                if treeByte(p) != 48 {
+                    last = p
+                }
+                size = size + 1
+            }
+            p = p + 1
+        }
+        if size == 0 { return 0 }
+        if p < end and (treeByte(p) == 69 or treeByte(p) == 101) {
+            p = p + 1
+            var sign = 1
+            if p < end and (treeByte(p) == 43 or treeByte(p) == 45) {
+                if treeByte(p) == 45 { sign = 0 - 1 }
+                p = p + 1
+            }
+            if p >= end or digit(treeByte(p)) == 0 { return 0 }
+            var exponent = 0
+            while p < end and digit(treeByte(p)) == 1 {
+                if exponent > 1000000 { return 0 }
+                exponent = exponent * 10 + treeByte(p) - 48
+                p = p + 1
+            }
+            power = power + sign * exponent
+        }
+        if first == 0 {
+            power = 0
+        } else {
+            if power > 6 or power < -324 { return 0 }
+            if power == 6 and (treeByte(first) != 49 or last != first) { return 0 }
+        }
+        store(slot, first)
+        store(slot + 1, last)
+        store(slot + 2, dot)
+        store(slot + 3, power)
+        return p
+    }
+}
+
+svgDigitAt: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (slot, place) in (Integer, Integer) => {
+        let first = load(slot)
+        if first == 0 or place > load(slot + 3) { return 0 }
+        var pos = first + load(slot + 3) - place
+        let dot = load(slot + 2)
+        if dot > first and pos >= dot { pos = pos + 1 }
+        if pos > load(slot + 1) { return 0 }
+        return treeByte(pos) - 48
+    }
+}
+
+svgLowest: Integer -> Integer ! {Terminal, Storage} = {
+    slot in Integer => {
+        var low = load(slot + 3) - (load(slot + 1) - load(slot))
+        if load(slot + 2) > load(slot) and load(slot + 2) < load(slot + 1) {
+            low = low + 1
+        }
+        return low
+    }
+}
+
+// A dimension is zero, the default size (1 means 24), or a signed
+// location in the source. A field value always follows its name.
+svgNumber: (Integer, Text, Integer) -> Integer ! {Terminal, Storage} = {
+    (owner, key, fallback) in (Integer, Text, Integer) => {
+        let field = svgField(owner, key)
+        if field == 0 {
+            if fallback < 0 { return svgError("Missing required dimension") }
+            return fallback
+        }
+        let end = load(field + 4)
+        var p = svgValue(field)
+        var sign = 1
+        if treeByte(p) == 43 or treeByte(p) == 45 {
+            if treeByte(p) == 45 { sign = 0 - 1 }
+            p = treeNext(p + 1, end)
+        }
+        if p >= end or digit(treeByte(p)) == 0 {
+            return svgError("Expected a numeric literal")
+        }
+        let next = svgDigits(p, end, 1948120)
+        if next == 0 or deltaEnd(p, end) != next or treeNext(next, end) != end {
+            return svgError("Invalid dimension or magnitude above 1000000")
+        }
+        if load(1948120) == 0 { return 0 }
+        // Each mask repeats the viewport. Bound the expanded decimal
+        // spelling even for inputs with a long tail of nonzero digits.
+        if load(1948123) < -323 or load(1948123) - svgLowest(1948120) >= 64 {
+            return svgError("Geometry exceeds decimal precision or exponent limit")
+        }
+        return sign * p
+    }
+}
+
+svgPositive: (Integer, Text, Integer) -> Integer ! {Terminal, Storage} = {
+    (owner, key, fallback) in (Integer, Text, Integer) => {
+        let value = svgNumber(owner, key, fallback)
+        if value <= 0 { return svgError("Dimension must be greater than zero") }
+        return value
+    }
+}
+
+// Compare 2 * radius against a side exactly. The carry into a
+// decimal place depends only on the next digit.
+svgFits: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (radius, side) in (Integer, Integer) => {
+        if radius == 0 { return 1 }
+        if radius < 0 { return 0 }
+        svgDigits(radius, 1939997, 1948120)
+        svgDigits(side, 1939997, 1948124)
+        let low = svgLowest(1948120)
+        var i = 6
+        while i >= low {
+            var digitTwice = 2 * svgDigitAt(1948120, i)
+            if svgDigitAt(1948120, i - 1) >= 5 { digitTwice = digitTwice + 1 }
+            let a = digitTwice % 10
+            let b = svgDigitAt(1948124, i)
+            if a > b { return 0 }
+            if a < b { return 1 }
+            i = i - 1
+        }
+        return 1
+    }
+}
+
+svgPrintNumber: Integer -> Integer ! {Terminal, Storage} = {
+    location in Integer => {
+        if location == 0 { return svgByte(48) }
+        if location == 1 { return svgText("24") }
+        var start = location
+        if start < 0 {
+            svgByte(45)
+            start = 0 - start
+        }
+        svgDigits(start, 1939997, 1948120)
+        var high = load(1948123)
+        var low = svgLowest(1948120)
+        if high < 0 { high = 0 }
+        if low > 0 { low = 0 }
+        while high >= low {
+            if high == -1 {
+                svgByte(46)
+            }
+            svgByte(48 + svgDigitAt(1948120, high))
+            high = high - 1
+        }
+        return 0
+    }
+}

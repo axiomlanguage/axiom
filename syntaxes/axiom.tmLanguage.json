@@ -1,0 +1,285 @@
+{
+  "name": "Axiom",
+  "scopeName": "source.axiom",
+  "patterns": [
+    {
+      "comment": "Lexical coloring is independent of whether the first-line draft marker is active.",
+      "match": "^(?:﻿)?@draft[ \\t\\r]*$",
+      "name": "keyword.control.axiom"
+    },
+    {
+      "match": "\\b(import|from|as)\\b",
+      "name": "keyword.control.import.axiom"
+    },
+    {
+      "begin": "(\\bdoc)\\s*(\"\"\")",
+      "end": "\"\"\"",
+      "beginCaptures": {
+        "1": {
+          "name": "keyword.other.documentation.axiom"
+        },
+        "2": {
+          "name": "punctuation.definition.string.begin.axiom"
+        }
+      },
+      "endCaptures": {
+        "0": {
+          "name": "punctuation.definition.string.end.axiom"
+        }
+      },
+      "contentName": "meta.embedded.block.markdown",
+      "patterns": [
+        {
+          "comment": "The host delimiter wins over nested Markdown/HTML while states. Keep normal Markdown state only on delimiter-free lines.",
+          "begin": "(?!.*\"\"\")(?=.)",
+          "while": "^(?!.*\"\"\")",
+          "patterns": [
+            {
+              "include": "#doc-content"
+            }
+          ]
+        },
+        {
+          "comment": "Retokenize only the captured content on the closing line, so embedded markup cannot consume the host delimiter.",
+          "match": "((?:(?!\"\"\").)+)",
+          "captures": {
+            "1": {
+              "patterns": [
+                {
+                  "include": "#doc-content"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "begin": "(\\bdoc)\\s*(\")",
+      "end": "\"|$",
+      "beginCaptures": {
+        "1": {
+          "name": "keyword.other.documentation.axiom"
+        }
+      },
+      "contentName": "meta.embedded.inline.markdown",
+      "patterns": [
+        {
+          "match": "((?:\\\\.|[^\"\\\\])+)",
+          "captures": {
+            "1": {
+              "patterns": [
+                {
+                  "include": "#doc-content"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "begin": "/\\*",
+      "end": "\\*/",
+      "name": "comment.block.axiom"
+    },
+    {
+      "begin": "//",
+      "end": "$",
+      "name": "comment.line.double-slash.axiom"
+    },
+    {
+      "begin": "(?<![\\p{L}\\p{N}_])((?!(?:doc|todo|import|from)\"\"\")[\\p{L}_][\\p{L}\\p{N}_]*)(\"\"\")",
+      "end": "\"\"\"",
+      "name": "string.quoted.other.axiom",
+      "beginCaptures": {
+        "1": {
+          "name": "entity.name.type.foreign.axiom"
+        },
+        "2": {
+          "name": "punctuation.definition.string.begin.axiom"
+        }
+      },
+      "patterns": [
+        {
+          "match": "\\\\.",
+          "name": "constant.character.escape.axiom"
+        }
+      ]
+    },
+    {
+      "begin": "(?<![\\p{L}\\p{N}_])((?!(?:doc|todo|import|from)''')[\\p{L}_][\\p{L}\\p{N}_]*)(''')",
+      "end": "'''",
+      "name": "string.quoted.other.axiom",
+      "beginCaptures": {
+        "1": {
+          "name": "entity.name.type.foreign.axiom"
+        },
+        "2": {
+          "name": "punctuation.definition.string.begin.axiom"
+        }
+      },
+      "patterns": [
+        {
+          "match": "\\\\.",
+          "name": "constant.character.escape.axiom"
+        }
+      ]
+    },
+    {
+      "begin": "(?<![\\p{L}\\p{N}_])((?!(?:doc|todo|import|from)\")[\\p{L}_][\\p{L}\\p{N}_]*)(\")",
+      "end": "\"|$",
+      "name": "string.quoted.other.axiom",
+      "beginCaptures": {
+        "1": {
+          "name": "entity.name.type.foreign.axiom"
+        },
+        "2": {
+          "name": "punctuation.definition.string.begin.axiom"
+        }
+      },
+      "patterns": [
+        {
+          "match": "\\\\.",
+          "name": "constant.character.escape.axiom"
+        }
+      ]
+    },
+    {
+      "begin": "(?<![\\p{L}\\p{N}_])((?!(?:doc|todo|import|from)')[\\p{L}_][\\p{L}\\p{N}_]*)(')",
+      "end": "'|$",
+      "name": "string.quoted.other.axiom",
+      "beginCaptures": {
+        "1": {
+          "name": "entity.name.type.foreign.axiom"
+        },
+        "2": {
+          "name": "punctuation.definition.string.begin.axiom"
+        }
+      },
+      "patterns": [
+        {
+          "match": "\\\\.",
+          "name": "constant.character.escape.axiom"
+        }
+      ]
+    },
+    {
+      "begin": "\"\"\"",
+      "end": "\"\"\"",
+      "name": "string.quoted.triple.axiom",
+      "patterns": [
+        {
+          "match": "\\\\.",
+          "name": "constant.character.escape.axiom"
+        }
+      ]
+    },
+    {
+      "begin": "\"",
+      "end": "\"|$",
+      "name": "string.quoted.double.axiom",
+      "patterns": [
+        {
+          "match": "\\\\.",
+          "name": "constant.character.escape.axiom"
+        }
+      ]
+    },
+    {
+      "begin": "'",
+      "end": "'|$",
+      "name": "string.quoted.single.axiom",
+      "patterns": [
+        {
+          "match": "\\\\.",
+          "name": "constant.character.escape.axiom"
+        }
+      ]
+    },
+    {
+      "match": "\\b(project|component|module|namespace|service|type|effect|config|const|value)\\s+([\\p{L}_][\\p{L}\\p{N}_]*)",
+      "captures": {
+        "1": {
+          "name": "storage.type.axiom keyword.declaration.axiom"
+        },
+        "2": {
+          "name": "entity.name.type.axiom"
+        }
+      }
+    },
+    {
+      "match": "\\b(uses|requires|provides|connect|return|match|if|else|with|todo|config)\\b",
+      "name": "keyword.control.axiom"
+    },
+    {
+      "match": "\\b(true|false|null)\\b",
+      "name": "constant.language.axiom"
+    },
+    {
+      "match": "\\b(Text|String|Bool|Number|Integer|Natural|Dist|List|Set|Unit)\\b|[ℕℤℚℝ]",
+      "name": "support.type.axiom"
+    },
+    {
+      "match": "(?<![\\p{L}\\p{N}_])\\d+(?:\\.\\d+)?(?:[eE][+-]?\\d+)?",
+      "name": "constant.numeric.axiom"
+    },
+    {
+      "match": "[\\p{L}_][\\p{L}\\p{N}_]*(?=\\s*\\()",
+      "name": "entity.name.function.axiom"
+    },
+    {
+      "match": "→|∪|∩|∈|⊆|∅|×|↦|->|=>|[!:=|&\\\\+*/<>~-]",
+      "name": "keyword.operator.axiom"
+    },
+    {
+      "match": "[{}()\\[\\],.;]",
+      "name": "punctuation.separator.axiom"
+    }
+  ],
+  "repository": {
+    "doc-content": {
+      "patterns": [
+        {
+          "match": "\\\\.",
+          "name": "constant.character.escape.axiom"
+        },
+        {
+          "begin": "^\\s*(`{3,}|~{3,})",
+          "end": "^\\s*\\1\\s*$",
+          "name": "markup.raw.block.markdown"
+        },
+        {
+          "begin": "(`+)",
+          "end": "(?<!`)\\1(?!`)",
+          "name": "markup.raw.inline.markdown"
+        },
+        {
+          "begin": "\\$\\$",
+          "end": "\\$\\$",
+          "name": "markup.raw.math.markdown"
+        },
+        {
+          "match": "(?<![\\\\$])\\$[\\p{L}_][\\p{L}\\p{N}_]*(?:\\.[\\p{L}_][\\p{L}\\p{N}_]*)*(?![\\p{L}\\p{N}_$])",
+          "name": "entity.name.type.reference.axiom"
+        },
+        {
+          "include": "text.html.markdown#inline"
+        },
+        {
+          "include": "text.html.markdown"
+        }
+      ]
+    }
+  },
+  "injections": {
+    "L:source.axiom meta.embedded.block.markdown - markup.raw - comment - string - meta.tag - meta.link - meta.image - constant.character.escape, L:source.axiom meta.embedded.inline.markdown - markup.raw - comment - string - meta.tag - meta.link - meta.image - constant.character.escape": {
+      "patterns": [
+        {
+          "match": "(?<![\\\\$])\\$[\\p{L}_][\\p{L}\\p{N}_]*(?:\\.[\\p{L}_][\\p{L}\\p{N}_]*)*(?![\\p{L}\\p{N}_$])",
+          "name": "entity.name.type.reference.axiom"
+        }
+      ]
+    }
+  }
+}

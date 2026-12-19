@@ -1,0 +1,26 @@
+// The standalone program stores a vertex count at 0 followed by
+// seven words per vertex, n+1 edge offsets and the target indices.
+// The editor supplies the same operations on borrowed adjacency lists.
+import { Storage } from "./host.ax"
+
+graphCount: Integer -> Integer ! {Storage} = {
+    unused => load(0)
+}
+
+graphGet: (Integer, Integer) -> Integer ! {Storage} = {
+    (vertex, field) => load(1 + 7 * vertex + field)
+}
+
+graphPut: (Integer, Integer, Integer) -> Integer ! {Storage} = {
+    (vertex, field, value) => store(1 + 7 * vertex + field, value)
+}
+
+graphNext: (Integer, Integer) -> Integer ! {Storage} = {
+    (vertex, offset) in (Integer, Integer) => {
+        let size = load(0)
+        let start = 1 + 7 * size
+        let edge = load(start + vertex) + offset
+        if edge >= load(start + vertex + 1) { return -1 }
+        return load(start + size + 1 + edge)
+    }
+}

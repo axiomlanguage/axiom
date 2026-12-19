@@ -1,0 +1,77 @@
+@draft
+// Sketch 21: the developer tools, declared in the language they work on.
+// First they are declared here and written in Rust. Then their rules move
+// here. Last their bodies move here and the Rust is generated.
+
+tool "axiom" {
+    command "show" {                    // read a file in your surface
+        file: Path
+        as: Surface = own
+    }
+    command "edit" {                    // take text in your surface, save the stored form
+        file: Path
+        as: Surface = own
+    }
+    command "find" {                    // search by structure, not by letters
+        type: Type
+        name: Text
+        where: Rule
+    }
+    command "refs" {                    // every place that uses a name
+        name: Name
+    }
+    command "graph" {                   // walk from one block
+        from: Name
+        follow: {uses, contains, imports}
+        depth: Natural = 1
+    }
+    command "verify"
+    command "fmt"
+    command "approve"
+
+    every command {
+        json: {true, false} = false     // the same answer for a person and for a model
+        exit: {0, 1, 2}
+    }
+}
+
+// Step 1: declared here, written by hand in Rust. The checker holds that
+// every command has exactly one implementation and the other way round.
+refs: Name -> List(Place) on Rust = bind "axiom_core::refs"
+
+example refs("auth") = [place("chat.axiom", 3)] given {
+    file "chat.axiom" = "project \"chat\" {\n    channel \"dev\"\n    uses \"auth\"\n}\n"
+}
+
+// Step 2: the rules of the checker are data in the language. The engine
+// that runs them stays in Rust.
+rule "a used name exists" for use in Use {
+    use.target in Name
+}
+rule "a value is in its set" for field in Field {
+    field.value in field.domain
+}
+
+// Step 3: the body is written here and the Rust is generated from it.
+refs: Name -> List(Place) = {
+    name in Name => {
+        for use in Use {
+            match use.target = name: {yes, no} {
+                yes => add(place(use))
+                no => pass
+            }
+        }
+    }
+}
+refs on Rust = generated
+
+// What stays written by hand and has to be trusted.
+kernel {
+    parse
+    evaluate
+    print
+}
+
+rule "everything outside the kernel is checked against it"
+rule "a generated tool and its hand-written one give the same answers before the old one goes"
+rule "an index is kept per file by its hash, so a tool reads a file once"

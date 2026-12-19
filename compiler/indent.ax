@@ -1,0 +1,270 @@
+import { Terminal } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { closingBracket } from "./layout.ax"
+import { indentDraft, indentLex, indentMatch, indentValid, indentWhitespace } from "./indent-lex.ax"
+
+// Output cursor, exclusive limit, pending blank and nonempty flag.
+// Reserve the whole line before any write, including a possible escape,
+// marker and newline. A synthetic close precedes any pending blank.
+indentWrite: (Integer, Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (first, end, level, escaped, suffix) in (Integer, Integer, Integer, Integer, Integer) => {
+        if first == end and suffix == 0 {
+            store(1975012, load(1975013))
+            return 1
+        }
+        var blank = 0
+        if suffix != 125 {
+            blank = load(1975012)
+            store(1975012, 0)
+            if first < end and closingBracket(load(first)) == 1 {
+                blank = 0
+            }
+        }
+        var size = level * 4 + blank + escaped + end - first + 1
+        if suffix != 0 {
+            size = size + 1
+        }
+        if suffix == 123 {
+            size = size + 1
+        }
+        var pos = load(1975010)
+        if size > load(1975011) - pos {
+            return 0
+        }
+        if blank == 1 {
+            store(pos, 10)
+            pos = pos + 1
+        }
+        var spaces = level * 4
+        while spaces > 0 {
+            store(pos, 32)
+            pos = pos + 1
+            spaces = spaces - 1
+        }
+        if escaped == 1 {
+            store(pos, 92)
+            pos = pos + 1
+        }
+        var p = first
+        while p < end {
+            store(pos, load(p))
+            pos = pos + 1
+            p = p + 1
+        }
+        if suffix == 123 {
+            store(pos, 32)
+            pos = pos + 1
+        }
+        if suffix != 0 {
+            store(pos, suffix)
+            pos = pos + 1
+        }
+        store(pos, 10)
+        store(1975010, pos + 1)
+        store(1975013, 1)
+        return 1
+    }
+}
+
+// Positive entries in 1975040..1975295 are indentation widths. A negative
+// entry instead records the exact line of a matching brace to elide.
+// Raw indentation inside explicit multi-line statements carries no meaning.
+indentLevel: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (current, width, pending, targetForm) in (Integer, Integer, Integer, Integer) => {
+        var level = current
+        if pending == 1 {
+            if level == 255 or width <= load(1975040 + level) {
+                return -1
+            }
+            level = level + 1
+            store(1975040 + level, width)
+        }
+        while width < load(1975040 + level) {
+            level = level - 1
+            if targetForm == 1 and indentWrite(0, 0, level, 0, 125) == 0 {
+                return -1
+            }
+        }
+        if width != load(1975040 + level) {
+            return -1
+        }
+        return level
+    }
+}
+
+indentBody: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (first, end, sourceForm, targetForm) in (Integer, Integer, Integer, Integer) => {
+        var level = 0
+        var pending = 0
+        var depth = 0
+        var p = first
+        store(1975040, 0)
+        while p < end {
+            if level > 0 and load(1975040 + level) == 0 - p {
+                // A matched closing line was checked by indentMatch.
+                while p < end and load(p) != 10 {
+                    p = p + 1
+                }
+                if p < end {
+                    p = p + 1
+                }
+                level = level - 1
+                store(1975012, 0)
+            } else {
+                let next = indentLex(p, end, depth)
+                if next == 0 {
+                    return 0
+                }
+                var left = load(1975014)
+                var right = load(1975015)
+                var after = load(1975016)
+                let marker = load(1975017)
+                let shape = load(1975019)
+                let prior = load(1975021)
+                if left == right {
+                    store(1975012, load(1975013))
+                } else {
+                    var head = 0
+                    if sourceForm == 2 and depth == 0 and load(1975040 + level) >= 0 {
+                        var i = p
+                        while i < left {
+                            if load(i) == 9 {
+                                return 0
+                            }
+                            i = i + 1
+                        }
+                        level = indentLevel(level, left - p, pending, targetForm)
+                        if level < 0 {
+                            return 0
+                        }
+                        pending = 0
+                        if load(left) == 92 {
+                            left = left + 1
+                            while left < right and indentWhitespace(load(left)) == 1 {
+                                left = left + 1
+                            }
+                        } else {
+                            if after == 0 and marker != 0 {
+                                head = 1
+                                pending = 1
+                                if marker == 58 {
+                                    right = right - 1
+                                    while right > left and indentWhitespace(load(right - 1)) == 1 {
+                                        right = right - 1
+                                    }
+                                }
+                                if left == right {
+                                    return 0
+                                }
+                            }
+                        }
+                    }
+                    var suffix = 0
+                    var escape = 0
+                    var close = 0
+                    if head == 1 {
+                        if targetForm == 1 {
+                            suffix = 123
+                        } else {
+                            if marker == 58 and prior != 61 {
+                                suffix = 58
+                            }
+                        }
+                    } else {
+                        if targetForm == 2 and depth == 0 and left < right {
+                            if shape > 0 and level < 255 and load(left) != 92 and right - left > 2 {
+                                close = indentMatch(next, end)
+                                if close < 0 {
+                                    return 0
+                                }
+                            }
+                            if close > 0 {
+                                right = right - 2
+                                after = 0
+                                if shape == 1 {
+                                    suffix = 58
+                                }
+                            } else {
+                                if load(left) == 92 or (after == 0 and marker != 0 and right - left > 1) {
+                                    escape = 1
+                                }
+                            }
+                        }
+                    }
+                    var padding = depth + level
+                    if left < right and closingBracket(load(left)) == 1 {
+                        padding = padding - 1
+                    }
+                    if indentWrite(left, right, padding, escape, suffix) == 0 {
+                        return 0
+                    }
+                    if close > 0 {
+                        level = level + 1
+                        store(1975040 + level, 0 - close)
+                    }
+                }
+                depth = after
+                p = next
+            }
+        }
+        if depth != 0 or pending != 0 or load(1975040 + level) < 0 {
+            return 0
+        }
+        if indentLevel(level, 0, 0, targetForm) != 0 {
+            return 0
+        }
+        return load(1975010)
+    }
+}
+
+indentRange: (Integer, Integer) -> Integer ! {} = {
+    (first, end) in (Integer, Integer) => {
+        if first < 0 or end < first or end > 2048576 {
+            return 0
+        }
+        if first < 1985010 and end > 1975010 {
+            return 0
+        }
+        return 1
+    }
+}
+
+// Convert bytes in [start, stop) into [dest, limit). The result is the
+// exclusive output end or zero on failure. The caller discards incomplete
+// output on failure. Only the converter's private stack needs scratch space.
+indentConvert: (Integer, Integer, Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (start, stopAt, fromSurface, toSurface, dest, limit) in (Integer, Integer, Integer, Integer, Integer, Integer) => {
+        if fromSurface < 1 or fromSurface > 2 or toSurface < 1 or toSurface > 2 {
+            return 0
+        }
+        if indentRange(start, stopAt) == 0 or indentRange(dest, limit) == 0 {
+            return 0
+        }
+        if dest < stopAt and start < limit {
+            return 0
+        }
+        if indentValid(start, stopAt) == 0 {
+            return 0
+        }
+        var first = start
+        var output = dest
+        if start + 3 <= stopAt and load(start) == 239 and load(start + 1) == 187 and load(start + 2) == 191 {
+            if dest + 3 > limit {
+                return 0
+            }
+            store(dest, 239)
+            store(dest + 1, 187)
+            store(dest + 2, 191)
+            first = start + 3
+            output = dest + 3
+        }
+        if indentDraft(first, stopAt) == 1 {
+            return 0
+        }
+        store(1975010, output)
+        store(1975011, limit)
+        store(1975012, 0)
+        store(1975013, 0)
+        return indentBody(first, stopAt, fromSurface, toSurface)
+    }
+}

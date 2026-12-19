@@ -1,0 +1,112 @@
+// A host supplies the original bytes. The digest and the stamp reader
+// use separate slices: the body to hash and the first line to inspect.
+import { Terminal } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { digestInput } from "./digest-input.ax"
+import { shaStart, digestBlocks } from "./digest-core.ax"
+
+// The client takes a private copy of the initialized words for each
+// call. No schedule or partial digest is shared between calls.
+stampInitial: Integer -> Integer ! {Storage} = {
+    unused => shaStart(0)
+}
+
+stampDigest: Integer -> Integer ! {Terminal, Storage} = {
+    size => digestBlocks(0, size)
+}
+
+stampSpace: Integer -> Bool ! {} = {
+    c => c == 32 or c == 9
+}
+
+stampKey: (Integer, Integer, Bool, Text) -> Bool ! {Terminal, Storage} = {
+    (first, end, quoted, key) in (Integer, Integer, Bool, Text) => {
+        var i = first
+        var j = 0
+        while i < end {
+            if quoted and digestInput(i) == 92 {
+                i = i + 1
+                if i == end { return j == count(key) }
+            }
+            if j >= count(key) or digestInput(i) != byteAt(key, j) { return false }
+            i = i + 1
+            j = j + 1
+        }
+        return j == count(key)
+    }
+}
+
+// Row zero identifies the marker. Each other row holds the half-open
+// byte interval and quoting flag of the last value for that field.
+// A missing value starts at zero. A present empty word starts later.
+stampFields: Integer -> Grid(Integer) ! {Terminal, Storage} = {
+    size in Integer => {
+        var end = size
+        while end > 0 and stampSpace(digestInput(end - 1)) { end = end - 1 }
+        var fields = grid(3, 6, 0)
+        var i = 0
+        while i < end and not stampSpace(digestInput(i)) { i = i + 1 }
+        if stampKey(0, i, false, "@draft") {
+            if i == end { fields[0, 0] = 1 }
+            return fields
+        }
+        if not stampKey(0, i, false, "@approved") { return fields }
+        fields[0, 0] = 2
+        var field = 0 - 1
+        while i < end {
+            while i < end and stampSpace(digestInput(i)) { i = i + 1 }
+            if i == end { return fields }
+            let quoted = digestInput(i) == 34
+            if quoted { i = i + 1 }
+            let first = i
+            if quoted {
+                while i < end and digestInput(i) != 34 {
+                    if digestInput(i) == 92 and i + 1 < end { i = i + 1 }
+                    i = i + 1
+                }
+            } else {
+                while i < end and not stampSpace(digestInput(i)) { i = i + 1 }
+            }
+            if field < 0 {
+                field = 0
+                if stampKey(first, i, quoted, "by") { field = 1 }
+                if stampKey(first, i, quoted, "at") { field = 2 }
+                if stampKey(first, i, quoted, "commit") { field = 3 }
+                if stampKey(first, i, quoted, "hash") { field = 4 }
+                if stampKey(first, i, quoted, "sig") { field = 5 }
+            } else {
+                if field > 0 {
+                    fields[0, field] = first
+                    fields[1, field] = i
+                    fields[2, field] = 0
+                    if quoted { fields[2, field] = 1 }
+                }
+                field = 0 - 1
+            }
+            if quoted and i < end { i = i + 1 }
+        }
+        return fields
+    }
+}
+
+StampState = {none, draft, unreadable, changed, unverified}
+
+stampState: (Integer, Text, Text) -> StampState ! {} = {
+    (marker, hash, body) in (Integer, Text, Text) => {
+        if marker == 0 { return none }
+        if marker == 1 { return draft }
+        if count(hash) < 15 { return unreadable }
+        for i in 0..6 {
+            if byteAt(hash, i) != byteAt("sha256:", i) { return unreadable }
+        }
+        var same = true
+        for i in 7..count(hash) - 1 {
+            var c = byteAt(hash, i)
+            if c >= 65 and c <= 70 { c = c + 32 }
+            if not ((c >= 48 and c <= 57) or (c >= 97 and c <= 102)) { return unreadable }
+            if i - 7 >= count(body) or c != byteAt(body, i - 7) { same = false }
+        }
+        if same { return unverified }
+        return changed
+    }
+}

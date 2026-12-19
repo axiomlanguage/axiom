@@ -1,0 +1,25 @@
+// Source rendering is optional and used as a test oracle. All names
+// and literal bounds come from the same domains as the binary.
+import { Terminal } from "axiom:effects"
+import { IndexDomain, domains } from "./domains.ax"
+
+swiftPredicate: IndexDomain -> Integer ! {Terminal} = {
+    domain in IndexDomain => {
+        out("public func ")
+        out(domain.name)
+        line("(_ index: Int64) -> Bool {")
+        out("    return index >= 0 && index < ")
+        decimal(domain.words)
+        line("")
+        return line("}")
+    }
+}
+
+main: Integer -> Integer ! {Terminal} = {
+    unused in Integer => {
+        for domain in domains(true) {
+            swiftPredicate(domain)
+        }
+        return 0
+    }
+}

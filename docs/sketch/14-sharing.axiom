@@ -1,0 +1,72 @@
+@draft
+// Sketch 14: sharing that is safe by design. Each installation keeps its own
+// database. Over the gateway it hands out cards: a few named fields of a
+// type. The side that owns the data writes the list. Whoever reads this file
+// knows everything that can leave, without reading any code.
+
+// What an agent is inside its installation.
+Agent {
+    id: AgentId
+    name: Text
+    picture: Image
+    owner: Person
+    memory: Notes
+    credentials: Vault
+}
+
+// An id says where it is from, so two installations never mix up records.
+AgentId = {installation: InstallationId, local: Text}
+
+installation "friend-home" {
+    gateway "door" {
+        // Nothing leaves unless a share lists it. This is the whole list.
+        share Agent with "sam-private" {
+            id
+            name
+            picture
+        }
+    }
+}
+
+// What arrives is a different type: a card. It has only the shared fields,
+// says where it came from, and is stored in the receiver's own database.
+Card(Agent) {
+    id: AgentId
+    name: Text
+    picture: Image
+    from: InstallationId
+    kept until: Date            // a copy cannot be called back, so it runs out
+}
+
+// Why this holds without reading the code. Each line is a check on the
+// design, not a promise of the programmer.
+
+// 1. One door. Only the gateway has the effect Cross. A function without
+//    `! {Cross}` in its contract cannot send anything out.
+effect Cross
+send: Shared -> Unit ! {Cross}
+
+// 2. Only shared values fit through. `send` takes Shared, and the only way
+//    to make a Shared value is a share block. A private field does not fit.
+leak: Agent -> Unit ! {Cross} = {
+    agent in Agent => send(agent.memory)        // error: Notes is not Shared
+}
+
+// 3. The list is finite, so it can be shown and checked completely.
+property for field in {owner, memory, credentials} {
+    field not in share Agent with "sam-private"
+}
+
+// 4. What arrives stays apart. A Card is never an Agent, so nothing from
+//    outside can act as, overwrite or be mistaken for a local record.
+adopt: Card(Agent) -> Agent                     // error: no such conversion exists
+
+// 5. A share only hands out. Writing back needs its own line on the
+//    owner's side (`offers ... write`), and there is none here.
+
+// 6. A change to any share is a change of the roadmap: the difference in
+//    "what leaves" is shown to the owner before it takes effect.
+
+rule "what a share lists is copied as a card; nothing else leaves"
+rule "every field is private until a share names it"
+rule "the gateway, the checker and the sealing are the only parts that have to be trusted"

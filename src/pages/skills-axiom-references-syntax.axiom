@@ -1,0 +1,192 @@
+import { Manuscript, Heading, Blank, Paragraph, Section, Example, DataTable, TableRow, Subsection, Markup, Markdown } from "./markdown.axiom"
+
+Manuscript page {
+    Heading "Syntax reference: current structural subset"
+    Blank
+    Paragraph "This reference describes the **0.6 implementation**. The [algorithm guide](algorithms.md)\nteaches the accepted case/sequence design separately; it must not be inferred\nfrom the fact that the tokenizer recognizes `=>` or that a file has no findings.\nUse [modeling](modeling.md) to choose the correct kind of declaration."
+    Blank
+    Section "Lexical notation and values"
+    Blank
+    Paragraph "Use ordinary keyboard-typable ASCII operators and builtin names in new Axiom source.\nLegacy Unicode syntax is still read for compatibility; do not rewrite old user\nfiles during validation. Names may contain Unicode letters in the parser, but\nnew teaching examples use simple ASCII identifiers. Prose need not be ASCII."
+    Blank
+    Paragraph "Statements end at a newline or semicolon. Structural blocks use braces. Comments\nare `// ...` or `/* ... */`. Identifiers are case-sensitive, start with a letter or\n`_`, then contain letters/numbers/`_`. Hyphens are not part of identifiers. Avoid\nkeywords as new declaration names. Quoted strings use single/double quotes;\n`doc` can use triple double quotes for multiline text. Prefer ordinary double\nquotes with normal escapes in configuration."
+    Blank
+    Example "Mode = {fast, safe}\nRetryCount = {0, 1, 2, 3}\nconfig SaveOptions {\n    mode: Mode = safe\n    retries: RetryCount = 2\n    enabled: Bool = true\n    label: Text = \"Save notes\"\n}" { language = "axiom" }
+    Blank
+    Paragraph "`name = value` declares a value; `name: Domain = value` also supplies its allowed\nset. `name: Domain` may remain unassigned. `const Name = ...` and\n`value Name = ...` are also recognized declarations. A finite state's bare name\nis a value when it belongs to the annotated set; do not create a dummy declaration\nfor every state. Strings, numbers, booleans and null are distinct values."
+    Blank
+    Section "Domains and set operations"
+    Blank
+    DataTable {
+        TableRow "| Spelling | Meaning / current boundary |"
+        TableRow "| --- | --- |"
+        TableRow "| `{saved, invalid}` | Finite set of state literals |"
+        TableRow "| `{}` | Empty set; `! {}` is a pure contract |"
+        TableRow "| `A \\| B` | Set union; finite literal-set checks supported |"
+        TableRow "| `A & B` | Intersection; finite literal-set checks supported |"
+        TableRow "| `A \\ B` | Difference; finite literal-set checks supported |"
+        TableRow "| `(A \\| B)` | Explicit grouping |"
+        TableRow "| `Text` / `String` | String-valued scalar constraint |"
+        TableRow "| `Bool` | Boolean-valued scalar constraint |"
+        TableRow "| `Number` | Numeric scalar constraint |"
+        TableRow "| `Integer` | Integral scalar constraint |"
+        TableRow "| `Natural` | Non-negative integral scalar constraint, including zero |"
+        TableRow "| `10..120`, `0..`, `..0` | A range of numbers, both ends among them; an end left out is open. Checked |"
+        TableRow "| `10..120 by 2`, `Natural by 2` | Every nth number counted from the lowest (from zero where nothing is lowest): a step, so \"even\" or \"divisible by 5\". Checked, also with `&` and `\\` |"
+        TableRow "| `Draft` | A name alone on a line: an opaque named domain; fields/representation remain unspecified |"
+        TableRow "| `2 of Color` | Every choice of two members of a finite set, order not counted; a value is `white + black` |"
+    }
+    Blank
+    Paragraph "The current scalar checker understands finite sets/operations, references to\nsupported domains, and the listed builtin scalar families. Do not extrapolate\nthat to general type-level computation. A parsed `Draft | {null}` contract does\nnot prove subtyping, case coverage or result compatibility. `List`, `Set`, `Unit`\nand `Dist` are recognized names, **not evidence of implemented generic, unit-value\nor probability semantics**. `List(Natural)` belongs to the accepted algorithm\ndesign, not a fully validated generic type system."
+    Blank
+    Paragraph "A set made of sets is written with round brackets only: `List(Order)`,\n`Set(Node)`, `Grid(Number)`. `List<Order>` is an error (`angle-brackets`).\nOperators keep one meaning: `|`, `&`, `\\` on sets; `+ - * / %` and comparisons\non numbers (`+` also joins two lists); `and`, `or`, `not` on Bool; a text has no\noperator, so `axiom gen`\nleaves `+` or `-` of two texts open."
+    Blank
+    Paragraph "Store operators as signs. In the web editor and VS Code personal view,\n`notation = en` displays `->` as `to`, `!` as `does`, `|` as `union` and `+` as\n`plus`. Personal settings in `~/.config/axiom/axiom.axiom` can replace a\nword with `signs { \"->\" = \"nach\" }`. Use one word per sign. A field named\n`plus` keeps its spelling. Personal edits must round-trip exactly."
+    Blank
+    Paragraph "What each sign means on which kind of value stands in `axiom:operators`\n(lib/operators.axiom). On a set of numbers, `+`, `-` and `*` with a number on\nthe right work on each member: `Shifted = 0..10 + 10` is `10..20`."
+    Blank
+    Subsection "Combinations"
+    Blank
+    Paragraph "`N of Set` stands alone as a domain or behind a name (`Paws = 2 of Color`); it\nis not combined with `|`, `&` or `\\`. A value of it is written as its members\njoined by `+` in any order, and `axiom check` reports `invalid-value` when that\nis no combination of the set. A function or a `match` over it is routed by\nproperties, one per case, instead of one case per combination:"
+    Blank
+    Example "look: 2 of Color -> {plain, mixed, loud} ! {} = {\n    red => loud                 // red is among them\n    same, not red => plain      // all are one member, and none is red\n    white, black => mixed       // white is among them and black is\n}" { language = "text" }
+    Blank
+    Paragraph "A member alone: it is among them. `same`: all are one member. `a + b`: exactly\nthat combination. `not` turns a word around, a comma means and. Every\ncombination must be taken by exactly one case; write `same, not red` rather\nthan rely on an order of the cases. The editor counts this and shows what is\nopen or taken twice; no command reports it, and the body of a function stays\noutside the verified subset. There is no ordered form yet: for places that\ncount keep separate values or nested matches."
+    Blank
+    Section "Structural declarations"
+    Blank
+    Paragraph "The parser recognizes `project`, `component`, `module`, `namespace`, `service`\nand `config`. The author chooses meaning; the parser does not prevent a mistaken\nfeature-as-project model. Prefer modules/functions for a feature, namespaces for\nwork organization, and actual components/services for architecture."
+    Blank
+    Example "Draft\neffect Storage\nOutcome = {saved, invalid, unavailable}\n\nmodule NoteSaving {\n    save: Draft | {null} -> Outcome ! {Storage}\n}" { language = "axiom" }
+    Blank
+    Paragraph "No `spec` wrapper is required or recognized as a structural container. Names can\nbe declared at the file's top level. A block establishes scope: the example's\nfunction is `NoteSaving.save`. Repeating a block with the same name is not an\nimplicit merge or extension of its earlier definition."
+    Blank
+    Subsection "Sets and instances without a keyword"
+    Blank
+    Paragraph "A set needs no word in front of it (2026-12-07). A name alone on a line\nis a set; a name followed by a block is a set too, and the block holds its\nfields and the sets inside it. A set followed by a name is an instance of\nit, with or without a block. A name may stand in quotes wherever a name is\ndeclared; the name is the text between the quotes."
+    Blank
+    Example "Color = {white, black, red}\n\nPath\n\"Build output\"\n\nCat {\n    paw: Color\n    Tail {\n        length: Number\n    }\n}\n\nCat tom\nCat \"Mr Whiskers\" {\n    paw = black\n}\nCat.Tail stub\nNumber lives\n\npet: Cat = tom" { language = "axiom" }
+    Blank
+    Paragraph "There is no keyword for a type: a type is a set and a name alone declares one.\n`type` in front of a name is still read in older files, named as a warning\n(`type-word`) and taken out by `axiom fmt`; do not write it. A keyword\ntakes a quoted name as well (`project \"My app\"`). Nested sets are reached by\ntheir path (`Cat.Tail`). An instance refers to its set (a missing set is an\nopen `missing-reference`), the name in front has to name a set, and an instance is a\nvalue of the set it was written with and of no other: `pet: Cat = rex` beside\n`Dog rex` is `invalid-value`. Inside a function body a line is a step and\ndeclares nothing; a word of the language or a builtin set alone (`Text`)\ndeclares nothing either."
+    Blank
+    Paragraph "A set with fields is the set of the states its fields can take, and an instance is one\nof them (2026-12-07). Each value an instance sets is held against the\nfield of the same name in its set: `paw = black` in `Cat tom { ... }` has to\nbelong to the set `Cat` gives `paw` (`invalid-value`), and a field the set\ndoes not have is the error `unknown-field`. A field that is left out stays\nopen; a set without fields constrains nothing. Fields can share a line: a\ncomma ends one like a line break (`name: Text, paw: Color`), outside function\nbodies. What needs no instance is declared in the set and reached through it\n(`Cat.describe`); there is no separate static form."
+    Blank
+    Paragraph "Not checked yet, so do not rely on it: which fields an instance leaves open,\nan instance with a value of its own (`Cat tom = ...`), a call such as\n`Cat.describe(tom)`, and a quoted name in a set position or inside a path\n(`x: \"Build output\"`, `Cat.\"Odd tail\"`). Prefer plain names for anything\nthat is referred to."
+    Blank
+    Paragraph "A name in quotes is the name (2026-12-08): `\"black\"` and `black` are one\nmember of a set, whichever way the set or the value is written. `paw =\n\"black\"` belongs to `{white, black}`, `x: {\"a\", \"b\"} = a` holds, and a name\nthat is no word (`\"two words\"`) is written in quotes on both sides. In quotes\nit is a text as well and belongs to `Text`. A number is no name (`\"1\"` is not\n`1`), and neither are `true`, `false` and `null`."
+    Blank
+    Subsection "Targets: a state to reach"
+    Blank
+    Paragraph "The state a thing is in and the state it should reach are two instances of\none set (2026-12-08). `now` and `target` in front of the set say which:"
+    Blank
+    Example "Built = {missing, built}\nEditor {\n    colours: {model, core}, find: Built\n}\nnow Editor {\n    colours = model, find = missing\n}\ntarget Editor Shipped {\n    colours = core, find = built\n    Editor Colours {\n        colours = core\n    }\n    Editor Find {\n        uses Colours\n        find = built\n    }\n}" { language = "text" }
+    Blank
+    Paragraph "`now Editor` needs no name (it is then `now`); a target states only the\nfields it wants. Never type the difference or a state such as `done`: every\nfield a target states is one step, reached when `now` has that value, and a\ntarget is `done`, `next` or `later` by that. Split a target by writing\ninstances of its set inside it, and say with `uses Name` which part comes\nfirst. The parts have to give what the target states: a step no part gives is\n`target-gap`, a field a part sets beyond the target `target-surplus`, the same\nstep in two parts `target-twice` (information, not errors). `axiom deltas"
+    Markup "<file>` prints the tree with steps and states. `target` and `now` are words"
+    Paragraph "only in front of a set; `target: Text` is a field."
+    Blank
+    Paragraph "Not built, so do not rely on it: `now` read from a repository, an imported\nset in `axiom deltas` (it reads one file by itself), a part of another set,\nand a state on the way to the one the target states."
+    Blank
+    Subsection "Structures and destinations: rendering"
+    Blank
+    Paragraph "A user interface, or anything else that is a tree, is written once as\ninstances and rendered through a destination (2026-12-08). The words are\nsets, the structure is instances of them, and the name of an instance is the\ntext it shows:"
+    Blank
+    Example "Space = {none, md}\nSwitch = {on, off}\nColumn {\n    gap: Space = none\n}\nButton {\n    enabled: Switch = on\n}\nDestination\nWords\n\nColumn Board {\n    gap = md\n    Button \"Check all\"\n    Button \"Repair\" {\n        enabled = off\n    }\n}\n\nDestination Html {\n    Column = \"\"\"\n    <div style=\"gap: $gap\">\n      $children\n    </div>\n    \"\"\"\n    Button = '<button$enabled>$name</button>'\n    Words Space {\n        none = \"0\", md = \"16px\"\n    }\n    Words enabled {\n        on = \"\", off = \" disabled\"\n    }\n    Words escape {\n        \"&\" = \"&amp;\", \"<\" = \"&lt;\"\n    }\n}" { language = "text" }
+    Blank
+    Paragraph "A destination holds one text per set: `$name` is the name of the instance,\n`$children` what is written inside it, `$field` a field (its own value or the\none its set gives), `$$` a dollar sign. A block named like a field or like\nthe set of a field gives the word for each member; `escape` says what a piece\nof a text is replaced with (a value can be named in quotes with `=`). Keep\nHTML, SwiftUI or any other output out of the structure: write a second\ndestination instead. `axiom render <file> [structure] --to <file>\n[destination]` prints the result and names what could not be written out\n(`render-missing`, `render-open`, `render-unknown`, `render-value`).\n`examples/ui/` in the Axiom repository holds a full example."
+    Blank
+    Paragraph "A component needs no text in a destination. A part the destination has no\ntext for is written through the function on its type (one input of the type,\n`! {}`, a result that is drawn), by `axiom render` and the preview:"
+    Blank
+    Example "radio: Radio -> Row ! {} = {\n    r in Radio => {\n        return Row {\n            press = r.press\n            Box { size = md, radius = full, stroke = thick, border = ring(r) }\n            Label r.name\n        }\n    }\n}" { language = "axiom" }
+    Blank
+    Paragraph "In the body `r.name` is the name of the part, `r.children` what is written\ninside it (written inside a part that is built, each stands there),\n`r.press` its event, and `Label r.name` names a part by a value. One word\nthat is a member of the set of a field, or of the set the function gives, is\nthat member (`padding = none`). Build a component of your own this way from\n`Row`, `Column`, `Label` and `Box` of `axiom:ui` instead of writing HTML.\nWhat those parts do not give is mapped onto `Element` of `axiom:ui`, one\nelement of HTML as a structure (its name the tag, its fields the attributes\n`class`, `style`, `id`, `title`, `role`, `tabindex`, `href` and some\n`aria-…`): `return Element \"kbd\" { class = \"ax-kbd ax-size-$k.size\", Label\nk.name }`. A text in a body is joined from the names of the body (`$k.size`).\nA type may have one function for each language (`html: Key -> Element`,\n`plain: Key -> Line`); a destination takes the one whose result it has a\ntext for. Write a text in a destination only for what neither way reaches\n(docs/sketch/66-mappings.axiom).\nEvery component of `axiom:ui` is itself such a function (`button: Button ->\nElement`); Html has the texts `Element`, `Void` (an element HTML does not"
+    Paragraph "close: `Void \"input\" { type = \"text\" }`) and `Field` and none for a\ncomponent. In such a function a field HTML sets by being there stands under\n`if` (`if b.enabled == off { disabled = \"\" }`), a field whose name is no word\nof Axiom is written in quotes (`\"aria-busy\" = \"true\"`), and `b.icon` written\ninside the element is the icon's picture. A word of a set of the library is\na class of its sheet (`gap = md` is `ax-gap-md`). A field the type gives no\nvalue and the part does not write is said (`render-open`) and written empty\n(docs/sketch/70-library.axiom).\nInside a structure a set the file imports or names at its top, alone on a\nline or before a block, is a part without a name: `Divider`, `Button { icon =\nplus }`. It says no name (`$name` and `r.name` are empty). Outside a\nstructure, and for a name the file does not know at its top, a name alone is\nstill a set (docs/sketch/73-unnamed.axiom).\nA word with a capital letter in the `frame` of a destination names a set:\none part of it stands around the structure and is drawn as any part is\n(`$Document` in Html, written by `document: Document -> Element`). A part a file\ndeclares, named alone inside a part a body builds (`Element \"style\" { look"
+    Paragraph "}`), is handed on as it is. A part the destination has neither a text nor a\nfunction for is written by the one other destination in the file of its\ntype that has a text for it, and stands as written: the sheet of a page by\nCss (`axiom:ui-sheet`), its script by JavaScript (`axiom:ui-script`)\n(docs/sketch/74-page.axiom)."
+    Blank
+    Paragraph "A destination can map the components of another file onto a structure of\nits own: sets for the calls of its language, a function from each component\nonto them in the file of the destination, and one short text for each set\n(`axiom:swiftui`, docs/sketch/75-swiftui.axiom). A function that draws a\ntype is looked for in the file of the part, then in the file of the\ndestination, then in the file of the type. `$fields` in a text are the\nfields a part is given, each as the text `Field` says, with the text\n`Between` between two. A member of a field is written with the words of\nthe set of the field and then of the sets that one is written from\n(`Length = Space | 0..999`). In a body a set of parts alone is one part of\nit (`Bold`, `shape = Capsule`), and a field that holds the one word it is\nnamed itself means what that word names outside its part (`said = said`).\nSupported in a body today: `let`, `var`, `if`/`else`, `match`, `while`,\n`for part in list`, `return`, calls of `! {}` functions, a list `[a, b]`,\n`count(list)` and one part of it by its place (`list(0)`). Between the braces\nof a part that is built, `for step in s.children { … }` writes its inside\nonce for each part and `if … { … } else { … }` a field or a part only when"
+    Paragraph "it holds; not yet a `match` there, `for` over the members of a set, or a\nfunction applied to each part. A page written by `axiom render` runs no\nfunction: a part whose function works with a value of the file is worked out\nonce for each member (a few members only), anything else is shown as it\nstarts and reported as `render-open` (docs/sketch/64-components.axiom)."
+    Blank
+    Paragraph "A control says what pressing it changes in a block named for its event, over\nthe values of its file: `count: Number = 0` and `Button Add { press { count =\ncount + 1 } }`; a text reads `$count`, a field names it (`value = count`).\nThe editor's preview works a press out through the core; a page written by\n`axiom render` carries a script (the destination's text `Script`) that does\nit for arithmetic, comparisons and `and`/`or`/`not`, and leaves out an\nevent that calls a function (`render-open`). Input, Switch, Checkbox and Tab\nchange the value their field names without a block: `checked = dark` turns\n`dark`, `text = name` keeps what is typed, and `Tabs { selected = view }`\nsets `view` to the name of the Tab pressed. The type names the field an\nevent changes: `press: Event = checked`."
+    Blank
+    Paragraph "Not built, so do not rely on it: other events than `press`, `for` and\n`match` inside a structure a file writes (they are built only inside a part\nthe body of a function builds, above), a destination checked by `axiom\ncheck`, and flow charts of functions."
+    Blank
+    Paragraph "`axiom gen <file> --to typescript|rust|cpp` is something else: it prints the types, values and functions of a file as source code of that language without any destination, and names on standard error what it left open or did not generate (instances, a body step other than `match`, `return` and a member)."
+    Blank
+    Paragraph "`axiom gen <file> [instance] --to nix` writes one instance (named by its path in the file, or the only one at its top) as a NixOS module: an instance is an attribute set, `snake_case` names become `camelCase`, a name in quotes stays as written and a dot in it separates attributes, a set with a field `under` puts its instances under that path, and a value of a field whose set is `Nix` is written as the Nix expression it holds. The core knows nothing of NixOS; the sets that mirror its options belong to the model that uses them. A secret is named there (where its value lives, who gets it, which service reads it), never its value (docs/sketch/48-nixos.axiom)."
+    Blank
+    Section "Function contracts versus bodies"
+    Blank
+    Paragraph "Use `name: Input -> Output ! Effects`. Every intended function has all three\ndomains; omitted effects remain Information in the editor while the description\nis being written. A contract-only function is allowed. An abstract helper is not\nautomatically a task, implementation or proof of behavior."
+    Blank
+    Paragraph "The parser also accepts the older separate body scaffold after a signature:"
+    Blank
+    Example "Draft\neffect Storage\npersist: Draft -> {saved, unavailable} ! {Storage}\npersist(draft) = todo \"Specify the requested storage behavior.\"" { language = "axiom" }
+    Blank
+    Paragraph "This is a **legacy editor-compatible scaffold**, not a second argument-list\ncontract and not the preferred accepted algorithm notation. It links the body\nto its declared name and can collect some references/locals. It does not implement\nthe general algorithm checker. For real proposed logic, use the explicit input\ncase design from [algorithms](algorithms.md), with its draft boundary."
+    Blank
+    Paragraph "`todo \"...\"` yields an informational open description where understood. The\naccepted `todo[refine]` workflow modifier is not yet a checked task system."
+    Blank
+    Section "Match headers and pass: accepted algorithm design"
+    Blank
+    Paragraph "These spellings extend the **documented algorithm design**, not the current 0.6\nbody checker. They are included here for lookup; the structural syntax above\nremains unchanged. See [algorithms](algorithms.md) for complete semantics."
+    Blank
+    Example "match waterLevel(order): {enough, low} {\n    low => return needsWater\n    enough => pass\n}" { language = "text" }
+    Blank
+    Paragraph "`match expression: Domain { cases }` evaluates the subject once and handles one\nof its cases. Show the full known result domain at every match, including nested\nones. Prefer an explicit finite set when available; an opaque/large domain may\nuse its actual domain expression or alias. The annotation comes from the subject\ncontract, not from the listed cases. It does not narrow the value, filter states,\ncast, or manufacture proof. Unknown contracts leave the agreement unverified."
+    Blank
+    Paragraph "`pass` explicitly does nothing in a handled branch. The following statement is\nstill executed; after the branch finishes, the sequence continues after the\nmatch. It is not loop `continue`, function `return`, branch fallthrough, a default\ncase or an implicit result. Missing branches remain missing despite any `pass`\nelsewhere. Prefer flat early-return checks; retain nesting where paths or local\nbindings actually require it. Neither this notation nor an empty finding list\nproves that the current parser understood the algorithm."
+    Blank
+    Section "Imports and document references"
+    Blank
+    Example "import { NoteSaving as Saving, Outcome } from \"./contract.spec.axiom\"\nimport * as Contract from \"./contract.spec.axiom\"\nimport Rationale from \"./rationale.md\"\n\nnamespace SaveNotePlan {\n    doc Rationale\n    uses Saving\n    doc \"Review $Saving.save and $Contract.Outcome.\"\n}" { language = "axiom" }
+    Blank
+    Paragraph "Imports are file-level and use explicit relative paths and extensions. Named and\nnamespace imports select `.axiom` declarations; default imports select opaque\n`.md`/`.mdx` document modules (and a `.jsx` renderer a function on a type draws with). No `export` keyword is necessary for a file's own\ntop-level declarations. Imported bindings are not automatically re-exported.\nPackage/URL imports and cross-workspace lookup are not supported."
+    Blank
+    Paragraph "A set says what its instances stand in with `in` in its body (`Machine { in Site, Zone }`,\ndocs/sketch/44-stands-in.axiom): an instance of it stands directly inside an\ninstance of one of those sets, in its braces or in a file of that instance's\nfolder; anywhere else is the error `invalid-nesting`. An instance at the top of\na file that no folder continues is information (`open-nesting`). A set without\n`in` stands anywhere. The names after `in` are separated by commas and end with\nthe line."
+    Blank
+    Paragraph "A folder goes on with the instance of its name (2026-12-10): beside\n`home.axiom`, which declares `home` at its top, the files of the folder `home/`\nstand inside `home`. `Host qa_pc` in `home/pc/qa-pc.axiom`, beside\n`home/pc.axiom` with `Machine pc`, is `home.pc.qa_pc` wherever `home` is\nimported, and every folder further up with such a file adds its name in front.\nThe folder has to be named exactly like the declaration; a folder without such\na file is only a folder. A name given inside the instance and again by a file\nof its folder is declared twice (`ambiguous-definition`). `axiom check` on a\nfile reads the folders of the files it reads, and so does the editor page. Not\nbuilt yet: a file in the folder sees the names of the instance only through an\nimport."
+    Blank
+    Paragraph "`uses` and `connect` collect explicit references; they do not establish call\norder, data transfer, interface compatibility or a runtime connection. `$Name`\nand `$Name.member` in inline `doc` are explicit documentation references. Plain\nprose is literal. Escaped dollars, Markdown code spans/fences, HTML attributes\nand link destinations are not interpreted as references. Imported Markdown/MDX\nis entirely opaque: its `$Name` text is not scanned and its components do not run.\nMarkdown/HTML highlighting is not a rendered documentation preview."
+    Blank
+    Section "Configuration and inspection"
+    Blank
+    Paragraph "The same `config` blocks can occur inside an actual project or at file level.\nThere is no mandatory configuration file extension or separate provider grammar.\nProjects may own `config repo` and `config deployments`, whose named entries can\nrefer to shared host configs. Absent sections are permitted. See the self-contained\nexample in [modeling](modeling.md)."
+    Blank
+    Paragraph "The project profile checks known shapes: a known `repo.url` must be text; each\nnamed deployment must be config-shaped; `host` may reference a config and `runtime`\nmay be text or an admitted finite state. Additional fields remain data, not a\npromise of provider-specific validation. No implicit branch, environment lookup,\nsecret lookup, override precedence or deployment follows from these descriptions."
+    Blank
+    Paragraph "**Axiom: Inspect Project Configuration** creates an untitled JSON view containing\nsource locations, literals, reference identities and explicit unknowns. Unsaved\nimported source is included. It is not a deployable export or lossless serialization;\nkeep the Axiom source. The reader is implemented in `crates/axiom-core/src/configuration.rs`\nin the repository; this portable skill does not require a checkout to explain it."
+    Blank
+    Section "Draft mode and diagnostics"
+    Blank
+    Paragraph "`@draft` alone on the first line skips parsing/analysis of the entire file. A BOM\nand trailing whitespace are accepted; leading blank lines/comments are not.\nRecognized tokens keep lexical highlighting. There are no checked exports,\nparser-based completion or semantic tokens. Imports and implementation anchors\npointing into drafts are unvalidated, not silently confirmed or fabricated missing\ndefinitions. Removing the marker restores analysis, not support for future syntax."
+    Blank
+    Paragraph "The editor of `axiom serve` shows a value while the pointer rests on its name;\nno line asks for it. A value is drawn by what draws its type: a function on the\ntype with one input of it, `! {}` and a result something draws\n(`dial: Angle -> Dial ! {}`, where `Dial` is imported from a `.jsx` file or\nis a type a destination of the file has a text for), otherwise a destination\nwith a text for the type (its visualiser, `$value` for what a plain value\nholds), otherwise the shape of the value (a set as its members, a colour, an\naddress, a number with the control of its set, a `latex\"…\"` formula). The\nfile of the value is looked at before the file that writes the type; two of a\nkind draw nothing. A `.jsx` component is given `value`, `bounds`, `choices`\nand `change`, and only a value the set holds is written. An instance that\nnothing else shows is shown by its fields, and a field the instance writes can\nbe changed there. Arithmetic and a call of a function whose contract says\n`! {}` are worked out for the editor and shown, not written; a function with\nan effect is never run, and `check` works nothing out. A function that draws\ngets a control only for a field it names as it is (`r.level`, `r.place.x`),"
+    Paragraph "which writes to that field in the text. Write a renderer only when the user\nasks for one: it is JavaScript, not Axiom, and `check` reads nothing of it.\nNone of this validates a value. `show(name)`, `show(name, Name)`,\n`show Type = Name` and `@show` are retired: they show nothing and `check`\nreports `retired-show`; do not write them.\nOther `@word` lines are not a way to add meaning: `check` ignores them and\n`verify` reports each as `unverified-syntax`."
+    Blank
+    Paragraph "A 3D model is written with what the language already has. A solid is the set\nof the points it fills, so `a | b` joins two solids, `a & b` keeps what both\nfill and `a \\ b` cuts the second out of the first. A shape is an instance of\n`Box` (`wide`, `deep`, `high`, `round`), `Cylinder` (`radius`, `high`, `round`,\n`along`), `Ball` (`radius`) or `Cone` (`radius`, `top`, `high`, `along`), placed\nby `x`, `y`, `z`; `Move`, `Turn`, `Row` (`count`), `Ring` (`count`, `about`) and\n`Mirror` (`across`) make a solid from the one named in `part`. Lengths are\nmillimetres, angles degrees, z points up, and an axis is the word `x`, `y` or\n`z`. Annotate the result (`bracket: Solid = plate \\ holes`). Only `axiom serve`\nreads these names, to draw the solid; `check` and `verify` do not hold a\nshape's fields against anything, and a file that declares its own `Box` keeps\nit. A size cannot be computed from another yet: point to it (`high = ->\nplate.high`) or write the number."
+    Blank
+    DataTable {
+        TableRow "| Finding class | Meaning |"
+        TableRow "| --- | --- |"
+        TableRow "| Information | Missing/ambiguous refs, unfinished supported descriptions, omitted effects, limited reads or unvalidated content |"
+        TableRow "| Core error | Proven supported literal contradiction or mismatched closing bracket |"
+        TableRow "| Profile/anchor warning | Known configuration-shape mismatch or a problematic implementation link |"
+        TableRow "| No finding | No finding within the understood subset; not a general consistency/coverage proof |"
+    }
+    Blank
+    Paragraph "Missing information never requires dummy definitions. Independent contradictions\nremain meaningful even when other parts are open. Unknown syntax may go unreported;\ninspect expected declarations and references rather than trusting colors."
+    Blank
+    Section "Traceability and structural graph"
+    Blank
+    Paragraph "A real code comment may use:"
+    Blank
+    Example "// @axiom implements \"./contract.spec.axiom#NoteSaving.save\"" { language = "ts" }
+    Blank
+    Paragraph "The relative file and declaration path identify the intended target. The current\nanchor checker reports link issues as warnings and provides navigation/CodeLens.\nIt does not prove the target language's signature, effects, behavior or test coverage."
+    Blank
+    Paragraph "`src/graph.ts` projects parsed structure and explicit refs; the custom IDE renders\nit with React Flow. A reference edge is not inferred execution order, and draft\nbodies do not produce an algorithm/control-flow graph. The extension/plugin and\nthe custom IDE are distinct deliverables. See [support](support.md) for boundaries."
+    Blank
+    Section "Native validation"
+    Blank
+    Paragraph "Use `axiom check .` for a workspace or `axiom check file.axiom` for a file and its\nrelative imports. Add `--json` for deterministic findings with UTF-16 offsets.\nThe native Rust CLI and editor WebAssembly bridge use the same Rust parser and\nchecker. Exit codes are 0 (no language errors), 1 (language errors), and 2\n(usage, I/O, encoding, or discovery limit failure). Information and anchor\nwarnings do not fail a check. Unsupported expressions and `@draft` are not\nproofs of validity. Checking never executes or rewrites source or documentation."
+}

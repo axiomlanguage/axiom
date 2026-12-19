@@ -1,0 +1,101 @@
+@draft
+// Sketch 49 (2026-12-10): every file is a workflow. Each statement is an operation, and
+// the operations run through the boxes of the architecture diagram.
+// A plan with no explicit workflow used to give an empty Workflow view.
+// Derive the operations directly from the file.
+//
+// Sketch 45 kept logic and structure apart: flow charts follow a value
+// through a function, the architecture diagram shows where things are. This
+// sketch takes that back in one place: reading a file is itself a flow. Each
+// line does something (it brings a name in, declares a set, makes an
+// instance, gives a field its value, says what is now and what is the
+// target), and it does it to something: the instance it is written in. So
+// the operations are the steps, and the instances are the boxes they happen
+// in.
+//
+// It needs no new word in the language.
+
+Host {
+    hostname: Text
+    networks: List(Network)
+}
+Network
+
+// 1. An operation is one statement as it is written. The file is read from
+//    top to bottom, and so is the flow:
+//        import     `import { Host } from "./types.axiom"`: names come in
+//        set        `Host { … }`, `Owner = {terraform, nix}`: a set is declared
+//        field      `hostname: Text`: a set says a field
+//        instance   `Host qa_pc { … }`: an instance is made
+//        value      `hostname = "qa-pc"`: a field is given its value
+//        now        `now Architecture { … }`: what is
+//        target     `target Architecture { … }`: what shall be
+//        show       `show Host = Boxes`: how it is drawn
+//        function   `charge: Order -> Payment`: an action is declared
+//        text       `rule`, `open`, `todo`, `doc` and anything else: kept
+//                   as it is written, never dropped
+//    Inside the body of a function, the steps of sketches 36 and 46:
+//    `let`, `var`, an assignment, `for`, `if`, `match`, `return`.
+Network tailnet
+Host qa_pc {
+    hostname = "qa-pc"
+    networks = [tailnet]
+}
+
+// 2. An operation happens in the box of the instance it is written in: the
+//    two values of qa_pc stand in qa_pc's box, `Host qa_pc` itself in the
+//    box of the instance around it, or in the file. A box is the one of the
+//    architecture diagram (sketch 45), with the same whole name, so a file
+//    inside a folder puts its operations into the boxes its folder stands
+//    in. One flow runs through all of them, in the order of the text.
+//
+// 3. A function with a body is an operation too, and its box holds the
+//    workflow of sketch 36: its trigger, actions, decisions and ends. The
+//    canvas that edits it stays as it is; the file flow only gives it its
+//    place among the other operations.
+//
+// 4. A value that names another instance (`networks = [tailnet]`) reads
+//    what that operation made: the flow draws the arrow of sketch 45 from
+//    the operation that reads to the one that made it. Order and reading
+//    are the two kinds of wire; nothing else is a wire.
+//
+// 5. Always: every file that reads has a flow, also a file without a
+//    function, a file of sets only, or a file that has only an import. A
+//    file with nothing in it says so. A file that does not read draws its
+//    last flow and says where it stops reading.
+rule "every statement of a file is an operation; nothing written is left out of the flow"
+rule "the flow is read from the same declarations as the text, the boxes, the model and the architecture: every view changes with the text, none keeps anything but where a person dragged a node"
+rule "an operation stands in the box of the instance it is written in; the flow follows the text from top to bottom"
+rule "a function with a body is an operation whose box holds its workflow"
+
+// Decision on 2026-12-10. Use one picture for flow and architecture.
+// The Workflow view draws the boxes of the architecture with the
+// operations running through them; a function's box opens its workflow;
+// the side Architecture is the same boxes with the operations left out.
+//
+// Built (2026-12-10): 1 to 5, in the core (operations.rs, `operations` of
+// the hierarchy) and the editor (the tab File of the side Workflow, drawn by
+// web/src/hierarchy.ts with `operations` on). The tab is shown wherever the
+// caret is in no function with a body; in one, the canvas of sketch 36. A
+// function's box has a button that opens its canvas; its steps are not
+// drawn in the box yet. A `@draft` file is drawn as if its first line were
+// not there, as the other pictures draw it. Tested in the core and
+// test/hierarchy.test.mjs, and by hand on model/plan.axiom and a host file
+// of the architecture model, and on docs/sketch/36-workflow.axiom.
+
+// Design choices for this first cut, subject to review:
+//   - the steps of a body are read by flow.rs, which keeps the place of
+//     every step so a click selects its text; generate/lower.rs reads the
+//     same steps for `axiom gen` but keeps no places
+//   - an operation shows its kind, what it names and its value as written;
+//     a long value is cut, the whole stays in the text
+//   - the order runs down each block: a dashed arrow from each operation
+//     to the next one written in the same block, not one line through the
+//     whole file
+//   - `Order = {small, large}` is a value whose value is a set, as the
+//     parser reads it, and `rule "…"` is a rule, not an instance of `rule`
+
+open "the steps of a body (let, var, for, if, assignment) drawn in the function's box, not only behind its Workflow button"
+open "a statement inside a block that declares nothing: today it is part of the block's operation"
+open "a change from the file flow: an operation dragged into another box moves its text, as for the architecture"
+open "the flow of a folder: every file in the order its imports read them"

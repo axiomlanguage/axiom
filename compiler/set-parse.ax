@@ -1,0 +1,321 @@
+import { Terminal } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { bareDomain, signature } from "./contracts.ax"
+import { enterSyntax, exitSyntax } from "./diagnostics.ax"
+import { projectDomain } from "./project-symbols.ax"
+import { accept, advance, digit, expect, fail, skipSpace, sourceByte, token } from "./scan.ax"
+import { setLiteral, setProduct } from "./set-exact.ax"
+import { setBounds, setLift, setMeet, setNode, setStep } from "./set-nodes.ax"
+import { defineUnion } from "./unions.ax"
+
+// The executable parser shares the spelling of the ordinary set reader.
+// Lift member arithmetic first, then intersection and difference from
+// left to right. A union has the lowest precedence. Parentheses recurse.
+setLiteralStart: Integer -> Integer ! {} = {
+    t in Integer => {
+        if t == 263 or t == 265 or t == 266 or t == 43 or t == 45 {
+            return 1
+        }
+        return 0
+    }
+}
+
+setNumericStart: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        let t = token(0)
+        if setLiteralStart(t) == 1 or t == 262 {
+            return 1
+        }
+        if t == 123 {
+            let c = sourceByte(skipSpace(load(3)))
+            if digit(c) == 1 or c == 45 or c == 43 or c == 125 {
+                return 1
+            }
+        }
+        return 0
+    }
+}
+
+setNumericType: Integer -> Integer ! {Terminal, Storage} = {
+    ty in Integer => {
+        if ty == 301 or ty == 312 {
+            return 1
+        }
+        if ty > 344 and ty < 8192 {
+            let base = signature(ty)
+            if load(base) == -2 {
+                return 1
+            }
+            if load(base) == -5 {
+                let alias = load(base + 1)
+                if alias == 301 or alias == 312 or (alias > 344 and alias < 8192 and load(signature(alias)) == -2) {
+                    return 1
+                }
+            }
+        }
+        return 0
+    }
+}
+
+setFromType: Integer -> Integer ! {Terminal, Storage} = {
+    ty in Integer => {
+        if ty == 301 {
+            return setNode(4, 0, 0, 0, 1)
+        }
+        if ty == 312 {
+            return setNode(5, 0, 0, 0, 1)
+        }
+        if ty > 344 and ty < 8192 and load(signature(ty)) == -2 {
+            return load(signature(ty) + 1)
+        }
+        return fail(6)
+    }
+}
+
+// Combine equal-sized runs as in a binary counter. Cells 74..86 are
+// scratch during this leaf parse only. The arena limit implies fewer
+// than 4096 points per list, even before the depth guard is consulted.
+setPoints: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        expect(123)
+        if accept(125) == 1 {
+            return setNode(7, 0, 0, 0, 1)
+        }
+        var i = 74
+        while i < 87 {
+            store(i, 0)
+            i = i + 1
+        }
+        var more = 1
+        while more == 1 {
+            let value = setLiteral(0)
+            var item = setNode(6, value, value, 0, load(71))
+            i = 74
+            while i < 87 and load(i) != 0 {
+                item = setNode(124, load(i), item, 0, 1)
+                store(i, 0)
+                i = i + 1
+            }
+            if i == 87 {
+                return fail(2)
+            }
+            store(i, item)
+            more = accept(44)
+            if token(0) == 125 {
+                more = 0
+            }
+        }
+        expect(125)
+        var node = 0
+        i = 74
+        while i < 87 {
+            if load(i) > 0 {
+                if node == 0 {
+                    node = load(i)
+                } else {
+                    node = setNode(124, load(i), node, 0, 1)
+                }
+            }
+            i = i + 1
+        }
+        return node
+    }
+}
+
+setInterval: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        var lo = 0
+        var scale = 1
+        var flags = 0
+        if token(0) != 262 {
+            lo = setLiteral(0)
+            scale = load(71)
+            flags = 1
+        }
+        expect(262)
+        var hi = 0
+        if setLiteralStart(token(0)) == 1 {
+            hi = setLiteral(0)
+            let second = load(71)
+            if second > scale {
+                lo = setProduct(lo, quotient(second, scale))
+                scale = second
+            } else {
+                hi = setProduct(hi, quotient(scale, second))
+            }
+            flags = flags + 2
+        }
+        if flags == 0 {
+            return fail(6)
+        }
+        return setBounds(flags, lo, hi, 0, scale)
+    }
+}
+
+setPrimary: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        if accept(40) == 1 {
+            enterSyntax(0)
+            let nested = setExpression(0)
+            expect(41)
+            return exitSyntax(nested)
+        }
+        if token(0) == 123 {
+            return setPoints(0)
+        }
+        if setNumericStart(0) == 1 {
+            return setInterval(0)
+        }
+        if setNumericType(projectDomain(0)) == 1 {
+            return setFromType(bareDomain(0))
+        }
+        return fail(6)
+    }
+}
+
+setMemberTail: Integer -> Integer ! {Terminal, Storage} = {
+    first in Integer => {
+        var node = first
+        var stepped = 0
+        while token(0) == 43 or token(0) == 45 or token(0) == 42 or token(0) == 334 {
+            let op = token(0)
+            advance(0)
+            let n = setLiteral(0)
+            if op == 334 {
+                if stepped == 1 {
+                    return fail(6)
+                }
+                stepped = 1
+                node = setStep(node, n, load(71))
+            } else {
+                node = setLift(node, op, n, load(71))
+            }
+        }
+        return node
+    }
+}
+
+setShared: Integer -> Integer ! {Terminal, Storage} = {
+    first in Integer => {
+        var node = setMemberTail(first)
+        while token(0) == 38 or token(0) == 92 {
+            let op = token(0)
+            advance(0)
+            let right = setMemberTail(setPrimary(0))
+            if op == 38 {
+                node = setMeet(node, right)
+            } else {
+                node = setNode(op, node, right, 0, 1)
+            }
+        }
+        return node
+    }
+}
+
+setAlternatives: Integer -> Integer ! {Terminal, Storage} = {
+    first in Integer => {
+        var node = first
+        while accept(124) == 1 {
+            let side = setShared(setPrimary(0))
+            node = setNode(124, node, side, 0, 1)
+        }
+        return node
+    }
+}
+
+setExpression: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        return setAlternatives(setShared(setPrimary(0)))
+    }
+}
+
+setInstall: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (id, node) in (Integer, Integer) => {
+        store(signature(id), -2)
+        store(signature(id) + 1, node)
+        store(signature(id) + 4, load(99))
+        return id
+    }
+}
+
+// A plain alias shares its exact identity. A typed choice containing
+// records, strings or named alternatives retains the tagged representation.
+setNamedTail: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (id, parent) in (Integer, Integer) => {
+        if accept(124) == 1 {
+            if setNumericType(parent) == 1 and (setNumericStart(0) == 1 or token(0) == 40 or setNumericType(projectDomain(0)) == 1) {
+                // Repeating the same built-in payload is still a duplicate
+                // typed choice. Named set expressions use ordinary union.
+                if (parent == 301 or parent == 312) and token(0) == parent {
+                    return fail(6)
+                }
+                let a = setFromType(parent)
+                let b = setShared(setPrimary(0))
+                return setInstall(id, setAlternatives(setNode(124, a, b, 0, 1)))
+            }
+            return defineUnion(id, parent)
+        }
+        let op = token(0)
+        if op == 38 or op == 92 or op == 43 or op == 45 or op == 42 or op == 334 {
+            return setInstall(id, setAlternatives(setShared(setFromType(parent))))
+        }
+        store(signature(id), -5)
+        store(signature(id) + 1, parent)
+        return id
+    }
+}
+
+// Re-reading a function binder must find the same anonymous set as the
+// signature. Compare the immutable descriptors, including their structure.
+setSameNode: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (a, b) in (Integer, Integer) => {
+        if a == b {
+            return 1
+        }
+        if load(a) != load(b) or load(a + 6) != load(b + 6) {
+            return 0
+        }
+        if load(a) > 7 {
+            if setSameNode(load(a + 1), load(b + 1)) == 0 {
+                return 0
+            }
+            return setSameNode(load(a + 2), load(b + 2))
+        }
+        var i = 1
+        while i <= 4 {
+            if load(a + i) != load(b + i) {
+                return 0
+            }
+            i = i + 1
+        }
+        return 1
+    }
+}
+
+setAnonymous: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        let mark = load(70)
+        return setAdopt(setExpression(0), mark)
+    }
+}
+
+setAdopt: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (node, mark) in (Integer, Integer) => {
+        var id = load(73)
+        while id != 0 {
+            if setSameNode(node, load(signature(id) + 1)) == 1 {
+                store(70, mark)
+                return id
+            }
+            id = load(signature(id) + 2)
+        }
+        id = load(5) + 1
+        if id >= 8192 {
+            return fail(2)
+        }
+        store(5, id)
+        store(signature(id) + 2, load(73))
+        store(73, id)
+        return setInstall(id, node)
+    }
+}

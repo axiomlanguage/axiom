@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "revision": "sha256:8dd8f03c8caced445a78a9b913c59965d136950f900d3baa8c3cfe725a243a78",
+  "modules": [
+    "agents",
+    "project"
+  ],
+  "files": {
+    ".agents/rules.md": {
+      "digest": "778f2dbe3470d7d9c770dc0f881c422fa0a2682d83586bb3b6366ac9033914de",
+      "mode": 420
+    },
+    ".gitattributes": {
+      "digest": "489fb811f97deb0befb181e8eda6330bd155b6e1a3d7cc4b717391c31cf870f0",
+      "mode": 420
+    },
+    ".gitignore": {
+      "digest": "a867e639214749be5a1136445bd647c6facc6e1a70925cdaa1750bdbddf867fe",
+      "mode": 420
+    },
+    "LICENSE": {
+      "digest": "8d56b405468aad11f87ab5763f901e276e08d9646ff5c8481b1762b6b789e9ed",
+      "mode": 420
+    },
+    "README.md": {
+      "digest": "04fee64f77ae829e8227be1f59fae65245c7abc08ecc602a60581a409feb0542",
+      "mode": 420
+    },
+    "project.yaml": {
+      "digest": "efe4ee759547bd622f00a05d649c5c78f73febbf68170de02fac868e9b729ec1",
+      "mode": 420
+    },
+    "setup.sh": {
+      "digest": "9306bea2a453645858e835ac322f0c6f0dffe5af60ca8b154b28c4b08a08a403",
+      "mode": 493
+    }
+  },
+  "projectOwned": {
+    "AGENTS.md": true,
+    "CLAUDE.md": true
+  }
+}

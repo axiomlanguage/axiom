@@ -1,0 +1,57 @@
+@draft
+// Sketch 15: no part of the system is a product. The structure names roles.
+// Which product fills a role is one line per installation, and how that
+// product is driven lives in the background, next to the targets.
+
+// A role says what something must be able to do. Nothing about who does it.
+role "vpn" {
+    join: Machine -> {joined, refused, timeout} ! {Net}
+    reach: {from: Machine, to: Machine} -> {open, closed}
+    share: {device: Machine, with: Person} -> {shared, refused}     // one device, answers only
+    lock: Unit -> {locked, unsupported}                             // nobody outside can add a device
+}
+
+role "vault" {
+    read: SecretName -> Secret | {missing, denied, timeout} ! {Net}
+}
+
+// A provider says how one product fills a role. It is an adapter (sketch 9):
+// it classifies every answer, and it can only be observed, not proven.
+provider "tailscale" for "vpn" {
+    join on Shell = { todo "..." }
+    share on Shell = { todo "..." }
+    lock on Shell = { todo "..." }
+}
+
+provider "wireguard" for "vpn" {
+    join on Shell = { todo "..." }
+    share = unsupported             // said openly, not left out
+    lock = unsupported
+}
+
+// Each installation picks. These lines are the only place a product is named.
+installation "sam-private" {
+    use "vpn" = "tailscale"
+    use "vault" = "doppler"
+    use "forge" = "github"
+    use "cluster" = "k3s"
+    use "model" for "assistant" = "claude"
+    use "model" for "coding" = "codex"
+}
+
+installation "friend-home" {
+    use "vpn" = "wireguard"         // another product, same structure
+}
+
+// What the checker would hold.
+rule "a product name appears only in a provider and in a use line"
+rule "every role an installation needs has exactly one use line"
+rule "a provider that lacks a word of its role says unsupported"
+
+// The gateway shares a device, so this installation needs `share` from its
+// vpn. With "wireguard" that is unsupported: an error here, before anything
+// is installed.
+example "friend-home" needs "vpn".share = error
+
+// Swapping a product is one changed line. The roadmap (sketch 6) turns the
+// difference into the steps of the move.

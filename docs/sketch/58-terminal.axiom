@@ -1,0 +1,70 @@
+@draft
+// Sketch 58: a program in a terminal, written in Axiom.
+// The first phase covers the screens for `axiom setup`, `axiom update` and
+// `axiom uninstall`.
+//
+// Built (2026-12-10): points 1 to 5. lib/terminal.axiom is `axiom:terminal`;
+// crates/axiom-cli/src/setup.axiom holds the screens of the installer;
+// crates/axiom-core/src/render.rs gives a program the fields it changes
+// (`render_given`); crates/axiom-cli/src/setup.rs is the program. Tests: the
+// render test `a_program_gives_fields_for_one_render` and the tests of
+// setup.rs. Point 6 is open.
+import { Screen, Header, Line, Note, Gap, Hint, Check, Task } from "axiom:terminal"
+
+// 1. A screen is a structure, as the editor's page is (sketch 35, 47, 50): it
+//    names its lines and says nothing about how they look. `axiom:terminal`
+//    has the words a terminal program needs and no more:
+Screen choose {
+    Header top {
+        label = "axiom setup"
+    }
+    Gap a
+    Line "What should go on this machine?"
+    Check skill {
+        label = "Agent skill"
+    }
+    Hint "space take or leave · enter install"
+}
+//    Its destination Terminal writes each word as text with the colours of
+//    ANSI, in the words of a set (`Words mark { on = "$green[x]$reset" … }`),
+//    the way Html writes `ax-tone-good`. A text the program gives loses
+//    every ESC first (`Words escape`), so a path cannot move the cursor.
+//    The codes themselves stand once (2026-12-10): the set `Code =
+//    {bold, dim, reset, green, yellow, red}` with `Words Code { bold =
+//    "\u001b[1m", … }`, and every other text writes `$bold`. In any
+//    destination, a `$word` the instance has no field for is the word of a
+//    set the destination gives words for, in a text and in another word.
+//        axiom render crates/axiom-cli/src/setup.axiom choose --to axiom:terminal Terminal
+
+// 2. What changes while a screen is shown is not written in the file: which
+//    part is taken, where the cursor stands, how far a task is, a path the
+//    program found. The program gives it for one render, by the path of the
+//    instance and the name of the field (`choose.skill`, `mark`, `off`).
+//    The value goes in as a member or a text, as if the file wrote it there;
+//    nothing is worked out, so this is not the step of sketch 43, point 4.
+rule "a field the program gives is one the type declares; another is render-unknown, as a text that asks for it is"
+rule "the program writes no text of a screen: every word a person reads is in the .axiom file"
+
+// 3. The program holds the state and the keys: ↑↓ (or j k) move over the
+//    parts that can be taken, space takes or leaves one, `a` all, enter goes
+//    on, q or esc stops. Each key draws the screen again over the one
+//    before. `fixed` is taken and takes no cursor, `missing` cannot be taken.
+
+// 4. Without a terminal, or with --yes, nothing is asked and nothing is
+//    drawn: each step is one line, as get.sh says them, so a script, a
+//    Devbox and `axiom update` read the same as before. NO_COLOR leaves the
+//    colours out.
+
+// 5. What it installs (Phase 1 of the installer): get.sh puts the command in
+//    place and hands over to `axiom setup`. The skill is in the binary (the
+//    files of skills/axiom of its commit) and goes in with skills.sh, or
+//    written to ~/.agents/skills/axiom without npx; the extension is the
+//    published package, fetched with the GitHub CLI as get.sh did. The
+//    choice is kept as an Axiom file, ~/.config/axiom/setup.axiom, which
+//    `axiom update` reads to run the install command again for the same
+//    parts. `axiom uninstall` removes what it shows, the command last.
+
+// 6. Open.
+open "draw axiom:terminal in the editor: a destination Html for its words, so a screen is seen beside its text as the page is"
+open "a field the program gives as a list: today every line of a screen is written in the file, and a program cannot add one (a list of files found, say)"
+open "the invite code (Phase 3) is a screen of install.sh, before there is a binary: in bash, or a first binary that only asks"

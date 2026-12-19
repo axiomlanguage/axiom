@@ -1,0 +1,47 @@
+@draft
+// Sketch 63: the picture shows one part, its tabs are what draws it.
+// Group the available renderings by what they show at the caret. Settings
+// for how to write the source belong with the text.
+//
+// Built (2026-12-10): points 1 to 5 (lib/views.axiom, crates/axiom-core/src/
+// preview.rs `ways` and `preview_by`, embed.rs `ways_of` and `drawn_by`,
+// web/src/app.ts, web/shell.axiom).
+
+// 1. The picture draws the part at the caret: the declaration at the top of
+//    the file the caret is in, or the first after it. Its tabs are every way
+//    that draws that part, a rendering function each: first each
+//    destination with a text for its type and each function on its type
+//    (sketch 56), its own file before the file of the type, then the views
+//    the editor has built in. A list of parts to choose from is not needed:
+//    the caret chooses.
+rule "the tabs of the picture are the ways that draw the part at the caret, and nothing else"
+
+// 2. The views the editor has built in are rendering functions too, in
+//    `axiom:views` (lib/views.axiom), each without a body as `html` of
+//    axiom:languages: what it takes says which parts it draws.
+//        boxes: Part -> Picture ! {}
+//        workflow: Routine -> Picture ! {}
+//        architecture: Instance -> Picture ! {}
+//        model: Solid -> Picture ! {}
+//        docs: Part -> Picture ! {}
+//    `Column Settings` of axiom:ui has the tabs Html, Boxes, Architecture
+//    and Docs; a function Boxes, Workflow and Docs; a destination of a file
+//    beside Html (`Destination Plain`) is a tab of its own before Html.
+rule "a way chosen once stays chosen while the parts the caret goes to have it; otherwise the first way of the part is drawn"
+
+// 3. How the text is shown, nested in braces, indented, as one stream or
+//    nested and indented side by side, is a setting like the notation: it
+//    is in the editor's Settings as "Blocks", beside "Notation" and "Own
+//    words", and not a row of tabs in the bar. Ctrl or Cmd with `.` still
+//    switches it. The file is saved nested.
+
+// 4. The UI preview no longer says "drawn by Html": the tab that is pressed
+//    says it.
+
+// 5. Where the picture stands (Beside, Below, Tabs; sketch 54, five until
+//    2026-12-10) is a setting too, "Arrangement", under "Blocks"; the bar of the
+//    picture holds only its tabs. Both rows use icons with a text label
+//    and title.
+
+open "a way a file writes for the editor's own views: a function on `Part` written in Axiom instead of built in"
+open "a part inside another as the part at the caret: today only the parts at the top of the file"

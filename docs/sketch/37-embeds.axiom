@@ -1,0 +1,112 @@
+@draft
+// Sketch 37 (2026-12-08): an embed is a value shown where it is written.
+// A link, colour or model remains an ordinary value. The editor can draw it
+// beside the text without changing what other tools read.
+//
+// So three things are kept apart:
+//   the value        a variable like any other; a file with embeds reads,
+//                    checks and formats without an editor
+//   the request      a decorator line above the declaration: an editor shows it
+//   the visualiser   said for the type, not for the variable
+
+// Since 2026-12-10 no line asks for a value and none says who draws a type:
+// `show(name)`, `show(name, Name)`, `show Type = Name` and `@show` are
+// `retired-show`. The editor shows a value on hover, drawn by a function on
+// its type or a destination with a text for it (sketch 56). What follows
+// keeps how it was decided.
+
+Colour
+Link
+Angle
+Tone = {plain, loud, quiet}
+
+// Since 2026-12-10 the request is `show(name)` after the value, also in the
+// body of a function. Sketch 43, point 9 retires `@show`. The original
+// form is preserved below.
+//
+// 1. `@show` above a declaration asks an editor to show it. It is a line like
+//    `@draft`: it starts with `@`, stands alone, and means nothing to the
+//    language. Without a name the editor shows the value by its shape.
+@show
+accent: Colour = "#86d9ea"
+
+@show
+issue: Link = "https://github.com/octocat/Hello-World/issues/29"
+
+@show
+tone: Tone = loud
+
+// 2. A visualiser for a type is a text of a destination (sketch 35): one text
+//    per type, with `$value` for what a plain value holds and `$name` and the
+//    fields for an instance. `@show Cards` writes the declaration out through
+//    `Cards`, and the editor shows what that gives.
+Visualiser
+Visualiser Cards {
+    Angle = '<canvas id="dial"></canvas><script>/* draws axiom.value; a drag calls axiom.set(angle) */</script>'
+}
+
+@show Cards
+turn: Angle = 40
+
+// 3. The rules.
+rule "an embed is no second place for the value: what it shows is read from the text, and what it changes is the text"
+rule "a change made in an embed is one patch: the value, written where it stands; every other byte stays"
+rule "an embed can write nothing but a value of its own variable: one of the values of its type where they are listed, a text in quotes where a text stood, a number where a number stood"
+rule "what a visualiser of a file writes is shown as a document of its own that has no origin and no network; it cannot read the editor, the folder or the text around its value"
+rule "nothing is fetched to show a value: a link says what its address says"
+rule "a decorator the editor does not know is left alone, and a destination that has no text for a type says so in the row"
+
+// Built (crates/axiom-core/src/embed.rs, the `embeds` operation of the core,
+// `$value` in crates/axiom-core/src/render.rs, web/src/embeds.ts,
+// web/embed.html with its policy in crates/axiom-cli/src/serve.rs,
+// examples/embeds.axiom): 1 to 3, in both views of the editor.
+//
+// By shape, without a name: a type whose values can be listed is a row of
+// them, a colour (`#86d9ea`, `rgb(…)`, `oklch(…)`) a swatch with seven tones,
+// an address a link (an issue or a pull request on GitHub is named by its
+// repository and number), a number a pair of steps, anything else the value
+// as it is written. A click writes the value.
+//
+// Through a destination: what it writes is a document in a frame when it
+// starts with `<`, and a text otherwise. In the frame `axiom` holds `name`,
+// `type`, `value` and `choices`, the colours of the page are variables
+// (`--fg`, `--line`, `--c-set`, …), `axiom.set(value)` writes a new value
+// into the text and `axiom.size(height)` asks for room. A frame that wrote
+// its own value is not started again; a change typed in the text starts it
+// again with the new value.
+
+// Scope of the first implementation.
+//
+// React components: a frame loads nothing, so a library cannot come from
+// another host. A component can be shown when its code is in the text of the
+// destination, which nobody wants to write by hand. What is needed is a way
+// to say "this file of the folder is the visualiser", served to the frame by
+// the editor. That is the same step as a visualiser that is more than one
+// text, and it is not built.
+//
+// A 3D model: examples/embeds.axiom draws a solid as lines on a canvas, turns
+// it, and changes the value from the picture. A model from a file (glTF)
+// needs the same step as above, and a renderer in the text.
+//
+// A link to an issue: its title and state would need a request to the forge,
+// with a token for a private repository. The editor makes no request for a
+// value; an adapter outside the language could (sketch 9), and its answer
+// would be a value in the text like any other.
+
+// Design choices for this first cut, subject to review:
+//   - the word is `@show`; a name after it is a destination, found like any name
+//   - `@show` without a name goes by the shape of the value, not by the name of
+//     its type: a type called `Colour` is not treated differently from `Text`
+//   - a visualiser is a text of a destination, not a new kind of declaration
+//   - a frame gets no network at all, not even for a picture
+//   - an embed is a row under its decorator line, in the text, not beside it
+
+// Not built, in the order it would be:
+open "a visualiser that is a file of the folder (HTML, a script, a model), handed to the frame by the editor"
+open "an embed of an instance changes its fields: today only a declaration with one value can be written"
+open "a default: say once for a type, or for a file, which destination shows it, instead of a name on every line"
+open "embeds in the picture and on the canvas of sketch 36: a node that shows its value"
+open "the notes of an embed (no text for a type, no destination of that name) as findings of `check`"
+open "a frame is told a new value instead of being started again, when its visualiser says it can take one"
+open "the keyboard and a screen reader: the rows are reached with a pointer only"
+open "values fetched for a link (title, state) through an adapter, with what that is allowed to see said in the file"

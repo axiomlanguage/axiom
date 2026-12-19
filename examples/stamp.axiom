@@ -1,0 +1,13 @@
+@approved by "someone" at 2026-12-07T11:00Z commit "2b539d7" hash "sha256:9cd2c37b" sig "bm90IGEgc2lnbmF0dXJl"
+// A file with a stamp: its first line says who approved the text under it,
+// when, at which commit, and names the hash of that text. Change a line
+// below and the stamp reads `changed since`; the stamp stays where it is.
+// The signature here is made up: there is no signer yet, so nothing reads
+// `approved` (docs/sketch/19-approval.axiom).
+Channel = {dev, beta, prod}
+
+project Chat {
+    config release {
+        channel: Channel = dev
+    }
+}

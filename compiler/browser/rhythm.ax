@@ -1,0 +1,17 @@
+// Six doublings turn eight beats into 512. Count the hits.
+hits(rounds: Integer) -> Integer ! {} = {
+    var pattern: List(Integer) = [1, 0, 0, 1, 0, 1, 0, 0]
+    var i = 0
+    while i < rounds {
+        pattern = pattern + pattern
+        i = i + 1
+    }
+
+    var total = 0
+    for beat in pattern {
+        total = total + beat
+    }
+    return total
+}
+
+main(input: Integer) -> Integer ! {} = hits(6)

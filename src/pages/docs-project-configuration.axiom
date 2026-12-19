@@ -1,0 +1,39 @@
+import { Manuscript, Heading, Blank, Paragraph, Example, Section, Bullet, Markdown } from "./markdown.axiom"
+
+Manuscript page {
+    Heading "Project configuration"
+    Blank
+    Paragraph "Axiom 0.6 adds a passive reader for repository and deployment declarations inside a\nproject. The existing `config` syntax is unchanged. `repo`, `deployments`, `host`\nand `runtime` are profile conventions, not provider-specific grammar keywords."
+    Blank
+    Example "import { Host as QaPc } from \"./host.config.axiom\"\n\nproject Systems {\n    config repo {\n        url: Text = \"https://example.test/systems.git\"\n    }\n    config deployments {\n        config production {\n            host = QaPc\n            runtime: {native, container} = native\n        }\n    }\n}" { language = "text" }
+    Blank
+    Section "Project versus feature"
+    Blank
+    Paragraph "Attach this metadata to an actual project/application boundary. An internal feature\nor a delivery plan should not become a new `project` just to use these fields.\nUse modules/functions or work namespaces instead; see [the modeling guide](../.agents/skills/axiom/references/modeling.md).\nThe feature specification for this reader is a `module ProjectConfiguration`;\nits implementation-anchor paths remain unchanged."
+    Blank
+    Section "Read and inspect"
+    Blank
+    Paragraph "Open a Axiom file and run **Axiom: Inspect Project Configuration** from the command\npalette. It opens an untitled JSON snapshot beside the source. Unsaved Axiom and\nimported configuration edits are included; inspection does not save, export,\nchange the original document, open the repository URL or deploy anything.\nThe snapshot is deliberately marked `purpose: \"inspection-only\"`."
+    Blank
+    Paragraph "The portable API is `inspectProjectConfiguration(analysis, sourceUri?)` in\n`src/projectConfiguration.ts`, with the existing `analyze` result as input.\nIt is a typed adapter to `crates/axiom-core/src/configuration.rs`, compiled to\nWebAssembly for the editor. The Rust reader imports no editor, filesystem,\nprocess or network APIs; the adapter loads the bundled module at initialization.\nThe result contains:"
+    Blank
+    Bullet "`projects`: project identity and directly attached configuration entries;"
+    Bullet "`definitions`: referenced configuration/value declarations, each stored once;"
+    Bullet "`findings`: parser evidence plus bounded profile/inspection diagnostics."
+    Blank
+    Paragraph "Each entry retains its source URI, declaration path, UTF-16 range, annotation and\nvalue. References remain explicit source-backed edges, not copied host objects.\nMissing, ambiguous and draft references have separate states and no guessed\nreplacement. Numbers retain exact decimal text rather than being rounded into\nJavaScript numbers. Supported literal values are ordinary quoted strings,\nbooleans, null and finite states admitted by a declared constraint. Static\naliases are followed for profile type checks, with cycle/depth protection.\nArbitrary expressions, arrays, functions, environment lookups, shell commands,\nMDX evaluation and unknown value syntax remain open; nothing is executed."
+    Blank
+    Paragraph "A snapshot is a view of the understood subset, not a roundtrip serialization of\nall source or a proof that all syntax was understood. Preserve the authored Axiom\nfiles. The current workspace/file limits still apply; detected limits remain\nvisible. Regenerate the snapshot explicitly after editing instead of maintaining\nits JSON as a second source of truth."
+    Blank
+    Section "Minimal profile rules"
+    Blank
+    Paragraph "Repository and deployment sections are optional. `repo` and `deployments` can be\ninline config blocks or aliases to config blocks. A known `repo.url` must be text.\nEach named member of `deployments` is a configuration; its optional `host` is a\nconfig block/reference, and `runtime` is text or a declared finite state. Other\nprovider-specific fields are retained. No provider registry or closed list of\nruntimes is hard-coded. No default branch, target host or production environment\nis inferred. Missing metadata is not an automatic todo."
+    Blank
+    Paragraph "Concrete shape/type mismatches produce editor warnings. Missing definitions and\nunsupported values remain informational. Supported constraint violations still\nuse the existing core errors. Duplicate fields/projects are never merged and no\nlast-value-wins rule is applied. Draft files retain lexical highlighting and no\nordinary Axiom diagnostics; an explicit inspection reports them as unvalidated."
+    Blank
+    Section "Boundaries"
+    Blank
+    Paragraph "This is not a Systems YAML loader, an Architecture canvas importer, a package\nmanager, a deployment planner or an apply operation. It does not create stable\ncross-repository identities or infer a live deployment from a declaration.\nAdapter-specific required fields, exact versions, authorization and planning must\nbe checked at a future explicit export/apply boundary. Existing Systems YAML and\nArchitecture YAML/MDX remain authoritative until an adapter is separately reviewed."
+    Blank
+    Paragraph "The accepted ASCII algorithm/case-body syntax and `todo[refine]` remain a separate\nlanguage implementation task. This feature does not make those constructs checked."
+}

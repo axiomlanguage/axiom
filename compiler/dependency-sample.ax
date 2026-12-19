@@ -1,0 +1,42 @@
+// One byte per count, fact mask and vertex index.
+import { Terminal } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { graphGet } from "./dependency-input.ax"
+import { planDependencies } from "./dependency-plan.ax"
+
+main: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        let size = get(0)
+        if size < 0 or size > 255 { return 2 }
+        store(0, size)
+        let start = 1 + 7 * size
+        var edges = 0
+        var v = 0
+        while v < size {
+            let facts = get(0)
+            let degree = get(0)
+            if facts < 0 or facts > 3 or degree < 0 or degree > 255 { return 2 }
+            store(1 + 7 * v + 6, facts)
+            store(start + v, edges)
+            var i = 0
+            while i < degree {
+                let target = get(0)
+                if target < 0 { return 2 }
+                store(start + size + 1 + edges, target)
+                edges = edges + 1
+                i = i + 1
+            }
+            v = v + 1
+        }
+        store(start + size, edges)
+        if not planDependencies(0) { return 3 }
+        v = 0
+        while v < size {
+            put(graphGet(v, 1))
+            put(graphGet(v, 6))
+            put(graphGet(v, 5))
+            v = v + 1
+        }
+        return 0
+    }
+}
