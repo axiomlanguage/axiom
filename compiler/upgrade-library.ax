@@ -1,0 +1,64 @@
+import { Terminal, Process, Files } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { WrittenFields } from "./declaration-types.ax"
+
+// Only used while lifting the combined stdin compiler out of the
+// 8 MiB store. That compiler accepts no file or workspace commands.
+// The full build reads embedded.ax again before the three comparisons.
+libraryKey: Integer -> Text ! {} = {
+    index in Integer => {
+        return ""
+    }
+}
+
+libraryBytes: Integer -> Text ! {} = {
+    index in Integer => {
+        return ""
+    }
+}
+
+// The file-only projections are unreachable on the guarded stdin
+// path. Refuse them even if the command dispatch changes.
+compactConvert: (Integer, Integer, Integer, Bool) -> Integer ! {Terminal, Storage} = {
+    (first, end, source, layout) in (Integer, Integer, Integer, Bool) => {
+        return stop(2)
+    }
+}
+
+generateScalars: Integer -> Integer ! {Terminal, Storage, Process, Files} = {
+    unused in Integer => {
+        return stop(2)
+    }
+}
+
+generateRust: Integer -> Integer ! {Terminal, Storage, Process, Files} = {
+    unused in Integer => {
+        return stop(2)
+    }
+}
+
+emitLinux: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        return stop(2)
+    }
+}
+
+emitWasm: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        return stop(2)
+    }
+}
+
+syntaxDeclaration: (Integer, Integer, Text, WrittenFields, Integer) -> Integer ! {Terminal, Storage} = {
+    (scope, name, kind, fields, keyword) in (Integer, Integer, Text, WrittenFields, Integer) => {
+        return stop(2)
+    }
+}
+
+optionStreams: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => { return stop(2) }
+}
+
+optionValues: Integer -> Integer ! {Terminal, Storage} = {
+    file in Integer => { return stop(2) }
+}

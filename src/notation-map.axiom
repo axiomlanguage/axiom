@@ -1,0 +1,56 @@
+// Both editors receive the same ordered, disjoint UTF-16 spans.
+// Unchanged gaps preserve their length in either direction.
+Move {
+    fromStart: Integer
+    fromEnd: Integer
+    toStart: Integer
+    toEnd: Integer
+}
+
+// Search [low, high) for the first start strictly after the cursor.
+// Form the midpoint from the distance so the sum cannot overflow.
+middleIndex: (Integer, Integer) -> Integer ! {} = {
+    (low, high) in (Integer, Integer) => low + quotient(high - low, 2)
+}
+
+lineIndex: (List(Integer), Integer) -> Integer ! {} = {
+    (starts, pos) in (List(Integer), Integer) => {
+        var low = 0
+        var high = count(starts)
+        while low < high {
+            let mid = middleIndex(low, high)
+            if starts(mid) <= pos { low = mid + 1 } else { high = mid }
+        }
+        if low == 0 { return 0 }
+        return low - 1
+    }
+}
+
+mapPosition: (List(Move), Integer, Bool) -> Integer ! {} = {
+    (moves, pos, back) in (List(Move), Integer, Bool) => {
+        var low = 0
+        var high = count(moves)
+        while low < high {
+            let mid = middleIndex(low, high)
+            let change = moves(mid)
+            var bound = change.fromStart
+            if back { bound = change.toStart }
+            if bound <= pos { low = mid + 1 } else { high = mid }
+        }
+        if low == 0 { return pos }
+        let m = moves(low - 1)
+        var start = m.fromStart
+        var end = m.fromEnd
+        var dest = m.toStart
+        var limit = m.toEnd
+        if back {
+            start = m.toStart
+            end = m.toEnd
+            dest = m.fromStart
+            limit = m.fromEnd
+        }
+        if pos >= end { return limit + (pos - end) }
+        if pos - start >= limit - dest { return limit }
+        return dest + (pos - start)
+    }
+}

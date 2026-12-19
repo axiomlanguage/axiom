@@ -1,0 +1,296 @@
+import { Terminal } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { armCode, discard, popWord, pushWord } from "./emit.ax"
+import { target } from "./scan.ax"
+
+// AxGridCount holds two words, the number of descriptors and the number
+// of data words published so far. Each 32-byte descriptor stores width,
+// height and first word. AxGridData is row-major. All indices are unsigned
+// at the checks, so negative source integers are rejected as well.
+gridHeader: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        if target(0) >= 3 {
+            line(".zerofill __DATA,__bss,AxGridCount,16,3")
+            line(".zerofill __DATA,__bss,AxGridMeta,1048576,3")
+            return line(".zerofill __DATA,__bss,AxGridData,8388608,3")
+        }
+        line(".bss")
+        line(".p2align 3")
+        line("AxGridCount:")
+        line("    .zero 16")
+        line("AxGridMeta:")
+        line("    .zero 1048576")
+        line("AxGridData:")
+        return line("    .zero 8388608")
+    }
+}
+
+// Keep conditional branches local even in a large program.
+gridArmLimit: Integer -> Integer ! {Terminal, Storage} = {
+    strict in Integer => {
+        if strict == 1 {
+            line("    b.lo 1f")
+        } else {
+            line("    b.ls 1f")
+        }
+        line("    b AxTrap")
+        return line("1:")
+    }
+}
+
+// The product is at most 2^40 before the check against available space.
+gridArmShape: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        line("    cbnz x5, 1f")
+        line("    b AxTrap")
+        line("1:")
+        line("    cmp x5, #256, lsl #12")
+        gridArmLimit(0)
+        line("    cbnz x6, 1f")
+        line("    b AxTrap")
+        line("1:")
+        line("    cmp x6, #256, lsl #12")
+        gridArmLimit(0)
+        return line("    mul x12, x5, x6")
+    }
+}
+
+// x2 is the fresh handle. x3 is the start of the destination. A copy's
+// source ends at or before x3. Publish only after initializing every word.
+gridArmAllocate: Integer -> Integer ! {Terminal, Storage} = {
+    op in Integer => {
+        line("    cmp x2, #8, lsl #12")
+        gridArmLimit(1)
+        line("    add x14, x3, x12")
+        line("    cmp x14, #256, lsl #12")
+        gridArmLimit(0)
+        line("    add x13, x4, x2, lsl #5")
+        line("    stp x5, x6, [x13]")
+        line("    str x3, [x13, #16]")
+        line("    add x15, x10, x3, lsl #3")
+        if op == 34 {
+            line("    add x11, x10, x11, lsl #3")
+        }
+        line("1:")
+        if op == 34 {
+            line("    ldr x9, [x11], #8")
+        }
+        line("    str x9, [x15], #8")
+        line("    subs x12, x12, #1")
+        line("    b.ne 1b")
+        line("    mov x0, x2")
+        line("    add x2, x2, #1")
+        return line("    stp x2, x14, [x1]")
+    }
+}
+
+gridArm: Integer -> Integer ! {Terminal, Storage} = {
+    op in Integer => {
+        if target(0) == 4 {
+            line("    adrp x1, AxGridCount@PAGE")
+            line("    add x1, x1, AxGridCount@PAGEOFF")
+            line("    adrp x4, AxGridMeta@PAGE")
+            line("    add x4, x4, AxGridMeta@PAGEOFF")
+            line("    adrp x10, AxGridData@PAGE")
+            line("    add x10, x10, AxGridData@PAGEOFF")
+        } else {
+            line("    adrp x1, AxGridCount")
+            line("    add x1, x1, :lo12:AxGridCount")
+            line("    adrp x4, AxGridMeta")
+            line("    add x4, x4, :lo12:AxGridMeta")
+            line("    adrp x10, AxGridData")
+            line("    add x10, x10, :lo12:AxGridData")
+        }
+        line("    ldp x2, x3, [x1]")
+        line("    cmp x2, #8, lsl #12")
+        gridArmLimit(0)
+        line("    cmp x3, #256, lsl #12")
+        gridArmLimit(0)
+        if op == 29 {
+            line("    ldr x9, [sp], #16")
+            line("    ldr x6, [sp], #16")
+            line("    ldr x5, [sp], #16")
+            gridArmShape(0)
+            return gridArmAllocate(op)
+        }
+        if op == 33 {
+            line("    ldr x9, [sp], #16")
+        }
+        if op == 32 or op == 33 {
+            line("    ldr x8, [sp], #16")
+            line("    ldr x7, [sp], #16")
+        }
+        popWord(0)
+        line("    cmp x0, x2")
+        gridArmLimit(1)
+        line("    add x13, x4, x0, lsl #5")
+        line("    ldp x5, x6, [x13]")
+        line("    ldr x11, [x13, #16]")
+        gridArmShape(0)
+        line("    cmp x11, x3")
+        gridArmLimit(1)
+        line("    sub x13, x3, x11")
+        line("    cmp x12, x13")
+        gridArmLimit(0)
+        if op == 30 {
+            return line("    mov x0, x5")
+        }
+        if op == 31 {
+            return line("    mov x0, x6")
+        }
+        if op == 34 {
+            return gridArmAllocate(op)
+        }
+        line("    cmp x7, x5")
+        gridArmLimit(1)
+        line("    cmp x8, x6")
+        gridArmLimit(1)
+        line("    madd x12, x8, x5, x7")
+        line("    add x12, x11, x12")
+        if op == 32 {
+            return line("    ldr x0, [x10, x12, lsl #3]")
+        }
+        return line("    str x9, [x10, x12, lsl #3]")
+    }
+}
+
+gridX86Shape: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        line("    testq %rsi, %rsi")
+        line("    je AxTrap")
+        line("    cmpq $1048576, %rsi")
+        line("    ja AxTrap")
+        line("    testq %rdi, %rdi")
+        line("    je AxTrap")
+        line("    cmpq $1048576, %rdi")
+        line("    ja AxTrap")
+        line("    movq %rsi, %r11")
+        return line("    imulq %rdi, %r11")
+    }
+}
+
+// The descriptor count stays in rax for the result. r9 holds the new
+// high-water mark and r11 counts down the words still to be initialized.
+gridX86Allocate: Integer -> Integer ! {Terminal, Storage} = {
+    op in Integer => {
+        line("    cmpq $32768, %rax")
+        line("    jae AxTrap")
+        line("    movq %rcx, %r9")
+        line("    addq %r11, %r9")
+        line("    cmpq $1048576, %r9")
+        line("    ja AxTrap")
+        line("    movq %rax, %r8")
+        line("    shlq $5, %r8")
+        line("    leaq AxGridMeta(%rip), %rdx")
+        line("    addq %rdx, %r8")
+        line("    movq %rsi, (%r8)")
+        line("    movq %rdi, 8(%r8)")
+        line("    movq %rcx, 16(%r8)")
+        line("    leaq AxGridData(%rip), %rdx")
+        line("    shlq $3, %rcx")
+        line("    addq %rdx, %rcx")
+        if op == 34 {
+            line("    shlq $3, %r10")
+            line("    addq %rdx, %r10")
+        } else {
+            line("    movq (%rsp), %rsi")
+            line("    addq $48, %rsp")
+        }
+        line("1:")
+        if op == 34 {
+            line("    movq (%r10), %rsi")
+            line("    addq $8, %r10")
+        }
+        line("    movq %rsi, (%rcx)")
+        line("    addq $8, %rcx")
+        line("    decq %r11")
+        line("    jne 1b")
+        line("    movq %r9, AxGridCount+8(%rip)")
+        return line("    incq AxGridCount(%rip)")
+    }
+}
+
+gridX86: Integer -> Integer ! {Terminal, Storage} = {
+    op in Integer => {
+        line("    movq AxGridCount(%rip), %rax")
+        line("    movq AxGridCount+8(%rip), %rcx")
+        line("    cmpq $32768, %rax")
+        line("    ja AxTrap")
+        line("    cmpq $1048576, %rcx")
+        line("    ja AxTrap")
+        if op == 29 {
+            line("    movq 32(%rsp), %rsi")
+            line("    movq 16(%rsp), %rdi")
+            gridX86Shape(0)
+            return gridX86Allocate(op)
+        }
+        if op == 33 {
+            line("    movq (%rsp), %r9")
+            discard(0)
+        }
+        if op == 32 or op == 33 {
+            line("    movq (%rsp), %rdi")
+            line("    movq 16(%rsp), %rsi")
+            line("    addq $32, %rsp")
+        }
+        line("    movq (%rsp), %r8")
+        discard(0)
+        line("    cmpq %rax, %r8")
+        line("    jae AxTrap")
+        line("    shlq $5, %r8")
+        line("    leaq AxGridMeta(%rip), %rdx")
+        line("    addq %rdx, %r8")
+        line("    movq 16(%r8), %r10")
+        if op == 32 or op == 33 {
+            line("    movq %rsi, %rdx")
+            line("    movq %rdi, %rax")
+        }
+        line("    movq (%r8), %rsi")
+        line("    movq 8(%r8), %rdi")
+        gridX86Shape(0)
+        line("    cmpq %rcx, %r10")
+        line("    jae AxTrap")
+        line("    subq %r10, %rcx")
+        line("    cmpq %rcx, %r11")
+        line("    ja AxTrap")
+        if op == 30 {
+            return line("    movq %rsi, %rax")
+        }
+        if op == 31 {
+            return line("    movq %rdi, %rax")
+        }
+        if op == 34 {
+            line("    addq %r10, %rcx")
+            return gridX86Allocate(op)
+        }
+        line("    cmpq %rsi, %rdx")
+        line("    jae AxTrap")
+        line("    cmpq %rdi, %rax")
+        line("    jae AxTrap")
+        line("    imulq %rsi, %rax")
+        line("    addq %rdx, %rax")
+        line("    addq %r10, %rax")
+        line("    leaq AxGridData(%rip), %rdx")
+        if op == 32 {
+            return line("    movq (%rdx,%rax,8), %rax")
+        }
+        return line("    movq %r9, (%rdx,%rax,8)")
+    }
+}
+
+gridOp: Integer -> Integer ! {Terminal, Storage} = {
+    op in Integer => {
+        if op < 29 or op > 34 {
+            return stop(70)
+        }
+        if armCode(0) == 1 {
+            gridArm(op)
+        } else {
+            gridX86(op)
+        }
+        if op == 33 {
+            return 0
+        }
+        return pushWord(0)
+    }
+}

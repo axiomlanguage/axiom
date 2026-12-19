@@ -1,0 +1,353 @@
+// The editor sends interned component IDs. No source or host address
+// is dereferenced. All identifiers and document ordinals are one-based.
+// A missing key is zero. A failed batch can expose no locations.
+import { Terminal } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { optionAllocate, optionAppend, optionDeclaration } from "./navigation-options.ax"
+import { NameLink } from "./resolution-types.ax"
+
+navFail: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        if load(109) >= 2 {
+            put(93)
+        }
+        if load(109) >= 1 {
+            put(93)
+        }
+        line("],\"complete\":false}")
+        return stop(1)
+    }
+}
+
+// Each unsigned decimal word ends at a space or LF. The next digit
+// cannot overflow the machine before the bounds check.
+navNat: Integer -> Integer ! {Terminal, Storage} = {
+    maximum in Integer => {
+        var c = get(0)
+        if c < 48 or c > 57 { return navFail(0) }
+        var n = 0
+        var digits = 0
+        while c >= 48 and c <= 57 {
+            n = n * 10 + c - 48
+            digits = digits + 1
+            if n > maximum or digits > 10 { return navFail(0) }
+            c = get(0)
+        }
+        if c != 32 and c != 10 { return navFail(0) }
+        return n
+    }
+}
+
+navId: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        let n = navNat(2147483647)
+        if n == 0 { return navFail(0) }
+        return n
+    }
+}
+
+// Four cells per document from 1028. The file root is the address
+// itself. Only legacy sources also contribute to a group root.
+navFile: Bool -> Integer ! {Terminal, Storage} = {
+    optional in Bool => {
+        let n = navNat(load(101))
+        if n == 0 {
+            if optional { return 0 }
+            return navFail(0)
+        }
+        return 1024 + 4 * n
+    }
+}
+
+navDepth: Integer -> Integer ! {Terminal, Storage} = {
+    scope in Integer => {
+        if scope <= 1 { return 0 }
+        if scope < 70000 { return 1 }
+        return load(scope + 9)
+    }
+}
+
+navParent: Integer -> Integer ! {Terminal, Storage} = {
+    scope in Integer => {
+        if scope < 70000 or load(scope) == 1 { return 0 }
+        return load(scope)
+    }
+}
+
+// 65521 slots of width ten from 70000. Parent and spelling identify
+// a slot. The next three cells hold the first and last declaration and
+// their count. Four describe imports. The last holds lexical depth.
+// A group root uses parent 1, distinct from every real parent.
+navSlot: (Integer, Integer, Bool) -> Integer ! {Terminal, Storage} = {
+    (scope, spelling, create) in (Integer, Integer, Bool) => {
+        if scope <= 0 or spelling <= 0 { return navFail(0) }
+        var bucket = (scope * 131 + spelling) % 65521
+        var probes = 0
+        while probes < 65521 {
+            let slot = 70000 + 10 * bucket
+            if load(slot) == 0 {
+                if not create { return 0 }
+                if load(102) >= 65520 { return navFail(0) }
+                store(102, load(102) + 1)
+                store(slot, scope)
+                store(slot + 1, spelling)
+                store(slot + 9, navDepth(scope) + 1)
+                return slot
+            }
+            if load(slot) == scope and load(slot + 1) == spelling { return slot }
+            probes = probes + 1
+            bucket = (bucket + 1) % 65521
+        }
+        return navFail(0)
+    }
+}
+
+// A key can be a prefix without a declaration. Names below it may
+// still be visible to lexical lookup from inside that region.
+navCount: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (owner, key) in (Integer, Integer) => {
+        let slot = navSlot(owner, load(key), false)
+        if slot == 0 { return 0 }
+        return load(slot + 4)
+    }
+}
+
+navTarget: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (source, target) in (Integer, Integer) => {
+        if target == 0 { return 0 }
+        if load(target) == 5 or load(target + 1) == load(source + 1) { return target }
+        return 0
+    }
+}
+
+navBinding: (Integer, Integer) -> NameLink ! {Terminal, Storage} = {
+    (owner, key) in (Integer, Integer) => {
+        let slot = navSlot(owner, load(key), false)
+        if slot == 0 {
+            return NameLink(imports: 0, draft: false, whole: false, status: 0, target: 0, requested: 0)
+        }
+        let target = load(slot + 6)
+        var status = 0
+        if target != 0 {
+            status = load(target)
+            if status == 1 or status == 5 { status = 2 }
+        }
+        var requested = 0
+        if load(slot + 7) > 0 { requested = slot + 7 }
+        return NameLink(imports: load(slot + 5), draft: load(slot + 8) == 1,
+            whole: load(slot + 7) == -1, status: status, target: target, requested: requested)
+    }
+}
+
+navDocuments: Integer -> Integer ! {Terminal, Storage} = {
+    total in Integer => {
+        store(101, total)
+        store(102, 0)
+        store(103, 900000)
+        store(104, 0)
+        store(105, 1900000)
+        if load(106) >= 2 {
+            store(105, 1870000)
+        }
+        var i = 1
+        while i <= total {
+            let row = 1024 + i * 4
+            let kind = navNat(5)
+            if kind == 0 { return navFail(0) }
+            let group = navId(0)
+            store(row, kind)
+            store(row + 1, group)
+            var root = row
+            if kind == 1 { root = navSlot(1, group, true) }
+            store(row + 2, root)
+            store(row + 3, 0)
+            i = i + 1
+        }
+        return total
+    }
+}
+
+// Scratch holds one path. The original-name cell of an import slot can supply
+// the original spelling of a named import in place of the first ID.
+navPath: Integer -> Integer ! {Terminal, Storage} = {
+    limit in Integer => {
+        let end = 800000 + navNat(limit)
+        var p = 800000
+        while p < end {
+            store(p, navId(0))
+            p = p + 1
+        }
+        return end
+    }
+}
+
+navDescend: (Integer, Integer, Bool) -> Integer ! {Terminal, Storage} = {
+    (owner, end, create) in (Integer, Integer, Bool) => {
+        var cursor = owner
+        var p = 800000
+        while p < end {
+            let slot = navSlot(cursor, load(p), create)
+            if slot == 0 { return cursor }
+            cursor = slot
+            p = p + 1
+        }
+        return cursor
+    }
+}
+
+// The three-cell list is append-only. Returning every ambiguous leaf
+// never needs a second walk through unrelated declarations.
+navAppend: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (slot, id) in (Integer, Integer) => {
+        let next = load(103)
+        if next < 900000 or next + 3 > load(105) or slot < 70000 { return navFail(0) }
+        store(next, id)
+        store(next + 1, 0)
+        store(next + 2, slot)
+        let tail = load(slot + 3)
+        if tail == 0 {
+            store(slot + 2, next)
+        } else {
+            if tail < 900000 or tail + 3 > next { return navFail(0) }
+            store(tail + 1, next)
+        }
+        store(slot + 3, next)
+        store(slot + 4, load(slot + 4) + 1)
+        return store(103, next + 3)
+    }
+}
+
+navDeclarations: Integer -> Integer ! {Terminal, Storage} = {
+    total in Integer => {
+        store(107, total)
+        if load(106) >= 2 and total > 0 {
+            optionAllocate(4 * total)
+        }
+        var i = 1
+        while i <= total {
+            let file = navFile(false)
+            if load(file) == 3 or load(file) == 4 { return navFail(0) }
+            let end = navPath(512)
+            if end == 800000 { return navFail(0) }
+            let own = navDescend(file, end, true)
+            navAppend(own, i)
+            var visible = own
+            if load(file + 2) != file {
+                visible = navDescend(load(file + 2), end, true)
+                navAppend(visible, i)
+            }
+            if load(106) >= 2 {
+                optionDeclaration(file, own, visible, i)
+            }
+            i = i + 1
+        }
+        return total
+    }
+}
+
+navImports: Integer -> Integer ! {Terminal, Storage} = {
+    total in Integer => {
+        var i = 0
+        while i < total {
+            let source = navFile(false)
+            if load(source) != 2 and load(source) != 5 { return navFail(0) }
+            let slot = navSlot(source, navId(0), true)
+            if load(106) >= 2 {
+                optionAppend(source, load(slot + 1), 0)
+            }
+            let target = navTarget(source, navFile(true))
+            let kind = navNat(3)
+            if kind == 0 { return navFail(0) }
+            var original = 0
+            if kind == 1 { original = navId(0) }
+            if kind == 3 { original = 0 - 1 }
+            store(slot + 5, load(slot + 5) + 1)
+            store(slot + 6, target)
+            store(slot + 7, original)
+            if target != 0 and load(target) == 3 {
+                store(slot + 8, 1)
+            }
+            i = i + 1
+        }
+        return total
+    }
+}
+
+// Choose all owners using the original declarations. A member added
+// through a continuation must never make another folder eligible.
+navFolderOwner: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (file, spelling, candidate) in (Integer, Integer, Integer) => {
+        if candidate == 0 or candidate == file { return 0 }
+        if load(candidate) != 2 and load(candidate) != 5 { return 0 }
+        if load(file + 1) != load(candidate + 1) { return 0 }
+        let slot = navSlot(candidate, spelling, false)
+        if slot == 0 or load(slot + 4) == 0 { return 0 }
+        return slot
+    }
+}
+
+// Save the leaf-to-root spellings in reverse. The parent slot is
+// the folder declaration. Its name prefixes the path at the next
+// level. A projected declaration keeps its original ordinal.
+navContinue: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (slot, id) in (Integer, Integer) => {
+        var owner = slot
+        var first = 805000
+        while owner >= 70000 {
+            if first <= 800000 { return navFail(0) }
+            first = first - 1
+            store(first, load(owner + 1))
+            owner = load(owner)
+        }
+        if owner == 1 { return 0 }
+        var level = 0
+        while load(owner + 3) != 0 and level < 64 {
+            let prefix = load(owner + 3)
+            var target = prefix
+            var p = first
+            while p < 805000 {
+                target = navSlot(target, load(p), true)
+                p = p + 1
+            }
+            navAppend(target, id)
+            if first <= 800000 { return navFail(0) }
+            first = first - 1
+            store(first, load(prefix + 1))
+            owner = load(prefix)
+            level = level + 1
+        }
+        return 0
+    }
+}
+
+navFolders: Integer -> Integer ! {Terminal, Storage} = {
+    total in Integer => {
+        if total == 0 { return 0 }
+        var i = 0
+        while i < total {
+            let file = navFile(false)
+            let spelling = navId(0)
+            var j = 0
+            while j < 3 {
+                let candidate = navFile(true)
+                if (load(file) == 2 or load(file) == 5) and load(file + 3) == 0 {
+                    let chosen = navFolderOwner(file, spelling, candidate)
+                    if chosen != 0 {
+                        store(file + 3, chosen)
+                    }
+                }
+                j = j + 1
+            }
+            i = i + 1
+        }
+        // Include only the initial rows. Appended projections do not
+        // themselves start another continuation.
+        let end = load(103)
+        var row = 900000
+        while row < end {
+            navContinue(load(row + 2), load(row))
+            row = row + 3
+        }
+        return 0
+    }
+}

@@ -1,0 +1,217 @@
+// An exact interval in units of 1 / unit. The low two bits of edges
+// mark a lower and an upper limit. Bit 2 certifies emptiness. Unit zero
+// means the original predicates must be kept. A zero stride is continuous.
+NumberGrid {
+    edges: Integer
+    low: Integer
+    high: Integer
+    stride: Integer
+    origin: Integer
+    unit: Integer
+}
+
+// At a common decimal scale compare residues, never high - low.
+domainGap: (Integer, Integer, Integer) -> Integer ! {} = {
+    (low, high, stride) in (Integer, Integer, Integer) => {
+        if stride <= 0 { return -1 }
+        return (high % stride - low % stride) % stride
+    }
+}
+
+gridUnavailable: Integer -> NumberGrid ! {} = {
+    unused in Integer => NumberGrid(edges: 0, low: 0, high: 0, stride: 0, origin: 0, unit: 0)
+}
+
+gridBuiltin: Integer -> NumberGrid ! {} = {
+    kind in Integer => {
+        if kind == 1 { return NumberGrid(edges: 0, low: 0, high: 0, stride: 1, origin: 0, unit: 1) }
+        if kind == 2 { return NumberGrid(edges: 1, low: 0, high: 0, stride: 1, origin: 0, unit: 1) }
+        if kind == 3 { return NumberGrid(edges: 0, low: 0, high: 0, stride: 0, origin: 0, unit: 1) }
+        return gridUnavailable(0)
+    }
+}
+
+gridEmpty: (Integer, Integer, Integer, Integer) -> NumberGrid ! {} = {
+    (edges, low, high, unit) in (Integer, Integer, Integer, Integer) => {
+        return NumberGrid(edges: edges + 4, low: low, high: high, stride: 0, origin: 0, unit: unit)
+    }
+}
+
+// All four products must fit. Keep absent ends at zero. A larger unit
+// must be an exact multiple of the smaller one.
+gridRescale: (NumberGrid, Integer) -> NumberGrid ! {} = {
+    (g, unit) in (NumberGrid, Integer) => {
+        if g.unit <= 0 or unit < g.unit or unit % g.unit != 0 or g.stride < 0 { return gridUnavailable(0) }
+        if unit == g.unit { return g }
+        let factor = quotient(unit, g.unit)
+        let upper = quotient(9223372036854775807, factor)
+        let lower = quotient(-9223372036854775807 - 1, factor)
+        if g.low < lower or g.low > upper or g.high < lower or g.high > upper { return gridUnavailable(0) }
+        if g.stride > upper or g.origin < lower or g.origin > upper { return gridUnavailable(0) }
+        return NumberGrid(edges: g.edges, low: g.low * factor, high: g.high * factor, stride: g.stride * factor, origin: g.origin * factor, unit: unit)
+    }
+}
+
+// The inputs are reduced into [0, m). Never evaluate a + b when
+// the subtraction form is needed. The product loop halves its factor.
+gridPlus: (Integer, Integer, Integer) -> Integer ! {} = {
+    (a, b, m) in (Integer, Integer, Integer) => {
+        if a >= m - b { return a - (m - b) }
+        return a + b
+    }
+}
+
+gridProduct: (Integer, Integer, Integer) -> Integer ! {} = {
+    (a, b, m) in (Integer, Integer, Integer) => {
+        if b == 0 { return 0 }
+        if a <= quotient(9223372036854775807, b) { return a * b % m }
+        var factor = b
+        var term = a
+        var total = 0
+        while factor > 0 {
+            if factor % 2 == 1 { total = gridPlus(total, term, m) }
+            factor = quotient(factor, 2)
+            term = gridPlus(term, term, m)
+        }
+        return total
+    }
+}
+
+gridDivisor: (Integer, Integer) -> Integer ! {} = {
+    (a, b) in (Integer, Integer) => {
+        var x = a
+        var y = b
+        while y > 0 {
+            let rest = x % y
+            x = y
+            y = rest
+        }
+        return x
+    }
+}
+
+// Solve u * index = delta modulo v after dividing by the gcd.
+// Throughout Euclid's algorithm u*x = a*delta and u*y = b*delta
+// modulo v. At termination a = 1, so x is the required index.
+gridIndex: (Integer, Integer, Integer) -> Integer ! {} = {
+    (u, v, delta) in (Integer, Integer, Integer) => {
+        var a = u
+        var b = v
+        var x = delta % v
+        var y = 0
+        while b > 0 {
+            let factor = quotient(a, b) % v
+            let next = (x - gridProduct(factor, y, v)) % v
+            let rest = a % b
+            a = b
+            b = rest
+            x = y
+            y = next
+        }
+        return x
+    }
+}
+
+// If there is no lower limit, both input grids start at zero.
+// Preserve a written lower limit separately from the first member.
+gridFirst: NumberGrid -> Integer ! {} = {
+    g in NumberGrid => {
+        if g.edges % 2 == 0 or g.stride == 0 { return g.low }
+        let extra = domainGap(g.low, g.origin, g.stride)
+        if g.low > 9223372036854775807 - extra { return g.low }
+        return g.low + extra
+    }
+}
+
+gridMeet: (NumberGrid, NumberGrid) -> NumberGrid ! {} = {
+    (first, second) in (NumberGrid, NumberGrid) => {
+        var unit = first.unit
+        if second.unit > unit { unit = second.unit }
+        let a = gridRescale(first, unit)
+        let b = gridRescale(second, unit)
+        if a.unit == 0 or b.unit == 0 { return gridUnavailable(0) }
+        var edges = 0
+        var low = a.low
+        var high = a.high
+        if a.edges % 2 == 1 or b.edges % 2 == 1 {
+            edges = 1
+            if a.edges % 2 == 0 or (b.edges % 2 == 1 and b.low > low) { low = b.low }
+        }
+        if a.edges % 4 >= 2 or b.edges % 4 >= 2 {
+            edges = edges + 2
+            if a.edges % 4 < 2 or (b.edges % 4 >= 2 and b.high < high) { high = b.high }
+        }
+        if a.edges >= 4 or b.edges >= 4 or (edges == 3 and low > high) {
+            return gridEmpty(edges, low, high, unit)
+        }
+        var stride = a.stride
+        var origin = a.origin
+        if stride == 0 {
+            stride = b.stride
+            origin = b.origin
+        } else {
+            if b.stride > 0 {
+                let common = gridDivisor(stride, b.stride)
+                let start = origin % stride
+                let difference = b.origin % b.stride - start
+                if difference % common != 0 { return gridEmpty(edges, low, high, unit) }
+                let count = quotient(b.stride, common)
+                if stride > quotient(9223372036854775807, count) { return gridUnavailable(0) }
+                let index = gridIndex(quotient(stride, common), count, quotient(difference, common))
+                origin = start + stride * index
+                stride = stride * count
+            }
+        }
+        if stride > 0 and edges % 2 == 1 {
+            let extra = domainGap(low, origin, stride)
+            if low > 9223372036854775807 - extra {
+                if edges == 3 { return gridEmpty(edges, low, high, unit) }
+                return gridUnavailable(0)
+            }
+            if edges == 3 and low + extra > high { return gridEmpty(edges, low, high, unit) }
+        }
+        return NumberGrid(edges: edges, low: low, high: high, stride: stride, origin: origin, unit: unit)
+    }
+}
+
+// Restrict values printed into a binary64 check before any conversion.
+// Use the first member as the origin for finite lower bounds.
+gridOutput: NumberGrid -> NumberGrid ! {} = {
+    g in NumberGrid => {
+        if g.unit <= 0 or g.edges >= 4 { return gridUnavailable(0) }
+        var low = gridFirst(g)
+        var high = g.high
+        var stride = g.stride
+        var unit = g.unit
+        while unit > 1 and low % 10 == 0 and high % 10 == 0 and stride % 10 == 0 {
+            unit = quotient(unit, 10)
+            low = quotient(low, 10)
+            high = quotient(high, 10)
+            stride = quotient(stride, 10)
+        }
+        let limit = 4503599627370496
+        if unit > 1000000000000 or stride >= limit { return gridUnavailable(0) }
+        if low <= 0 - limit or low >= limit or high <= 0 - limit or high >= limit { return gridUnavailable(0) }
+        var origin = 0
+        if stride > 0 { origin = low % stride }
+        return NumberGrid(edges: g.edges, low: low, high: high, stride: stride, origin: origin, unit: unit)
+    }
+}
+
+// Insert only checked decimal integers at @p (period), @r (residue)
+// and @u (units). All expressions accept the same scalar argument n.
+GridDialect = {scriptPredicate, rustPredicate, cppPredicate}
+gridPredicate: (GridDialect, Bool) -> Text ! {} = {
+    (dialect, whole) in (GridDialect, Bool) => {
+        if dialect == scriptPredicate {
+            if whole { return "((n % @p) + @p) % @p === @r" }
+            return "((k: number) => Math.abs(k) < 4503599627370496 && k / @u === n && ((k % @p) + @p) % @p === @r)(Math.round(n * @u))"
+        }
+        if dialect == rustPredicate {
+            if whole { return "n.rem_euclid(@p) == @r" }
+            return "{ let k = (n * @u.0).round(); k.abs() < 4503599627370496.0 && k / @u.0 == n && (k as i64).rem_euclid(@p) == @r }"
+        }
+        if whole { return "((n % @p) + @p) % @p == @r" }
+        return "([n] { if (std::abs(n) >= 4503599627370496.0) return false; const double k = std::round(n * @u.0); return std::abs(k) < 4503599627370496.0 && k / @u.0 == n && ((static_cast<std::int64_t>(k) % @p) + @p) % @p == @r; }())"
+    }
+}

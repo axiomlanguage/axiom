@@ -1,0 +1,35 @@
+doc """
+# Notizverwaltung
+
+Ein erster Entwurf: **konsistent, nicht zwingend vollständig**.
+Die Oberfläche $Web verwendet $Api. $Search ist noch nicht beschrieben.
+
+`$NurEinCodebeispiel` ist keine Referenz.
+
+<details>
+<summary>Warum getrennt?</summary>
+<p>Die Oberfläche soll unabhängig vom Speicher bleiben.</p>
+</details>
+"""
+
+Draft
+effect Storage
+SaveResult = {saved, invalid, unavailable}
+Mode = {fast, safe}
+
+project Web {
+    uses Api
+    mode: Mode = safe
+
+    doc "Die Speicherung übernimmt $Api."
+}
+
+project Api {
+    config {
+        maxLength: ℕ = 2000
+        retryCount: {0, 1, 2, 3} = 3
+    }
+
+    save: Draft → SaveResult ! {Storage}
+    save(draft) = todo "Validieren und anschliessend speichern."
+}

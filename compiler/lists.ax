@@ -1,0 +1,156 @@
+import { Terminal } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { fits, numeric, reserve, slotOf } from "./contracts.ax"
+import { expression } from "./expressions.ax"
+import { branchFalse, closeLoop, combine, constantWord, copyTop, dropTop, fetchLocal, fresh, goToLabel, instruction, labelHere, rejectValue, setLocal } from "./instructions.ax"
+import { accept, advance, expect, fail, token } from "./scan.ax"
+import { listOf, sequenceTail } from "./sequences.ax"
+import { setNumericType } from "./set-parse.ax"
+import { block } from "./statements.ax"
+
+// An empty or integer list keeps the original frame representation.
+// When the first item has a different representation, infer its type
+// once and build an immutable List(T) using the explicit list path.
+// Only the compiler knows either the slot numbers or the list handle.
+bindList: Integer -> Integer ! {Terminal, Storage} = {
+    id in Integer => {
+        expect(91)
+        var size = 0
+        if accept(93) == 0 {
+            let firstType = expression(1)
+            if setNumericType(firstType) == 0 {
+                let ty = listOf(firstType)
+                sequenceTail(firstType)
+                return setLocal(reserve(id, 0, ty))
+            }
+            size = 1
+            while accept(44) == 1 {
+                if load(9) + size >= 32 {
+                    return fail(2)
+                }
+                numeric(expression(1))
+                size = size + 1
+            }
+            expect(93)
+        }
+        // Bind only after evaluating every element from left to right.
+        // The last element is now on top, so pop into slots in reverse.
+        let first = reserve(id, 0, -size - 1)
+        var i = 1
+        while i < size {
+            reserve(-1, 0, 301)
+            i = i + 1
+        }
+        while size > 0 {
+            size = size - 1
+            setLocal(first + size)
+        }
+        return 0
+    }
+}
+
+listSize: Integer -> Integer ! {Terminal, Storage} = {
+    slot in Integer => {
+        if slot < 0 {
+            return fail(12)
+        }
+        let tag = load(164 + slot)
+        if tag >= 0 or tag < -32 {
+            return fail(6)
+        }
+        return -tag - 1
+    }
+}
+
+countList: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        expect(40)
+        let slot = slotOf(token(0))
+        if slot >= 0 {
+            if load(164 + slot) < 0 and load(164 + slot) >= -32 {
+                let size = listSize(slot)
+                advance(0)
+                expect(41)
+                constantWord(size)
+                return 301
+            }
+        }
+        let ty = expression(1)
+        if ty >= 10000 and ty < 20000 {
+            expect(41)
+            instruction(21, 0, 0, 0)
+            return 301
+        }
+        fits(ty, 336)
+        expect(41)
+        instruction(19, 0, 0, 0)
+        return 301
+    }
+}
+
+// Each comparison keeps the original index on the stack. A match swaps
+// that index for one fixed local. Every miss, including an empty list,
+// traps before any element is read. No computed address leaves the frame.
+listSelect: Integer -> Integer ! {Terminal, Storage} = {
+    slot in Integer => {
+        let size = listSize(slot)
+        let done = fresh(0)
+        var i = 0
+        while i < size {
+            let next = fresh(0)
+            copyTop(0)
+            constantWord(i)
+            combine(256)
+            branchFalse(next)
+            dropTop(0)
+            fetchLocal(slot + i)
+            goToLabel(done)
+            labelHere(next)
+            i = i + 1
+        }
+        rejectValue(0)
+        labelHere(done)
+        return 301
+    }
+}
+
+readList: Integer -> Integer ! {Terminal, Storage} = {
+    slot in Integer => {
+        expect(40)
+        numeric(expression(1))
+        expect(41)
+        return listSelect(slot)
+    }
+}
+
+loopList: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (id, slot) in (Integer, Integer) => {
+        let size = listSize(slot)
+        advance(0)
+        let enclosing = load(9)
+        let item = reserve(id, 0, 301)
+        let index = reserve(-1, 0, 301)
+        constantWord(0)
+        setLocal(index)
+        let start = fresh(0)
+        let done = fresh(0)
+        let headerAt = load(8)
+        labelHere(start)
+        fetchLocal(index)
+        constantWord(size)
+        combine(60)
+        branchFalse(done)
+        fetchLocal(index)
+        listSelect(slot)
+        setLocal(item)
+        block(0)
+        fetchLocal(index)
+        constantWord(1)
+        combine(43)
+        setLocal(index)
+        goToLabel(start)
+        closeLoop(headerAt, done, enclosing)
+        store(9, enclosing)
+        return 0
+    }
+}

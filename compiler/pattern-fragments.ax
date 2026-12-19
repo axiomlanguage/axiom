@@ -1,0 +1,114 @@
+import { Terminal } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { branchFalse, combine, constantWord, fetchLocal, fresh, goToLabel } from "./instructions.ax"
+import { stateMove } from "./pattern-states.ax"
+import { fail } from "./scan.ax"
+
+// A consuming test changes truth only at an interval endpoint. Partition
+// Unicode once per expression, then classify just one scalar per interval.
+// The terminal boundary 1114112 is also the emitted end-of-input marker.
+patternCut: Integer -> Integer ! {Terminal, Storage} = {
+    c in Integer => {
+        var n = load(189040)
+        var p = 0
+        while p < n and load(193600 + p) < c { p = p + 1 }
+        if p < n and load(193600 + p) == c { return 0 }
+        if n >= 1200 or c < 0 or c > 1114112 { return fail(26) }
+        store(189040, n + 1)
+        while n > p {
+            store(193600 + n, load(193599 + n))
+            n = n - 1
+        }
+        return store(193600 + p, c)
+    }
+}
+
+patternInterval: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (low, high) in (Integer, Integer) => {
+        patternCut(low)
+        return patternCut(high + 1)
+    }
+}
+
+patternCategory: Integer -> Integer ! {Terminal, Storage} = {
+    c in Integer => {
+        if c == 100 or c == 68 { return patternInterval(48, 57) }
+        if c == 119 or c == 87 {
+            patternInterval(48, 57)
+            patternInterval(65, 90)
+            patternInterval(95, 95)
+            return patternInterval(97, 122)
+        }
+        patternInterval(9, 13)
+        patternInterval(32, 32)
+        patternInterval(133, 133)
+        patternInterval(160, 160)
+        patternInterval(5760, 5760)
+        patternInterval(8192, 8202)
+        patternInterval(8232, 8233)
+        patternInterval(8239, 8239)
+        patternInterval(8287, 8287)
+        return patternInterval(12288, 12288)
+    }
+}
+
+patternFragments: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        store(189040, 0)
+        patternCut(0)
+        patternCut(1114112)
+        var node = 189700
+        while node < load(189026) {
+            let kind = load(node)
+            let c = load(node + 1)
+            if kind == 1 {
+                patternInterval(c, c)
+            }
+            if kind == 2 {
+                patternInterval(10, 10)
+            }
+            if kind == 5 {
+                patternCategory(c)
+            }
+            if kind == 9 {
+                patternInterval(c, load(node + 5))
+            }
+            node = node + 6
+        }
+        return load(189040)
+    }
+}
+
+stateLabel: Integer -> Integer ! {Terminal, Storage} = {
+    index in Integer => {
+        let p = 195006 + 8 * index
+        if index < 0 or index >= load(189037) { return fail(26) }
+        if load(p) == 0 {
+            store(p, fresh(0))
+        }
+        return load(p)
+    }
+}
+
+// Coalesce neighboring intervals that lead to the same destination.
+// Every edge consumes the scalar comparison and preserves earlier
+// operands. No input character is used as a table address in a program.
+patternEdges: Integer -> Integer ! {Terminal, Storage} = {
+    scalar in Integer => {
+        var pos = 1
+        var prev = stateMove(0)
+        while pos + 1 < load(189040) {
+            let start = load(193600 + pos)
+            let next = stateMove(start)
+            if next != prev {
+                fetchLocal(scalar)
+                constantWord(start)
+                combine(259)
+                branchFalse(stateLabel(prev))
+                prev = next
+            }
+            pos = pos + 1
+        }
+        return goToLabel(stateLabel(prev))
+    }
+}

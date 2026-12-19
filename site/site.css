@@ -1,0 +1,779 @@
+/* The homepage of Axiom: a dark opening with the mark as a body and one line on it, a stage
+   where a text builds its object, then paper: one sentence, the demos, the language in steps
+   and what is in design. It closes on ink again, with the install command and the foot.
+   One typeface, square corners. Code is gray until the visitor asks for colour. */
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url(fonts/JetBrainsMono-Variable.woff2) format("woff2");
+  font-weight: 100 800;
+  font-display: swap;
+}
+
+:root {
+  --ink: #111316;
+  --paper: #f3f1ea;
+  --side: clamp(22px, 6.5vw, 104px);
+  --rule: rgba(17, 19, 22, 0.16);
+  /* The kinds of code and of finding, in grays: told apart by light and weight. */
+  --c-text: #d4d4d4;
+  --c-keyword: #ffffff;
+  --c-set: #ffffff;
+  --c-string: #a6a6a6;
+  --c-number: #c4c4c4;
+  --c-function: #ececec;
+  --c-comment: #6f6f6f;
+  --c-operator: #8a8a8a;
+  --c-stamp: #ffffff;
+  --error: #ffffff;
+  --ok: #c9c9c9;
+  --info: #b4b4b4;
+  --open: #dcdcdc;
+  --hue-1: #f2f2f2; --hue-2: #f2f2f2; --hue-3: #f2f2f2;
+}
+/* With colour: the hues of the editor. */
+:root[data-colour] {
+  --c-keyword: #b9a4ff;
+  --c-set: #86d9ea;
+  --c-string: #8fdcae;
+  --c-number: #f3a877;
+  --c-function: #ecd08a;
+  --c-comment: #8f95a4;
+  --c-operator: #9aa3b5;
+  --c-stamp: #ff7a98;
+  --error: #ff7a98;
+  --ok: #8fdcae;
+  --info: #86b9f2;
+  --open: #ecd08a;
+  --hue-1: #86d9ea; --hue-2: #ecd08a; --hue-3: #8fdcae;
+}
+html { background: var(--ink); scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: "JetBrains Mono", ui-monospace, Menlo, monospace;
+}
+a { color: inherit; text-decoration: none; }
+:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
+[hidden] { display: none !important; }
+
+/* Colour arrives as a circle that opens from the switch (site.js); the two pictures of the
+   page do not fade into each other. */
+::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+
+.c-keyword { color: var(--c-keyword); font-weight: 700; }
+.c-set { color: var(--c-set); font-weight: 600; }
+.c-string { color: var(--c-string); }
+.c-number { color: var(--c-number); }
+.c-function { color: var(--c-function); font-weight: 600; }
+.c-comment { color: var(--c-comment); font-style: italic; }
+.c-operator { color: var(--c-operator); }
+.c-stamp { color: var(--c-stamp); font-weight: 700; }
+
+/* Icons: one stroked path on a grid of 24, as in the editor. */
+.i { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.i .full { fill: currentColor; stroke: none; }
+.i .yes { display: none; }
+
+/* A button. Its frame is made of points; under the pointer they fly together to a white
+   ground and the label turns black (site.js). Without the script, or with less motion asked
+   for, it is a plain frame that fills. */
+.pb {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-height: 40px;
+  padding: 0 16px;
+  border: 1px solid #5a5a5a;
+  border-radius: 0;
+  background: none;
+  color: #f2f2f2;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.pb .label { position: relative; display: inline-flex; align-items: center; gap: 9px; }
+.pb:not([data-live]):hover, .pb:not([data-live])[aria-pressed="true"], .pb:not([data-live])[data-done] { background: #f2f2f2; border-color: #f2f2f2; color: #000; }
+.pb[data-live] { border-color: transparent; }
+.pb[data-live] .label { color: #fff; mix-blend-mode: difference; }
+.pb canvas { position: absolute; inset: -9px; width: calc(100% + 18px); height: calc(100% + 18px); pointer-events: none; }
+.pb[data-done] .i .yes, [data-state="changed"] .said .i .no { display: inline; }
+.pb[data-done] .i .no, [data-state="changed"] .said .i .yes { display: none; }
+.said .i .no { display: none; }
+.said .i .yes { display: inline; }
+
+/* The bar: clear over the opening, solid once the page has moved on. */
+.bar {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: clamp(10px, 1.3vw, 18px) var(--side);
+  color: #f2f2f2;
+  font-size: 15px;
+  letter-spacing: 0.02em;
+  transition: background-color 0.3s, box-shadow 0.3s;
+}
+.bar[data-solid] { background: var(--ink); box-shadow: 0 1px 0 rgba(255, 255, 255, 0.1); }
+.bar .home { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+.bar .home svg { width: 20px; height: 20px; fill: currentColor; }
+.bar nav { display: flex; align-items: center; gap: clamp(8px, 1.4vw, 18px); }
+.bar .quiet { display: flex; align-items: center; min-height: 44px; padding: 0 8px; font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; opacity: 0.72; transition: opacity 0.2s; }
+.bar .quiet:hover, .bar .quiet[aria-current] { opacity: 1; }
+.bar .quiet[aria-current] { box-shadow: inset 0 -1px 0 currentColor; }
+
+/* The opening: the mark and one line on it. The line takes the light of what is behind it
+   (difference), so it has to stand in the opening itself, in no layer of its own. What Axiom
+   is and where to go stand at the foot, under a rule. */
+.hero {
+  position: relative;
+  min-height: 100vh;
+  min-height: 100svh;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  place-items: center;
+  overflow: hidden;
+  background: var(--ink);
+  color: #fff;
+}
+.hero canvas, .hero .still { position: absolute; inset: 0; width: 100%; height: 100%; }
+.hero canvas { opacity: 0; transition: opacity 1.4s ease; }
+/* Until the body is drawn, and where it cannot be, the mark stands as a shadow. */
+.hero .still { margin: auto; width: min(64vw, 62vh); height: min(64vw, 62vh); fill: #07080a; transition: opacity 1.4s ease; }
+.hero[data-live] canvas { opacity: 1; }
+.hero[data-live] .still { opacity: 0; }
+.hero::after { content: ""; position: absolute; inset: auto 0 0; height: 34vh; background: linear-gradient(transparent, var(--ink) 82%); pointer-events: none; }
+
+h1 {
+  position: relative;
+  grid-area: 1 / 1 / 3 / 2;
+  margin: 0;
+  padding: 0 4vw;
+  font-size: clamp(40px, 9.3vw, 200px);
+  line-height: 0.92;
+  font-weight: 800;
+  letter-spacing: -0.055em;
+  word-spacing: -0.28em;
+  text-transform: uppercase;
+  text-align: center;
+  white-space: nowrap;
+  mix-blend-mode: difference;
+  pointer-events: none;
+}
+
+.down {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  opacity: 0.72;
+  transition: opacity 0.2s, transform 0.2s;
+}
+.down:hover { opacity: 1; transform: translateY(3px); }
+.down svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.4; border: 1px solid currentColor; border-radius: 50%; padding: 4px; box-sizing: border-box; }
+
+/* A text that can be changed: the same text stands behind it, in its colours. */
+.edit { position: relative; }
+.edit pre, .edit textarea {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid transparent;
+  border-radius: 0;
+  font: inherit;
+  letter-spacing: 0;
+  white-space: pre;
+  tab-size: 4;
+}
+.edit pre { display: none; position: absolute; inset: 0; overflow: hidden; color: var(--c-text); pointer-events: none; }
+.edit textarea { position: relative; display: block; width: 100%; resize: none; outline: none; overflow: auto; background: transparent; color: #f2f2f2; caret-color: #fff; border-color: #2e2e2e; }
+.edit textarea:focus { border-color: #f2f2f2; }
+.edit[data-painted] pre { display: block; }
+.edit[data-painted] textarea { color: transparent; }
+.edit[data-painted] textarea::selection { background: rgba(255, 255, 255, 0.24); color: transparent; }
+
+/* The stage: a text on the left, and what it says in a field of points, seen as through
+   water. The text can be changed; the object follows once the text reads. */
+.stage { position: relative; min-height: 100vh; min-height: 100svh; display: flex; align-items: center; overflow: hidden; background: #000; color: #f2f2f2; }
+.stage::before { content: ""; position: absolute; inset: 0 0 auto; height: 24vh; z-index: 1; background: linear-gradient(var(--ink), transparent); pointer-events: none; }
+.stage > canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity 1.2s; }
+.stage .text { position: relative; z-index: 2; margin: 0 var(--side); width: min(54ch, 100% - 2 * var(--side)); font-size: 13px; line-height: 1.7; }
+.stage .file { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: #9a9a9a; }
+.stage .edit { background: rgba(0, 0, 0, 0.5); }
+.stage textarea { height: calc(19 * 1.7em + 26px); }
+.stage[data-doubt] textarea { border-style: dashed; }
+.stage .says { min-height: 1.7em; margin: 10px 0 0; font-size: 12px; color: #a8a8a8; }
+.stage[data-doubt] .says { color: var(--error); }
+/* Without the field (no WebGL, or less motion asked for) the text stands alone. */
+.stage[data-plain] { min-height: 0; padding: 18vh 0 12vh; }
+.stage[data-plain] .file { min-height: 40px; }
+.stage[data-plain] textarea { height: calc(9 * 1.7em + 26px); }
+
+/* Paper. */
+main { padding: clamp(88px, 13vw, 200px) var(--side) clamp(80px, 11vw, 168px); }
+.statement {
+  margin: 0;
+  max-width: 22em;
+  font-size: clamp(25px, 3.7vw, 60px);
+  line-height: 1.16;
+  font-weight: 300;
+  letter-spacing: -0.045em;
+  text-wrap: pretty;
+}
+.statement b { font-weight: 700; }
+/* With colour, the three words stand on ink in the hue of what they are in code. */
+:root[data-colour] .statement b { padding: 0 0.16em; background: var(--ink); -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+:root[data-colour] .statement b:nth-of-type(1) { color: var(--hue-1); }
+:root[data-colour] .statement b:nth-of-type(2) { color: var(--hue-2); }
+:root[data-colour] .statement b:nth-of-type(3) { color: var(--hue-3); }
+
+main h2 { margin: 0 0 18px; font-size: 13px; font-weight: 500; letter-spacing: 0.2em; text-transform: uppercase; }
+
+/* The tour: one step, one short text, one piece of the language and what the checker says. */
+.tour { margin-top: clamp(88px, 12vw, 190px); scroll-margin-top: 96px; }
+.step {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: clamp(24px, 5vw, 88px);
+  align-items: start;
+  padding: clamp(36px, 5vw, 76px) 0;
+  border-top: 1px solid var(--rule);
+}
+/* The colour of a step: its number, the lines lit in its text and the phrase they belong to. */
+.step { --bar: #f2f2f2; --lit: rgba(17, 19, 22, 0.13); }
+:root[data-colour] .step { --bar: var(--hue); --lit: color-mix(in srgb, var(--hue) 48%, transparent); }
+:root[data-colour] .step:nth-of-type(7n + 1) { --hue: #86d9ea; }
+:root[data-colour] .step:nth-of-type(7n + 2) { --hue: #ecd08a; }
+:root[data-colour] .step:nth-of-type(7n + 3) { --hue: #b9a4ff; }
+:root[data-colour] .step:nth-of-type(7n + 4) { --hue: #8fdcae; }
+:root[data-colour] .step:nth-of-type(7n + 5) { --hue: #86b9f2; }
+:root[data-colour] .step:nth-of-type(7n + 6) { --hue: #f3a877; }
+:root[data-colour] .step:nth-of-type(7n + 7) { --hue: #ff7a98; }
+.step .no { display: inline-block; padding: 4px 9px; background: var(--ink); color: var(--bar); font-size: 12px; font-weight: 600; letter-spacing: 0.12em; }
+.step h3 { margin: 18px 0 14px; font-size: clamp(22px, 2.5vw, 38px); line-height: 1.08; font-weight: 700; letter-spacing: -0.045em; text-wrap: balance; }
+.step .tag { display: inline-block; margin-left: 0.4em; padding: 3px 8px; border: 1px dashed currentColor; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; vertical-align: 0.5em; white-space: nowrap; }
+.about p { margin: 0 0 0.9em; max-width: 34em; font-size: 15px; line-height: 1.68; color: #3b3a35; text-wrap: pretty; }
+.about code, .foot code { padding: 0.05em 0.34em; background: rgba(17, 19, 22, 0.09); font: inherit; font-weight: 600; }
+
+.code { margin: 0; min-width: 0; background: var(--ink); color: var(--c-text); font-size: 13px; line-height: 1.7; }
+.code figcaption { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 0 6px 0 16px; border-bottom: 1px solid rgba(255, 255, 255, 0.1); font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: #9a9a9a; }
+.code figcaption .pb { min-height: 36px; padding: 0 12px; font-size: 11px; }
+.code .switch { display: flex; flex: none; gap: 6px; }
+.code figcaption > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.code > pre { margin: 0; padding: 16px; overflow-x: auto; font: inherit; tab-size: 4; }
+.code .edit textarea { border-color: transparent; padding: 14px 16px; }
+.code .edit pre { padding: 14px 16px; }
+.code .edit textarea:focus { border-color: #f2f2f2; }
+.said { display: flex; align-items: flex-start; gap: 10px; margin: 0; padding: 12px 16px; border-top: 1px solid rgba(255, 255, 255, 0.1); font-size: 12px; line-height: 1.6; color: #b9b9b9; overflow-wrap: anywhere; }
+.said .i { margin-top: 2px; }
+.said[data-kind="error"] { color: var(--error); }
+.said[data-kind="ok"] { color: var(--ok); }
+.said[data-kind="info"] { color: var(--info); }
+.said[data-kind="shell"] > span:first-child { opacity: 0.45; }
+/* The tour as a deck (read.js): where the window has room it holds still under the bar and
+   shows one step at a time; the page moves on when the last step is read. Without the
+   script, or without room, these boxes are not there and the steps stand under each other. */
+.deck, .deck-head, .deck-cards { display: contents; }
+.deck-rail { display: none; }
+.tour[data-deck] { scroll-margin-top: var(--bar, 72px); }
+.tour[data-deck] .deck { display: flex; flex-direction: column; position: sticky; top: var(--bar, 72px); height: calc(100vh - var(--bar, 72px)); box-sizing: border-box; padding: 22px 0 20px; }
+.tour[data-deck] .deck-head { display: flex; flex: none; align-items: center; justify-content: space-between; gap: 24px; padding-bottom: 12px; border-bottom: 1px solid var(--rule); }
+.tour[data-deck] .deck-head h2 { margin: 0; }
+.tour[data-deck] .deck-rail { display: flex; gap: 2px; }
+.deck-rail button { min-width: 36px; height: 28px; padding: 0 8px; border: 0; background: none; color: inherit; font: inherit; font-size: 12px; font-weight: 600; letter-spacing: 0.12em; opacity: 0.42; cursor: pointer; transition: opacity 0.2s, background-color 0.2s, color 0.2s; }
+.deck-rail button:hover { opacity: 1; }
+.deck-rail button[aria-current="true"] { background: var(--ink); color: #f2f2f2; opacity: 1; }
+.tour[data-deck] .deck-cards { display: block; position: relative; flex: 1; min-height: 0; }
+.tour[data-deck] .step { position: absolute; left: 0; right: 0; top: 50%; padding: 0; border-top: 0; translate: 0 calc(-50% + 40px); opacity: 0; visibility: hidden; transition: opacity 0.3s, translate 0.45s cubic-bezier(0.2, 0.7, 0.2, 1), visibility 0s 0.3s; }
+.tour[data-deck] .step[data-passed] { translate: 0 calc(-50% - 40px); }
+.tour[data-deck] .step[data-here] { translate: 0 -50%; opacity: 1; visibility: visible; transition-delay: 0s; }
+
+.said .by { margin-left: 1.2em; color: #8d8d8d; }
+
+/* A text of the playground: what the checker says stands under it, one line each, and the
+   line of the text it is about is tinted. */
+.edit .marks { position: absolute; inset: 0; overflow: hidden; padding: 15px 0; pointer-events: none; }
+.marks i { display: block; height: 1.7em; }
+.marks .error { background: color-mix(in srgb, var(--error) 16%, transparent); box-shadow: inset 2px 0 0 var(--error); }
+.marks .warning, .marks .open { background: color-mix(in srgb, var(--open) 11%, transparent); box-shadow: inset 2px 0 0 var(--open); }
+.marks .information { background: color-mix(in srgb, var(--info) 9%, transparent); box-shadow: inset 2px 0 0 var(--info); }
+/* Reading a step (read.js): the lines a phrase is about are lit, the others stand back. */
+.about [data-lines] { text-decoration-line: underline; text-decoration-style: dotted; text-decoration-color: rgba(17, 19, 22, 0.42); text-decoration-thickness: 1px; text-underline-offset: 0.3em; transition: background-color 0.26s, box-shadow 0.26s, text-decoration-color 0.26s; }
+.about [data-lines][data-on] { background: var(--lit); box-shadow: 0 0 0 0.16em var(--lit); text-decoration-color: transparent; }
+.about [data-lines] code { background: none; padding: 0; }
+.edit .lit { position: absolute; inset: 0; overflow: hidden; padding: 15px 0; pointer-events: none; }
+.lit i { display: block; height: 1.7em; box-shadow: inset 2px 0 0 transparent; transition: background-color 0.3s, box-shadow 0.3s; }
+.lit[data-on] i { background: rgba(17, 19, 22, 0.68); }
+.lit[data-on] i.on { background: transparent; box-shadow: inset 2px 0 0 var(--bar); }
+.code .reading { display: none; margin: 0; padding: 0 16px 12px; min-height: calc(1.6em + 12px); font-size: 12px; line-height: 1.6; color: #f2f2f2; opacity: 0; transition: opacity 0.26s; }
+.code .reading::before { content: ""; display: inline-block; width: 2px; height: 1em; margin-right: 10px; vertical-align: -0.14em; background: var(--bar); }
+.code .reading[data-on] { opacity: 1; }
+.found { margin: 0; padding: 0; list-style: none; border-top: 1px solid rgba(255, 255, 255, 0.1); }
+.found li { display: flex; align-items: flex-start; gap: 10px; padding: 10px 16px; font-size: 12px; line-height: 1.6; color: #b9b9b9; overflow-wrap: anywhere; }
+.found li + li { border-top: 1px solid rgba(255, 255, 255, 0.06); }
+.found li[data-start] { cursor: pointer; }
+.found li[data-start]:hover { background: rgba(255, 255, 255, 0.05); }
+.found .i { margin-top: 2px; }
+.found [data-kind="error"] { color: var(--error); }
+.found [data-kind="ok"] { color: var(--ok); }
+.found [data-kind="information"] { color: var(--info); }
+.found [data-kind="open"], .found [data-kind="warning"] { color: var(--open); }
+.code figcaption .tag { margin-right: 10px; padding: 3px 8px; border: 1px dashed currentColor; }
+.code .foot { margin: 0; padding: 12px 16px 14px; border-top: 1px solid rgba(255, 255, 255, 0.1); font-size: 12px; line-height: 1.6; color: #8d8d8d; }
+.code .foot code { background: rgba(255, 255, 255, 0.1); color: #cfcfcf; }
+
+/* What the editor draws, read from the text above it (draw.js): a function with a body as a
+   graph under its step, and the values a line `show(name)` asks to see as rows under the text. */
+/* The node editor under a text (nodes.js): the editor's own canvas (canvas.css, copied from
+   the editor's page by the build) with this page's colours. Types are gray until the switch
+   in the bar turns colour on, as the code is. The picture of a solid (solids.js, model.css)
+   is the editor's too and takes the same values. */
+.canvas, .model {
+  --line: rgba(255, 255, 255, 0.13); --card: #181b1f; --control: #181b1f; --ground: #0c0d0f; --hover: #23272d; --chosen: #2e333a;
+  --fg: #f2f2f2; --muted: #a8a8a8; --faint: #7f7f7f; --accent: #f2f2f2; --on-accent: #111316;
+  --warning: var(--open); --tint-warning: color-mix(in srgb, var(--open) 12%, transparent); --tint-info: color-mix(in srgb, var(--info) 14%, transparent);
+  --pad: 8px; --row: 4px; --gap: 12px; --inset: 16px; --radius: 0px; --radius-pill: 0px; --size-small: 11px; --tracking: 0.12em; --code-weight: 600;
+  --font-code: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace; --font-ui: var(--font-code);
+  display: flex; flex-direction: column; position: relative; height: 420px; min-width: 0; box-sizing: border-box;
+  background: var(--ink); color: var(--fg); font-size: 12px; line-height: 18px; text-align: left;
+}
+.canvas button, .model button { border: 0; background: none; color: var(--muted); cursor: pointer; }
+.canvas:not([data-live])::before { content: "The workflow is drawn as soon as the checker is here."; padding: 16px; color: #8d8d8d; }
+.canvas[data-off] { opacity: 0.45; pointer-events: none; }
+.canvas .node, .canvas .wires { transition: opacity 0.3s; }
+.canvas[data-lit] .node, .canvas[data-lit] .wires { opacity: 0.3; }
+.canvas[data-lit="trigger"] .node[data-kind="trigger"], .canvas[data-lit="action"] .node[data-kind="action"], .canvas[data-lit="decision"] .node[data-kind="decision"], .canvas[data-lit="end"] .node[data-kind="end"] { opacity: 1; }
+.step > .canvas { grid-column: 1 / -1; margin-top: calc(-1 * clamp(8px, 3vw, 56px)); height: 300px; }
+figure[hidden] + .canvas { display: none; }
+/* In a deck the text and its workflow share one window: the canvas is as low as the window asks. */
+.tour[data-deck] .step > .canvas { height: clamp(200px, 30vh, 300px); }
+/* A solid beside or under its text (solids.js). The solid is a gray lighter than its ground;
+   the faces of the part the caret is in are white, and with colour the hue of a type. */
+.model { --size: 12px; --control-height: 32px; --card: var(--ink); --fg: #c4c4c4; height: 360px; }
+.model:not([data-live]):not([data-model-error])::before { content: "Loading 3D preview…"; padding: 16px; color: #8d8d8d; }
+.model-retry { align-self: flex-start; margin: 16px; }
+.model .model-name, .model .canvas-tab[aria-pressed="true"], .model .canvas-tab:hover, .model .canvas-tool:hover { color: #f2f2f2; }
+.model .canvas-tab[aria-pressed="true"] { box-shadow: inset 0 -1px 0 #f2f2f2; }
+figure[hidden] + .model { display: none; }
+.step > .model { margin-top: calc(-1 * clamp(24px, 5vw, 88px)); height: 300px; border-top: 1px solid rgba(255, 255, 255, 0.1); }
+.about a { text-decoration: underline; text-underline-offset: 3px; }
+.rows .noted { margin: 0; padding: 9px 16px; border-top: 1px solid rgba(255, 255, 255, 0.1); color: var(--error); overflow-wrap: anywhere; }
+.rows .none { margin: 0; padding: 12px 16px; color: #8d8d8d; }
+.rows { border-top: 1px solid rgba(255, 255, 255, 0.1); font-size: 12px; line-height: 1.6; }
+.rows .none code { color: #cfcfcf; }
+/* A text rendered as a page (ui.js): the page stands under the text, in a frame of its own; with
+   room, beside it (below). */
+.ui { background: var(--ink); }
+.step > .ui { margin-top: calc(-1 * clamp(24px, 5vw, 88px)); border-top: 1px solid rgba(255, 255, 255, 0.1); }
+.ui iframe { display: block; width: 100%; height: 168px; border: 0; background: #111316; color-scheme: dark; }
+.ui [data-notes]:empty { display: none; }
+.ui .noted { margin: 0; padding: 9px 16px; border-top: 1px solid rgba(255, 255, 255, 0.1); font-size: 12px; line-height: 1.6; color: var(--error); overflow-wrap: anywhere; }
+.rows .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 16px; }
+.rows .row + .row { border-top: 1px solid rgba(255, 255, 255, 0.06); }
+.rows .name { color: #f2f2f2; font-weight: 600; }
+.rows .type { margin-right: auto; color: var(--c-set); }
+.rows .swatch { width: 18px; height: 18px; border: 1px solid rgba(255, 255, 255, 0.3); }
+.rows .value { color: var(--c-string); }
+.rows .pick { display: flex; flex-wrap: wrap; gap: 6px; }
+.rows .pick button { padding: 5px 10px; border: 1px solid rgba(255, 255, 255, 0.24); background: none; color: var(--c-text); font: inherit; cursor: pointer; }
+.rows .pick button:hover { border-color: #f2f2f2; }
+.rows .pick button[aria-pressed="true"] { border-color: #f2f2f2; background: #f2f2f2; color: var(--ink); font-weight: 600; }
+.rows .pick button:focus-visible { outline: 2px solid #f2f2f2; outline-offset: 2px; }
+
+/* A command and what the editor lists after it: a picture, written by hand. */
+.code > pre.shell { white-space: pre; color: #f2f2f2; }
+.code > pre.shell span { opacity: 0.45; }
+.heard { padding-bottom: 10px; border-top: 1px solid rgba(255, 255, 255, 0.1); font-size: 12px; line-height: 1.6; }
+.heard p { margin: 0; padding: 12px 16px 2px; }
+.heard .group { display: flex; justify-content: space-between; font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase; color: #8d8d8d; }
+.heard .owner { padding-top: 4px; color: #8d8d8d; }
+.heard .agent, .heard .change { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; padding: 6px 16px; }
+.heard .who, .heard .path { color: #f2f2f2; font-weight: 600; }
+.heard .when { color: #8d8d8d; text-align: right; }
+.heard .doing, .heard .where { grid-column: 1 / -1; }
+.heard .where { color: var(--c-set); }
+.heard .size { color: var(--ok); }
+.heard .from { color: var(--open); text-align: right; }
+
+/* The close: ink again, as the opening. The command to install on the left, what to run after
+   it on the right, the foot of the page under both. A grid of points lies on the ground. */
+.closing {
+  --rule: rgba(255, 255, 255, 0.14);
+  position: relative;
+  padding: clamp(72px, 9vw, 144px) var(--side) 0;
+  background: var(--ink) radial-gradient(circle, rgba(255, 255, 255, 0.11) 0.8px, transparent 1px) 0 0 / 22px 22px;
+  color: #f2f2f2;
+  scroll-margin-top: 56px;
+}
+.closing::before { content: ""; position: absolute; inset: 0; background: radial-gradient(120% 90% at 0% 0%, transparent 30%, var(--ink) 78%); pointer-events: none; }
+.closing > * { position: relative; }
+.closing-main { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: clamp(40px, 6vw, 104px); align-items: start; }
+.closing h2 { margin: 0 0 22px; font-size: clamp(28px, 4.4vw, 68px); line-height: 1; font-weight: 800; letter-spacing: -0.055em; text-transform: uppercase; }
+.closing .then h2 { margin-bottom: 18px; font-size: 13px; line-height: 1.4; font-weight: 500; letter-spacing: 0.2em; color: #a8a8a8; }
+.command { display: flex; align-items: stretch; border: 1px solid rgba(255, 255, 255, 0.26); background: #000; color: var(--paper); }
+.command code {
+  flex: 1;
+  min-width: 0;
+  padding: 20px 22px;
+  font: inherit;
+  font-size: clamp(13px, 1.05vw, 15px);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  cursor: copy;
+}
+.command code span { opacity: 0.45; user-select: none; -webkit-user-select: none; }
+.command .pb { flex: none; min-width: 116px; min-height: 48px; margin: 8px; }
+.note { margin: 16px 0 0; max-width: 46em; font-size: 13px; line-height: 1.65; color: #a8a8a8; text-wrap: pretty; }
+.note a { text-decoration: underline; text-underline-offset: 3px; }
+.note a:hover { color: #fff; }
+.first { margin: 0; padding: 0; list-style: none; font-size: 14px; line-height: 1.5; }
+.first li { display: grid; gap: 3px; padding: 13px 0; border-top: 1px solid var(--rule); }
+.first li:last-child { border-bottom: 1px solid var(--rule); }
+.first code { font: inherit; font-weight: 700; overflow-wrap: anywhere; }
+.first code::before { content: "$ "; font-weight: 400; opacity: 0.45; }
+.first span { color: #a8a8a8; font-size: 13px; }
+
+footer a { text-decoration: underline; text-underline-offset: 3px; }
+/* The foot of the homepage, in the close: the mark, where else to go, the version. */
+footer.end {
+  align-items: center;
+  margin: clamp(64px, 8vw, 128px) 0 0;
+  padding: 20px 0 26px;
+  color: #a8a8a8;
+}
+footer.end .home { display: flex; align-items: center; gap: 10px; min-height: 44px; color: #f2f2f2; font-size: 15px; letter-spacing: 0.02em; text-decoration: none; }
+footer.end .home svg { width: 20px; height: 20px; fill: currentColor; }
+footer.end nav { display: flex; flex-wrap: wrap; gap: 0 clamp(8px, 1.6vw, 22px); }
+footer.end nav a { display: inline-flex; align-items: center; min-height: 44px; font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; text-decoration: none; opacity: 0.78; transition: opacity 0.2s; }
+footer.end nav a:hover { opacity: 1; color: #fff; }
+
+footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 24px;
+  margin: 0 var(--side);
+  padding: 22px 0 28px;
+  border-top: 1px solid var(--rule);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  color: #5d5b55;
+}
+
+/* With room, the picture of a solid stands under the sentences and beside its text. */
+@media (min-width: 900px) {
+  .step:has(> .model) { grid-template-rows: auto minmax(220px, 1fr); row-gap: 24px; }
+  .step:has(> .model) > .code { grid-column: 2; grid-row: 1 / span 2; }
+  .step > .model { grid-column: 1; grid-row: 2; align-self: stretch; margin-top: 0; height: auto; border-top: 0; }
+  .step:has(> .ui) { grid-template-rows: auto 1fr; row-gap: 24px; }
+  .step:has(> .ui) > .code { grid-column: 2; grid-row: 1 / span 2; }
+  .step > .ui { grid-column: 1; grid-row: 2; align-self: start; position: sticky; top: 96px; margin-top: 0; border-top: 0; }
+}
+@media (max-width: 1099px) {
+  .closing-main { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 899px) {
+  .stage { align-items: flex-start; }
+  .stage .text { margin-top: 84px; font-size: 11px; }
+  .stage textarea { height: calc(8 * 1.7em + 26px); }
+  .step { grid-template-columns: minmax(0, 1fr); }
+  .code { font-size: 12px; }
+  .code .reading { display: block; }
+}
+/* The bar has room for every link from here on; below, the last one added goes first. */
+@media (max-width: 760px) {
+  .bar .quiet.roomy { display: none; }
+}
+@media (max-width: 700px) {
+  h1 { font-size: 17.5vw; }
+  h1 span { display: block; }
+  .command { flex-direction: column; }
+  .command .pb { margin: 0 8px 8px; }
+}
+@media (max-width: 640px) {
+  .bar .quiet.more { display: none; }
+  .bar .pb { padding: 0 12px; }
+  .bar .pb .word { display: none; }
+  .code figcaption { gap: 8px; padding-left: 12px; }
+  .code figcaption .pb { padding: 0 9px; }
+  .code .switch .pb .word { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .hero canvas, .hero .still, .down, .hero-links a, footer.end nav a, .stage > canvas, .bar, .about [data-lines], .lit i, .code .reading, .canvas .node, .canvas .wires, .tour[data-deck] .step { transition: none; }
+}
+
+/* The foot of the opening: what Axiom is, the way to each example, and the way on. The links
+   remain visible when the nav gets compact. */
+.hero-foot {
+  grid-area: 2 / 1;
+  justify-self: stretch;
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: end;
+  gap: 14px clamp(20px, 4vw, 64px);
+  margin: 0 var(--side);
+  padding: 22px 0 clamp(18px, 3.6vh, 36px);
+  border-top: 1px solid rgba(255, 255, 255, 0.18);
+}
+.hero-foot p { margin: 0; max-width: 46em; font-size: clamp(13px, 1.05vw, 15px); line-height: 1.68; color: #c9c9c9; text-wrap: pretty; }
+.hero-links { display: flex; flex-wrap: wrap; gap: 0 clamp(4px, 1vw, 14px); }
+.hero-links a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 6px; font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; white-space: nowrap; opacity: 0.74; box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.3); transition: opacity 0.2s, box-shadow 0.2s; }
+.hero-links a:hover, .hero-links a:focus-visible { opacity: 1; box-shadow: inset 0 -1px 0 #fff; }
+@media (max-width: 1100px) {
+  .hero-foot { grid-template-columns: minmax(0, 1fr) auto; }
+  .hero-foot p { grid-column: 1 / -1; }
+}
+@media (max-width: 560px) {
+  .hero-foot .down { display: none; }
+  .hero-links a { padding: 0 4px; letter-spacing: 0.1em; }
+}
+/* A window too low for the line and the foot together: the line keeps to the room above. */
+@media (max-height: 560px) { h1 { grid-area: 1 / 1; } }
+
+.demo { margin-top: clamp(64px, 9vw, 130px); scroll-margin-top: 96px; }
+.demo > h2 { font-size: clamp(22px, 3vw, 38px); line-height: 1.1; font-weight: 700; letter-spacing: -0.045em; text-transform: none; }
+.demo .step { row-gap: 18px; padding-top: 24px; }
+.demo .about p:first-child { margin-top: 0; }
+.demo .edit textarea { height: auto; max-height: min(52vh, 33rem); scrollbar-color: #777 #151619; }
+.demo .step > .ui, .demo .step > .roadmap { margin: 0; }
+.roadmap { padding: 18px; background: var(--ink); color: #f2f2f2; }
+.roadmap-title { margin: 0 0 10px; color: #c5c5c5; font-size: 12px; }
+.roadmap ul { list-style: none; margin: 0; padding: 0; }
+.roadmap li > ul { margin-left: 10px; padding-left: 12px; border-left: 1px solid #525252; }
+.roadmap-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-block: 7px; border-bottom: 1px solid #373737; overflow-wrap: anywhere; }
+.roadmap-status { flex: none; padding: 3px 7px; border: 1px solid #747474; font-size: 11px; }
+.roadmap-status[data-state="done"] { border-color: #79cdaa; color: #a9e2c8; }
+.roadmap-status[data-state="next"] { border-color: #6ab4d1; color: #9bdef7; }
+.roadmap-status[data-state="later"] { color: #c5c5c5; }
+.roadmap-after { margin: 4px 0 5px; color: #c5c5c5; font-size: 11px; overflow-wrap: anywhere; }
+@media (min-width: 900px) {
+  .demo .step { grid-template-rows: auto 1fr; }
+  .demo .step > .code { grid-column: 2; grid-row: 1 / span 2; }
+  .demo .step > .roadmap { grid-column: 1; grid-row: 2; align-self: start; }
+}
+
+@media (max-width: 899px) {
+  .demo .step > .ui, .demo .step > .roadmap { grid-row: 2; }
+}
+
+/* The interactive UI example: a split workbench, not two offset tour cards. */
+#ui .step { display: block; }
+#ui .about { margin-bottom: 20px; }
+#ui .about p { max-width: 64em; }
+.ui-workbench {
+  --pane-height: clamp(320px, 55svh, 480px);
+  --pane-header: 42px;
+  background: #111316;
+  color: #efefef;
+  border: 1px solid #35383e;
+  min-width: 0;
+}
+.bench-toolbar, .bench-preview-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  background: #1b1e24;
+  color: #c2c6ce;
+  border-bottom: 1px solid #373b44;
+  box-sizing: border-box;
+}
+.bench-toolbar { padding: 5px 9px; }
+.bench-toolbar button, .bench-zoom button {
+  min-height: 32px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+}
+.bench-toolbar button:hover, .bench-zoom button:hover { background: #2f3540; color: #fff; }
+.bench-toolbar button[aria-pressed="true"] { border-color: #636975; background: #2b303a; color: #fff; }
+.bench-toolbar button:disabled { cursor: default; }
+.bench-status { margin-left: auto; padding: 0 7px; font-size: 11px; overflow-wrap: anywhere; }
+.bench-status:not(:empty) { color: #f0d08e; }
+.bench-layout {
+  --preview-split: 49%;
+  display: grid;
+  grid-template-columns: minmax(0, var(--preview-split)) 12px minmax(0, 1fr);
+  align-items: center;
+}
+.bench-layout > #ui-source { grid-column: 3; grid-row: 1; }
+.bench-layout > #ui-preview { grid-column: 1; grid-row: 1; }
+.bench-layout > .bench-split {
+  align-self: stretch;
+  grid-column: 2;
+  grid-row: 1;
+  position: relative;
+  background: #24272d;
+}
+.bench-split::before { content: ""; position: absolute; inset: 0 5px; background: #515865; }
+.bench-resize { display: flex; align-items: center; gap: 6px; padding: 0 5px; font-size: 11px; }
+.bench-resize input { width: clamp(65px, 8vw, 100px); height: 26px; margin: 0; accent-color: #b9c9dc; cursor: ew-resize; }
+.ui-workbench[data-single] .bench-split { display: none; }
+.ui-workbench[data-single] .bench-layout { grid-template-columns: minmax(0, 1fr); }
+.ui-workbench[data-single] :is(.bench-layout > #ui-source, .bench-layout > #ui-preview) { grid-column: 1; }
+.bench-layout > :is(.code, .bench-preview) { min-width: 0; height: var(--pane-height); }
+.bench-layout .code figcaption, .bench-preview-head {
+  min-height: var(--pane-header);
+  height: var(--pane-header);
+  box-sizing: border-box;
+}
+.bench-layout .code .edit { height: calc(var(--pane-height) - var(--pane-header)); }
+#ui .bench-layout .edit textarea { height: 100%; max-height: none; }
+.bench-preview { display: flex; flex-direction: column; position: relative; isolation: isolate; }
+.bench-preview-head {
+  flex: none;
+  justify-content: space-between;
+  gap: 5px;
+  padding: 0 8px 0 13px;
+  font-size: 11px;
+  letter-spacing: 0.07em;
+}
+.bench-zoom { display: inline-flex; align-items: center; gap: 2px; }
+.bench-zoom button { min-width: 30px; }
+.bench-zoom output { min-width: 38px; text-align: center; font-variant-numeric: tabular-nums; }
+.bench-canvas {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  overflow: auto;
+  box-sizing: border-box;
+  padding: 24px;
+  background: #20232b radial-gradient(circle, #515967 0.8px, transparent 1px) 0 0 / 16px 16px;
+  scrollbar-color: #777 #20232b;
+}
+.bench-artboard {
+  position: relative;
+  flex: none;
+  margin: auto;
+  width: min(360px, 100%);
+  height: 224px;
+  background: #111316;
+  box-shadow: 0 0 0 1px #59616d, 0 12px 28px #0007;
+}
+.bench-artboard iframe {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 360px;
+  height: 224px;
+  transform-origin: top left;
+  transform: scale(var(--board-zoom, 1));
+}
+.bench-preview-notes { max-height: 20%; overflow: auto; }
+.bench-layout .code .found {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.row-diagnostics { position: absolute; z-index: 2; inset: 0; overflow: hidden; pointer-events: none; }
+.row-note {
+  --row-color: var(--info);
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 22px;
+  height: 19px;
+  box-sizing: border-box;
+  padding: 0 5px;
+  border: 1px solid color-mix(in srgb, var(--row-color) 55%, #25262b);
+  border-radius: 3px;
+  background: #24242c;
+  color: var(--row-color);
+  cursor: pointer;
+  pointer-events: auto;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.row-note[data-kind="error"] { --row-color: var(--error); }
+.row-note[data-kind="warning"] { --row-color: var(--c-number); }
+.row-note:focus-visible { outline-offset: -2px; }
+.row-note-icon { flex: none; font-weight: 800; }
+.row-note-copy { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.row-note[data-compact] .row-note-copy { display: none; }
+@media (max-width: 899px) {
+  .ui-workbench { --pane-height: clamp(260px, 45svh, 390px); }
+  .bench-layout { grid-template-columns: minmax(0, 1fr); }
+  .bench-layout > #ui-preview { grid-column: 1; grid-row: 1; }
+  .bench-layout > #ui-source { grid-column: 1; grid-row: 2; }
+  .ui-workbench[data-single] .bench-layout > #ui-source { grid-row: 1; }
+  .bench-layout > .bench-split, .bench-resize { display: none; }
+}
+
+/* A solid beside its text (solids.js): the lines of the part lit in the picture get a band, the
+   line of the measured parameter a stronger one, with the accent of the picture. */
+.edit .solid-marks { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.solid-marks i { position: absolute; left: 0; right: 0; transition: top 0.16s ease-out, height 0.16s ease-out; }
+.solid-marks i[hidden] { display: none; }
+.solid-part { background: color-mix(in srgb, var(--pick) 9%, transparent); box-shadow: inset 2px 0 0 color-mix(in srgb, var(--pick) 70%, transparent); }
+.solid-field { background: color-mix(in srgb, var(--pick) 22%, transparent); box-shadow: inset 3px 0 0 var(--pick); }
+.solid-marks[data-hover] .solid-part { background: color-mix(in srgb, var(--pick) 14%, transparent); }
+@media (prefers-reduced-motion: reduce) { .solid-marks i { transition: none; } }
+/* One warm accent for what is pointed at, in the picture and in the text, readable in both
+   colour modes of the page. */
+:root { --pick: #ffb547; }
+.model, .cad-site-embeds { --model-accent: var(--pick); }
+
+/* Language proposals: a worked example and short notes, separate from the live tour. */
+.language-design { margin-top: clamp(88px, 12vw, 175px); scroll-margin-top: 96px; }
+.language-design [id] { scroll-margin-top: 96px; }
+.design-intro { max-width: 76ch; margin-bottom: 36px; }
+.design-intro h2 { margin: 14px 0 12px; font-size: clamp(29px, 5vw, 60px); line-height: 1.05; letter-spacing: -0.06em; }
+.design-intro p, .language-design article p, .language-design article li { font-size: clamp(13px, 1.05vw, 15px); line-height: 1.75; }
+.design-status, .design-number { font-size: 11px; font-weight: 650; letter-spacing: 0.11em; text-transform: uppercase; }
+.design-status { border: 1px dashed currentColor; display: inline-block; padding: 5px 8px; }
+.design-feature { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: clamp(24px, 5vw, 78px); padding: 26px 0 34px; border-block: 1px solid var(--rule); }
+.language-design h3 { margin: 10px 0; font-size: clamp(19px, 2.2vw, 30px); line-height: 1.2; letter-spacing: -0.05em; }
+.design-copy ol { margin: 16px 0; padding-left: 2ch; }
+.design-copy li { padding-left: .5ch; margin-block: 6px; }
+.design-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: clamp(24px, 5vw, 78px); }
+.design-grid article { padding: 25px 0 21px; border-bottom: 1px solid var(--rule); }
+.design-grid p { margin-bottom: 0; }
+.design-grid a { text-decoration: underline; text-underline-offset: 3px; }
+.fault-demo { margin: 0; padding: clamp(14px, 2vw, 23px); min-width: 0; background: #14171d; color: #f3f1ea; }
+.fault-demo figcaption { display: flex; gap: 8px; flex-direction: column; }
+.fault-demo figcaption strong { font-size: clamp(16px, 1.8vw, 23px); }
+.fault-demo figcaption span { font-size: 11px; color: #c6cbd4; }
+.fault-demo table { width: 100%; table-layout: fixed; border-spacing: 3px; font-size: clamp(11px, 1.05vw, 14px); }
+.fault-demo caption { color: #d8dce4; text-align: left; padding: 0 3px 8px; line-height: 1.5; }
+.fault-demo th, .fault-demo td { padding: 8px 1px; text-align: center; }
+.fault-demo th:first-child { width: 13%; }
+.fault-demo td { font-weight: 650; }
+.impact-none { color: #f3f1ea; background: #242a35; }
+.impact-low { color: #f3f1ea; background: #3c4b68; }
+.impact-mid { color: #fff; background: #5551a2; }
+.impact-high { color: #14171d; background: #d3b8fd; }
+.fault-demo details { margin-top: 12px; padding-top: 5px; border-top: 1px solid #545a68; }
+.fault-demo summary { cursor: pointer; min-height: 44px; line-height: 44px; font-size: 13px; }
+.fault-demo .fault-next { margin-bottom: 0; color: #d8dce4; }
+@media (max-width: 800px) {
+  .design-feature, .design-grid { grid-template-columns: minmax(0, 1fr); }
+}
+.design-intro .design-baseline { border-left: 2px solid var(--rule); padding-left: 13px; }

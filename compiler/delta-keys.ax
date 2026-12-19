@@ -1,0 +1,230 @@
+import { Terminal } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { deltaNext } from "./delta-terms.ax"
+import { sourceMantissa, sourceExponent } from "./source-scanner.ax"
+import { digit } from "./scan.ax"
+import { treeByte, treeKind, treeTo } from "./structure-lex.ax"
+
+// Normalize a signed decimal without constructing a floating-point
+// approximation. Save sign, first significant digit, significant
+// length and power of ten. The coefficient stays in the source.
+deltaNumber: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (start, end, dest) in (Integer, Integer, Integer) => {
+        var first = start
+        var negative = 0
+        if treeByte(first) == 43 or treeByte(first) == 45 {
+            if treeByte(first) == 45 {
+                negative = 1
+            }
+            first = deltaNext(first + 1, end)
+        }
+        if first >= end or digit(treeByte(first)) == 0 {
+            return 0
+        }
+        let limit = sourceMantissa(first, end)
+        let after = sourceExponent(limit, end)
+        if deltaNext(after, end) != end {
+            return 0
+        }
+        var power = 0
+        if after > limit {
+            var i = limit + 1
+            let sign = treeByte(i)
+            if sign == 43 or sign == 45 {
+                i = i + 1
+            }
+            while i < after {
+                if power > 900719925474099 {
+                    return 0
+                }
+                power = power * 10 + treeByte(i) - 48
+                i = i + 1
+            }
+            if sign == 45 {
+                power = 0 - power
+            }
+        }
+        var fraction = 0
+        var leading = 0
+        var size = 0
+        var significant = 0
+        var p = first
+        while p < limit {
+            if treeByte(p) == 46 {
+                fraction = 1
+            } else {
+                power = power - fraction
+                if leading != 0 or treeByte(p) != 48 {
+                    if leading == 0 {
+                        leading = p
+                    }
+                    size = size + 1
+                    if treeByte(p) != 48 {
+                        significant = size
+                    }
+                }
+            }
+            p = p + 1
+        }
+        if power < -9007199254740991 or power > 9007199254740991 {
+            return 0
+        }
+        power = power + size - significant
+        if significant == 0 {
+            negative = 0
+            power = 0
+        }
+        store(dest, negative)
+        store(dest + 1, leading)
+        store(dest + 2, significant)
+        store(dest + 3, power)
+        return 1
+    }
+}
+
+deltaSameNumber: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (left, right) in (Integer, Integer) => {
+        if load(left) != load(right) or load(left + 2) != load(right + 2) or load(left + 3) != load(right + 3) {
+            return 0
+        }
+        var x = load(left + 1)
+        var y = load(right + 1)
+        var n = load(left + 2)
+        while n > 0 {
+            if treeByte(x) == 46 {
+                x = x + 1
+            }
+            if treeByte(y) == 46 {
+                y = y + 1
+            }
+            if treeByte(x) != treeByte(y) {
+                return 0
+            }
+            x = x + 1
+            y = y + 1
+            n = n - 1
+        }
+        return 1
+    }
+}
+
+deltaHex: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (start, end) in (Integer, Integer) => {
+        if start + 4 > end {
+            return 0 - 1
+        }
+        var code = 0
+        var i = start
+        while i < start + 4 {
+            let c = treeByte(i)
+            code = code * 16
+            if digit(c) == 1 {
+                code = code + c - 48
+            } else {
+                if c >= 65 and c <= 70 {
+                    code = code + c - 55
+                } else {
+                    if c < 97 or c > 102 {
+                        return 0 - 1
+                    }
+                    code = code + c - 87
+                }
+            }
+            i = i + 1
+        }
+        return code
+    }
+}
+
+// Return code point * 2000000 + next position. Comparison is on
+// decoded values. The renderer still prints the original token text.
+deltaCharacter: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (p, end, quote) in (Integer, Integer, Integer) => {
+        let c = treeByte(p)
+        if c == 92 and quote != 0 and p + 1 < end {
+            let next = treeByte(p + 1)
+            if next == quote or next == 92 or (quote == 34 and next == 47) {
+                return next * 2000000 + p + 2
+            }
+            if next == 110 {
+                return 10 * 2000000 + p + 2
+            }
+            if next == 114 {
+                return 13 * 2000000 + p + 2
+            }
+            if next == 116 {
+                return 9 * 2000000 + p + 2
+            }
+            if quote == 34 {
+                if next == 98 {
+                    return 8 * 2000000 + p + 2
+                }
+                if next == 102 {
+                    return 12 * 2000000 + p + 2
+                }
+                if next == 117 {
+                    let code = deltaHex(p + 2, end)
+                    if code >= 55296 and code <= 56319 and p + 12 <= end and treeByte(p + 6) == 92 and treeByte(p + 7) == 117 {
+                        let low = deltaHex(p + 8, end)
+                        if low >= 56320 and low <= 57343 {
+                            return (65536 + (code - 55296) * 1024 + low - 56320) * 2000000 + p + 12
+                        }
+                    }
+                    if code >= 0 {
+                        return code * 2000000 + p + 6
+                    }
+                }
+            }
+        }
+        if c < 128 {
+            return c * 2000000 + p + 1
+        }
+        var value = c % 32
+        if c >= 224 {
+            value = c % 16
+        }
+        if c >= 240 {
+            value = c % 8
+        }
+        var i = p + 1
+        while i < end and treeByte(i) >= 128 and treeByte(i) < 192 {
+            value = value * 64 + treeByte(i) % 64
+            i = i + 1
+        }
+        return value * 2000000 + i
+    }
+}
+
+deltaSymbol: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (x, y) in (Integer, Integer) => {
+        var left = x
+        var right = y
+        var a = treeTo(x)
+        var b = treeTo(y)
+        var q = 0
+        var r = 0
+        if treeKind(x) == 257 {
+            q = treeByte(x)
+            left = left + 1
+            a = a - 1
+        }
+        if treeKind(y) == 257 {
+            r = treeByte(y)
+            right = right + 1
+            b = b - 1
+        }
+        while left < a and right < b {
+            let first = deltaCharacter(left, a, q)
+            let second = deltaCharacter(right, b, r)
+            if quotient(first, 2000000) != quotient(second, 2000000) {
+                return 0
+            }
+            left = first % 2000000
+            right = second % 2000000
+        }
+        if left == a and right == b {
+            return 1
+        }
+        return 0
+    }
+}

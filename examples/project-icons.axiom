@@ -1,0 +1,14 @@
+import { Svg } from "axiom:languages"
+import { Icons, ProjectIcons, ActivityIcons, ControlIcons } from "axiom:icons"
+
+project StudySession {
+    config signs {
+        application: Svg = -> ProjectIcons.studySpace
+        conversation: Svg = -> ProjectIcons.chat
+        timer: Svg = -> ActivityIcons.timer
+        respond: Svg = -> ActivityIcons.reply
+        datePicker: Svg = -> Icons.calendar
+        calendarApp: Svg = -> ProjectIcons.calendar
+        filter: Svg = -> ControlIcons.listFilter
+    }
+}

@@ -1,0 +1,84 @@
+import { Terminal } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { documentReference } from "./document-items.ax"
+import { docNext } from "./doc-scanner.ax"
+import { identifierEnd, identifierWidth } from "./unicode.ax"
+import { readTreeToken, writeTreeToken, treeByte, treeTo, treeKind } from "./structure-lex.ax"
+import { referenceBuiltin, workspaceReference } from "./workspace-issues.ax"
+import { workLimit } from "./workspace-paths.ax"
+
+// The structural scanner treats the entire quote as one opaque token.
+// Temporarily expose only the identifiers and dots of this reference to
+// the normal resolver, retaining its scopes and duplicate-name checks.
+docExpose: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (start, after) in (Integer, Integer) => {
+        var p = start
+        while p < after {
+            if readTreeToken(p) != 0 { return workLimit(0) }
+            var next = p + 1
+            var kind = 46
+            if treeByte(p) != 46 {
+                let width = identifierWidth(p, 0)
+                if width <= 0 { return workLimit(0) }
+                next = identifierEnd(p + width)
+                kind = 256
+            }
+            if next <= p or next > after { return workLimit(0) }
+            writeTreeToken(p, next * 1000 + kind)
+            p = next
+        }
+        return p
+    }
+}
+
+// Return a scalar so the transient DocSpan is released on every step.
+docStep: (Integer, Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (row, scope, first, cursor, end) in (Integer, Integer, Integer, Integer, Integer) => {
+        let span = docNext(first, cursor, end)
+        let start = span.start
+        let after = span.after
+        if start == end and after == end { return end }
+        if start <= cursor or after <= start or after > end or treeByte(start - 1) != 36 {
+            return workLimit(0)
+        }
+        docExpose(start, after)
+        if not referenceBuiltin(start, after) {
+            if row == 0 {
+                documentReference(scope, start, after, "doc")
+            } else {
+                workspaceReference(row, scope, start, after, false, true)
+            }
+        }
+        var p = start
+        while p < after {
+            let next = treeTo(p)
+            if next <= p or next > after { return workLimit(0) }
+            writeTreeToken(p, 0)
+            p = next
+        }
+        return after
+    }
+}
+
+workspaceDoc: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (row, record) in (Integer, Integer) => {
+        let scope = load(record + 1)
+        let body = load(record + 2)
+        let last = load(record + 4)
+        if treeKind(body) == 256 {
+            if referenceBuiltin(body, last) { return 0 }
+            return workspaceReference(row, scope, body, last, false, true)
+        }
+        var width = 1
+        if last - body >= 6 and treeByte(body + 1) == treeByte(body) and treeByte(body + 2) == treeByte(body) {
+            width = 3
+        }
+        let first = body + width
+        let end = last - width
+        var cursor = first
+        while cursor < end {
+            cursor = docStep(row, scope, first, cursor, end)
+        }
+        return 0
+    }
+}

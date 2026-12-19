@@ -1,0 +1,246 @@
+import { Terminal, Process } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { renderByte } from "./render-text.ax"
+import { fail, sourceByte } from "./scan.ax"
+
+// SHA-256 of the original source bytes, as in axiom-core/src/stamp.rs.
+// After instruction checking, [1500000,1504264) holds the eight digest
+// words, 64 round constants, 64 schedule words, 32 powers of two and
+// 4096 entries for the three bit operations. The input is never modified.
+
+// Each fixed string is eight big-endian words in hexadecimal.
+shaConstants: (Integer, Text) -> Integer ! {Storage} = {
+    (at, digits) in (Integer, Text) => {
+        var i = 0
+        while i < 8 {
+            var word = 0
+            var j = 0
+            while j < 8 {
+                let c = byteAt(digits, 8 * i + j)
+                var value = c - 48
+                if c >= 97 { value = c - 87 }
+                word = word * 16 + value
+                j = j + 1
+            }
+            store(at + i, word)
+            i = i + 1
+        }
+        return 0
+    }
+}
+
+// A key is three four-bit inputs xyz. One entry contains their bitwise
+// parity, choice (x ? y : z) and majority in consecutive four-bit slots.
+shaEntry: Integer -> Integer ! {} = {
+    key in Integer => {
+        var bits = key
+        var scale = 1
+        var result = 0
+        while scale < 16 {
+            let x = quotient(bits, 256) % 2
+            let y = quotient(bits, 16) % 2
+            let z = bits % 2
+            let sum = x + y + z
+            let choose = x * y + (1 - x) * z
+            result = result + (sum % 2 + 16 * choose + 256 * quotient(sum, 2)) * scale
+            bits = quotient(bits, 2)
+            scale = scale * 2
+        }
+        return result
+    }
+}
+
+shaStart: Integer -> Integer ! {Storage} = {
+    unused in Integer => {
+        shaConstants(1500000, "6a09e667bb67ae853c6ef372a54ff53a510e527f9b05688c1f83d9ab5be0cd19")
+        shaConstants(1500008, "428a2f9871374491b5c0fbcfe9b5dba53956c25b59f111f1923f82a4ab1c5ed5")
+        shaConstants(1500016, "d807aa9812835b01243185be550c7dc372be5d7480deb1fe9bdc06a7c19bf174")
+        shaConstants(1500024, "e49b69c1efbe47860fc19dc6240ca1cc2de92c6f4a7484aa5cb0a9dc76f988da")
+        shaConstants(1500032, "983e5152a831c66db00327c8bf597fc7c6e00bf3d5a7914706ca635114292967")
+        shaConstants(1500040, "27b70a852e1b21384d2c6dfc53380d13650a7354766a0abb81c2c92e92722c85")
+        shaConstants(1500048, "a2bfe8a1a81a664bc24b8b70c76c51a3d192e819d6990624f40e3585106aa070")
+        shaConstants(1500056, "19a4c1161e376c082748774c34b0bcb5391c0cb34ed8aa4a5b9cca4f682e6ff3")
+        shaConstants(1500064, "748f82ee78a5636f84c878148cc7020890befffaa4506cebbef9a3f7c67178f2")
+        var i = 0
+        var power = 1
+        while i < 32 {
+            store(1500136 + i, power)
+            power = power * 2
+            i = i + 1
+        }
+        i = 0
+        while i < 4096 {
+            store(1500168 + i, shaEntry(i))
+            i = i + 1
+        }
+        return 0
+    }
+}
+
+// All arithmetic uses nonnegative signed integers. For 0 <= n < 32
+// the two parts of this rotation are disjoint and sum to at most 2^32-1.
+shaRotate: (Integer, Integer) -> Integer ! {Storage} = {
+    (word, n) in (Integer, Integer) => {
+        let power = load(1500136 + n)
+        return quotient(word, power) + (word % power) * quotient(4294967296, power)
+    }
+}
+
+shaLogic: (Integer, Integer, Integer, Integer) -> Integer ! {Storage} = {
+    (x, y, z, slot) in (Integer, Integer, Integer, Integer) => {
+        var a = x
+        var b = y
+        var c = z
+        var result = 0
+        var scale = 1
+        while scale < 4294967296 {
+            let key = (a % 16) * 256 + (b % 16) * 16 + c % 16
+            let digit = quotient(load(1500168 + key), slot) % 16
+            result = result + digit * scale
+            a = quotient(a, 16)
+            b = quotient(b, 16)
+            c = quotient(c, 16)
+            scale = scale * 16
+        }
+        return result
+    }
+}
+
+// Supply the padding virtually. The final eight bytes are the big-endian
+// bit count, including when padding needs an extra block.
+shaByte: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (first, size, padded, offset) in (Integer, Integer, Integer, Integer) => {
+        if offset < size { return sourceByte(first + offset) }
+        if offset == size { return 128 }
+        if offset < padded - 8 { return 0 }
+        var length = size * 8
+        var i = offset + 1
+        while i < padded {
+            length = quotient(length, 256)
+            i = i + 1
+        }
+        return length % 256
+    }
+}
+
+shaSchedule: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (first, size, padded, block) in (Integer, Integer, Integer, Integer) => {
+        var i = 0
+        while i < 16 {
+            var word = 0
+            var j = 0
+            while j < 4 {
+                word = word * 256 + shaByte(first, size, padded, block + 4 * i + j)
+                j = j + 1
+            }
+            store(1500072 + i, word)
+            i = i + 1
+        }
+        while i < 64 {
+            let p = 1500072 + i
+            let x = load(p - 15)
+            let y = load(p - 2)
+            let s0 = shaLogic(shaRotate(x, 7), shaRotate(x, 18), quotient(x, 8), 1)
+            let s1 = shaLogic(shaRotate(y, 17), shaRotate(y, 19), quotient(y, 1024), 1)
+            store(p, (load(p - 16) + s0 + load(p - 7) + s1) % 4294967296)
+            i = i + 1
+        }
+        return 0
+    }
+}
+
+shaCompress: Integer -> Integer ! {Storage} = {
+    unused in Integer => {
+        var a = load(1500000)
+        var b = load(1500001)
+        var c = load(1500002)
+        var d = load(1500003)
+        var e = load(1500004)
+        var f = load(1500005)
+        var g = load(1500006)
+        var h = load(1500007)
+        var i = 0
+        while i < 64 {
+            let s1 = shaLogic(shaRotate(e, 6), shaRotate(e, 11), shaRotate(e, 25), 1)
+            let s0 = shaLogic(shaRotate(a, 2), shaRotate(a, 13), shaRotate(a, 22), 1)
+            let t1 = h + s1 + shaLogic(e, f, g, 16) + load(1500008 + i) + load(1500072 + i)
+            let t2 = s0 + shaLogic(a, b, c, 256)
+            // Even the unreduced sum of seven words is below 2^35.
+            h = g
+            g = f
+            f = e
+            e = (d + t1) % 4294967296
+            d = c
+            c = b
+            b = a
+            a = (t1 + t2) % 4294967296
+            i = i + 1
+        }
+        store(1500000, (load(1500000) + a) % 4294967296)
+        store(1500001, (load(1500001) + b) % 4294967296)
+        store(1500002, (load(1500002) + c) % 4294967296)
+        store(1500003, (load(1500003) + d) % 4294967296)
+        store(1500004, (load(1500004) + e) % 4294967296)
+        store(1500005, (load(1500005) + f) % 4294967296)
+        store(1500006, (load(1500006) + g) % 4294967296)
+        store(1500007, (load(1500007) + h) % 4294967296)
+        return 0
+    }
+}
+
+digestWords: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (first, last) in (Integer, Integer) => {
+        if first < 1 or last < first { return fail(2) }
+        if load(0) == 0 {
+            if last > 1500000 { return fail(2) }
+        } else {
+            if first < 1024 or last > load(25) or last > 1941020 { return fail(2) }
+        }
+        shaStart(0)
+        let size = last - first
+        let padded = quotient(size + 72, 64) * 64
+        var block = 0
+        while block < padded {
+            shaSchedule(first, size, padded, block)
+            shaCompress(0)
+            block = block + 64
+        }
+        return 0
+    }
+}
+
+// Hash the original bytes before expanding a compact file. In single
+// file generation there are no project declarations or picture spans.
+// The last eight cells survive packing of the expanded input.
+compactDigest: Integer -> Integer ! {Terminal, Storage} = {
+    end in Integer => {
+        digestWords(1, end)
+        var i = 0
+        while i < 8 {
+            store(2097144 + i, load(1500000 + i))
+            i = i + 1
+        }
+        return 0
+    }
+}
+
+sourceDigest: (Integer, Integer) -> Integer ! {Terminal, Storage, Process} = {
+    (first, last) in (Integer, Integer) => {
+        var base = 2097144
+        if load(90) != 0 or load(64) != 0 or argumentByte(5, 0) == -2 {
+            digestWords(first, last)
+            base = 1500000
+        }
+        var i = 0
+        while i < 8 {
+            let word = load(base + i)
+            var scale = 268435456
+            while scale > 0 {
+                renderByte(byteAt("0123456789abcdef", quotient(word, scale) % 16))
+                scale = quotient(scale, 16)
+            }
+            i = i + 1
+        }
+        return 0
+    }
+}

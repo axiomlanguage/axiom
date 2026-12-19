@@ -1,0 +1,40 @@
+// Combinations: the two paws of a cat, in any order. A case names a property
+// of the pair; which combinations it takes is counted, not written out.
+Color = {white, black, red}
+Paws = 2 of Color
+
+project Cats {
+    namespace Look {
+        // Six combinations, three cases, every combination taken once.
+        look: Paws -> {plain, mixed, loud} ! {} = {
+            red => loud
+            same, not red => plain
+            white, black => mixed
+        }
+
+        // white + black has no case yet, and red + red is taken twice.
+        odd: 2 of Color -> {plain, loud} ! {} = {
+            same => plain
+            red => loud
+        }
+
+        // One combination by its members, and a match inside its case.
+        sides: Paws -> {even, uneven} ! {} = {
+            same => even
+            white + black => {
+                match look(white + black): {plain, mixed, loud} {
+                    mixed => return uneven
+                    plain => return even
+                    loud => return uneven
+                }
+            }
+            red, not same => uneven
+        }
+    }
+
+    config cat {
+        // Decided, and still open between six.
+        front: Paws = white + black
+        back: Paws
+    }
+}

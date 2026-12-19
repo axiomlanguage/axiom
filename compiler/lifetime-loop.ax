@@ -1,0 +1,39 @@
+// Input 1 or 2 brackets the old grid limit. Input 3 makes one call
+// per iteration. Input 4 does the same work in a single call.
+import { Terminal } from "axiom:effects"
+
+sumRange: (Integer, Integer, Text) -> Integer ! {} = {
+    (first, last, live) => {
+        var sum = 0
+        for i in first..last {
+            let row: List(Text) = [join("a", "b"), live]
+            let pixels = grid(33, 1, i)
+            if row(1) != "still" { return 0 }
+            sum = sum + pixels[32, 0] + count(row(0))
+        }
+        return sum
+    }
+}
+
+main: Integer -> Integer ! {Terminal} = {
+    n => {
+        let live = join("st", "ill")
+        let mode = get(0)
+        var total = 0
+        if mode == 49 or mode == 50 {
+            total = sumRange(1, 31775 + (mode - 49), live)
+        } else {
+            if mode == 51 {
+                for i in 1..100000 {
+                    total = total + sumRange(i, i, live)
+                }
+            } else {
+                total = sumRange(1, 100000, live)
+            }
+        }
+        if live != "still" { return 1 }
+        decimal(total)
+        put(10)
+        return 0
+    }
+}

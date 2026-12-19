@@ -1,0 +1,45 @@
+export const meta = { title: 'Introduction', group: 'Start', order: 1, about: 'What Axiom is, what it checks today and what is still in design.' }
+
+# Say what is true.
+
+Axiom is a language for saying what is true about a system before, and while, it is built: which values may stand in a place, what a function takes and gives and touches, which parts there are and what they use.
+
+A text in Axiom is checked as it is written. A value outside its set is an error on the line that says it. What is not decided yet stays visible as open, instead of being hidden behind a default.
+
+```axiom desk.axiom
+Port = {hdmi, usbC, aux, usbA}
+
+project Desk {
+    config setup {
+        plugged: Port = hdmi
+        spare: Port
+    }
+}
+```
+
+Change the text: the checker answers under it. This is the same core the `axiom` command is built from, running in this page.
+
+## What is checked today
+
+Axiom is at version 0.6 and in design. These pages say for every part whether it is checked or only read.
+
+| Part | Today |
+| --- | --- |
+| Sets and values | Checked: a value has to belong to its set. |
+| Contracts | Checked: input, result and effects have to name sets and effects. |
+| Parts of a system | Checked: structure, names, what uses what. |
+| Pointers | Checked by `axiom verify`: the value it names has to belong to the set. |
+| Cases and bodies | Read, and shown in the editor as routes. Not proven. |
+| Solids | Read, and drawn by the editor. The fields of a shape are not checked by `axiom check` yet. |
+| Stamps and signing | In design. |
+
+An empty answer is no proof that a text was understood: what the checker does not read, it does not claim.
+
+## Where to go
+
+- [Install and a first file](/docs/start/): the command and one text.
+- [Sets](/docs/sets/), [contracts](/docs/contracts/), [cases](/docs/cases/), [parts](/docs/parts/): the language, one idea a page.
+- [Two surfaces](/docs/surfaces/): the same text nested and as a stream.
+- [Solids](/docs/solids/): 3D models, said as sets and drawn from the text.
+- [Commands](/docs/commands/) and [the editor](/docs/editor/).
+- [The playground](/play/): one text, checked while you type.

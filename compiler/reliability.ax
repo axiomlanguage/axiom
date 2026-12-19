@@ -1,0 +1,180 @@
+// Reliability primitives for an effect boundary. A signed word carries
+// the exact 64 payload bits. Store it little endian, then one check byte.
+// Decode assumes correct execution and at most two flips after encoding.
+ProtectedWord { data: Integer, check: Integer }
+Integrity = {clean, corrected, uncorrectable, rejected}
+Decoded { data: Integer, integrity: Integrity }
+
+// The check and syndrome use seven low bits and one overall parity bit.
+// Keep the arithmetic in signed range even for the minimum signed word.
+xorByte: (Integer, Integer) -> Integer ! {} = {
+    (a, b) => {
+        var left = a
+        var right = b
+        var scale = 1
+        var result = 0
+        for i in 1..8 {
+            if left % 2 != right % 2 {
+                result = result + scale
+            }
+            scale = scale * 2
+            left = quotient(left, 2)
+            right = quotient(right, 2)
+        }
+        return result
+    }
+}
+
+byteParity: Integer -> Integer ! {} = {
+    byte => {
+        var n = byte
+        var total = 0
+        for i in 1..8 {
+            total = total + n % 2
+            n = quotient(n, 2)
+        }
+        return total % 2
+    }
+}
+
+// Skip check positions 1, 2, 4, 8, 16, 32 and 64. XOR the positions
+// of set payload bits. A set high bit records odd payload parity.
+wordChecks: Integer -> Integer ! {} = {
+    data => {
+        var remaining = data
+        var reserved = 1
+        var code = 0
+        for position in 1..71 {
+            if position == reserved {
+                reserved = reserved * 2
+            } else {
+                let bit = remaining % 2
+                if bit == 1 {
+                    code = xorByte(code, 128 + position)
+                }
+                remaining = quotient(remaining - bit, 2)
+            }
+        }
+        return code
+    }
+}
+
+protect: Integer -> ProtectedWord ! {} = {
+    data => {
+        let code = wordChecks(data)
+        let check = code % 128 + 128 * byteParity(code)
+        return ProtectedWord(data: data, check: check)
+    }
+}
+
+// The sign bit has weight -2^63. Never try to construct positive 2^63.
+// Other positions have weights 1 through 2^62. Check positions, including
+// the overall parity bit at position zero, do not change the payload.
+correctPayload: (Integer, Integer) -> Integer ! {} = {
+    (data, location) => {
+        if location == 71 {
+            if data < 0 {
+                return data - (-9223372036854775808)
+            }
+            return data + (-9223372036854775808)
+        }
+        var scale = 1
+        var reserved = 1
+        var remaining = data
+        for position in 1..70 {
+            if position == reserved {
+                if position == location { return data }
+                reserved = reserved * 2
+            } else {
+                let bit = remaining % 2
+                if position == location {
+                    if bit == 1 { return data - scale }
+                    return data + scale
+                }
+                remaining = quotient(remaining - bit, 2)
+                if position < 70 { scale = scale * 2 }
+            }
+        }
+        return data
+    }
+}
+
+decodeWord: (Integer, Integer) -> Decoded ! {} = {
+    (data, check) => {
+        if check < 0 or check > 255 {
+            return Decoded(data: 0, integrity: uncorrectable)
+        }
+        let code = wordChecks(data)
+        let location = xorByte(code % 128, check % 128)
+        let odd = (quotient(code, 128) + byteParity(check)) % 2
+        if location > 71 or (location != 0 and odd == 0) {
+            return Decoded(data: 0, integrity: uncorrectable)
+        }
+        if odd == 0 { return Decoded(data: data, integrity: clean) }
+        return Decoded(data: correctPayload(data, location), integrity: corrected)
+    }
+}
+
+// The caller chooses a permitted command range and performs its effect
+// only after a clean or corrected result. This function itself has no IO.
+validateWord: (Integer, Integer, Integer, Integer) -> Decoded ! {} = {
+    (data, check, lower, upper) => {
+        let value = decodeWord(data, check)
+        if value.integrity == uncorrectable { return value }
+        if value.data < lower or value.data > upper {
+            return Decoded(data: 0, integrity: rejected)
+        }
+        return value
+    }
+}
+
+admitted: Decoded -> Bool ! {} = {
+    result => result.integrity == clean or result.integrity == corrected
+}
+
+// The native integer is signed. The weight table must have a positive
+// representable sum. A zero denominator represents an invalid request.
+Ratio { numerator: Integer, denominator: Integer }
+
+totalWeight: List(Integer) -> Integer ! {} = {
+    weights => {
+        var total = 0
+        for weight in weights {
+            if weight < 0 or weight > 9223372036854775807 - total { return 0 }
+            total = total + weight
+        }
+        return total
+    }
+}
+
+chance: (List(Integer), Integer) -> Ratio ! {} = {
+    (weights, index) => {
+        let total = totalWeight(weights)
+        if total == 0 or index < 0 or index >= count(weights) {
+            return Ratio(numerator: 0, denominator: 0)
+        }
+        let weight = weights(index)
+        var a = total
+        var b = weight
+        while b != 0 {
+            let remainder = a % b
+            a = b
+            b = remainder
+        }
+        return Ratio(numerator: quotient(weight, a), denominator: quotient(total, a))
+    }
+}
+
+outcome: (List(Integer), Integer) -> Integer ! {} = {
+    (weights, ticket) => {
+        if ticket < 0 or ticket >= totalWeight(weights) { return -1 }
+        var remaining = ticket
+        var index = 0
+        for weight in weights {
+            if remaining < weight { return index }
+            remaining = remaining - weight
+            index = index + 1
+        }
+        return -1
+    }
+}

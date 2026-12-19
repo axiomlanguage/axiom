@@ -1,0 +1,38 @@
+// A fixed sensor, its present reading and a target on the same scale.
+import { Terminal } from "axiom:effects"
+
+Scale = 0..63
+Sensor {
+    name: Text
+    channel: Natural = 1
+}
+Reading {
+    sensor: Sensor
+    sample: Scale
+}
+
+Sensor window { name = "window" }
+now Reading { sensor = window, sample = 25 }
+target Reading desired { sample = 24, sensor = window }
+
+report: Reading -> Integer ! {Terminal} = {
+    reading => {
+        out(reading.sensor.name)
+        put(32)
+        decimal(reading.sensor.channel)
+        put(32)
+        decimal(reading.sample)
+        put(10)
+        return reading.sample
+    }
+}
+
+main: Integer -> Integer ! {Terminal} = {
+    unused => {
+        let current = report(now)
+        let goal = report(desired)
+        decimal(current - goal)
+        put(10)
+        return 0
+    }
+}

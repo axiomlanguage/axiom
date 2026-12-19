@@ -1,0 +1,228 @@
+import { Terminal } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { fits, reserve } from "./contracts.ax"
+import { expression } from "./expressions.ax"
+import { branchFalse, combine, constantWord, copyTop, dropTop, fetchLocal, fresh, goToLabel, instruction, labelHere, rejectValue, setLocal } from "./instructions.ax"
+import { patternEdges, patternFragments } from "./pattern-fragments.ax"
+import { stateClose, stateIntern, stateKey } from "./pattern-states.ax"
+import { patternLiteral } from "./pattern-types.ax"
+import { expect } from "./scan.ax"
+
+// Lower into the same checked instruction language as ordinary Axiom.
+// The five temporaries are the immutable text, byte position, byte
+// length, state number and current scalar. Nothing enters user Storage.
+patternByte: Integer -> Integer ! {Terminal, Storage} = {
+    slot in Integer => {
+        fetchLocal(slot)
+        fetchLocal(slot + 1)
+        instruction(18, 0, 0, -1)
+        fetchLocal(slot + 1)
+        constantWord(1)
+        combine(43)
+        return setLocal(slot + 1)
+    }
+}
+
+patternSmall: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (slot, limit, otherwise) in (Integer, Integer, Integer) => {
+        fetchLocal(slot)
+        constantWord(limit)
+        combine(60)
+        return branchFalse(otherwise)
+    }
+}
+
+// Only ASCII answers are available for the word and digit classes.
+// Validate the entire candidate before returning even an early match.
+// The comparison itself is guarded by the enclosing expression.
+patternAscii: Integer -> Integer ! {Terminal, Storage} = {
+    slot in Integer => {
+        let step = fresh(0)
+        let done = fresh(0)
+        let bad = fresh(0)
+        labelHere(step)
+        fetchLocal(slot + 1)
+        fetchLocal(slot + 2)
+        combine(60)
+        branchFalse(done)
+        patternByte(slot)
+        constantWord(128)
+        combine(60)
+        branchFalse(bad)
+        goToLabel(step)
+        labelHere(bad)
+        rejectValue(0)
+        labelHere(done)
+        constantWord(0)
+        return setLocal(slot + 1)
+    }
+}
+
+patternTrail: Integer -> Integer ! {Terminal, Storage} = {
+    slot in Integer => {
+        fetchLocal(slot + 4)
+        constantWord(64)
+        combine(42)
+        patternByte(slot)
+        constantWord(64)
+        combine(37)
+        combine(43)
+        return setLocal(slot + 4)
+    }
+}
+
+patternLead: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (slot, base) in (Integer, Integer) => {
+        fetchLocal(slot + 4)
+        constantWord(base)
+        combine(45)
+        return setLocal(slot + 4)
+    }
+}
+
+// Literals pass UTF-8 validation, and concatenation preserves UTF-8.
+// Every continuation read also uses the checked byteAt instruction.
+// 1114112 is outside the Unicode range and denotes end of input.
+patternScalar: Integer -> Integer ! {Terminal, Storage} = {
+    slot in Integer => {
+        let end = fresh(0)
+        let ready = fresh(0)
+        fetchLocal(slot + 1)
+        fetchLocal(slot + 2)
+        combine(60)
+        branchFalse(end)
+        patternByte(slot)
+        setLocal(slot + 4)
+        if load(189030) == 0 {
+            let multi = fresh(0)
+            let three = fresh(0)
+            let four = fresh(0)
+            let twoLeft = fresh(0)
+            let last = fresh(0)
+            patternSmall(slot + 4, 128, multi)
+            goToLabel(ready)
+            labelHere(multi)
+            patternSmall(slot + 4, 224, three)
+            patternLead(slot, 192)
+            goToLabel(last)
+            labelHere(three)
+            patternSmall(slot + 4, 240, four)
+            patternLead(slot, 224)
+            goToLabel(twoLeft)
+            labelHere(four)
+            patternLead(slot, 240)
+            patternTrail(slot)
+            labelHere(twoLeft)
+            patternTrail(slot)
+            labelHere(last)
+            patternTrail(slot)
+        }
+        goToLabel(ready)
+        labelHere(end)
+        constantWord(1114112)
+        setLocal(slot + 4)
+        return labelHere(ready)
+    }
+}
+
+// Generate one test per reachable state. Emitting a transition may
+// discover additional states. Destinations are emitted in a second
+// pass, so every backward edge returns to the initialized loop header.
+patternDispatch: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (slot, yes, no) in (Integer, Integer, Integer) => {
+        let step = fresh(0)
+        labelHere(step)
+        patternScalar(slot)
+        var i = 0
+        while i < load(189037) {
+            let next = fresh(0)
+            fetchLocal(slot + 3)
+            constantWord(i)
+            combine(256)
+            branchFalse(next)
+            var finalLabel = no
+            if stateClose(i, 1) == 1 { finalLabel = yes }
+            patternSmall(slot + 4, 1114112, finalLabel)
+            let hit = stateClose(i, 0)
+            if load(189036) == 1 and hit == 1 {
+                goToLabel(yes)
+            } else {
+                if load(189039) == 0 and load(189036) == 0 {
+                    goToLabel(no)
+                } else {
+                    patternEdges(slot + 4)
+                }
+            }
+            labelHere(next)
+            i = i + 1
+        }
+        rejectValue(0)
+        i = 0
+        while i < load(189037) {
+            let label = load(195006 + 8 * i)
+            if label != 0 {
+                labelHere(label)
+                constantWord(i)
+                setLocal(slot + 3)
+                goToLabel(step)
+            }
+            i = i + 1
+        }
+        return 0
+    }
+}
+
+// Both outcomes preserve the input and all earlier operands. The caller
+// can branch again on the same candidate, trap, or produce a Boolean.
+patternBranch: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (yes, no) in (Integer, Integer) => {
+        patternFragments(0)
+        stateKey(1)
+        stateIntern(0)
+        let slot = reserve(-1, 0, 336)
+        reserve(-1, 0, 301)
+        reserve(-1, 0, 301)
+        reserve(-1, 0, 301)
+        reserve(-1, 0, 301)
+        copyTop(0)
+        setLocal(slot)
+        constantWord(0)
+        setLocal(slot + 1)
+        copyTop(0)
+        instruction(19, 0, 0, 0)
+        setLocal(slot + 2)
+        constantWord(0)
+        setLocal(slot + 3)
+        if load(189030) == 1 {
+            patternAscii(slot)
+        }
+        patternDispatch(slot, yes, no)
+        return store(9, slot)
+    }
+}
+
+patternQuery: Integer -> Integer ! {Terminal, Storage} = {
+    search in Integer => {
+        fits(expression(1), 336)
+        expect(44)
+        patternLiteral(search)
+        expect(41)
+        let yes = fresh(0)
+        let no = fresh(0)
+        let done = fresh(0)
+        patternBranch(yes, no)
+        let slot = reserve(-1, 0, 313)
+        labelHere(yes)
+        constantWord(1)
+        setLocal(slot)
+        goToLabel(done)
+        labelHere(no)
+        constantWord(0)
+        setLocal(slot)
+        labelHere(done)
+        dropTop(0)
+        fetchLocal(slot)
+        store(9, slot)
+        return 313
+    }
+}

@@ -1,0 +1,167 @@
+import { Terminal } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { dataAppend, dataByte, dataSpan, numberDigits } from "./component-data.ax"
+import { finiteType } from "./cases.ax"
+import { componentFunction } from "./component-render.ax"
+import { partTemplate } from "./destinations.ax"
+import { wordGroup } from "./render-words.ax"
+import { enterSyntax, exitSyntax } from "./diagnostics.ax"
+import { stateMarker } from "./file-state.ax"
+import { pageFlag, selectionName } from "./page-bindings.ax"
+import { partNode, renderPart } from "./parts.ax"
+import { recordFieldSet } from "./records.ax"
+import { partField } from "./render-fields.ax"
+import { renderAtom } from "./render-text.ax"
+import { fail } from "./scan.ax"
+
+// Save just the bytes emitted since mark. Even an empty rendering
+// has a data span. Both branches start at the same output cursor.
+pageCapture: Integer -> Integer ! {Terminal, Storage} = {
+    mark in Integer => {
+        let end = load(75)
+        if mark < 400000 or mark > end or end > 940000 {
+            return fail(39)
+        }
+        let start = load(208)
+        var p = mark
+        while p < end {
+            dataByte(load(p))
+            p = p + 1
+        }
+        store(75, mark)
+        return dataSpan(start)
+    }
+}
+
+// Rendering consumes rows. Give each branch a private copy, keeping
+// links to other live fields and event data. Text, included structures
+// and pictures have scalar payloads rather than child lists.
+pageClone: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (head, chosen, replacement) in (Integer, Integer, Integer) => {
+        enterSyntax(0)
+        var first = 0
+        var tail = 0
+        var row = head
+        while row != 0 {
+            tail = partNode(tail)
+            if first == 0 {
+                first = tail
+            }
+            let tag = load(row)
+            store(tail, tag)
+            store(tail + 1, load(row + 1))
+            if row == chosen {
+                // partNode cleared +4. This branch has fixed the flag.
+                store(tail + 2, replacement)
+            } else {
+                var payload = load(row + 2)
+                if tag < 0 and tag != -4 and tag != -5 and tag != -7 and payload != 0 {
+                    payload = pageClone(payload, chosen, replacement)
+                }
+                store(tail + 2, payload)
+                if load(row + 4) < 0 {
+                    store(tail + 4, load(row + 4))
+                }
+            }
+            row = load(row + 3)
+        }
+        return exitSyntax(first)
+    }
+}
+
+// A text slot only needs the mark. A test needs the actual member.
+// For a selector or a property forwarded to another mapping, preserve
+// the member as well. The called function may inspect the field.
+pageInspects: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (plan, key) in (Integer, Integer) => {
+        enterSyntax(0)
+        var node = plan
+        while node != 0 {
+            let kind = load(node)
+            let op = load(node + 3)
+            if kind == 3 {
+                if op == 0 and load(node + 1) == key { return exitSyntax(1) }
+                if pageInspects(load(node + 5), key) == 1 or pageInspects(load(node + 6), key) == 1 { return exitSyntax(1) }
+            } else {
+                if op == 3 or (kind == 1 and op == 2 and load(node + 4) == key) { return exitSyntax(1) }
+                if op == 4 and pageInspects(load(node + 4), key) == 1 { return exitSyntax(1) }
+                if kind == 2 and pageInspects(load(node + 5), key) == 1 { return exitSyntax(1) }
+            }
+            node = load(node + 7)
+        }
+        return exitSyntax(0)
+    }
+}
+
+pageNeedsMember: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (ty, key, domainId) in (Integer, Integer, Integer) => {
+        let dest = load(76)
+        if partTemplate(dest, ty) != 0 {
+            if wordGroup(dest, key) != 0 or wordGroup(dest, 0 - domainId) != 0 { return 1 }
+            return 0
+        }
+        let mapper = componentFunction(ty, dest)
+        if mapper == 0 { return fail(38) }
+        return pageInspects(load(mapper + 5), key)
+    }
+}
+
+// Charge the budget before descending. Publish in dependency order,
+// so that a nested pair has a smaller index than its parent.
+pagePair: (Integer, Integer, Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (ty, name, head, margin, row, domainId) in (Integer, Integer, Integer, Integer, Integer, Integer) => {
+        let offSpan = pageFlag(domainId, 0)
+        let onSpan = pageFlag(domainId, 1)
+        if offSpan == 0 or onSpan == 0 { return fail(38) }
+        if load(2048533) >= 512 { return fail(39) }
+        store(2048533, load(2048533) + 1)
+        enterSyntax(0)
+        let mark = load(75)
+        renderPart(ty, name, pageClone(head, row, onSpan), margin)
+        let yes = pageCapture(mark)
+        renderPart(ty, name, pageClone(head, row, offSpan), margin)
+        let no = pageCapture(mark)
+        let index = load(2048528)
+        let pair = partNode(load(2048527))
+        store(pair, no)
+        store(pair + 1, yes)
+        if index == 0 {
+            store(2048526, pair)
+        }
+        store(2048527, pair)
+        store(2048528, index + 1)
+        let base = 0 - load(row + 4)
+        let start = load(208)
+        stateMarker(0)
+        dataAppend(load(base + 8))
+        if load(row + 1) < 0 {
+            stateMarker(2)
+            dataAppend(selectionName(load(row + 1)))
+        }
+        stateMarker(3)
+        numberDigits(index)
+        stateMarker(1)
+        renderAtom(dataSpan(start), 1)
+        return exitSyntax(1)
+    }
+}
+
+pageVariant: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (ty, name, head, margin) in (Integer, Integer, Integer, Integer) => {
+        var row = head
+        while row != 0 {
+            let key = load(row)
+            if key > 0 and load(row + 4) <= -250000 {
+                let field = partField(ty, key)
+                if field != 0 {
+                    let domainId = recordFieldSet(field)
+                    if finiteType(domainId) == 1 and (load(row + 1) < 0 or pageNeedsMember(ty, key, domainId) == 1) {
+                        return pagePair(ty, name, head, margin, row, domainId)
+                    }
+                }
+            }
+            row = load(row + 3)
+        }
+        return 0
+    }
+}

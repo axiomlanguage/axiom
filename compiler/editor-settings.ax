@@ -1,0 +1,29 @@
+// Compile the actual editor data without starting a browser. Only
+// selected text and numbers are printed. Artwork stays opaque.
+import { Terminal } from "axiom:effects"
+import { EditorPage as Page } from "../web/editor.axiom"
+import { Icons } from "axiom:icons"
+import { Application } from "../examples/projects/application.axiom"
+
+heading: Integer -> Text ! {}
+heading(unused) = join(Page.words.files, " / ")
+
+main: Integer -> Integer ! {Terminal}
+main(unused) = {
+    if Page.system.icons.files != Icons.sidebar { return 1 }
+    if Page.system.icons.nested == Icons.indent { return 2 }
+    if Page.sidebar.indent != Page.look.shape.gap { return 3 }
+    if Application.deployments.staging.host.name != Application.deployments.production.host.name {
+        return 4
+    }
+    line(join(heading(0), Page.words.settings))
+    decimal(Page.sidebar.width)
+    put(32)
+    decimal(Page.look.tints.line)
+    put(32)
+    decimal(Page.look.text.codeSize)
+    put(10)
+    line(Page.system.colours.cyan)
+    line(Application.deployments.production.host.name)
+    return 0
+}

@@ -1,0 +1,33 @@
+// Positions belong to the current immutable snapshot. after is the
+// first unconsumed token. last is needed to leave trailing trivia out
+// of a child span. Form 1 = braced, 2 = bare, 3 = namespace, 4 = document.
+// Form 0 has no binding list. single means one name with unchanged spelling.
+ClauseNames {
+    first: Integer
+    after: Integer
+    last: Integer
+    form: Integer
+    valid: Bool
+    single: Bool
+}
+
+// A negative start selects the whole outer statement. Otherwise
+// start and last are the first and last token of a grouped child.
+// listFirst is negative for no list. listStop is negative at the
+// statement limit. inside selects the end of the opening token.
+ClauseLeaf {
+    path: Integer
+    base: Integer
+    start: Integer
+    last: Integer
+    listFirst: Integer
+    listStop: Integer
+    inside: Bool
+    whole: Bool
+}
+
+ClauseFrame {
+    close: Integer
+    base: Integer
+    path: Integer
+}

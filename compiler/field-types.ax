@@ -1,0 +1,126 @@
+import { Terminal } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { finiteType, resolveMember, truthSet } from "./cases.ax"
+import { choiceAccepts } from "./choice-subsets.ax"
+import { signature } from "./contracts.ax"
+import { inlineFamily, labelIndex } from "./inline-unions.ax"
+import { constantWord } from "./instructions.ax"
+import { textType } from "./pattern-types.ax"
+import { projectReference } from "./project-symbols.ax"
+import { recordFieldSet, recordIndex } from "./records.ax"
+import { advance, fail, sourceByte, token, wordByte } from "./scan.ax"
+import { setNumericType } from "./set-parse.ax"
+import { taggedName } from "./tagged.ax"
+import { injectVariant, unionIndex, unionType } from "./unions.ax"
+
+// An event annotation describes a field relationship. A target is a
+// field of the same record, not an executable initializer of type Event.
+// Keep the declared field type positive (no default) and remember the
+// negated target name until all siblings have been checked.
+eventType: Integer -> Integer ! {Terminal, Storage} = {
+    ty in Integer => {
+        if ty <= 344 or ty >= 8192 or load(signature(ty)) != -13 { return 0 }
+        let p = load(signature(ty) + 10)
+        if p < 1024 or p + 5 > load(25) or wordByte(sourceByte(p + 5)) != 0 { return 0 }
+        return taggedName(p, p + 5, "Event")
+    }
+}
+
+checkFieldLinks: Integer -> Integer ! {Terminal, Storage} = {
+    base in Integer => {
+        var i = 0
+        while i < load(base + 2) {
+            let cell = load(base + 1) + 3 * i
+            if eventType(load(cell + 1)) == 1 and load(cell + 2) != 0 {
+                let index = recordIndex(base, 0 - load(cell + 2))
+                if index < 0 or index == i { return fail(6) }
+                let targetField = load(base + 1) + 3 * index
+                let ty = recordFieldSet(targetField)
+                if textType(ty) == 0 and finiteType(ty) == 0 and truthSet(ty) == 0 and setNumericType(ty) == 0 and ty != 344 {
+                    return fail(6)
+                }
+            }
+            i = i + 1
+        }
+        return 0
+    }
+}
+
+// A union field may name a choice from exactly one finite alternative.
+// Keep its member ID negated in the declaration table. The executable
+// constructs an immutable pair from the checked payload and case number.
+// A direct label of the union itself retains its nonnegative tag.
+unionDefault: Integer -> Integer ! {Terminal, Storage} = {
+    ty in Integer => {
+        let raw = token(0)
+        if raw < 301 { return fail(6) }
+        let start = load(2)
+        let head = projectReference(0)
+        let direct = resolveMember(ty, raw, head)
+        var cell = signature(head)
+        if direct != 0 { cell = signature(direct) }
+        if load(cell) == -4 and (load(cell + 1) == ty or load(cell + 1) == inlineFamily(ty)) {
+            let tag = labelIndex(ty, load(cell + 1), load(cell + 2))
+            advance(0)
+            return tag
+        }
+        var fallback = raw
+        if load(2) != start { fallback = 0 }
+        let base = signature(ty)
+        var i = 0
+        var found = 0
+        while i < load(base + 2) {
+            let alt = load(base + 3 + i)
+            if finiteType(alt) == 1 {
+                let member = resolveMember(alt, fallback, head)
+                if member != 0 {
+                    if found != 0 { return fail(6) }
+                    found = member
+                }
+            }
+            i = i + 1
+        }
+        if found == 0 { return fail(6) }
+        advance(0)
+        return 0 - found
+    }
+}
+
+unionMember: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (ty, code) in (Integer, Integer) => {
+        if code >= -344 or code < 0 - load(5) or unionType(ty) == 0 { return fail(6) }
+        let member = signature(0 - code)
+        let owner = load(member + 1)
+        if load(member) != -4 or finiteType(owner) == 0 or unionIndex(ty, owner) < 0 { return fail(6) }
+        if choiceAccepts(owner, owner, load(member + 2)) == 0 { return fail(6) }
+        return member
+    }
+}
+
+unionMemberValue: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (ty, code) in (Integer, Integer) => {
+        let member = unionMember(ty, code)
+        constantWord(load(member + 2))
+        return injectVariant(ty, load(member + 1))
+    }
+}
+
+// Direct union labels and finite payloads occupy different spaces.
+// Translate a reused inline label through its original owner.
+unionFieldSpan: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (ty, code) in (Integer, Integer) => {
+        if code < 0 { return load(unionMember(ty, code) + 6) }
+        let original = inlineFamily(ty)
+        var id = 364
+        while id <= load(5) {
+            let member = signature(id)
+            if load(member) == -4 and (load(member + 1) == ty or load(member + 1) == original) {
+                if labelIndex(ty, load(member + 1), load(member + 2)) == code and load(member + 6) > 0 {
+                    return load(member + 6)
+                }
+            }
+            id = id + 1
+        }
+        return fail(36)
+    }
+}

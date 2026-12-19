@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Axiom">
+<title>Axiom</title>
+<style>svg{color:#111}@media (prefers-color-scheme:dark){svg{color:#f2f2f2}}</style>
+<clipPath id="axiom"><path d="M-62.95 -109.89L117.52 184.11L-138.16 341.05L-318.63 47.05ZM-46.30 -120.11L134.17 173.89L389.85 16.95L209.38 -277.05Z"/></clipPath><g clip-path="url(#axiom)"><path d="M22.67 55.80L6.68 55.80L6.68 52.90L34.11 8.20L50.10 8.20L50.10 11.10Z" fill="currentColor"/><path d="M21.33 39.75L42.67 39.75L42.67 47.25L21.33 47.25Z" fill="currentColor"/></g><path d="M13.90 11.10L13.90 8.20L29.89 8.20L57.32 52.90L57.32 55.80L41.33 55.80Z" fill="currentColor"/>
+</svg>

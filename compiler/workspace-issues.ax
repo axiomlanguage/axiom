@@ -1,0 +1,429 @@
+import { Terminal } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { ImportFacts, ImportIssue, importNotice, LocalFacts, ExportFacts, ReferenceFacts, importDecision, importCode, localDecision, exportDecision, referenceDecision } from "./import-policy.ax"
+import { reportReference } from "./workspace-definitions.ax"
+import { NameKind } from "./resolution-types.ax"
+import { lookupRank } from "./resolution-input.ax"
+import { resolveName } from "./resolution.ax"
+import { treeByte, treeKind, treeTo } from "./structure-lex.ax"
+import { treeName, treeNext, treeBoundary, treeWord } from "./structure.ax"
+import { valueWord } from "./values-domains.ax"
+import { settingChoice } from "./workspace-settings.ax"
+import { useEnd, valueSame, recordNext } from "./values-index.ax"
+import { deltaName, deltaWrite } from "./delta-display.ax"
+import { moduleNext } from "./modules.ax"
+import { diagnosticMerge, diagnosticSolid } from "./workspace-diagnostics.ax"
+import { workStar } from "./workspace-imports.ax"
+import { findingStart, findingLast, findingText, findingToken, findingEnd, workJson } from "./workspace-report.ax"
+import { workLocation, workOpen } from "./workspace.ax"
+import { pathSuffix, workLimit, workspaceName } from "./workspace-paths.ax"
+
+// Indexing borrows [2048576,2096604) in two disjoint phases.
+// During one file, each slot holds its unique root record, owner,
+// name and occurrence count. When the complete graph is available,
+// clear the table and use a representative record, import count,
+// local declaration count and duplicate state * 2 + draft bit.
+// Hash each spelling in its scope. Compare bytes before accepting a hit.
+// As with valueSame, a quoted and a bare spelling have the same key.
+nameSlot: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (scope, name, root) in (Integer, Integer, Integer) => {
+        var p = name
+        var end = treeTo(name)
+        if treeKind(name) == 257 {
+            p = p + 1
+            end = end - 1
+        }
+        var bucket = scope % 12007
+        while p < end {
+            bucket = (bucket * 131 + treeByte(p)) % 12007
+            p = p + 1
+        }
+        var probes = 0
+        while probes < 12007 {
+            let at = 2048576 + 4 * bucket
+            let record = load(at)
+            if root != 0 {
+                if record != root { return at }
+                if load(at + 1) == scope and valueSame(load(at + 2), name) == 1 { return at }
+            } else {
+                if record == 0 { return at }
+                if load(record + 1) == scope and valueSame(load(record), name) == 1 { return at }
+            }
+            bucket = (bucket + 1) % 12007
+            probes = probes + 1
+        }
+        return workLimit(0)
+    }
+}
+
+issueSlot: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (scope, name) in (Integer, Integer) => { return nameSlot(scope, name, 0) }
+}
+
+bindingTarget: Integer -> Integer ! {Terminal, Storage} = {
+    record in Integer => {
+        let row = 0 - load(record + 4)
+        if row == 0 { return 0 }
+        if row < 1985200 or row >= load(1985100) or row % 8 != 0 { return workLimit(0) }
+        let status = load(row + 6)
+        if status < 2 or status > 5 { return workLimit(0) }
+        return row
+    }
+}
+
+// Rows arrive parent first. In the diagnostic pass only, use the
+// first local record at the parent's full path as the grouping key.
+// Its bucket still records every alternative. A repeated parent is
+// never a unique definition and cannot establish an event context.
+diagnosticParent: Integer -> Integer ! {Terminal, Storage} = {
+    record in Integer => {
+        let parent = load(record + 1)
+        let name = load(parent)
+        if name <= 0 { return 0 }
+        let slot = issueSlot(load(parent + 1), name)
+        if load(slot + 2) < 2 { return 0 }
+        let first = load(slot)
+        if first <= 0 or lookupRank(first) > lookupRank(parent) { return workLimit(0) }
+        return store(record + 1, first)
+    }
+}
+
+// Run after all files have reached a terminal state. Nothing is exposed
+// to executable project lookup. A document always stays opaque.
+indexIssues: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        var p = 2048576
+        while p < 2096604 {
+            store(p, 0)
+            p = p + 1
+        }
+        store(2048515, 0)
+        var used = 0
+        var row = 1985200
+        while row < load(1985100) {
+            if load(row + 6) == 2 {
+                let limit = load(row + 7)
+                var record = recordNext(load(row + 3), limit)
+                while record != limit {
+                    if load(2048522) == 41 {
+                        diagnosticParent(record)
+                    }
+                    if load(record) > 0 {
+                        let at = issueSlot(load(record + 1), load(record))
+                        if load(at) == 0 {
+                            // A missing key must still reach a vacant slot.
+                            if used >= 12006 { return workLimit(0) }
+                            store(at, record)
+                            used = used + 1
+                        }
+                        if load(record + 7) == -1 or load(record + 7) == -3 {
+                            store(at + 1, load(at + 1) + 1)
+                            let target = bindingTarget(record)
+                            if target != 0 and load(target + 6) == 3 {
+                                store(at + 3, load(at + 3) - load(at + 3) % 2 + 1)
+                            }
+                        } else {
+                            if load(at + 2) == 0 {
+                                store(at, record)
+                            } else {
+                                if load(2048522) == 41 {
+                                    diagnosticMerge(at, record)
+                                }
+                            }
+                            store(at + 2, load(at + 2) + 1)
+                        }
+                    }
+                    record = recordNext(record, limit)
+                }
+            }
+            row = row + 8
+        }
+        // Retire the positive file root only after every row is indexed.
+        return store(2048575, 0 - 1)
+    }
+}
+
+// The nearest lexical owner wins even when its member path is absent.
+issueScope: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (scope, name) in (Integer, Integer) => {
+        var parent = scope
+        while parent != 0 {
+            let at = issueSlot(parent, name)
+            if load(at) != 0 { return at }
+            parent = load(parent + 1)
+        }
+        return 0
+    }
+}
+
+// Only a complete identifier path can be a reference here. In
+// particular, a literal with an open annotation is not an unknown name.
+referencePath: (Integer, Integer) -> Bool ! {Terminal, Storage} = {
+    (name, end) in (Integer, Integer) => {
+        if name <= 0 or name >= end or treeKind(name) != 256 or valueWord(name) != 0 { return false }
+        var p = treeNext(treeTo(name), end)
+        while p < end {
+            if treeKind(p) != 46 { return false }
+            p = treeNext(p + 1, end)
+            if p >= end or treeKind(p) != 256 { return false }
+            p = treeNext(treeTo(p), end)
+        }
+        return true
+    }
+}
+
+// Keep the first local declaration as representative, even when an
+// import arrived first. With one declaration no sibling scan is needed.
+issueOwner: Integer -> Integer ! {Terminal, Storage} = {
+    slot in Integer => {
+        if load(slot + 2) != 1 { return 0 }
+        return load(slot)
+    }
+}
+
+builtinWords: Integer -> Text ! {} = {
+    unused in Integer => { return "Text String Bool Number Integer Natural ℕ ℤ ℚ ℝ Dist List Set Unit Snippet Json" }
+}
+
+referenceBuiltin: (Integer, Integer) -> Bool ! {Terminal, Storage} = {
+    (name, end) in (Integer, Integer) => {
+        return end == treeTo(name) and settingChoice(name, builtinWords(0)) != 0
+    }
+}
+
+workspaceReference: (Integer, Integer, Integer, Integer, Bool, Bool) -> Integer ! {Terminal, Storage} = {
+    (row, scope, name, end, uncertain, documentation) in (Integer, Integer, Integer, Integer, Bool, Bool) => {
+        let result = resolveName(scope, name, end, documentation)
+        if workJson(0) == 1 and load(2048522) == 35 {
+            reportReference(row, scope, name, end, documentation, result)
+        }
+        let resolved = result.hits
+        if resolved == 0 and load(2048522) == 41 and treeTo(name) == end {
+            if diagnosticSolid(name) or settingChoice(name, "Icon Rect2 Circle2 Path2") != 0 { return 0 }
+            // A whole JSX import names a renderer. The import already
+            // reports a missing file. No document supplies a member.
+            let slot = issueScope(scope, name)
+            if slot > 0 and load(slot + 1) == 1 and load(slot + 2) == 0 {
+                let binding = load(slot)
+                if load(binding + 7) == -3 {
+                    let source = bindingTarget(binding)
+                    if source > 0 and pathSuffix(load(source), load(source + 1), ".jsx") == 1 { return 0 }
+                }
+            }
+        }
+        let draft = result.kind == draftName
+        let issue = referenceDecision(ReferenceFacts(
+                present: resolved != 0, many: resolved > 1, fromDraft: draft, constraintDraft: uncertain
+            ))
+        if issue == importOk { return 0 }
+        if workJson(0) == 1 {
+            let last = findingLast(name, end)
+            let notice = importNotice(issue)
+            findingStart(row, name, last, importCode(issue), 0)
+            findingText(notice.lead)
+            var p = name
+            while p < last {
+                let next = treeTo(p)
+                deltaWrite(p, next)
+                p = treeNext(next, last)
+            }
+            findingText(notice.tail)
+            findingEnd(0)
+        } else {
+            workLocation(row, name)
+            out(importCode(issue))
+            put(32)
+            treeName(name)
+            put(10)
+        }
+        workOpen(0)
+        return 1
+    }
+}
+
+workspaceUse: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (row, record) in (Integer, Integer) => {
+        return workspacePaths(row, load(record + 1), load(record + 2), load(record + 4))
+    }
+}
+
+workspacePaths: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (row, scope, start, end) in (Integer, Integer, Integer, Integer) => {
+        var p = start
+        var findings = 0
+        while p < end {
+            let kind = treeKind(p)
+            var next = treeTo(p)
+            if kind == 256 {
+                next = useEnd(p, end)
+                let after = treeNext(next, end)
+                let literal = settingChoice(p, "true false null") != 0
+                let builtin = referenceBuiltin(p, next)
+                let label = after < end and treeKind(after) == 58
+                if not literal and not builtin and not label {
+                    findings = findings + workspaceReference(row, scope, p, next, false, false)
+                }
+            }
+            if kind == 40 or kind == 91 or kind == 123 { next = p + 1 }
+            p = treeNext(next, end)
+        }
+        return findings
+    }
+}
+
+// Return the number of explicit findings, so the scalar pass can
+// suppress its generic "open" count for the same unresolved assignment.
+draftAssignment: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (row, record) in (Integer, Integer) => {
+        let scope = load(record + 1)
+        let annotation = load(record + 2)
+        let equals = load(record + 3)
+        let end = load(record + 4)
+        var boundary = equals
+        if boundary == 0 { boundary = end }
+        var findings = 0
+        if referencePath(annotation, boundary) {
+            let owner = issueScope(scope, annotation)
+            if owner > 0 and load(owner + 3) % 2 == 1 {
+                findings = workspaceReference(row, scope, annotation, boundary, false, false)
+            }
+        }
+        if equals == 0 { return findings }
+        var name = treeNext(equals + 1, end)
+        if name < end and treeKind(name) == 258 {
+            name = treeNext(treeTo(name), end)
+        }
+        if referencePath(name, end) {
+            let owner = issueScope(scope, name)
+            if findings != 0 or (owner > 0 and load(owner + 3) % 2 == 1) {
+                findings = findings + workspaceReference(row, scope, name, end, findings != 0, false)
+            }
+        }
+        return findings
+    }
+}
+
+// A grouped path in the caller retains the original directory spelling.
+// In a postfix group each enclosing pair of braces has its own trailer.
+// Only follow groups already validated by workReadImport.
+reportSpecifier: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (statement, path, end) in (Integer, Integer, Integer) => {
+        let first = moduleNext(treeTo(statement), end)
+        if treeWord(statement) != 11 {
+            if first != path {
+                deltaName(first)
+            }
+        } else {
+            var p = first
+            while p < path {
+                let next = treeTo(p)
+                if treeKind(p) == 123 and path < next {
+                    let word = moduleNext(next, end)
+                    let prefix = moduleNext(treeTo(word), end)
+                    deltaName(prefix)
+                    p = moduleNext(p + 1, next - 1)
+                } else {
+                    p = moduleNext(next, end)
+                }
+            }
+        }
+        return deltaName(path)
+    }
+}
+
+writeImportIssue: (Integer, Integer, Integer, Integer, ImportIssue) -> Integer ! {Terminal, Storage} = {
+    (row, name, source, origin, issue) in (Integer, Integer, Integer, Integer, ImportIssue) => {
+        let path = origin % 2000000
+        let statement = quotient(origin, 2000000)
+        let end = load(row + 5)
+        let notice = importNotice(issue)
+        var first = name
+        var after = name
+        if name != 0 { after = treeTo(name) }
+        if notice.part == pathPart {
+            first = path + 1
+            after = treeTo(path) - 1
+        }
+        if notice.part == clausePart {
+            first = statement
+            after = treeBoundary(statement, end)
+            if treeWord(statement) != 11 and moduleNext(treeTo(statement), end) != path {
+                // A prefix group selects just the quoted leaf and its bindings.
+                let colon = moduleNext(treeTo(path), end)
+                let binding = moduleNext(colon + 1, end)
+                first = path
+                after = treeTo(binding)
+                if treeKind(binding) == 42 { after = treeTo(workStar(binding, end)) }
+            }
+        }
+        findingStart(row, first, after, importCode(issue), 0)
+        if workJson(0) == 1 {
+            findingText(notice.lead)
+            if notice.part == namePart {
+                findingToken(name)
+            }
+            findingText(notice.tail)
+            if notice.showPath {
+                reportSpecifier(statement, path, end)
+            }
+            findingEnd(0)
+            return workOpen(0)
+        }
+        if name != 0 {
+            treeName(name)
+            out(" from ")
+        }
+        if source == 0 {
+            treeName(path)
+        } else {
+            workspaceName(source)
+        }
+        put(10)
+        return workOpen(0)
+    }
+}
+
+// Both readers consult the same decision after the entire snapshot
+// is loaded. A path suffix alone cannot establish a valid binding.
+bindingDecision: (Integer, Integer) -> ImportIssue ! {Terminal, Storage} = {
+    (source, record) in (Integer, Integer) => {
+        var status = 0
+        if source != 0 { status = load(source + 6) }
+        let whole = load(record + 7) == -3
+        return importDecision(ImportFacts(
+                fileLevel: true, complete: true, supported: source != 0, available: status != 0 and status != 5,
+                draft: status == 3, document: status == 4, oneWhole: whole, anyWhole: whole
+            ))
+    }
+}
+
+workspaceBinding: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (row, record) in (Integer, Integer) => {
+        let source = bindingTarget(record)
+        let check = bindingDecision(source, record)
+        let name = load(record)
+        let requested = load(record + 2)
+        let origin = load(record + 3)
+        let path = origin % 2000000
+        if check == inspectExports {
+            let known = requested != 0 and load(issueSlot(load(source + 3), requested) + 2) > 0
+            let issue = exportDecision(ExportFacts(decision: check, named: requested != 0, supplied: known))
+            if issue != importOk {
+                writeImportIssue(row, requested, source, origin, issue)
+            }
+        } else {
+            // Each clause reports its own path once, even with aliases.
+            if check != importOk and path != load(2048515) {
+                writeImportIssue(row, name, source, origin, check)
+                store(2048515, path)
+            }
+        }
+        if name == 0 { return 0 }
+        let slot = issueSlot(load(record + 1), name)
+        let collision = localDecision(LocalFacts(fileLevel: true, otherImport: load(slot + 1) > 1, ownDeclaration: load(slot + 2) > 0))
+        if collision != importOk {
+            writeImportIssue(row, name, source, origin, collision)
+        }
+        return 0
+    }
+}

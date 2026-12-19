@@ -1,0 +1,122 @@
+// One decision per import, followed by one check per named export.
+// Resolution and diagnostic placement use the caller's source index.
+// An alias collision is independent of the imported file's state.
+ImportFacts {
+    fileLevel: Bool
+    complete: Bool
+    supported: Bool
+    available: Bool
+    draft: Bool
+    document: Bool
+    oneWhole: Bool
+    anyWhole: Bool
+}
+
+ImportIssue = {
+    importOk, inspectExports, wrongScope, unfinishedImport, unsupportedPath,
+    unavailableFile, draftFile, wholeDocumentRequired, sourceAsDocument,
+    absentExport, localCollision, draftReference, draftValue, absentReference,
+    multipleReferences
+}
+
+importDecision: ImportFacts -> ImportIssue ! {} = {
+    facts in ImportFacts => {
+        if not facts.fileLevel { return wrongScope }
+        if not facts.complete { return unfinishedImport }
+        if not facts.supported { return unsupportedPath }
+        if not facts.available { return unavailableFile }
+        if facts.draft { return draftFile }
+        if facts.document {
+            if facts.oneWhole { return importOk }
+            return wholeDocumentRequired
+        }
+        if facts.anyWhole { return sourceAsDocument }
+        return inspectExports
+    }
+}
+
+ExportFacts { decision: ImportIssue, named: Bool, supplied: Bool }
+exportDecision: ExportFacts -> ImportIssue ! {} = {
+    facts in ExportFacts => {
+        if facts.decision == inspectExports and facts.named and not facts.supplied {
+            return absentExport
+        }
+        return importOk
+    }
+}
+
+LocalFacts { fileLevel: Bool, otherImport: Bool, ownDeclaration: Bool }
+localDecision: LocalFacts -> ImportIssue ! {} = {
+    facts in LocalFacts => {
+        if facts.fileLevel and (facts.otherImport or facts.ownDeclaration) {
+            return localCollision
+        }
+        return importOk
+    }
+}
+
+// An unresolved reference and an unvalidated reference are different.
+// An existing definition takes precedence over the origin of a spelling.
+ReferenceFacts { present: Bool, many: Bool, fromDraft: Bool, constraintDraft: Bool }
+referenceDecision: ReferenceFacts -> ImportIssue ! {} = {
+    facts in ReferenceFacts => {
+        if facts.many { return multipleReferences }
+        if facts.present { return importOk }
+        if facts.fromDraft { return draftReference }
+        if facts.constraintDraft { return draftValue }
+        return absentReference
+    }
+}
+
+// A name alone can stand for a listed input. A direct event write is
+// the one-input case. The reader supplies the owner's domain in its
+// original scope. A reference inside a larger expression stays a name.
+ContextFacts { direct: Bool, unique: Bool, expected: Integer, supplied: Integer, listed: Bool }
+acceptMember: ContextFacts -> Bool ! {} = {
+    facts in ContextFacts => {
+        return facts.direct and facts.unique and facts.expected > 0 and facts.expected == facts.supplied and facts.listed
+    }
+}
+
+importCode: ImportIssue -> Text ! {} = {
+    importOk => ""
+    inspectExports => ""
+    wrongScope => "import-scope"
+    unfinishedImport => "open-import"
+    unsupportedPath => "unsupported-import"
+    unavailableFile => "missing-import"
+    draftFile => "unvalidated-import"
+    wholeDocumentRequired => "document-import-form"
+    sourceAsDocument => "document-import-form"
+    absentExport => "missing-import-name"
+    localCollision => "ambiguous-import"
+    draftReference => "unvalidated-reference"
+    draftValue => "unvalidated-value"
+    absentReference => "missing-reference"
+    multipleReferences => "ambiguous-reference"
+}
+
+// The part selects the span. Compose the message from its lead,
+// the selected name or reference if present, the tail and finally
+// the original specifier when requested. A path in the message
+// retains the caller's spelling, including a grouped directory.
+
+ImportPart = {clausePart, pathPart, namePart, referencePart}
+ImportNotice { lead: Text, part: ImportPart, tail: Text, showPath: Bool }
+importNotice: ImportIssue -> ImportNotice ! {} = {
+    importOk => { return ImportNotice(lead: "", part: clausePart, tail: "", showPath: false) }
+    inspectExports => { return ImportNotice(lead: "", part: clausePart, tail: "", showPath: false) }
+    wrongScope => { return ImportNotice(lead: "Imports are supported at file level; this import has not been resolved.", part: clausePart, tail: "", showPath: false) }
+    unfinishedImport => { return ImportNotice(lead: "Import is incomplete or unsupported; resolution remains open.", part: clausePart, tail: "", showPath: false) }
+    unsupportedPath => { return ImportNotice(lead: "Use a relative .axiom, .ax, .pseudo, .md, .mdx or .jsx file path (or the old .nao); package and URL imports are not supported.", part: pathPart, tail: "", showPath: false) }
+    unavailableFile => { return ImportNotice(lead: "Import file is unavailable in this workspace: ", part: pathPart, tail: "", showPath: true) }
+    draftFile => { return ImportNotice(lead: "Imported Axiom file is in @draft mode; its names cannot be checked: ", part: pathPart, tail: "", showPath: true) }
+    wholeDocumentRequired => { return ImportNotice(lead: "A document or a renderer (.md, .mdx, .jsx) is imported whole: import Name from its path.", part: clausePart, tail: "", showPath: false) }
+    sourceAsDocument => { return ImportNotice(lead: "Only a document or a renderer (.md, .mdx, .jsx) is imported whole, as one name.", part: clausePart, tail: "", showPath: false) }
+    absentExport => { return ImportNotice(lead: "Missing imported name: ", part: namePart, tail: " in ", showPath: true) }
+    localCollision => { return ImportNotice(lead: "Ambiguous import binding: ", part: namePart, tail: "; use a distinct alias.", showPath: false) }
+    draftReference => { return ImportNotice(lead: "Reference cannot be checked while its import is in @draft mode: ", part: referencePart, tail: "", showPath: false) }
+    draftValue => { return ImportNotice(lead: "Value cannot be checked while its constraint uses an @draft import: ", part: referencePart, tail: "", showPath: false) }
+    absentReference => { return ImportNotice(lead: "Missing reference: ", part: referencePart, tail: "", showPath: false) }
+    multipleReferences => { return ImportNotice(lead: "Ambiguous reference: ", part: referencePart, tail: "", showPath: false) }
+}

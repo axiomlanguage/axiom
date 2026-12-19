@@ -1,0 +1,153 @@
+// Section metadata follows the loaded bytes. Only numbers assigned
+// by the compiler and names in this file can become symbol names.
+import { Terminal } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { signature } from "./contracts.ax"
+import { linuxDefine, linuxError } from "./linux-fixups.ax"
+import { linuxAlign, linuxLoader, linuxLong, linuxPad, linuxShort } from "./linux-image.ax"
+import { linuxSymbols } from "./linux-parts.ax"
+import { wByte, wFixed } from "./wasm-bytes.ax"
+
+linuxSectionNames: Integer -> Text ! {} = {
+    unused in Integer => {
+        return ".interp .dynstr .dynsym .hash .rela.dyn .rodata .text .dynamic .got .data .bss .symtab .strtab "
+    }
+}
+
+linuxNames: (Text, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (names, first, last, base) in (Text, Integer, Integer, Integer) => {
+        var id = 1
+        var i = 0
+        while id <= last {
+            if id >= first { store(base + id, load(190000) - load(124011)) }
+            while byteAt(names, i) != 32 {
+                if id >= first { wByte(byteAt(names, i)) }
+                i = i + 1
+            }
+            if id >= first { wByte(0) }
+            i = i + 1
+            id = id + 1
+        }
+        return 0
+    }
+}
+
+linuxFunctionName: Integer -> Integer ! {Terminal, Storage} = {
+    id in Integer => {
+        store(125000 + id, load(190000) - load(124011))
+        wByte(65)
+        wByte(120)
+        wByte(70)
+        wByte(110)
+        var scale = 1
+        while scale * 10 <= id { scale = scale * 10 }
+        while scale != 0 {
+            wByte(48 + quotient(id, scale) % 10)
+            scale = quotient(scale, 10)
+        }
+        return wByte(0)
+    }
+}
+
+linuxSymbol: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (name, section, address) in (Integer, Integer, Integer) => {
+        wFixed(name)
+        if section == 7 { linuxShort(2) } else { linuxShort(1) }
+        linuxShort(section)
+        linuxLong(address)
+        return linuxLong(0)
+    }
+}
+
+linuxStatics: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        store(124011, load(190000))
+        wByte(0)
+        linuxNames(linuxSectionNames(0), 1, 13, 124200)
+        linuxNames(linuxSymbols(0), 22, 45, 124300)
+        var id = load(12)
+        while id != 0 {
+            linuxFunctionName(id)
+            id = load(signature(id) + 10)
+        }
+        store(124012, load(190000) - load(124011))
+        linuxPad(linuxAlign(load(190000), 8))
+        store(124013, load(190000))
+        linuxPad(load(190000) + 24)
+        for key in 22..45 {
+            let address = load(112000 + key)
+            if address != 0 {
+                var section = 7
+                if key >= 31 { section = 10 }
+                if key >= 36 { section = 11 }
+                if key == 37 or key == 45 { section = 6 }
+                linuxSymbol(load(124300 + key), section, address)
+            }
+        }
+        id = load(12)
+        while id != 0 {
+            linuxSymbol(load(125000 + id), 7, load(65000 + id))
+            id = load(signature(id) + 10)
+        }
+        if load(190001) == 0 { store(124014, load(190000)) }
+        return linuxDefine(124014, load(190000))
+    }
+}
+
+linuxSection: (Integer, Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (index, kind, flags, offset, size) in (Integer, Integer, Integer, Integer, Integer) => {
+        wFixed(load(124200 + index))
+        wFixed(kind)
+        linuxLong(flags)
+        if flags == 0 { linuxLong(0) } else { linuxLong(offset) }
+        linuxLong(offset)
+        return linuxLong(size)
+    }
+}
+
+linuxSectionInfo: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (link, info, alignment, entry) in (Integer, Integer, Integer, Integer) => {
+        wFixed(link)
+        wFixed(info)
+        linuxLong(alignment)
+        return linuxLong(entry)
+    }
+}
+
+linuxSections: Integer -> Integer ! {Terminal, Storage} = {
+    cpu in Integer => {
+        linuxStatics(0)
+        let data = load(124004)
+        let variables = data + load(124005)
+        let symbols = load(124014) - load(124013)
+        linuxPad(load(190000) + 64)
+        linuxSection(1, 1, 2, 512, count(linuxLoader(cpu)) + 1)
+        linuxSectionInfo(0, 0, 1, 0)
+        linuxSection(2, 3, 2, 640, load(124010))
+        linuxSectionInfo(0, 0, 1, 0)
+        linuxSection(3, 11, 2, 1024, 528)
+        linuxSectionInfo(2, 1, 8, 24)
+        linuxSection(4, 5, 2, 1600, 100)
+        linuxSectionInfo(3, 0, 8, 4)
+        linuxSection(5, 4, 2, 2048, 504)
+        linuxSectionInfo(3, 0, 8, 24)
+        linuxSection(6, 1, 2, 2600, load(124008) - 2600)
+        linuxSectionInfo(0, 0, 8, 0)
+        linuxSection(7, 1, 6, load(124002), load(124003) - load(124002))
+        linuxSectionInfo(0, 0, 4, 0)
+        linuxSection(8, 6, 3, data, 192)
+        linuxSectionInfo(2, 0, 8, 16)
+        linuxSection(9, 1, 3, data + 256, 168)
+        linuxSectionInfo(0, 0, 8, 8)
+        linuxSection(10, 1, 3, variables, 72)
+        linuxSectionInfo(0, 0, 8, 0)
+        linuxSection(11, 8, 3, variables + 72, load(124006) - variables - 72)
+        linuxSectionInfo(0, 0, 8, 0)
+        linuxSection(12, 2, 0, load(124013), symbols)
+        linuxSectionInfo(13, quotient(symbols, 24), 8, 24)
+        linuxSection(13, 3, 0, load(124011), load(124012))
+        linuxSectionInfo(0, 0, 1, 0)
+        if load(190000) != load(124014) + 896 { return linuxError(25) }
+        return 0
+    }
+}

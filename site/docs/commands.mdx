@@ -1,0 +1,76 @@
+export const meta = { title: 'Commands', group: 'Tools', order: 1, about: 'check, verify, fmt, view, serve and say: what each command of axiom does.' }
+
+# Commands
+
+`axiom` is one program. None of its commands runs what a file says, and only `fmt` writes.
+
+| Command | What it does |
+| --- | --- |
+| `axiom check` | reads files together and reports what is wrong or open |
+| `axiom verify` | the strict reading: what it cannot decide, it reports |
+| `axiom fmt` | writes files in the one stored form |
+| `axiom view` | prints a file in another surface (formerly `axiom show`, which still answers) |
+| `axiom serve` | the editor in the browser |
+| `axiom say` | tells a running editor what an agent is doing |
+
+## check
+
+```sh
+axiom check .
+axiom check notes.axiom
+axiom check . --json
+```
+
+A finding is printed as `file:line:column: kind [code] message`. An error is something that cannot be true, such as a value outside its set. Information is something still open: a name that points nowhere yet, a block that is not closed, effects that are not said.
+
+| Ends with | Means |
+| --- | --- |
+| 0 | no error |
+| 1 | at least one error |
+| 2 | it could not read what it was given |
+
+## verify
+
+```sh
+axiom verify .
+axiom verify model.axiom --json
+```
+
+`verify` decides less and promises more. It evaluates sets, holds values to them and follows [pointers](/docs/pointers/). Whatever it cannot decide, such as a body, is reported as not verified instead of passed over. It ends with 0 only when nothing is wrong and nothing is undecided.
+
+## fmt
+
+```sh
+axiom fmt .
+axiom fmt . --check
+```
+
+`fmt` changes only the layout: four spaces a level, no spaces at the end of a line, at most one empty line in a row. With `--check` it writes nothing and lists the files it would change.
+
+## show
+
+```sh
+axiom view notes.axiom --as lines
+axiom view notes.lines --from lines
+```
+
+See [two surfaces](/docs/surfaces/).
+
+## serve
+
+```sh
+axiom serve
+axiom serve docs --port 8080
+```
+
+See [the editor](/docs/editor/).
+
+## say
+
+```sh
+axiom say "Writes the docs" --as wren --for Ada --on work.axiom:155
+axiom say --leave --as wren
+axiom say --hook
+```
+
+Tells an editor on the same machine what an agent is doing: one sentence, who it works for, and the file and line. `--leave` takes the agent off the list. `--hook` is for a harness: it reads what the harness hands its hook and says the tool and the file. `say` reads and writes no file of the folder.

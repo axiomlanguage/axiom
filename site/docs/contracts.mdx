@@ -1,0 +1,50 @@
+export const meta = { title: 'Contracts', group: 'Language', order: 2, about: 'A function is a contract: what goes in, what may come out and what it may touch.' }
+
+# A function is a contract.
+
+A function is written as what goes in, what may come out and what it may touch.
+
+```axiom save.axiom
+Draft
+effect Storage
+SaveResult = {saved, invalid, unavailable}
+
+save: Draft -> SaveResult ! {Storage}
+```
+
+`save` takes one member of `Draft`, gives one member of `SaveResult` and may use the storage. The contract stands on its own: a function does not need a body to be said.
+
+## Effects
+
+What a function may touch stands after `!`, as a set of effects. An effect is declared with `effect`. An empty set says the function touches nothing.
+
+```axiom kind.axiom
+Port = {hdmi, usbC, aux, usbA}
+
+kind: Port -> {picture, sound, data} ! {}
+```
+
+A contract that leaves the effects out is not wrong, it is not finished:
+
+```axiom save.axiom
+Draft
+
+save: Draft -> {saved, invalid}
+```
+
+## More than one kind of input
+
+The input is one set, and a set can be a union. This function takes a draft or `null`:
+
+```axiom save.axiom
+Draft
+effect Storage
+
+save: Draft | {null} -> {saved, invalid, unavailable} ! {Storage}
+```
+
+One call handles one member of that set. There is no list of optional arguments beside the contract.
+
+## What is checked
+
+The checker reads that the input and the result name sets and that every effect names an effect. It does not prove that a body keeps the contract: bodies are read and shown, see [cases](/docs/cases/).

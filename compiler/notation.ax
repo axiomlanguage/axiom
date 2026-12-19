@@ -1,0 +1,186 @@
+import { Terminal } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { deltaUnits } from "./delta-index.ax"
+import { treeByte, treeIssue, writeTreeToken } from "./structure-lex.ax"
+import { scalarWidth } from "./unicode.ax"
+import { settingLetter } from "./workspace-names.ax"
+import { operatorCode, operatorEnd, operatorIndex, operatorSlot, settingOperators } from "./workspace-operators.ax"
+import { sourceNext, sourceSpelling, sourceVisible, sourceRewrite } from "./source-scanner.ax"
+import { findingLine } from "./workspace-report.ax"
+import { settingEnglishSign, settingNextLetter, settingSameWord, settingUnit } from "./workspace-words.ax"
+
+// Read a token and its neighbours before changing its spelling. The
+// destination is disjoint scratch. No partial result is ever published.
+noteCopy: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (first, end, dest, limit) in (Integer, Integer, Integer, Integer) => {
+        if dest <= 0 or first > end or end - first > limit - dest {
+            return 0
+        }
+        var p = first
+        while p < end {
+            store(dest + p - first, treeByte(p))
+            p = p + 1
+        }
+        return dest + end - first
+    }
+}
+
+noteSpell: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (slot, words, dest, limit) in (Integer, Integer, Integer, Integer) => {
+        let entry = load(1985160 + slot)
+        if words == 2 {
+            let text = settingOperators(0)
+            let start = entry % 2000000
+            let end = operatorEnd(text, start - 1) - 1
+            if start == 0 or end <= start or end - start > limit - dest {
+                return 0
+            }
+            var p = start
+            while p < end {
+                store(dest + p - start, byteAt(text, p))
+                p = p + 1
+            }
+            return dest + end - start
+        }
+        let code = quotient(entry, 2000000)
+        if code < 256 {
+            if dest >= limit {
+                return 0
+            }
+            store(dest, code)
+            return dest + 1
+        }
+        if dest + 2 > limit {
+            return 0
+        }
+        store(dest, quotient(code, 256))
+        store(dest + 1, code % 256)
+        return dest + 2
+    }
+}
+
+// Reuse the folder's validated table. An occupied hash bucket is only a
+// candidate. The comparison also checks case and the entire spelling.
+noteCustom: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (first, end) in (Integer, Integer) => {
+        var p = first
+        var hash = 0
+        while p < end {
+            if settingLetter(p) == 0 {
+                return 0
+            }
+            hash = (hash * 131 + settingUnit(p, 0)) % 3801
+            p = settingNextLetter(p, end)
+        }
+        var searched = 0
+        while searched < 3801 {
+            let entry = load(1996200 + hash)
+            if entry == 0 {
+                return 0
+            }
+            if settingSameWord(first, 0, quotient(entry, 128), entry % 2) == 1 {
+                return quotient(entry % 128, 2)
+            }
+            hash = (hash + 1) % 3801
+            searched = searched + 1
+        }
+        return 0
+    }
+}
+
+noteEnd: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (p, end) in (Integer, Integer) => {
+        let item = sourceNext(p, end, 0)
+        if item.problem != 0 { return treeIssue(p, item.problem) }
+        if end - p >= 2 and treeByte(p) == 46 and treeByte(p + 1) == 46 { return p + 2 }
+        return item.after
+    }
+}
+
+noteSlot: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (p, last, role, notation) in (Integer, Integer, Integer, Integer) => {
+        if role == 2 { return operatorSlot(operatorCode(last - p, treeByte(p), treeByte(p + 1))) }
+        if role == 0 or notation == 1 { return 0 }
+        writeTreeToken(p, last * 1000 + 256)
+        var slot = settingEnglishSign(p, 0)
+        if slot == 0 and notation == 3 { slot = noteCustom(p, last) }
+        writeTreeToken(p, 0)
+        if role == 1 or slot == 0 { return slot }
+        if load(1985155) != 0 {
+            line("notation-word an operator word cannot be used as a name")
+            return stop(1)
+        }
+        if notation == 3 {
+            findingLine(load(1985102), p, last, "notation-word", "an operator word cannot be used as a name", 1)
+            store(1985115, load(1985115) + 1)
+        }
+        return 0
+    }
+}
+
+// Before indexing, scratch has room for a pair of original widths.
+// A zero field means an unchanged byte. An explicit zero width can
+// occur when a one-letter alias expands to two signs.
+noteWidth: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (dest, first, after) in (Integer, Integer, Integer) => {
+        if after == first + 1 { return 0 }
+        let pair = (after - first) * 2000000 + deltaUnits(first, after)
+        return store(dest, treeByte(dest) + 256 * (pair + 1))
+    }
+}
+
+// Release both scanner records on each scalar return. Cells 1985156
+// through 1985159 hold the unconsumed input, output, limit and lookahead.
+noteAction: (Integer, Integer, Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (p, end, previous, before, source, targetWords) in (Integer, Integer, Integer, Integer, Integer, Integer) => {
+        let item = sourceSpelling(p, end, previous, before)
+        if item.problem != 0 { return treeIssue(p, item.problem) }
+        store(1985159, item.next)
+        let slot = noteSlot(p, item.last, item.role, source)
+        if slot == 0 { return item.last }
+        let dots = quotient(load(1985160 + slot), 2000000) == 11822
+        let start = load(1985156)
+        let priorWord = previous >= 0 and p == start and treeByte(load(1985157) - 1) != 32
+        let cut = sourceRewrite(item, start, end, targetWords == 2, dots, priorWord)
+        let limit = load(1985158)
+        let gap = noteCopy(start, cut.first, load(1985157), limit)
+        if gap == 0 or gap >= limit { return 0 }
+        if cut.leading == 1 { store(gap, 32) }
+        let dest = gap + cut.leading
+        let cursor = noteSpell(slot, targetWords, dest, limit)
+        if cursor == 0 or cursor + cut.trailing > limit { return 0 }
+        if cut.trailing == 1 { store(cursor, 32) }
+        if source == 3 and load(1985121) <= 1 {
+            var first = cut.first
+            if cursor == dest + 2 {
+                let middle = first + scalarWidth(treeByte(first))
+                noteWidth(dest, first, middle)
+                first = middle
+            }
+            noteWidth(cursor - 1, first, cut.after)
+        }
+        store(1985156, cut.after)
+        store(1985157, cursor + cut.trailing)
+        return item.last
+    }
+}
+
+// 1 signs, 2 English, 3 folder aliases (input only).
+noteConvert: (Integer, Integer, Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (first, end, source, targetWords, dest, limit) in (Integer, Integer, Integer, Integer, Integer, Integer) => {
+        if operatorIndex(settingOperators(0)) == 0 { return 0 }
+        store(1985156, first)
+        store(1985157, dest)
+        store(1985158, limit)
+        var p = sourceVisible(first, end)
+        var previous = 0 - 1
+        var before = 0
+        while p < end {
+            before = noteAction(p, end, previous, before, source, targetWords)
+            if before == 0 { return 0 }
+            previous = p
+            p = load(1985159)
+        }
+        return noteCopy(load(1985156), end, load(1985157), limit)
+    }
+}

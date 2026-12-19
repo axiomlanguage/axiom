@@ -1,0 +1,11 @@
+// Only a compiler built before workspace input needs this definition.
+// The first build reads its source from stdin. Any unexpected request
+// for workspace I/O in that build fails closed.
+import { Terminal, Process, Files } from "axiom:effects"
+import { Storage } from "./host.ax"
+
+workspaceInput: (Integer, Integer, Integer) -> Integer ! {Process, Files, Terminal, Storage} = {
+    (root, offset, size) in (Integer, Integer, Integer) => {
+        return stop(66)
+    }
+}

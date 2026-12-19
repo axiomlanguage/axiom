@@ -1,0 +1,151 @@
+import { Terminal } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { documentItem, documentPositions } from "./document-items.ax"
+import { documentTagged } from "./document-tags.ax"
+import { walkDocument } from "./document-walk.ax"
+import { indexHeads } from "./instances.ax"
+import { treeByte, treeDraft, treeEncoding, treeIndex, treeInput } from "./structure-lex.ax"
+import { treeNext } from "./structure.ax"
+import { tokenIndex, tokenRows } from "./token-report.ax"
+import { valueRecord } from "./values-index.ax"
+import { nameSlot } from "./workspace-issues.ax"
+
+// The document owns the buffer throughout. Before switching from the
+// editor's descriptors to structural ones, drop only their high bits.
+// Tags checked by a separate language reader require its full result.
+documentReset: Integer -> Bool ! {Terminal, Storage} = {
+    end in Integer => {
+        var p = 1
+        while p < end {
+            let packed = quotient(load(p), 256)
+            if quotient(packed, 8) % 8 != 0 { return false }
+            let next = quotient(packed, 64) % 2000000
+            if next <= p or next > end { return false }
+            if packed % 8 == 6 and not documentTagged(p, next) { return false }
+            store(p, treeByte(p))
+            p = next
+        }
+        return true
+    }
+}
+
+// A row contains just the owner, parent, ordinal, closing byte and
+// optional type of the instance. The cursor always moves forward,
+// including on entry to a region or return to its parent.
+documentEnter: (Integer, Integer, Integer, Integer, Integer, Integer) -> Bool ! {Terminal, Storage} = {
+    (scope, name, ordinal, opening, close, owner) in (Integer, Integer, Integer, Integer, Integer, Integer) => {
+        let depth = load(2048525)
+        if close <= opening or close > load(scope + 4) or depth >= 128 { return false }
+        var keyName = name
+        if owner == -2 { keyName = 0 - name }
+        var ofType = owner
+        if ofType < 0 { ofType = 0 }
+        let inner = valueRecord(keyName, scope, 0 - ordinal, 0, close, ofType)
+        // A reopened named scope shares its ordinal counters with
+        // the first occurrence. Row addresses are eight cells apart.
+        // Owner + 1 indexes paths separately from owner itself.
+        var identity = inner
+        if ordinal == 0 and keyName > 0 {
+            let key = load(scope + 3) + 1
+            let slot = nameSlot(key, name, 2000010)
+            if load(slot) == 2000010 {
+                identity = load(slot + 3)
+                if load(identity + 7) > 0 {
+                    store(inner + 7, load(identity + 7))
+                }
+                if ofType > 0 {
+                    store(identity + 7, ofType)
+                }
+            } else {
+                store(slot, 2000010)
+                store(slot + 1, key)
+                store(slot + 2, name)
+                store(slot + 3, identity)
+            }
+        }
+        store(inner + 3, identity)
+        store(2048501, inner)
+        store(2048525, depth + 1)
+        // After indexing, 1975010..1975137 holds the printed path.
+        // The next 129 cells carry inherited function context.
+        var local = load(1975138 + depth)
+        if keyName < 0 { local = 1 }
+        store(1975139 + depth, local)
+        if load(2048528) == 0 {
+            documentItem("regions", inner, opening + 1, close)
+            out("}]")
+        }
+        return true
+    }
+}
+
+documentItems: (Integer, Integer) -> Bool ! {Terminal, Storage} = {
+    (start, end) in (Integer, Integer) => {
+        store(1985102, 1985200)
+        store(2048500, 2000010)
+        let root = valueRecord(0, 0, 0, 0, end, 0)
+        store(root + 3, root)
+        store(2048501, root)
+        store(2048525, 0)
+        store(2048527, 0)
+        indexHeads(root, start, end)
+        if load(2048528) == 0 {
+            documentItem("regions", root, 1, end)
+            out("}]")
+        }
+        store(1975138, 0)
+        if not walkDocument(treeNext(start, end), end, false) { return false }
+        return load(2048501) == root and load(2048525) == 0
+    }
+}
+
+documentReport: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        let end = treeInput(0)
+        let start = treeEncoding(end)
+        if treeDraft(start, end) == 1 {
+            return line("{\"tokens\":[],\"comments\":[],\"items\":[],\"draft\":true,\"complete\":true}")
+        }
+        tokenIndex(end)
+        tokenRows(end)
+        out("],\"items\":[")
+        store(2048516, 0 - 708512)
+        store(2048517, 0)
+        store(2048528, 0)
+        if not documentReset(end) { return line("],\"complete\":false}") }
+        treeIndex(start, end, 1975010, 0)
+        documentPositions(end)
+        if documentItems(start, end) {
+            if load(2048527) == 0 { return line("],\"plainNotation\":true,\"complete\":true}") }
+            return line("],\"plainNotation\":false,\"complete\":true}")
+        }
+        return line("],\"complete\":false}")
+    }
+}
+
+// One immutable index feeds two ordered projections. Retire every owner
+// and ordinal from the first walk before entering the same scopes again.
+syntaxReport: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        let end = treeInput(0)
+        var start = treeEncoding(end)
+        if start == 1 and treeDraft(start, end) == 1 { start = start + 6 }
+        treeIndex(start, end, 1975010, 0)
+        documentPositions(end)
+        store(2048520, 1)
+        store(2048528, 1)
+        store(2048517, 0)
+        out("{\"sets\":[")
+        if not documentItems(start, end) { return line("],\"complete\":false}") }
+        var slot = 2048576
+        while slot < 2096604 {
+            store(slot, 0)
+            slot = slot + 4
+        }
+        store(2048528, 2)
+        store(2048517, 0)
+        out("],\"functions\":[")
+        if not documentItems(start, end) { return line("],\"complete\":false}") }
+        return line("],\"complete\":true}")
+    }
+}

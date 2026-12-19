@@ -1,0 +1,476 @@
+// One cursor grammar for blocks of cases, statements, match subjects
+// and type expressions. No instruction from the source is executed.
+import { Terminal } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { CaseWindow, MatchWindow, TypeChild, TypeWindow } from "./body-types.ax"
+import { ListTarget, SequenceForm, sequenceForm, byteForm, selectionHelper, gridRuntime, Infix, RemainderTarget, MathTarget, CallForm, Builtin, builtinArity, mathForm, infixCode, operatorText, precedence, prefixSign, remainderStart, skipRight } from "./expression-order.ax"
+import { bodyOperator, bodyKind, bodyNext, bodyBack, bodyMate, bodyWord, bodyNumber } from "./body-input.ax"
+
+bodyStart: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (first, end) in (Integer, Integer) => {
+        var p = first
+        while p < end and bodyKind(p, end) == 10 { p = bodyNext(p, end) }
+        return p
+    }
+}
+
+bodyStep: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (p, end) in (Integer, Integer) => {
+        return bodyStart(bodyNext(p, end), end)
+    }
+}
+
+bodyOpener: Integer -> Bool ! {} = {
+    k in Integer => { return k == 40 or k == 91 or k == 123 }
+}
+
+bodyClose: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (p, end) in (Integer, Integer) => {
+        let k = bodyKind(p, end)
+        if not bodyOpener(k) { return end }
+        let close = bodyMate(p, end)
+        if close <= p or close >= end { return end }
+        let other = bodyKind(close, end)
+        if (k == 40 and other == 41) or (k == 91 and other == 93) or (k == 123 and other == 125) { return close }
+        return end
+    }
+}
+
+// A trailing application or cell read consumes the preceding value.
+// Walk top-level groups once. Calls nested inside the final argument
+// cannot become its receiver. A literal or grouping has no receiver.
+bodyPostfix: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (first, end) in (Integer, Integer) => {
+        var p = first
+        while p < end {
+            let k = bodyKind(p, end)
+            if bodyOpener(k) {
+                let close = bodyClose(p, end)
+                if close == end { return end }
+                if p > first and (k == 40 or k == 91) and bodyNext(close, end) == end { return p }
+                p = close
+            }
+            p = bodyNext(p, end)
+        }
+        return end
+    }
+}
+
+// Seek a code outside groups. Zero selects only line boundaries.
+// 258 is a signature arrow, 264 a case arrow. 301 and 302 select
+// the contextual words in and by. A matched group protects newlines.
+bodySeek: (Integer, Integer, Integer, Bool) -> Integer ! {Terminal, Storage} = {
+    (first, end, wanted, lines) in (Integer, Integer, Integer, Bool) => {
+        var p = first
+        while p < end {
+            let k = bodyKind(p, end)
+            if lines and k == 10 { return p }
+            if wanted != 0 and k == wanted { return p }
+            if k == 256 {
+                if wanted == 301 and bodyWord(p, "in") { return p }
+                if wanted == 302 and bodyWord(p, "by") { return p }
+            }
+            if bodyOpener(k) {
+                let close = bodyClose(p, end)
+                if close == end { return end }
+                p = close
+            }
+            p = bodyNext(p, end)
+        }
+        return end
+    }
+}
+
+// A line without a top-level arrow belongs to the previous action.
+// A passive reader can skip a damaged line. Execution instead rejects
+// the whole case sequence, including valid branches before the error.
+bodyLabel: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (first, end) in (Integer, Integer) => {
+        var p = bodyStart(first, end)
+        while p < end {
+            let at = bodySeek(p, end, 264, true)
+            if at == end { return end }
+            if bodyKind(at, end) == 264 {
+                if at > p { return p }
+                p = bodyStep(bodySeek(at, end, 0, true), end)
+            } else {
+                p = bodyStep(at, end)
+            }
+        }
+        return end
+    }
+}
+
+caseWindow: (Integer, Integer, Bool) -> CaseWindow ! {Terminal, Storage} = {
+    (first, end, execute) in (Integer, Integer, Bool) => {
+        var label = bodyStart(first, end)
+        if not execute { label = bodyLabel(label, end) }
+        let arrow = bodySeek(label, end, 264, true)
+        if arrow <= label or bodyKind(arrow, end) != 264 {
+            return CaseWindow(label: label, arrow: end, action: end, until: end, next: end, block: false)
+        }
+        let start = bodyNext(arrow, end)
+        if execute and bodyKind(start, end) == 123 {
+            let close = bodyClose(start, end)
+            if close == end {
+                return CaseWindow(label: label, arrow: end, action: end, until: end, next: end, block: false)
+            }
+            return CaseWindow(label: label, arrow: arrow, action: bodyNext(start, close), until: close, next: bodyNext(close, end), block: true)
+        }
+        var limit = bodySeek(start, end, 0, true)
+        if not execute { limit = bodyLabel(limit, end) }
+        return CaseWindow(label: label, arrow: arrow, action: bodyStart(start, limit), until: limit, next: limit, block: false)
+    }
+}
+
+noSelection: Integer -> MatchWindow ! {} = {
+    end in Integer => { return MatchWindow(colon: end, opening: end, close: end) }
+}
+
+// A literal domain can itself begin with braces, including after a
+// union operator. A colon inside a call belongs to its named argument.
+matchWindow: (Integer, Integer) -> MatchWindow ! {Terminal, Storage} = {
+    (first, end) in (Integer, Integer) => {
+        if first >= end or not bodyWord(first, "match") { return noSelection(end) }
+        let subject = bodyNext(first, end)
+        let colon = bodySeek(subject, end, 58, true)
+        if colon == subject or bodyKind(colon, end) != 58 { return noSelection(end) }
+        var p = bodyNext(colon, end)
+        var operand = true
+        while p < end {
+            let k = bodyKind(p, end)
+            if k == 10 or k == 59 or k == 264 or k == 125 { return noSelection(end) }
+            if k == 123 and not operand {
+                let close = bodyClose(p, end)
+                if close == end { return noSelection(end) }
+                return MatchWindow(colon: colon, opening: p, close: close)
+            }
+            operand = k == 124 or k == 38 or k == 92 or k == 8746 or k == 8745 or (k == 256 and bodyWord(p, "of"))
+            if bodyOpener(k) { p = bodyClose(p, end) }
+            p = bodyNext(p, end)
+        }
+        return noSelection(end)
+    }
+}
+
+// A missing name is represented by end, even on the final field.
+// Commas inside an applied name or literal set are never separators.
+typeChild: (Integer, Integer, Integer) -> TypeChild ! {Terminal, Storage} = {
+    (start, end, form) in (Integer, Integer, Integer) => {
+        var first = bodyStart(start, end)
+        var name = end
+        if form == 4 and bodyKind(first, end) == 256 {
+            let colon = bodyStep(first, end)
+            if bodyKind(colon, end) == 58 {
+                name = first
+                first = bodyStep(colon, end)
+            }
+        }
+        var sign = 44
+        if form == 7 { sign = 124 }
+        let stopAt = bodySeek(first, end, sign, false)
+        return TypeChild(name: name, first: first, until: stopAt, next: bodyStep(stopAt, end))
+    }
+}
+
+unknownWindow: (Integer, Integer) -> TypeWindow ! {} = {
+    (first, last) in (Integer, Integer) => {
+        return TypeWindow(form: 0, first: first, last: last, left: first, right: first, mark: first)
+    }
+}
+
+// Forms are unknown, name, literal set, empty set, record, application,
+// counted set, union and grouping. A grouping contributes no type node.
+// Every recursive child has a strictly shorter interval than its parent.
+typeWindow: (Integer, Integer, Integer) -> TypeWindow ! {Terminal, Storage} = {
+    (start, end, depth) in (Integer, Integer, Integer) => {
+        let first = bodyStart(start, end)
+        let last = bodyBack(first, end)
+        if first >= end or depth >= 64 { return unknownWindow(first, last) }
+        let bar = bodySeek(first, end, 124, false)
+        if bar < end {
+            if bar == first or bar == last { return unknownWindow(first, last) }
+            return TypeWindow(form: 7, first: first, last: last, left: first, right: end, mark: bar)
+        }
+        let k = bodyKind(first, end)
+        let second = bodyStep(first, end)
+        if k == 8709 and first == last {
+            return TypeWindow(form: 3, first: first, last: last, left: end, right: end, mark: first)
+        }
+        if k == 123 and bodyClose(first, end) == last {
+            var cursor = second
+            while cursor < last {
+                if bodyKind(cursor, last) == 123 or bodyKind(cursor, last) == 125 { return unknownWindow(first, last) }
+                cursor = bodyNext(cursor, last)
+            }
+            return TypeWindow(form: 2, first: first, last: last, left: second, right: last, mark: first)
+        }
+        if k == 40 and bodyClose(first, end) == last {
+            var form = 4
+            if second < last {
+                let child = typeChild(second, last, 4)
+                if child.name == last and child.until == last { form = 8 }
+            }
+            return TypeWindow(form: form, first: first, last: last, left: second, right: last, mark: first)
+        }
+        if k == 259 and second < last and bodyWord(second, "of") {
+            let amount = bodyNumber(first)
+            if amount < 0 { return unknownWindow(first, last) }
+            return TypeWindow(form: 6, first: first, last: last, left: bodyStep(second, end), right: end, mark: amount)
+        }
+        if k == 256 {
+            var p = second
+            var nameEnd = first
+            while bodyKind(p, end) == 46 {
+                nameEnd = bodyStep(p, end)
+                if bodyKind(nameEnd, end) != 256 { return unknownWindow(first, last) }
+                p = bodyStep(nameEnd, end)
+            }
+            if p == end {
+                return TypeWindow(form: 1, first: first, last: last, left: end, right: end, mark: nameEnd)
+            }
+            if bodyKind(p, end) == 40 and bodyClose(p, end) == last {
+                return TypeWindow(form: 5, first: first, last: last, left: bodyStep(p, end), right: last, mark: nameEnd)
+            }
+        }
+        return unknownWindow(first, last)
+    }
+}
+
+// Zero selects the last weakest operator for generation. A positive
+// limit finds the first operator at or below that rank for evaluation.
+// An invalid group or missing operand returns -1.
+expressionSplit: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (first, end, limit) in (Integer, Integer, Integer) => {
+        var p = bodyStart(first, end)
+        var needed = true
+        var dotted = false
+        var weakest = 5
+        var split = end
+        while p < end {
+            let k = bodyKind(p, end)
+            if k == 41 or k == 93 or k == 125 { return -1 }
+            if dotted and k != 256 { return -1 }
+            let op = bodyOperator(p, end)
+            var rank = precedence(op)
+            if dotted { rank = 0 }
+            if not needed or not prefixSign(op) {
+                if rank > 0 {
+                    if needed { return -1 }
+                    if rank <= limit { return p }
+                    if rank <= weakest {
+                        weakest = rank
+                        split = p
+                    }
+                    needed = true
+                } else {
+                    if k == 46 and needed { return -1 }
+                    if bodyOpener(k) {
+                        p = bodyClose(p, end)
+                        if p == end { return -1 }
+                    }
+                    needed = false
+                }
+            }
+            dotted = k == 46
+            p = bodyStep(p, end)
+        }
+        if needed or dotted { return -1 }
+        if limit > 0 { return end }
+        return split
+    }
+}
+
+// A right child of equal precedence must keep its parentheses.
+// Target languages may additionally forbid chained comparisons.
+groupOperand: (Infix, Infix, Bool) -> Bool ! {} = {
+    (inner, outer, right) in (Infix, Infix, Bool) => {
+        let a = precedence(infixCode(inner))
+        let b = precedence(infixCode(outer))
+        return a < b or (a == b and (right or a == 3))
+    }
+}
+
+// The host holds values. Axiom decides which one is needed next.
+// A zero code denotes an empty stack or the end of the input.
+// A negative truth value denotes a value outside Bool.
+ExpressionMove = {reduceLeft, finishValue, readRight, omitRight, rejectTruth}
+
+expressionMove: (Integer, Integer, Integer) -> ExpressionMove ! {} = {
+    (top, incoming, truth) in (Integer, Integer, Integer) => {
+        let rank = precedence(incoming)
+        if top != 0 and precedence(top) >= rank { return reduceLeft }
+        if incoming == 0 { return finishValue }
+        if rank <= 2 {
+            if truth < 0 { return rejectTruth }
+            if skipRight(incoming, truth == 1) { return omitRight }
+        }
+        return readRight
+    }
+}
+
+// In a single non-enumerated case the input type already supplies the
+// parameter types. Return positions only after the entire label matches.
+// The caller resolves names in its own snapshot and checks uniqueness.
+shortParameters: (Integer, Integer, Integer) -> List(Integer) ! {Terminal, Storage} = {
+    (first, end, arity) in (Integer, Integer, Integer) => {
+        let none: List(Integer) = []
+        if arity < 1 or arity > 6 { return none }
+        var p = bodyStart(first, end)
+        let tuple = bodyKind(p, end) == 40
+        if tuple { p = bodyStep(p, end) }
+        if not tuple and arity != 1 { return none }
+        var names: List(Integer) = []
+        var i = 0
+        while i < arity {
+            if i > 0 {
+                if bodyKind(p, end) != 44 { return none }
+                p = bodyStep(p, end)
+            }
+            if bodyKind(p, end) != 256 { return none }
+            if bodyWord(p, "true") or bodyWord(p, "false") or bodyWord(p, "null") { return none }
+            names = names + [p]
+            p = bodyStep(p, end)
+            i = i + 1
+        }
+        if tuple {
+            if bodyKind(p, end) != 41 { return none }
+            p = bodyStep(p, end)
+        }
+        if p != end { return none }
+        return names
+    }
+}
+
+// An unbraced case can return an expression directly. Preserve
+// assignments and compound statements for the statement reader.
+expressionCase: (Integer, Integer) -> Bool ! {Terminal, Storage} = {
+    (first, end) in (Integer, Integer) => {
+        let p = bodyStart(first, end)
+        if p == end or bodyKind(p, end) == 123 { return false }
+        if bodyKind(p, end) == 256 {
+            if bodyWord(p, "let") or bodyWord(p, "var") or bodyWord(p, "for") or bodyWord(p, "each") { return false }
+            if bodyWord(p, "while") or bodyWord(p, "if") or bodyWord(p, "pass") { return false }
+        }
+        return bodySeek(p, end, 59, true) == end and bodySeek(p, end, 61, false) == end
+    }
+}
+
+// Walk a chain of unary operators without one call per sign.
+primaryStart: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (first, end) in (Integer, Integer) => {
+        var p = first
+        while p < end and prefixSign(bodyOperator(p, end)) { p = bodyStep(p, end) }
+        return p
+    }
+}
+
+// The enclosing split already checked delimiter pairs. Validate the
+// skipped signs without binding names, invoking calls or evaluating
+// arithmetic. Enter nested arguments in a loop. Braced instance
+// bodies belong to the instance reader and remain opaque.
+skippedSyntax: (Integer, Integer) -> Bool ! {Terminal, Storage} = {
+    (first, end) in (Integer, Integer) => {
+        var p = bodyStart(first, end)
+        var depth = 0
+        var needed = true
+        var dotted = false
+        var named = false
+        while p < end {
+            let k = bodyKind(p, end)
+            let op = bodyOperator(p, end)
+            let sign = not dotted and (precedence(op) > 0 or prefixSign(op))
+            if dotted and k != 256 { return false }
+            if sign {
+                if needed and not prefixSign(op) { return false }
+                if not needed and precedence(op) == 0 { return false }
+                needed = true
+            } else {
+                let value = k == 256 or k == 257 or k == 259
+                let separator = k == 44 or k == 58
+                let close = k == 41 or k == 93
+                if not value and not separator and not close and k != 46 and not bodyOpener(k) { return false }
+                if value {
+                    if not needed and not dotted and (not named or k == 259) { return false }
+                    needed = false
+                }
+                if separator {
+                    if depth == 0 or needed { return false }
+                    needed = true
+                }
+                if k == 46 and needed { return false }
+                if k == 40 or k == 91 {
+                    depth = depth + 1
+                    if depth >= 64 { return false }
+                    let next = bodyKind(bodyStep(p, end), end)
+                    if k == 40 and needed and next == 41 { return false }
+                    needed = next != 41 and next != 93
+                }
+                if close {
+                    if needed or depth == 0 { return false }
+                    depth = depth - 1
+                }
+                if k == 123 {
+                    if needed { return false }
+                    p = bodyClose(p, end)
+                    if p == end { return false }
+                }
+            }
+            named = k == 256 and not sign and not bodyWord(p, "true") and not bodyWord(p, "false")
+            dotted = k == 46
+            p = bodyStep(p, end)
+        }
+        return depth == 0 and not needed and not dotted
+    }
+}
+
+// The editor exchanges numbers as binary64. Only exact integers
+// here can have the same remainder on every host. A negative result
+// declines the calculation. No valid Euclidean remainder is negative.
+smallRemainder: (Integer, Integer) -> Integer ! {} = {
+    (a, b) in (Integer, Integer) => {
+        let limit = 9007199254740991
+        if a < 0 - limit or a > limit or b < 0 - limit or b > limit or b == 0 { return -1 }
+        return a % b
+    }
+}
+
+infixText: (Infix, Bool) -> Text ! {} = {
+    (op, strict) in (Infix, Bool) => { return operatorText(infixCode(op), strict) }
+}
+
+remainderPrefix: RemainderTarget -> Text ! {} = {
+    targetFormat in RemainderTarget => { return remainderStart(targetFormat) }
+}
+
+callArity: Builtin -> Integer ! {} = {
+    op in Builtin => { return builtinArity(op) }
+}
+
+numericSyntax: (MathTarget, Builtin, Bool) -> CallForm ! {} = {
+    (language, op, whole) in (MathTarget, Builtin, Bool) => { return mathForm(language, op, whole) }
+}
+
+// Outside the editor's exact integer range the result is unavailable.
+smallQuotient: (Integer, Integer) -> Integer ! {} = {
+    (a, b) in (Integer, Integer) => {
+        let limit = 9007199254740991
+        if a < 0 - limit or a > limit or b < 0 - limit or b > limit or b == 0 { return limit + 1 }
+        return quotient(a, b)
+    }
+}
+
+sequenceSyntax: (ListTarget, Bool, Bool) -> SequenceForm ! {} = {
+    (language, indexed, bytes) in (ListTarget, Bool, Bool) => {
+        if bytes { return byteForm(language, indexed) }
+        return sequenceForm(language, indexed)
+    }
+}
+
+gridProjection: ListTarget -> List(Text) ! {} = {
+    language in ListTarget => { return gridRuntime(language) }
+}
+
+selectionRuntime: ListTarget -> Text ! {} = {
+    language in ListTarget => { return selectionHelper(language) }
+}

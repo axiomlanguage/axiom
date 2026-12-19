@@ -1,0 +1,263 @@
+import { Terminal } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { patternCell } from "./pattern-machine.ax"
+import { digit, letter } from "./scan.ax"
+
+// File patterns follow crates/axiom-core/src/pattern.rs. Parse once
+// after reading the settings file. A pattern has no filesystem effects.
+// Reuse the bracket stack only outside bracket matching. The editor
+// may validate and discard a pattern before reading the next file.
+// Each six-cell node holds kind, operand, sibling, minimum, maximum and
+// a second operand. Ranges, sequences and choices use linked siblings.
+patternNode: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (kind, operand) in (Integer, Integer) => {
+        let node = load(patternCell(2))
+        if node + 6 > 1979210 or (load(0) != 0 and node + 6 > 191500) {
+            return 0
+        }
+        store(node, kind)
+        store(node + 1, operand)
+        store(node + 2, 0)
+        store(node + 3, 0 - 1)
+        store(node + 4, 0)
+        store(node + 5, 0)
+        store(patternCell(2), node + 6)
+        return node
+    }
+}
+
+patternPeek: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        if load(patternCell(0)) >= load(patternCell(1)) {
+            return 0 - 1
+        }
+        return load(load(patternCell(0)))
+    }
+}
+
+patternTake: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        let c = patternPeek(0)
+        if c >= 0 {
+            store(patternCell(0), load(patternCell(0)) + 1)
+        }
+        return c
+    }
+}
+
+patternEat: Integer -> Integer ! {Terminal, Storage} = {
+    c in Integer => {
+        if patternPeek(0) == c {
+            patternTake(0)
+            return 1
+        }
+        return 0
+    }
+}
+
+// d, w and s select ASCII classes. Their capitals select complements.
+patternSpecial: Integer -> Integer ! {} = {
+    c in Integer => {
+        if c == 100 or c == 68 or c == 119 or c == 87 or c == 115 or c == 83 {
+            return 1
+        }
+        return 0
+    }
+}
+
+patternRange: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        var low = patternTake(0)
+        if low == 92 {
+            low = patternTake(0)
+            if patternSpecial(low) == 1 {
+                if load(patternCell(9)) == 1 {
+                    if patternPeek(0) == 45 and load(patternCell(0)) + 1 < load(patternCell(1)) and load(load(patternCell(0)) + 1) != 93 {
+                        return 0
+                    }
+                } else {
+                    if low < 97 { return 0 }
+                }
+                return patternNode(5, low)
+            }
+        }
+        if low < 0 {
+            return 0
+        }
+        var high = low
+        if patternPeek(0) == 45 and load(patternCell(0)) + 1 < load(patternCell(1)) and load(load(patternCell(0)) + 1) != 93 {
+            patternTake(0)
+            let escaped = patternEat(92)
+            high = patternTake(0)
+            if load(patternCell(9)) == 1 and escaped == 1 and patternSpecial(high) == 1 {
+                return 0
+            }
+            if high < low {
+                return 0
+            }
+        }
+        let node = patternNode(9, low)
+        if node != 0 {
+            store(node + 5, high)
+        }
+        return node
+    }
+}
+
+patternClass: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        let excluded = patternEat(94)
+        var first = 0
+        while first == 0 or patternPeek(0) != 93 {
+            let range = patternRange(0)
+            if range == 0 {
+                return 0
+            }
+            store(range + 2, first)
+            first = range
+        }
+        patternTake(0)
+        let node = patternNode(6, first)
+        if node != 0 {
+            store(node + 5, excluded)
+        }
+        return node
+    }
+}
+
+patternAtom: Integer -> Integer ! {Terminal, Storage} = {
+    depth in Integer => {
+        let c = patternTake(0)
+        if c == 46 {
+            return patternNode(2, 0)
+        }
+        if c == 94 {
+            return patternNode(3, 0)
+        }
+        if c == 36 {
+            return patternNode(4, 0)
+        }
+        if c == 40 {
+            if depth >= 32 or (patternEat(63) == 1 and patternEat(58) == 0) {
+                return 0
+            }
+            let options = patternChoice(depth + 1)
+            if options == 0 or patternEat(41) == 0 {
+                return 0
+            }
+            return patternNode(7, options)
+        }
+        if c == 91 {
+            return patternClass(0)
+        }
+        if c == 92 {
+            let escaped = patternTake(0)
+            if escaped < 0 or digit(escaped) == 1 {
+                return 0
+            }
+            if patternSpecial(escaped) == 1 {
+                return patternNode(5, escaped)
+            }
+            if letter(escaped) == 1 and escaped != 95 {
+                return 0
+            }
+            return patternNode(1, escaped)
+        }
+        if c == 123 and load(patternCell(9)) == 1 { return 0 }
+        if c < 0 or c == 42 or c == 43 or c == 63 {
+            return 0
+        }
+        return patternNode(1, c)
+    }
+}
+
+patternNumber: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        var value = 0
+        while digit(patternPeek(0)) == 1 {
+            value = value * 10 + patternTake(0) - 48
+            if value > 1000 {
+                return 1001
+            }
+        }
+        return value
+    }
+}
+
+patternRepeat: Integer -> Integer ! {Terminal, Storage} = {
+    node in Integer => {
+        let mark = patternPeek(0)
+        if mark != 42 and mark != 43 and mark != 63 and mark != 123 {
+            return 1
+        }
+        var least = 0
+        var most = 1001
+        patternTake(0)
+        if mark == 123 {
+            if digit(patternPeek(0)) == 0 {
+                store(patternCell(0), load(patternCell(0)) - 1)
+                return 1
+            }
+            least = patternNumber(0)
+            if least > 1000 {
+                return 0
+            }
+            if patternEat(44) == 1 {
+                if digit(patternPeek(0)) == 1 {
+                    most = patternNumber(0)
+                    if most < least or most > 1000 {
+                        return 0
+                    }
+                }
+            } else {
+                most = least
+            }
+            if patternEat(125) == 0 {
+                return 0
+            }
+        }
+        if mark == 43 {
+            least = 1
+        }
+        if mark == 63 {
+            most = 1
+        }
+        let next = patternPeek(0)
+        if next == 42 or next == 43 or next == 63 or next == 123 {
+            return 0
+        }
+        if load(node) == 3 or load(node) == 4 {
+            return 0
+        }
+        store(node + 3, least)
+        store(node + 4, most)
+        return 1
+    }
+}
+
+// A branch may be empty. The branch node distinguishes an empty
+// sequence from a syntax error. Alternatives retain source order.
+patternChoice: Integer -> Integer ! {Terminal, Storage} = {
+    depth in Integer => {
+        let first = patternNode(8, 0)
+        var branch = first
+        while branch != 0 {
+            var link = branch + 1
+            while patternPeek(0) >= 0 and patternPeek(0) != 124 and patternPeek(0) != 41 {
+                let node = patternAtom(depth)
+                if node == 0 or patternRepeat(node) == 0 {
+                    return 0
+                }
+                store(link, node)
+                link = node + 2
+            }
+            if patternEat(124) == 0 {
+                return first
+            }
+            let another = patternNode(8, 0)
+            store(branch + 2, another)
+            branch = another
+        }
+        return 0
+    }
+}

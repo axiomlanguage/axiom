@@ -1,0 +1,87 @@
+// The references reported here have already been resolved. Never look
+// up the leaf a second time in a different scope or reopen a target.
+import { Terminal } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { NameKind, NameResult } from "./resolution-types.ax"
+import { treeTo } from "./structure-lex.ax"
+import { valueSame, recordNext, recordOwned } from "./values-index.ax"
+import { issueOwner, issueSlot, issueScope, bindingTarget } from "./workspace-issues.ax"
+import { reportItem, reportPath, reportSpan, findingLast } from "./workspace-report.ax"
+import { workLimit } from "./workspace-paths.ax"
+
+declarationRow: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (row, owner) in (Integer, Integer) => {
+        if recordOwned(row, owner) { return row }
+        var source = 1985200
+        while source < load(1985100) {
+            if load(source + 6) == 2 and recordOwned(source, owner) {
+                return source
+            }
+            source = source + 8
+        }
+        return workLimit(0)
+    }
+}
+
+definitionLocation: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (row, record) in (Integer, Integer) => {
+        let p = load(record)
+        reportSpan(row, p, treeTo(p))
+        return put(125)
+    }
+}
+
+// The sibling links run backwards. On an ambiguous leaf walk the
+// containing file's declaration interval to retain source order.
+declarationLocations: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (row, owner, key, hits) in (Integer, Integer, Integer, Integer) => {
+        let target = declarationRow(row, owner)
+        if hits == 1 {
+            let record = issueOwner(issueSlot(owner, key))
+            if record <= 0 { return workLimit(0) }
+            return definitionLocation(target, record)
+        }
+        let limit = load(target + 7)
+        var p = recordNext(owner, limit)
+        var found = 0
+        while p != limit and found < hits {
+            if load(p + 1) == owner and load(p + 7) >= 0 and load(p) > 0 and valueSame(load(p), key) == 1 {
+                if found > 0 {
+                    put(44)
+                }
+                definitionLocation(target, p)
+                found = found + 1
+            }
+            p = recordNext(p, limit)
+        }
+        if found != hits { return workLimit(0) }
+        return 0
+    }
+}
+
+reportReference: (Integer, Integer, Integer, Integer, Bool, NameResult) -> Integer ! {Terminal, Storage} = {
+    (row, scope, name, end, documentation, result) in (Integer, Integer, Integer, Integer, Bool, NameResult) => {
+        reportItem(0)
+        reportSpan(row, name, findingLast(name, end))
+        if documentation {
+            out(",\"role\":\"doc\"")
+        } else {
+            out(",\"role\":\"use\"")
+        }
+        out(",\"targets\":[")
+        if result.kind == moduleName or result.kind == documentName {
+            let slot = issueScope(scope, name)
+            if slot == 0 { return workLimit(0) }
+            let target = bindingTarget(load(slot))
+            if target == 0 { return workLimit(0) }
+            out("{\"path\":\"")
+            reportPath(target)
+            out("\",\"start\":0,\"end\":0,\"source\":\"original\"}")
+        } else {
+            if result.hits > 0 {
+                declarationLocations(row, result.owner, result.name, result.hits)
+            }
+        }
+        return out("]}")
+    }
+}

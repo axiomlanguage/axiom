@@ -1,0 +1,62 @@
+export const meta = { title: 'Parts', group: 'Language', order: 4, about: 'Projects, components, namespaces and configs: the parts of a system and what they use.' }
+
+# Parts, and what they use.
+
+A system is said as parts that hold parts. A `project` is the whole, a `component` a part of it that does something, a `config` what a part is set to.
+
+```axiom notes.axiom
+Draft
+effect Storage
+SaveResult = {saved, invalid, unavailable}
+
+project Notes {
+    component Web {
+        uses Api
+    }
+
+    component Api {
+        config {
+            maxLength: Natural = 2000
+            retries: {0, 1, 2, 3} = 3
+        }
+
+        save: Draft -> SaveResult ! {Storage}
+    }
+}
+```
+
+`uses` says that one part needs another. A name that is used and declared nowhere is reported as a reference that points nowhere yet. It is information, not an error: the other part may simply not be written.
+
+```axiom notes.axiom
+project Notes {
+    component Web {
+        uses Api
+    }
+}
+```
+
+## The kinds of part
+
+| Word | For |
+| --- | --- |
+| `project` | a whole: an application, a product, a system |
+| `component`, `service` | a part that does something |
+| `module` | a group of functions that belong together |
+| `namespace` | a group that only orders names |
+| `config` | values a part is set to |
+
+The checker reads all of them the same way: a block with a name, and a path to everything in it. `Notes.Api.save` is the function above.
+
+## Saying more about a part
+
+`doc` holds what a reader should know, `todo` what is still to be said.
+
+```axiom notes.axiom
+project Notes {
+    doc "Notes, kept on one machine."
+
+    component Api {
+        todo "Say what happens when the storage is full."
+    }
+}
+```

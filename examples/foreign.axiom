@@ -1,0 +1,13 @@
+// The pattern describes a set of texts. The two queries return Bool.
+Color = regex"#[0-9a-fA-F]{6}"
+accent: Color = "#86d9ea"
+whole: Bool = matches("x42", regex"\d+")
+part: Bool = find("x42", regex"\d+")
+metadata: Json = json"""
+{"title": "Axiom"}
+"""
+shader: Snippet = glsl"""
+void main() {
+    // Kept as GLSL source; not executed.
+}
+"""

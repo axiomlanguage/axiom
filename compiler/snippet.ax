@@ -1,0 +1,88 @@
+import { Terminal } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { digit, wordByte } from "./scan.ax"
+import { snippetJson } from "./snippet-json.ax"
+import { snippetSvg } from "./snippet-svg.ax"
+import { treeByte, treeKind, treeTo } from "./structure-lex.ax"
+import { treeNext } from "./structure.ax"
+import { settingChoice, settingWord } from "./workspace-settings.ax"
+
+// A tag and its literal touch in the source. A language or pattern
+// denotes a set, never a single snippet. Plain text belongs to each
+// declared language. A tagged value belongs only to its language.
+snippetWidth: Integer -> Integer ! {Terminal, Storage} = {
+    quote in Integer => {
+        if treeTo(quote) >= quote + 6 and treeByte(quote) == treeByte(quote + 1) and treeByte(quote) == treeByte(quote + 2) {
+            return 3
+        }
+        return 1
+    }
+}
+
+snippetTag: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (start, end) in (Integer, Integer) => {
+        if start >= end or treeKind(start) != 256 { return 0 }
+        let quote = treeTo(start)
+        if quote >= end or treeKind(quote) != 257 or treeNext(treeTo(quote), end) != end {
+            return 0
+        }
+        // The structural lexer accepts a superset of identifiers.
+        // Leave non-ASCII spellings for a reader with Unicode categories.
+        var p = start
+        while p < quote {
+            if wordByte(treeByte(p)) == 0 { return 0 }
+            p = p + 1
+        }
+        if settingChoice(start, "doc todo import from regex language") != 0 { return 0 }
+        return quote
+    }
+}
+
+// Scalar kinds 7 and 8 represent JSON and other tagged text. Validation
+// uses raw bodies. Neither snippet evaluation nor host calls are allowed.
+snippetValue: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (tag, quote) in (Integer, Integer) => {
+        let width = snippetWidth(quote)
+        let start = quote + width
+        let end = treeTo(quote) - width
+        if settingWord(tag, "json") == 1 {
+            let valid = snippetJson(start, end)
+            if valid != 1 { return valid }
+            return 7
+        }
+        if settingWord(tag, "svg") == 1 {
+            let valid = snippetSvg(start, end)
+            if valid != 1 { return valid }
+        }
+        return 8
+    }
+}
+
+snippetLanguage: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (quote, end) in (Integer, Integer) => {
+        if treeKind(quote) != 257 or treeNext(treeTo(quote), end) != end { return 0 }
+        let width = snippetWidth(quote)
+        let first = quote + width
+        let last = treeTo(quote) - width
+        if first == last { return 0 }
+        var p = first
+        while p < last {
+            let c = treeByte(p)
+            if c < 97 or c > 122 {
+                if p == first or (digit(c) == 0 and c != 95) { return 0 }
+            }
+            p = p + 1
+        }
+        let kind = load(2048504)
+        if kind == 4 { return 1 }
+        if kind != 7 and kind != 8 { return -1 }
+        let tag = load(2048503)
+        if treeTo(tag) - tag != last - first { return -1 }
+        p = first
+        while p < last {
+            if treeByte(p) != treeByte(tag + p - first) { return -1 }
+            p = p + 1
+        }
+        return 1
+    }
+}

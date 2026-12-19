@@ -1,0 +1,136 @@
+import { Terminal } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { armCode, popWord, pushWord } from "./emit.ax"
+import { target } from "./scan.ax"
+
+// An immutable append always allocates a distinct block. Check both
+// input handles and lengths, including the sum, before the first store.
+// The two inputs may be the same. Each copy advances its own source.
+joinGuard: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        line("    b.lo 1f")
+        line("    b AxTrap")
+        return line("1:")
+    }
+}
+
+armJoin: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        line("    ldr x3, [sp], #16")
+        popWord(0)
+        if target(0) == 4 {
+            line("    adrp x1, AxListCount@PAGE")
+            line("    add x1, x1, AxListCount@PAGEOFF")
+            line("    adrp x4, AxLists@PAGE")
+            line("    add x4, x4, AxLists@PAGEOFF")
+        } else {
+            line("    adrp x1, AxListCount")
+            line("    add x1, x1, :lo12:AxListCount")
+            line("    adrp x4, AxLists")
+            line("    add x4, x4, :lo12:AxLists")
+        }
+        line("    ldr x2, [x1]")
+        line("    cmp x2, #8, lsl #12")
+        joinGuard(0)
+        line("    cmp x0, x2")
+        joinGuard(0)
+        line("    cmp x3, x2")
+        joinGuard(0)
+        line("    add x5, x4, x0, lsl #8")
+        line("    add x6, x4, x3, lsl #8")
+        line("    ldr x7, [x5], #8")
+        line("    cmp x7, #32")
+        joinGuard(0)
+        line("    ldr x8, [x6], #8")
+        line("    cmp x8, #32")
+        joinGuard(0)
+        line("    add x9, x7, x8")
+        line("    cmp x9, #32")
+        joinGuard(0)
+        line("    add x10, x4, x2, lsl #8")
+        line("    str x9, [x10], #8")
+        line("    cbz x7, 2f")
+        line("1:")
+        line("    ldr x11, [x5], #8")
+        line("    str x11, [x10], #8")
+        line("    subs x7, x7, #1")
+        line("    b.ne 1b")
+        line("2:")
+        line("    cbz x8, 4f")
+        line("3:")
+        line("    ldr x11, [x6], #8")
+        line("    str x11, [x10], #8")
+        line("    subs x8, x8, #1")
+        line("    b.ne 3b")
+        line("4:")
+        line("    add x3, x2, #1")
+        line("    str x3, [x1]")
+        return line("    mov x0, x2")
+    }
+}
+
+x86Join: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        line("    movq (%rsp), %rdi")
+        line("    movq 16(%rsp), %rsi")
+        line("    addq $32, %rsp")
+        line("    leaq AxLists(%rip), %rdx")
+        line("    movq AxListCount(%rip), %rax")
+        line("    cmpq $32768, %rax")
+        line("    jae AxTrap")
+        line("    cmpq %rax, %rsi")
+        line("    jae AxTrap")
+        line("    cmpq %rax, %rdi")
+        line("    jae AxTrap")
+        line("    shlq $8, %rsi")
+        line("    addq %rdx, %rsi")
+        line("    shlq $8, %rdi")
+        line("    addq %rdx, %rdi")
+        line("    movq (%rsi), %rcx")
+        line("    cmpq $32, %rcx")
+        line("    jae AxTrap")
+        line("    movq (%rdi), %r9")
+        line("    cmpq $32, %r9")
+        line("    jae AxTrap")
+        line("    movq %rcx, %r10")
+        line("    addq %r9, %r10")
+        line("    cmpq $32, %r10")
+        line("    jae AxTrap")
+        line("    movq %rax, %r8")
+        line("    shlq $8, %r8")
+        line("    addq %rdx, %r8")
+        line("    movq %r10, (%r8)")
+        line("    testq %rcx, %rcx")
+        line("    je 2f")
+        line("1:")
+        line("    movq 8(%rsi), %r11")
+        line("    movq %r11, 8(%r8)")
+        line("    addq $8, %rsi")
+        line("    addq $8, %r8")
+        line("    decq %rcx")
+        line("    jne 1b")
+        line("2:")
+        line("    testq %r9, %r9")
+        line("    je 4f")
+        line("3:")
+        line("    movq 8(%rdi), %r11")
+        line("    movq %r11, 8(%r8)")
+        line("    addq $8, %rdi")
+        line("    addq $8, %r8")
+        line("    decq %r9")
+        line("    jne 3b")
+        line("4:")
+        return line("    incq AxListCount(%rip)")
+    }
+}
+
+arenaJoin: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        if armCode(0) == 1 {
+            armJoin(0)
+        } else {
+            x86Join(0)
+        }
+        return pushWord(0)
+    }
+}

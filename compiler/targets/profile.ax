@@ -1,0 +1,53 @@
+// One pinned ABI. A new Apple compiler, SDK or deployment target
+// requires a fresh comparison of the generated object with Swift.
+import { Process } from "axiom:effects"
+
+// The current Xcode release and the latest standalone Swift release
+// are separate channels. A comparison for one does not certify the other.
+SwiftABI {
+    release: Text
+    tag: Text
+    sdk: Text
+    moduleName: Text
+}
+swiftABI: Integer -> SwiftABI ! {} = {
+    unused in Integer => {
+        return SwiftABI(release: "6.4.2", tag: "swiftlang-6.4.2.1.9", sdk: "27.2", moduleName: "AxRange")
+    }
+}
+
+Darwin {
+    triple: Text
+    cpu: Integer
+    subtype: Integer
+    alignment: Integer
+    stride: Integer
+    arm: Bool
+}
+
+darwin: Bool -> Darwin ! {} = {
+    arm in Bool => {
+        if arm {
+            return Darwin(triple: "arm64-apple-macosx13.0", cpu: 16777228, subtype: 0, alignment: 2, stride: 12, arm: true)
+        }
+        return Darwin(triple: "x86_64-apple-macosx13.0", cpu: 16777223, subtype: 3, alignment: 4, stride: 16, arm: false)
+    }
+}
+
+argumentIs: (Integer, Text) -> Bool ! {Process} = {
+    (slot, expected) in (Integer, Text) => {
+        var n = 0
+        while n < count(expected) {
+            if argumentByte(slot, n) != byteAt(expected, n) { return false }
+            n = n + 1
+        }
+        return argumentByte(slot, n) == -1
+    }
+}
+
+supportedProfile: (Darwin, Integer) -> Bool ! {Process} = {
+    (profile, first) in (Darwin, Integer) => {
+        let abi = swiftABI(0)
+        return argumentIs(first, profile.triple) and argumentIs(first + 1, abi.tag) and argumentIs(first + 2, abi.sdk) and argumentIs(first + 3, abi.release)
+    }
+}

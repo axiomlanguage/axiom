@@ -1,0 +1,11 @@
+residue: (Integer, Integer) -> Integer ! {} = {
+    (a, b) in (Integer, Integer) => a % b
+}
+
+guarded: Integer -> Bool ! {} = {
+    n in Integer => n == 0 or 17 % n == 2 and n < 0
+}
+
+subtract: Integer -> Integer ! {} = {
+    n in Integer => n - 4 - 2 * -3
+}

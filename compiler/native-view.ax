@@ -1,0 +1,147 @@
+// A native destination describes its own state and actions. A frame
+// can declare one state block independently of its child insertion.
+// Reserve small negative keys for operations rather than part types.
+import { Terminal } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { namedRole } from "./named-records.ax"
+import { dataSpan } from "./component-data.ax"
+import { signature } from "./contracts.ax"
+import { partTemplate } from "./destinations.ax"
+import { stateKind, stateValue } from "./file-state.ax"
+import { pageRaw } from "./page-json.ax"
+import { pageCapture } from "./page-variants.ax"
+import { partNode } from "./parts.ax"
+import { atomStart, atomEnd, atomStep, renderEscaped, wordItem } from "./render-words.ax"
+import { renderAtom, renderBreak, renderByte, renderFill } from "./render-text.ax"
+import { fail } from "./scan.ax"
+import { taggedName } from "./tagged.ax"
+
+viewRole: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        if namedRole("Between") == 1 { return -1 }
+        if namedRole("Read") == 1 { return -2 }
+        if namedRole("Shown") == 1 { return -3 }
+        if namedRole("InText") == 1 { return -4 }
+        if namedRole("State") == 1 { return -5 }
+        if namedRole("Set") == 1 { return -6 }
+        if namedRole("Take") == 1 { return -7 }
+        return fail(38)
+    }
+}
+
+viewHole: (Integer, Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (role, first, last, data, writing) in (Integer, Integer, Integer, Integer, Integer) => {
+        if role == -5 and taggedName(first, last, "kind") == 1 {
+            if writing == 1 { return renderAtom(load(data), 1) }
+            return 0
+        }
+        if (role == -4 or role == -5 or role == -6) and taggedName(first, last, "value") == 1 {
+            if writing == 1 { return renderAtom(load(data + 2), 1) }
+            return 0
+        }
+        return fail(38)
+    }
+}
+
+// Write to the same checked staging buffer as the ordinary renderer.
+// A captured fragment can be inserted only at a typed expression hole.
+viewText: Text -> Integer ! {Terminal, Storage} = {
+    text in Text => {
+        var i = 0
+        while i < count(text) {
+            renderByte(byteAt(text, i))
+            i = i + 1
+        }
+        return 0
+    }
+}
+
+viewTemplate: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (role, name, kind, value) in (Integer, Integer, Integer, Integer) => {
+        var template = partTemplate(load(76), role)
+        if template == 0 and role == -3 { template = partTemplate(load(76), 0 - 2) }
+        if template == 0 { return fail(38) }
+        let argument = partNode(0)
+        store(argument, kind)
+        store(argument + 2, value)
+        return renderFill(template, role, name, argument, 0, 1)
+    }
+}
+
+viewLiteral: Integer -> Integer ! {Terminal, Storage} = {
+    span in Integer => {
+        renderByte(34)
+        renderEscaped(span)
+        return renderByte(34)
+    }
+}
+
+viewNumber: Integer -> Integer ! {Terminal, Storage} = {
+    span in Integer => {
+        let last = atomEnd(span)
+        var p = atomStart(span)
+        var real = 0
+        while p < last {
+            let step = atomStep(span, p)
+            let c = step % 256
+            if c == 46 or c == 69 or c == 101 { real = 1 }
+            renderByte(c)
+            p = quotient(step, 256)
+        }
+        if real == 0 { return viewText(".0") }
+        return 0
+    }
+}
+
+viewConstant: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (kind, span) in (Integer, Integer) => {
+        if kind == 1 or kind == 2 { return viewLiteral(span) }
+        if kind == 3 { return renderAtom(span, 1) }
+        if kind == 4 or kind == 5 { return viewNumber(span) }
+        return fail(36)
+    }
+}
+
+viewState: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (destination, writing) in (Integer, Integer) => {
+        if writing == 0 {
+            if load(destination + 7) != 0 { return fail(38) }
+            return store(destination + 7, 1)
+        }
+        let margin = load(2048536)
+        var id = 365
+        var written = 0
+        while id <= load(5) {
+            let base = signature(id)
+            if load(base) == -3 and load(base + 11) == load(90) and load(base + 8) > 0 {
+                let kind = stateKind(load(base + 1))
+                if kind > 0 {
+                    let start = load(208)
+                    if kind == 3 {
+                        pageRaw("truth")
+                    } else {
+                        if kind >= 4 {
+                            pageRaw("number")
+                        } else {
+                            pageRaw("text")
+                        }
+                    }
+                    let key = dataSpan(start)
+                    let word = wordItem(load(destination + 8), key)
+                    var typeName = key
+                    if word != 0 { typeName = load(word + 1) }
+                    let mark = load(75)
+                    viewConstant(kind, stateValue(base))
+                    let value = pageCapture(mark)
+                    if written == 1 {
+                        renderBreak(margin)
+                    }
+                    viewTemplate(0 - 5, load(base + 8), typeName, value)
+                    written = 1
+                }
+            }
+            id = id + 1
+        }
+        return 0
+    }
+}

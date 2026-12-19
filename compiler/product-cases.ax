@@ -1,0 +1,143 @@
+import { Terminal } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { bitFor, caseBody, finiteType, memberIndex, resolveMember } from "./cases.ax"
+import { choiceRoot } from "./choice-subsets.ax"
+import { reserve, signature } from "./contracts.ax"
+import { branchFalse, combine, constantWord, fetchLocal, fresh, labelHere, rejectValue } from "./instructions.ax"
+import { projectFind, projectKey, projectOwn } from "./project-symbols.ax"
+import { accept, expect, fail, knownSpelling, letter, skipSpace, sourceByte, token, wordByte } from "./scan.ax"
+import { scopeSearch } from "./scopes.ax"
+
+productRadix: Integer -> Integer ! {Terminal, Storage} = {
+    ty in Integer => {
+        if ty == 313 { return 2 }
+        if finiteType(ty) == 0 or load(signature(ty) + 4) != 0 { return 0 }
+        return load(signature(ty) + 1)
+    }
+}
+
+// A visible binding takes priority over a contextual label.
+productLabel: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (raw, ty) in (Integer, Integer) => {
+        if raw == 0 { return 0 }
+        if ty == 313 and (raw == 314 or raw == 315) { return 1 }
+        if ty == 313 { return 0 }
+        var id = scopeSearch(load(98), raw)
+        if id == 0 and load(90) != 0 {
+            id = projectFind(projectKey(load(90), raw))
+            if id >= 20000000 { return 0 }
+            if id >= 10000000 { id = projectOwn(id - 10000000) }
+        }
+        if id == 0 { id = raw }
+        return resolveMember(ty, raw, id)
+    }
+}
+
+// With base zero only recognize the next arm's syntax. A dot rules out
+// a binder. Resolve qualified names once, during checked case reading.
+productTuple: Integer -> Integer ! {Terminal, Storage} = {
+    base in Integer => {
+        if token(0) != 40 { return 0 }
+        var p = skipSpace(load(3))
+        var i = 0
+        while i < 6 {
+            let first = p
+            if letter(sourceByte(p)) == 0 { return 0 }
+            while wordByte(sourceByte(p)) == 1 { p = p + 1 }
+            let last = p
+            p = skipSpace(p)
+            if base != 0 {
+                if i >= load(base) { return 0 }
+                let ty = choiceRoot(load(base + 3 + i))
+                if productRadix(ty) < 1 { return 0 }
+                if sourceByte(p) != 46 and productLabel(knownSpelling(first, last), ty) == 0 { return 0 }
+            }
+            while sourceByte(p) == 46 {
+                p = skipSpace(p + 1)
+                if letter(sourceByte(p)) == 0 { return 0 }
+                while wordByte(sourceByte(p)) == 1 { p = p + 1 }
+                p = skipSpace(p)
+            }
+            i = i + 1
+            if sourceByte(p) == 41 {
+                if i < 2 or (base != 0 and i != load(base)) { return 0 }
+                p = skipSpace(p + 1)
+                if sourceByte(p) == 61 and sourceByte(p + 1) == 62 { return 1 }
+                return 0
+            }
+            if sourceByte(p) != 44 { return 0 }
+            p = skipSpace(p + 1)
+        }
+        return 0
+    }
+}
+
+productBoundary: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        return productTuple(0)
+    }
+}
+
+productRoute: Integer -> Integer ! {Terminal, Storage} = {
+    base in Integer => {
+        if load(base) < 2 or load(base) > 6 { return 0 }
+        return productTuple(base)
+    }
+}
+
+// Each index is a mixed-radix prefix in argument order. Even the full
+// product fits in 62 bits of coverage. Only a complete match can return.
+productCases: Integer -> Integer ! {Terminal, Storage} = {
+    base in Integer => {
+        let arity = load(base)
+        if arity < 2 or arity > 6 or load(9) != 0 { return fail(9) }
+        var size = 1
+        var i = 0
+        while i < arity {
+            let ty = load(base + 3 + i)
+            let radix = productRadix(ty)
+            if radix < 1 or size > quotient(62, radix) { return fail(2) }
+            size = size * radix
+            reserve(-1, 0, ty)
+            i = i + 1
+        }
+        var covered = 0
+        while token(0) != 125 {
+            let next = fresh(0)
+            var index = 0
+            expect(40)
+            i = 0
+            while i < arity {
+                if i > 0 {
+                    expect(44)
+                }
+                let ty = load(base + 3 + i)
+                let digit = memberIndex(ty)
+                let radix = productRadix(ty)
+                if digit < 0 or digit >= radix { return fail(17) }
+                index = index * radix + digit
+                fetchLocal(i)
+                constantWord(digit)
+                combine(256)
+                branchFalse(next)
+                i = i + 1
+            }
+            expect(41)
+            expect(261)
+            let bit = bitFor(index)
+            if quotient(covered, bit) % 2 != 0 { return fail(17) }
+            covered = covered + bit
+            let previous = load(199)
+            store(199, 1)
+            let exits = caseBody(1)
+            store(199, previous)
+            if exits != 1 { return fail(16) }
+            store(9, arity)
+            labelHere(next)
+            accept(59)
+        }
+        if covered != bitFor(size) - 1 { return fail(17) }
+        rejectValue(0)
+        return 1
+    }
+}

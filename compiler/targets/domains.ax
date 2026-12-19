@@ -1,0 +1,18 @@
+// The source of the exported functions. An index is a signed
+// 64-bit word. The extent is the number of addressable cells.
+IndexDomain { name: Text, words: Integer }
+containsIndex: (IndexDomain, Integer) -> Bool ! {} = {
+    (domain, index) in (IndexDomain, Integer) => {
+        return index >= 0 and index < domain.words
+    }
+}
+
+// The default and extended Axiom stores have 8 and 16 MiB.
+domains: Bool -> List(IndexDomain) ! {} = {
+    extended in Bool => {
+        let small = IndexDomain(name: "standard", words: 1048576)
+        let large = IndexDomain(name: "extended", words: 2097152)
+        if extended { return [small, large] }
+        return [small]
+    }
+}

@@ -1,0 +1,143 @@
+import { Terminal } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { patternChoice, patternPeek } from "./filename-pattern.ax"
+import { patternDecode } from "./filename.ax"
+import { textDialect } from "./pattern-values.ax"
+import { fail } from "./scan.ax"
+
+// In structural mode the old bracket stack is free. Executable
+// compilation keeps imports there. The label table ends at 189024.
+// The packed source is above the instruction table, far from this area.
+// Never borrow the instruction or binding regions to parse a contract.
+patternCell: Integer -> Integer ! {Terminal, Storage} = {
+    index in Integer => {
+        if load(0) == 0 { return 1985140 + index }
+        return 189024 + index
+    }
+}
+
+// A machine state is an accept (0), a consuming atom (1), a choice (2)
+// or a start/end test (3/4). Edges are raw state numbers. Slot 3 is an
+// epoch used to enqueue a state at most once in an epsilon closure.
+machineNode: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (kind, a, b) in (Integer, Integer, Integer) => {
+        let id = load(189034)
+        if id >= 256 { return fail(26) }
+        let node = 192000 + 4 * id
+        store(node, kind)
+        store(node + 1, a)
+        store(node + 2, b)
+        store(node + 3, 0)
+        store(189034, id + 1)
+        return id
+    }
+}
+
+machineAtom: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (node, next, stack) in (Integer, Integer, Integer) => {
+        // Count traversals too. Nested repeated empty groups can be
+        // expensive without allocating any additional machine states.
+        if load(189041) <= 0 { return fail(26) }
+        store(189041, load(189041) - 1)
+        let kind = load(node)
+        if kind == 7 {
+            return machineAlternatives(load(node + 1), next, stack)
+        }
+        if kind == 3 or kind == 4 { return machineNode(kind, 0, next) }
+        return machineNode(1, node, next)
+    }
+}
+
+machineRepeat: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (node, after, stack) in (Integer, Integer, Integer) => {
+        var least = load(node + 3)
+        if least < 0 { return machineAtom(node, after, stack) }
+        var n = load(node + 4)
+        var next = after
+        if n == 1001 {
+            let split = machineNode(2, after, 0)
+            let body = machineAtom(node, split, stack)
+            store(192000 + 4 * split + 2, body)
+            next = split
+            // A required final copy can enter the loop body directly.
+            // Sharing it keeps a long label followed by + within budget.
+            if least > 0 {
+                next = body
+                least = least - 1
+            }
+        } else {
+            while n > least {
+                let entry = machineAtom(node, next, stack)
+                next = machineNode(2, next, entry)
+                n = n - 1
+            }
+        }
+        n = least
+        while n > 0 {
+            next = machineAtom(node, next, stack)
+            n = n - 1
+        }
+        return next
+    }
+}
+
+// Compile sequences right to left, threading the following state
+// through each atom. Only a group needs a nested call. Repetition
+// reuses the same syntax slice but each required copy has fresh edges.
+machineSequence: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (first, after, stack) in (Integer, Integer, Integer) => {
+        var p = first
+        var at = stack
+        while p != 0 {
+            if at >= 191800 { return fail(26) }
+            store(at, p)
+            at = at + 1
+            p = load(p + 2)
+        }
+        var next = after
+        while at > stack {
+            at = at - 1
+            next = machineRepeat(load(at), next, at)
+        }
+        return next
+    }
+}
+
+machineAlternatives: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (first, after, stack) in (Integer, Integer, Integer) => {
+        let head = machineSequence(load(first + 1), after, stack)
+        var start = head
+        var p = load(first + 2)
+        while p != 0 {
+            let choice = machineSequence(load(p + 1), after, stack)
+            start = machineNode(2, start, choice)
+            p = load(p + 2)
+        }
+        return start
+    }
+}
+
+machinePattern: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (start, end, search) in (Integer, Integer, Integer) => {
+        if load(0) == 0 or start < 1025 or end < start or end >= load(25) { return fail(25) }
+        if end - start > 2048 { return fail(26) }
+        let size = patternDecode(start, end, 189100, 512, 0)
+        if size < 0 { return fail(26) }
+        store(189024, 189100)
+        store(189025, 189100 + size)
+        store(189026, 189700)
+        store(189033, 1)
+        if textDialect(size) == 0 { return fail(25) }
+        let root = patternChoice(0)
+        if root == 0 or patternPeek(0) >= 0 { return fail(25) }
+        store(189034, 0)
+        store(189036, search)
+        store(189037, 0)
+        store(189041, 4096)
+        store(189042, 0)
+        machineNode(0, 0, 0)
+        let entry = machineAlternatives(root, 0, 191500)
+        store(189035, entry)
+        return entry
+    }
+}

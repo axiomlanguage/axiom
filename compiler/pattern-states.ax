@@ -1,0 +1,137 @@
+import { Terminal } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { bitFor } from "./cases.ax"
+import { matchesRune } from "./filename-match.ax"
+import { fail } from "./scan.ax"
+
+// A key holds five 60-bit words and the start-of-input flag. Labels
+// stay outside the comparison. The temporary key is at 189050..189055.
+stateKey: Integer -> Integer ! {Terminal, Storage} = {
+    first in Integer => {
+        var i = 0
+        while i < 5 {
+            store(189050 + i, 0)
+            i = i + 1
+        }
+        store(189055, first)
+        if first == 1 or load(189036) == 1 {
+            stateBit(load(189035))
+        }
+        return 0
+    }
+}
+
+stateBit: Integer -> Integer ! {Terminal, Storage} = {
+    id in Integer => {
+        if id < 0 or id >= load(189034) { return fail(26) }
+        let p = 189050 + quotient(id, 60)
+        let mask = bitFor(id % 60)
+        if quotient(load(p), mask) % 2 == 0 {
+            store(p, load(p) + mask)
+        }
+        return 0
+    }
+}
+
+stateIntern: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        var index = 0
+        while index < load(189037) {
+            let p = 195000 + index * 8
+            var i = 0
+            while i < 6 and load(p + i) == load(189050 + i) { i = i + 1 }
+            if i == 6 { return index }
+            index = index + 1
+        }
+        if index == 512 { return fail(26) }
+        let at = 195000 + index * 8
+        var j = 0
+        while j < 6 {
+            store(at + j, load(189050 + j))
+            j = j + 1
+        }
+        store(at + 6, 0)
+        store(189037, index + 1)
+        return index
+    }
+}
+
+stateEnqueue: Integer -> Integer ! {Terminal, Storage} = {
+    id in Integer => {
+        if id < 0 or id >= load(189034) { return fail(26) }
+        let stamp = 192003 + 4 * id
+        let size = load(189038)
+        if load(stamp) != load(189042) {
+            if size >= 256 { return fail(26) }
+            store(stamp, load(189042))
+            store(193024 + size, id)
+            store(189038, size + 1)
+        }
+        return 0
+    }
+}
+
+// A state is a set of destinations before epsilon transitions. Close
+// it separately at the end of the input and before reading a scalar.
+// No loop can add the same node twice, even for a nullable repeat.
+stateClose: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (index, atEnd) in (Integer, Integer) => {
+        if index < 0 or index >= load(189037) { return fail(26) }
+        let row = 195000 + 8 * index
+        store(189038, 0)
+        store(189039, 0)
+        store(189042, load(189042) + 1)
+        var i = 0
+        while i < 5 {
+            var bits = load(row + i)
+            var base = i * 60
+            while bits != 0 {
+                if bits % 2 == 1 {
+                    stateEnqueue(base)
+                }
+                bits = quotient(bits, 2)
+                base = base + 1
+            }
+            i = i + 1
+        }
+        var pos = 0
+        var accepts = 0
+        while pos < load(189038) {
+            let node = 192000 + load(193024 + pos) * 4
+            let kind = load(node)
+            if kind == 0 { accepts = 1 }
+            if kind == 1 {
+                let n = load(189039)
+                if n >= 256 { return fail(26) }
+                store(193280 + n, node)
+                store(189039, n + 1)
+            }
+            if kind == 2 {
+                stateEnqueue(load(node + 1))
+                stateEnqueue(load(node + 2))
+            }
+            if (kind == 3 and load(row + 5) == 1) or (kind == 4 and atEnd == 1) {
+                stateEnqueue(load(node + 2))
+            }
+            pos = pos + 1
+        }
+        return accepts
+    }
+}
+
+stateMove: Integer -> Integer ! {Terminal, Storage} = {
+    c in Integer => {
+        stateKey(0)
+        var pos = 0
+        while pos < load(189039) {
+            let node = load(193280 + pos)
+            // Even the largest class fits within the 300 syntax nodes.
+            store(189031, 300)
+            if matchesRune(load(node + 1), c) == 1 {
+                stateBit(load(node + 2))
+            }
+            pos = pos + 1
+        }
+        return stateIntern(0)
+    }
+}

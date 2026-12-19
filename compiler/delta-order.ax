@@ -1,0 +1,164 @@
+import { Terminal } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { deltaAt, deltaField } from "./delta-index.ax"
+import { deltaKey, deltaLast, deltaSameTokens } from "./delta-terms.ax"
+import { valueSame } from "./values-index.ax"
+
+// Each target has a contiguous run in the flattened list. Direct
+// assignments precede its parts, even if those parts occur earlier in
+// source. The final step is inclusive and belongs to this subtree.
+deltaAppend: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (meta, first, last) in (Integer, Integer, Integer) => {
+        if first == 0 {
+            return 0
+        }
+        let previous = load(meta + 3)
+        if previous == 0 {
+            store(meta + 4, first)
+        } else {
+            store(deltaAt(previous) + 7, first)
+        }
+        return store(meta + 3, last)
+    }
+}
+
+deltaNextStep: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (meta, step) in (Integer, Integer) => {
+        if load(meta + 3) == step {
+            return 0
+        }
+        return load(deltaAt(step) + 7)
+    }
+}
+
+deltaBuild: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (node, present, depth) in (Integer, Integer, Integer) => {
+        let meta = deltaAt(node)
+        var done = 1
+        var any = 0
+        var child = load(node + 5)
+        while child != 0 {
+            let slot = deltaAt(child)
+            if load(slot) == 2 {
+                any = 1
+                let current = deltaField(present, load(child))
+                store(slot + 6, current)
+                if current != 0 and deltaKey(current, child) == 1 {
+                    store(slot + 5, 1)
+                } else {
+                    done = 0
+                }
+                deltaAppend(meta, child, child)
+            }
+            child = load(child + 6)
+        }
+        if depth >= 16 {
+            store(meta + 7, 0)
+        }
+        var part = load(meta + 7)
+        while part != 0 {
+            any = 1
+            let sub = deltaAt(part)
+            if deltaBuild(part, present, depth + 1) == 0 {
+                done = 0
+            }
+            deltaAppend(meta, load(sub + 4), load(sub + 3))
+            part = load(sub + 8)
+        }
+        store(meta + 6, any * done)
+        return any * done
+    }
+}
+
+// Siblings with repeated names use the last occurrence. An unresolved
+// dependency does not hold an otherwise available target.
+deltaDone: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (owner, name) in (Integer, Integer) => {
+        var part = load(owner + 7)
+        var result = 0 - 1
+        while part != 0 {
+            let meta = deltaAt(part)
+            if valueSame(load(part), name) == 1 {
+                result = load(meta + 6)
+            }
+            part = load(meta + 8)
+        }
+        return result
+    }
+}
+
+deltaWait: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (owner, node) in (Integer, Integer) => {
+        var child = load(node + 5)
+        while child != 0 {
+            if load(child + 7) == -2 and deltaDone(owner, deltaLast(child)) == 0 {
+                return 1
+            }
+            child = load(child + 6)
+        }
+        return 0
+    }
+}
+
+// Return one when every unfinished part must wait. Completion always
+// wins over a dependency, including when the parent itself is held.
+deltaOrder: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (owner, held) in (Integer, Integer) => {
+        var node = load(owner + 7)
+        var waiting = 0
+        var ready = 0
+        while node != 0 {
+            let meta = deltaAt(node)
+            let done = deltaDone(owner, load(node))
+            var waits = held
+            if waits == 0 {
+                waits = deltaWait(owner, node)
+            }
+            let stuck = deltaOrder(meta, waits * (1 - done))
+            if done == 1 {
+                store(meta + 5, 1)
+            } else {
+                if waits == 1 or stuck == 1 {
+                    waiting = 1
+                    store(meta + 5, 3)
+                } else {
+                    ready = 1
+                    store(meta + 5, 2)
+                }
+            }
+            node = load(meta + 8)
+        }
+        return waiting * (1 - ready)
+    }
+}
+
+deltaGiven: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (part, step) in (Integer, Integer) => {
+        var node = part
+        while node != 0 {
+            let meta = deltaAt(node)
+            var item = load(meta + 4)
+            while item != 0 {
+                if valueSame(load(item), load(step)) == 1 and deltaKey(item, step) == 1 {
+                    return 1
+                }
+                item = deltaNextStep(meta, item)
+            }
+            node = load(meta + 8)
+        }
+        return 0
+    }
+}
+
+deltaRepeated: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (owner, step) in (Integer, Integer) => {
+        var prior = load(owner + 4)
+        while prior != step and prior != 0 {
+            if load(deltaAt(prior) + 2) == owner and valueSame(load(prior), load(step)) == 1 and deltaSameTokens(prior, step) == 1 {
+                return 1
+            }
+            prior = deltaNextStep(owner, prior)
+        }
+        return 0
+    }
+}

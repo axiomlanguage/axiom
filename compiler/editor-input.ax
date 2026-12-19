@@ -1,0 +1,184 @@
+import { Terminal } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { deltaByte, deltaWrite } from "./delta-display.ax"
+import { deltaUnits } from "./delta-index.ax"
+import { documentReport, syntaxReport } from "./document.ax"
+import { builtinWords } from "./workspace-issues.ax"
+import { sourceAnchor, anchorSplit } from "./source-scanner.ax"
+import { editorDecode } from "./editor-path.ax"
+import { docNext } from "./doc-scanner.ax"
+import { treeByte, treeKind, treeTo, treeInput, treeEncoding, treeDraft, treeIndex, writeTreeToken } from "./structure-lex.ax"
+import { treeNext, treeWord } from "./structure.ax"
+import { tokenSpan } from "./token-report.ax"
+import { workFrom, workReadImport } from "./workspace-imports.ax"
+import { pathEquals, workLimit } from "./workspace-paths.ax"
+
+editorNames: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (first, after) in (Integer, Integer) => {
+        out("[\"")
+        var p = first
+        while p < after {
+            if treeByte(p) == 46 {
+                out("\",\"")
+            } else {
+                deltaByte(treeByte(p))
+            }
+            p = p + 1
+        }
+        return out("\"]")
+    }
+}
+
+// Positions belong to the original source. Decode the target in its
+// own interval only after measuring this line and both UTF-16 spans.
+editorAnchor: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (first, end, offset, prior) in (Integer, Integer, Integer, Integer) => {
+        let span = sourceAnchor(first, end)
+        if span.marker < 0 { return prior }
+        if prior != 0 {
+            put(44)
+        }
+        let start = offset + deltaUnits(first, span.marker)
+        tokenSpan(start, start + deltaUnits(span.marker, end))
+        if span.right > span.left {
+            let body = span.left + 1
+            let at = start + deltaUnits(span.marker, body)
+            let after = at + deltaUnits(body, span.right)
+            let limit = editorDecode(span.left, span.right, 1)
+            if limit >= body {
+                out(",\"targetSpan\":")
+                tokenSpan(at, after)
+                out("},\"target\":\"")
+                deltaWrite(body, limit)
+                put(34)
+                let split = anchorSplit(body, limit)
+                if split > body {
+                    out(",\"specifier\":\"")
+                    deltaWrite(body, split)
+                    out("\",\"path\":")
+                    editorNames(split + 1, limit)
+                }
+            }
+        }
+        put(125)
+        return 1
+    }
+}
+
+editorAnchors: Integer -> Integer ! {Terminal, Storage} = {
+    end in Integer => {
+        out("{\"anchors\":[")
+        var first = 1
+        var offset = 0
+        var prior = 0
+        while first < end {
+            var limit = first
+            while limit < end and treeByte(limit) != 10 { limit = limit + 1 }
+            var next = limit
+            if next < end { next = next + 1 }
+            if limit > first and treeByte(limit - 1) == 13 { limit = limit - 1 }
+            let units = deltaUnits(first, next)
+            prior = editorAnchor(first, limit, offset, prior)
+            first = next
+            offset = offset + units
+        }
+        return line("]}")
+    }
+}
+
+// Return a scalar between references. The arena drops this DocSpan
+// before reading the next one. Count each UTF-16 interval exactly once.
+editorReference: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (cursor, end) in (Integer, Integer) => {
+        let span = docNext(1, cursor, end)
+        let first = span.start
+        let after = span.after
+        if first == end and after == end { return end }
+        if first <= cursor or after <= first or after > end { return workLimit(0) }
+        let start = load(2048521) + deltaUnits(cursor, first)
+        let limit = start + deltaUnits(first, after)
+        store(2048521, limit)
+        if cursor > 1 {
+            put(44)
+        }
+        tokenSpan(start, limit)
+        out(",\"path\":")
+        editorNames(first, after)
+        put(125)
+        return after
+    }
+}
+
+editorSeparator: Integer -> Bool ! {} = {
+    kind in Integer => { return kind == 10 or kind == 44 or kind == 59 }
+}
+
+// A file-level statement ends at the first separator outside a pair.
+// A documentation string is a statement on its own, even on one line
+// with the next declaration. An unmatched opener hides no later lines.
+editorStatement: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (word, end) in (Integer, Integer) => {
+        var p = treeNext(treeTo(word), end)
+        if editorSeparator(treeKind(word)) { return p }
+        let head = treeWord(word)
+        if head == 14 and p < end {
+            let kind = treeKind(p)
+            if kind == 257 or kind == 260 { return treeNext(treeTo(p), end) }
+            if kind == 261 and treeTo(p) - p > 8 and pathEquals(p, 8, "markdown") == 1 {
+                if treeByte(p + 8) == 34 or treeByte(p + 8) == 39 { return treeNext(treeTo(p), end) }
+            }
+        }
+        while p < end and not editorSeparator(treeKind(p)) {
+            p = treeNext(treeTo(p), end)
+        }
+        if head == 11 or workFrom(word) == 1 {
+            // A negative scope can only validate (-1) or list (-2).
+            // The second byte of the keyword is never a token head.
+            // Store the statement limit there without changing its byte.
+            if workReadImport(-1, word, p) > 0 {
+                writeTreeToken(word + 1, p * 1000)
+            }
+        }
+        return p
+    }
+}
+
+sourceReport: Integer -> Integer ! {Terminal, Storage} = {
+    action in Integer => {
+        if action == 42 { return line(builtinWords(0)) }
+        if action == 41 { return documentReport(0) }
+        if action == 55 { return syntaxReport(0) }
+        let end = treeInput(0)
+        let start = treeEncoding(end)
+        store(2048520, 1)
+        store(2048521, 0)
+        if action == 46 { return editorAnchors(end) }
+        if action == 39 {
+            out("{\"references\":[")
+            var cursor = 1
+            while cursor < end {
+                cursor = editorReference(cursor, end)
+            }
+            return line("]}")
+        }
+        if treeDraft(start, end) == 1 { return line("{\"imports\":[]}") }
+        treeIndex(start, end, 2000010, 0)
+        var p = treeNext(start, end)
+        while p < end {
+            p = editorStatement(p, end)
+        }
+        // All capacity checks precede output. Skip unmarked tokens,
+        // including complete pairs containing local import statements.
+        out("{\"imports\":[")
+        p = treeNext(start, end)
+        while p < end {
+            var after = treeTo(p)
+            if treeKind(p) == 256 and after - p >= 4 and treeTo(p + 1) != 0 {
+                after = treeTo(p + 1)
+                if workReadImport(-2, p, after) <= 0 { return workLimit(0) }
+            }
+            p = treeNext(after, end)
+        }
+        return line("]}")
+    }
+}

@@ -1,0 +1,62 @@
+// Run the CLI decisions directly on native and WebAssembly targets.
+// The first failed expectation becomes the process status.
+import * as Cli from "../src/commands.axiom"
+
+main: Integer -> Integer ! {} = {
+    n in Integer => {
+        if Cli.route("compile", true, true, true) != Cli.nativeCommand { return 1 }
+        if Cli.route("compiler", false, true, true) != Cli.nativePrefix { return 2 }
+        if Cli.route("compiler", true, true, true) != Cli.nativeHelp { return 3 }
+        if Cli.route("serve", false, false, true) != Cli.fileCheck { return 4 }
+        if Cli.route("compile", true, true, false) != Cli.fileCheck { return 5 }
+        if Cli.isOption("") or Cli.isOption("é") or not Cli.isOption("--") { return 6 }
+        if count(Cli.usageLines(true, true)) != 26 { return 7 }
+        if Cli.checkPlan(["verify", "--json"], true).path != "." { return 8 }
+        if Cli.checkPlan(["check", "--json", ".", "--json"], false).valid { return 9 }
+        if Cli.genPlan(["--to", "nix", "host.ax", "a.b"]).instance != "a.b" { return 10 }
+        if Cli.genPlan(["file", "--to", "rust", "x"]).task != Cli.invalidRequest { return 11 }
+        if Cli.filePlan(["--as","lines","-","--as","braces"], Cli.viewMode).toForm != 4 { return 12 }
+        if Cli.filePlan(["--as","lines","x","--as","braces"], Cli.formatMode).file != -1 { return 13 }
+        if not Cli.filePlan(["--json", "-", "--json"], Cli.deltaMode).json { return 14 }
+        if Cli.route("guide", true, false, false) != Cli.readGuide { return 15 }
+        if Cli.route("guide", false, true, true) != Cli.readGuide { return 16 }
+
+        if Cli.drawingPlan(["a.Md"], false).drawing != Cli.markdownPage { return 17 }
+        if Cli.drawingPlan(["é.md", "b"], false).drawing != Cli.shownDrawing { return 18 }
+        let library = Cli.drawingPlan(["a.ax", "b", "--to", "axiom:html", "c"], false)
+        if library.drawing != Cli.libraryDrawing or library.split != 2 { return 19 }
+        if Cli.drawingPlan(["a.ax", "--to", "b.ax"], false).drawing != Cli.fileDrawing { return 20 }
+        if Cli.drawingPlan(["a.ax", "--to"], false).drawing != Cli.badDrawing { return 21 }
+        if Cli.drawingPlan(["a.ax", "--to", "b"], true).drawing != Cli.badDrawing { return 22 }
+        if Cli.guidePlan(["--list"]).action != Cli.listParts or Cli.guideName("axiom") != "overview" { return 23 }
+
+        if Cli.servicePart(Cli.runMcp, "--folder", true, true) != Cli.badServicePart { return 24 }
+        if Cli.servicePart(Cli.serveFiles, "--allow-origin", false, true) != Cli.badServicePart { return 25 }
+        if Cli.servicePart(Cli.runMcp, "--allow-frame", false, true) != Cli.badServicePart { return 26 }
+        if Cli.servicePart(Cli.shareFiles, "--codes", true, false) != Cli.badServicePart { return 27 }
+        if Cli.networkPart(Cli.workspacePath) or not Cli.networkPart(Cli.portNumber) { return 28 }
+        if Cli.serviceMode(Cli.runMcp, true, false, false) != Cli.standardInput { return 29 }
+        if Cli.serviceMode(Cli.runMcp, false, false, true) != Cli.listenHttp { return 30 }
+        if Cli.serviceMode(Cli.shareFiles, true, false, true) != Cli.badService { return 31 }
+        if Cli.serviceMode(Cli.shareFiles, false, true, true) != Cli.badService { return 32 }
+        if Cli.serviceMode(Cli.shareFiles, true, true, false) != Cli.listenHttp { return 33 }
+        if Cli.invitationPlan(["--codes", "first", "end", "a", "--codes", "last"]).codes != 5 { return 34 }
+        if Cli.invitationPlan(["new"]).action != Cli.badInvitation { return 35 }
+
+        let setup = Cli.setupPlan(["-y", "--no-skill", "--skill", "on", "--extension", "a.vsix", "--extension", "off"])
+        if not setup.valid or not setup.quiet or not setup.skill or setup.extension or setup.packageFile != 5 { return 36 }
+        if Cli.setupPlan(["--command", ""]).valid or Cli.setupPlan(["--skill", "yes"]).valid { return 37 }
+        if Cli.installAction(Cli.install, ["--code", "--help"]) != Cli.showHelp { return 38 }
+        if Cli.installAction(Cli.install, ["--local-editor", "off"]) != Cli.stopEditor { return 39 }
+        if Cli.installAction(Cli.upgrade, ["--skill"]) != Cli.updateSkill { return 40 }
+        if Cli.installAction(Cli.removeInstall, ["--yes", "-y"]) != Cli.badInstall { return 41 }
+        if not Cli.hookRequest(["--name", "--hook"]) { return 42 }
+        if Cli.speechPart("-x", false) != Cli.spokenWord or Cli.speechPart("-x", true) != Cli.badSpeech { return 43 }
+        if Cli.speechPart("--root", true) != Cli.rootPath or Cli.speechPart("--root", false) != Cli.badSpeech { return 44 }
+        if Cli.agentId("") or Cli.agentId("ö") or not Cli.agentId("Az-0_9.") { return 45 }
+        if Cli.agentId("12345678901234567890123456789012345678901234567890123456789012345") { return 46 }
+        if Cli.hookActivity("Stop", "Read") != "Finished its turn" { return 47 }
+        if Cli.speechError(true, true) != "" or Cli.speechError(true, false) == "" { return 48 }
+        return 0
+    }
+}

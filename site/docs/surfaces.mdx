@@ -1,0 +1,48 @@
+export const meta = { title: 'Two surfaces', group: 'Language', order: 7, about: 'One tree, two ways to write it: nested in braces, or as a stream of whole lines.' }
+
+# One tree, two ways to write it.
+
+A file in Axiom is one tree. **Nested** is how it is stored: blocks in braces, four spaces a level. **Stream** shows the same tree with every line whole: a block is only its head, and `at` says where the next lines go.
+
+Press **Stream** over the text.
+
+```axiom desk.axiom
+Port = {hdmi, usbC, aux, usbA}
+
+project Desk {
+    config setup {
+        plugged: Port = hdmi
+        spare: Port
+    }
+}
+```
+
+Both can be changed, and what the checker finds stands at the same place in either.
+
+## Why a stream
+
+In a stream nothing is ever closed. Every line can be read when it arrives, and a text can be added to at any place by naming the place:
+
+```text
+at Desk.setup
+extra: Port = aux
+```
+
+That suits a text that is written piece by piece, by a person or by a program.
+
+## The rules of a stream
+
+- Lines go to the current block. At the start that is the top of the file.
+- `at Desk.setup` makes the block that path names the current one. `at` alone goes back to the top.
+- A path starts at the top of the file. A name picks the child with that name.
+- A line can only go to a place that is already there.
+- Indentation carries no meaning.
+
+## On the command line
+
+```sh
+axiom view desk.axiom --as lines
+axiom view desk.lines --from lines
+```
+
+The first prints a file as a stream, the second reads a stream and prints the stored form. `show` never writes. Only the stored form is saved; it is exactly what `axiom fmt` writes.

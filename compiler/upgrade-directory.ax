@@ -1,0 +1,10 @@
+// An older compiler reads only stdin while adding the directory
+// operation to its next stage. Refuse any other use of this stub.
+import { Terminal, Process, Files } from "axiom:effects"
+import { Storage } from "./host.ax"
+
+workspaceDirectory: (Integer, Integer, Integer) -> Integer ! {Process, Files, Terminal, Storage} = {
+    (root, offset, size) in (Integer, Integer, Integer) => {
+        return stop(66)
+    }
+}

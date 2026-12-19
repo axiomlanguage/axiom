@@ -1,0 +1,71 @@
+// Replay the four reference readings from https://axlang.dev/#ideas.
+// Each row is the bit index followed by the largest absolute changes
+// before the cap, before rounding and after rounding. Change one bit
+// at one boundary per replay. The samples are deterministic.
+import { Terminal } from "axiom:effects"
+
+Mask = {1, 2, 4, 8, 16, 32, 64, 128}
+SampleByte = 0..255
+
+toggle: (SampleByte, Mask) -> SampleByte ! {} = {
+    (value, mask) => {
+        if quotient(value, mask) % 2 == 0 { return value + mask }
+        return value - mask
+    }
+}
+
+capReading: SampleByte -> SampleByte ! {} = {
+    sample => {
+        if sample > 63 { return 63 }
+        return sample
+    }
+}
+
+nearestEight: SampleByte -> Integer ! {} = {
+    sample => quotient(sample + 4, 8) * 8
+}
+
+largestChange: (Integer, Integer, Integer) -> Integer ! {} = {
+    (largest, expected, found) => {
+        var distance = expected - found
+        if distance < 0 { distance = 0 - distance }
+        if distance > largest { return distance }
+        return largest
+    }
+}
+
+reportBit: (Integer, Mask) -> Integer ! {Terminal} = {
+    (bit, mask) => {
+        let samples = [16, 18, 25, 59]
+        var early = 0
+        var middle = 0
+        var late = 0
+        for sample in samples {
+            let capped = capReading(sample)
+            let expected = nearestEight(capped)
+            early = largestChange(early, expected, nearestEight(capReading(toggle(sample, mask))))
+            middle = largestChange(middle, expected, nearestEight(toggle(capped, mask)))
+            late = largestChange(late, expected, toggle(expected, mask))
+        }
+        decimal(bit)
+        put(32)
+        decimal(early)
+        put(32)
+        decimal(middle)
+        put(32)
+        decimal(late)
+        put(10)
+        return 0
+    }
+}
+
+main: Integer -> Integer ! {Terminal} = {
+    unused => {
+        var mask = 1
+        for bit in 0..7 {
+            reportBit(bit, mask)
+            mask = mask * 2
+        }
+        return 0
+    }
+}

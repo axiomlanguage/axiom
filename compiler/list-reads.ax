@@ -1,0 +1,21 @@
+// Reading an inner list must neither move nor copy its outer list.
+rowValue: (List(List(Integer)), Integer, Integer) -> Integer ! {} = {
+    (rows, row, column) in (List(List(Integer)), Integer, Integer) => rows(row)(column)
+}
+
+rowSize: (List(List(Integer)), Integer) -> Integer ! {} = {
+    (rows, row) in (List(List(Integer)), Integer) => count(rows(row))
+}
+
+readFlag: (List(Bool), Integer) -> Bool ! {} = {
+    (flags, i) in (List(Bool), Integer) => flags(i)
+}
+
+readNumber: (List(Number), Integer) -> Number ! {} = {
+    (numbers, i) in (List(Number), Integer) => numbers(i)
+}
+
+// Here count names an input, so the application selects an element.
+byIndex: (List(Integer), Integer) -> Integer ! {} = {
+    (count, i) in (List(Integer), Integer) => count(i)
+}

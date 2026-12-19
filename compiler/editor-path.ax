@@ -1,0 +1,142 @@
+import { Terminal } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { deltaByte } from "./delta-display.ax"
+import { deltaCharacter } from "./delta-keys.ax"
+import { treeByte, treeTo, writeTreeToken } from "./structure-lex.ax"
+import { workLimit } from "./workspace-paths.ax"
+
+// One JSON escape consumes six or twelve bytes. Its decoded UTF-8
+// value fits without moving the next token. A lone UTF-16 unit in
+// an escape occupies three private bytes until editorWrite emits
+// the JSON escape. Such a triple cannot occur in validated UTF-8.
+editorScalar: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (dest, code, limit) in (Integer, Integer, Integer) => {
+        if dest < 1 or dest + 4 > limit or code > 1114111 { return workLimit(0) }
+        if code < 128 {
+            store(dest, code)
+            return dest + 1
+        }
+        var width = 2
+        var lead = 192
+        if code >= 2048 {
+            width = 3
+            lead = 224
+        }
+        if code >= 65536 {
+            width = 4
+            lead = 240
+        }
+        var i = width - 1
+        var n = code
+        while i > 0 {
+            store(dest + i, 128 + n % 64)
+            n = quotient(n, 64)
+            i = i - 1
+        }
+        store(dest, lead + n)
+        return dest + width
+    }
+}
+
+// Decode only a path in the discovery pass. Its bytes are private
+// to this query. The second pass uses the shortened span as written.
+// Single quotes only escape either quote or a backslash.
+editorQuoted: Integer -> Integer ! {Terminal, Storage} = {
+    first in Integer => {
+        let limit = treeTo(first) - 1
+        let dest = editorDecode(first, limit, 0)
+        if dest == 0 { return 0 }
+        if dest != limit {
+            store(dest, treeByte(first))
+            writeTreeToken(first, (dest + 1) * 1000 + 257)
+        }
+        return 1
+    }
+}
+
+// The result is the exclusive end of the decoded content or zero.
+// In a single-quoted implementation comment only the closing quote
+// and the backslash escape themselves. Keep all other backslashes.
+editorDecode: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (first, limit, anchor) in (Integer, Integer, Integer) => {
+        let quote = treeByte(first)
+        var dest = first + 1
+        var p = dest
+        while p < limit {
+            var c = treeByte(p)
+            if quote == 34 and c < 32 { return 0 }
+            if c == 92 and p + 1 < limit {
+                if quote == 34 {
+                    let pair = deltaCharacter(p, limit, quote)
+                    let next = pair % 2000000
+                    if next <= p + 1 or next > limit { return 0 }
+                    c = quotient(pair, 2000000)
+                    if anchor == 1 and c >= 55296 and c <= 57343 { return 0 }
+                    if next > p + 2 {
+                        dest = editorScalar(dest, c, next)
+                        p = next
+                        c = -1
+                    } else {
+                        p = p + 1
+                    }
+                } else {
+                    let following = treeByte(p + 1)
+                    if (following == 34 and anchor == 0) or following == 39 or following == 92 {
+                        c = following
+                        p = p + 1
+                    }
+                }
+            }
+            if c >= 0 {
+                if dest != p {
+                    store(dest, c)
+                }
+                dest = dest + 1
+                p = p + 1
+            }
+        }
+        return dest
+    }
+}
+
+// Import discovery does not resolve the path. Preserve dots, leading
+// parents and repeated slashes. Directory children use pathExtend,
+// which inserts the final slash and checks each nested component.
+editorPrefix: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (first, limit) in (Integer, Integer) => {
+        if limit - first > 4095 { return workLimit(0) }
+        var p = first
+        while p < limit {
+            store(1940000 + p - first, treeByte(p))
+            p = p + 1
+        }
+        return limit - first
+    }
+}
+
+editorWrite: Integer -> Integer ! {Terminal, Storage} = {
+    length in Integer => {
+        if load(2048521) != 0 {
+            put(44)
+        }
+        store(2048521, 1)
+        put(34)
+        var i = 0
+        while i < length {
+            let p = 1940000 + i
+            if i + 2 < length and load(p) == 237 and load(p + 1) >= 160 {
+                let unit = (load(p + 1) - 128) * 64 + load(p + 2) - 128
+                let digits = "0123456789abcdef"
+                out("\\ud")
+                put(byteAt(digits, quotient(unit, 256)))
+                put(byteAt(digits, quotient(unit, 16) % 16))
+                put(byteAt(digits, unit % 16))
+                i = i + 3
+            } else {
+                deltaByte(load(p))
+                i = i + 1
+            }
+        }
+        return put(34)
+    }
+}

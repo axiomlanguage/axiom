@@ -1,0 +1,196 @@
+import { Terminal } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { fail, sourceByte } from "./scan.ax"
+import { workspaceName } from "./workspace-paths.ax"
+
+// Locate only on error. Columns and offsets count original bytes.
+explain: Integer -> Integer ! {Terminal, Storage} = {
+    reason in Integer => {
+        var row = 1
+        var col = 1
+        var i = 1024
+        if load(90) != 0 {
+            workspaceName(load(90))
+            put(32)
+            i = 1023 + load(load(90) + 4)
+        }
+        if load(64) > 0 {
+            var arg = load(65)
+            while arg > load(64) and quotient(load(1024 + arg - load(64)), 4096) > load(2) {
+                arg = arg - 1
+            }
+            i = quotient(load(1024 + arg - load(64)), 4096)
+            out("unit ")
+            decimal(arg - load(64) + 1)
+            put(32)
+        }
+        while i < load(2) {
+            if sourceByte(i) == 10 {
+                row = row + 1
+                col = 1
+            } else {
+                col = col + 1
+            }
+            i = i + 1
+        }
+        out("axiomc ")
+        decimal(row)
+        put(58)
+        decimal(col)
+        out("  ")
+        message(reason)
+        return stop(1)
+    }
+}
+
+message: Integer -> Integer ! {Terminal, Storage} = {
+    reason in Integer => {
+        if reason == 1 {
+            return line("Unknown target")
+        }
+        if reason == 2 {
+            return line("Source, nesting, name, local or instruction limit exceeded")
+        }
+        if reason == 3 {
+            return line("Invalid character, comment, string or escape")
+        }
+        if reason == 4 {
+            return line("Integer literal exceeds 9223372036854775807")
+        }
+        if reason == 5 {
+            return line("Expression exceeds the 64 operand slots")
+        }
+        if reason == 6 {
+            return line("Incompatible or unsupported set or value")
+        }
+        if reason == 7 {
+            return line("Undeclared or repeated effect")
+        }
+        if reason == 8 {
+            return line("Expected a fresh identifier")
+        }
+        if reason == 9 {
+            return line("Argument count does not match the contract")
+        }
+        if reason == 10 {
+            return line("Function body is missing a closing brace")
+        }
+        if reason == 11 {
+            return line("An entry named main must accept one integer and give a numeric result")
+        }
+        if reason == 12 {
+            return line("Name is missing, out of scope or not callable here")
+        }
+        if reason == 13 {
+            return line("Expected an expression or statement in the native subset")
+        }
+        if reason == 14 {
+            return line("Only a var can be reassigned")
+        }
+        if reason == 15 {
+            return line("Unreachable statement after return")
+        }
+        if reason == 16 {
+            return line("A function can finish without returning a value")
+        }
+        if reason == 17 {
+            return line("Each finite case must appear exactly once")
+        }
+        if reason == 18 {
+            return line("Import must name a native effect or a declaration in an explicit unit")
+        }
+        if reason == 19 {
+            return line("This each round cannot be checked independently")
+        }
+        if reason == 20 {
+            return line("Exact numeric set arithmetic exceeds the signed word range")
+        }
+        if reason == 21 {
+            return line("The fractional constant would lose precision as a Number")
+        }
+        if reason == 22 {
+            return line("Duplicate or reserved project name")
+        }
+        if reason == 23 {
+            return line("Expected a declaration owned by the imported file")
+        }
+        if reason == 24 {
+            return line("Only the project entry may declare main")
+        }
+        if reason == 25 {
+            return line("Invalid or unsupported text pattern")
+        }
+        if reason == 26 {
+            return line("Text pattern exceeds the compiler limits")
+        }
+        if reason == 27 {
+            return line("Text constant does not satisfy its pattern")
+        }
+        if reason == 28 {
+            return line("JSON literal is malformed or too deeply nested")
+        }
+        if reason == 29 {
+            return line("SVG literal is not a supported drawing fragment")
+        }
+        if reason == 30 {
+            return line("Constant pattern query conflicts with a declaration or import")
+        }
+        if reason == 31 { return line("Open function has no implementation") }
+        if reason == 32 { return line("Open value has no definition") }
+        if reason == 33 { return line("Expected an open function in this file") }
+        if reason == 34 { return line("Unknown block member") }
+        if reason == 35 { return line("Expected a resolved uses reference") }
+        if reason == 36 { return line("Expected a valid field of this part or a nested part") }
+        if reason == 37 { return line("Expected one structure in the entry and one matching destination") }
+        if reason == 38 { return line("Missing, repeated or unsupported destination template") }
+        if reason == 39 { return line("Native rendering exceeds the output limit") }
+        if reason == 40 { return line("Invalid or duplicate destination word or escape") }
+        if reason == 41 { return line("Missing or unsupported part field") }
+        if reason == 43 { return line("Expected a typed field, child or pure component mapping") }
+        if reason == 42 { return line("Unsupported TypeScript generation form or identifier") }
+        if reason == 44 { return line("Expected a whole document alias for doc") }
+        if reason == 45 { return line("A document cannot supply an executable declaration") }
+        if reason == 46 { return line("Expected a pure open renderer on a named type returning a JSX document") }
+        if reason == 47 { return line("Operation outside the WebAssembly profile") }
+        if reason == 48 { return line("Expected a closed scalar function, an earlier call or a supported name") }
+        if reason == 49 { return line("Unsupported Rust declaration, expression, host requirement or name") }
+        if reason > 1032 {
+            if reason < 1127 {
+                out("Expected ")
+                put(reason - 1000)
+                return put(10)
+            }
+        }
+        if reason == 1260 {
+            return line("Expected -> in the function contract")
+        }
+        if reason == 1261 {
+            return line("Expected => before the body")
+        }
+        if reason == 1262 {
+            return line("Expected .. between range endpoints")
+        }
+        if reason == 1263 {
+            return line("Expected an integer literal")
+        }
+        return line("Unsupported declaration or incomplete expression")
+    }
+}
+
+// Charge recursive descent before opening a nested source construct. The
+// native call budget remains a separate backstop for every compiled program.
+enterSyntax: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        if load(18) >= 48 {
+            return fail(2)
+        }
+        return store(18, load(18) + 1)
+    }
+}
+
+exitSyntax: Integer -> Integer ! {Terminal, Storage} = {
+    value in Integer => {
+        store(18, load(18) - 1)
+        return value
+    }
+}

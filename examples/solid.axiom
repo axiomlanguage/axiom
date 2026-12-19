@@ -1,0 +1,103 @@
+// A bracket that holds a pipe to a wall: a plate with four holes and a
+// clamp on it. A solid is the set of the points it fills, so solids are
+// put together like sets: `|` joins, `&` keeps what both fill, `\` takes away.
+// Lengths are millimetres, angles degrees, z points up.
+
+Box plate {
+    wide = 80
+    deep = 50
+    high = 6
+    round = 2
+    material = steel
+}
+
+// One hole, and the same hole three more times: a row of two, mirrored.
+Cylinder hole {
+    radius = 2.6
+    high = 20
+    x = 30
+    y = 16
+}
+
+Mirror holes {
+    part = hole
+    across = x
+}
+
+Mirror drilled {
+    part = holes
+    across = y
+}
+
+// The clamp lies along y and stands on the plate.
+Cylinder sleeve {
+    radius = 14
+    high = 34
+    along = y
+    z = 17
+    material = paint
+}
+
+Cylinder bore {
+    radius = 10
+    high = 40
+    along = y
+    z = 17
+}
+
+// A size has to be in a set: one of a few heights, a width in steps of two,
+// a depth between two ends. Rest the pointer on `foot` in the editor: its
+// slider moves inside the set.
+FootHeight = {10, 14, 18}
+FootWidth = 20..40 by 2
+
+Box foot {
+    wide: FootWidth = 28
+    deep: 30..40 = 34
+    high: FootHeight = 14
+    z = 10
+}
+
+// The slot the pipe is pushed in through.
+Box slot {
+    wide = 9
+    deep = 40
+    high = 20
+    z = 30
+}
+
+// What a face is made of: a colour, how much of a metal it is (0 to 1), how
+// rough (0 a mirror, 1 chalk) and how much it glows. A shape names it in
+// `material`; the foot names none and is drawn in the ink of the page. The
+// wall a cut leaves wears the material of what was cut.
+Material steel {
+    colour = "#aeb4bd"
+    metal = 1
+    rough = 0.35
+}
+
+Material paint {
+    colour = "#c0392b"
+    rough = 0.4
+}
+
+// A light stands somewhere and shines at the solid; the first one of the
+// text throws the shadow. Without a light the solid is lit from over the
+// shoulder of whoever looks.
+Light sun {
+    x = 120
+    y = -160
+    z = 220
+    colour = "#fff4e0"
+    strength = 1.1
+}
+
+Light sky {
+    x = -150
+    y = 120
+    z = 60
+    colour = "#a9c4ff"
+    strength = 0.35
+}
+
+bracket: Solid = (plate | foot | sleeve) \ drilled \ bore \ slot

@@ -1,0 +1,139 @@
+import { Terminal } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { signature } from "./contracts.ax"
+import { branchFalse, combine, constantWord, copyTop, fresh, goToLabel, labelHere, rejectValue } from "./instructions.ax"
+import { setCeiling, setFloor, setResidue } from "./set-exact.ax"
+import { signedWord } from "./sets.ax"
+
+// Project an exact numeric leaf onto machine integers once per check.
+// Cells 80..83 hold integer bounds, modulus and residue. Both constant
+// evaluation and generated checks consume the same projection. No
+// runtime multiplication of an unchecked candidate is needed.
+setProject: Integer -> Integer ! {Terminal, Storage} = {
+    node in Integer => {
+        let kind = load(node)
+        if kind == 7 {
+            return 0
+        }
+        var low = 0 - 9223372036854775807 - 1
+        var high = 9223372036854775807
+        let scale = load(node + 4)
+        if kind % 2 == 1 or kind == 6 {
+            low = setCeiling(load(node + 1), scale)
+        }
+        if kind == 2 or kind == 3 or kind == 6 {
+            high = setFloor(load(node + 2), scale)
+        }
+        if low > high {
+            return 0
+        }
+        store(80, low)
+        store(81, high)
+        store(82, 1)
+        store(83, 0)
+        if load(node + 3) > 0 {
+            let stride = setResidue(scale, load(node + 3), load(node + 1))
+            if stride == 0 {
+                return 0
+            }
+            store(82, stride)
+        }
+        return 1
+    }
+}
+
+setContains: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (node, n) in (Integer, Integer) => {
+        let op = load(node)
+        if op <= 7 {
+            if setProject(node) == 0 or n < load(80) or n > load(81) {
+                return 0
+            }
+            if n % load(82) == load(83) {
+                return 1
+            }
+            return 0
+        }
+        let left = setContains(load(node + 1), n)
+        if op == 124 {
+            if left == 1 {
+                return 1
+            }
+            return setContains(load(node + 2), n)
+        }
+        if left == 0 {
+            return 0
+        }
+        let right = setContains(load(node + 2), n)
+        if op == 38 {
+            return right
+        }
+        return 1 - right
+    }
+}
+
+// Both outgoing edges leave the candidate on the operand stack.
+// Intersections continue on a hit, unions on a miss, and a difference
+// reverses the right operand's two continuations.
+setBranch: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (node, yes, no) in (Integer, Integer, Integer) => {
+        let op = load(node)
+        if op > 7 {
+            let middle = fresh(0)
+            if op == 124 {
+                setBranch(load(node + 1), yes, middle)
+            } else {
+                setBranch(load(node + 1), middle, no)
+            }
+            labelHere(middle)
+            if op == 92 {
+                return setBranch(load(node + 2), no, yes)
+            }
+            return setBranch(load(node + 2), yes, no)
+        }
+        if setProject(node) == 0 {
+            constantWord(0)
+            branchFalse(no)
+            return goToLabel(yes)
+        }
+        if load(80) == load(81) and load(82) == 1 {
+            copyTop(0)
+            signedWord(load(80))
+            combine(256)
+            branchFalse(no)
+            return goToLabel(yes)
+        }
+        if load(80) > -9223372036854775807 - 1 {
+            copyTop(0)
+            signedWord(load(80))
+            combine(259)
+            branchFalse(no)
+        }
+        if load(81) < 9223372036854775807 {
+            copyTop(0)
+            signedWord(load(81))
+            combine(258)
+            branchFalse(no)
+        }
+        if load(82) > 1 {
+            copyTop(0)
+            constantWord(load(82))
+            combine(37)
+            constantWord(load(83))
+            combine(256)
+            branchFalse(no)
+        }
+        return goToLabel(yes)
+    }
+}
+
+fitRange: Integer -> Integer ! {Terminal, Storage} = {
+    id in Integer => {
+        let yes = fresh(0)
+        let no = fresh(0)
+        setBranch(load(signature(id) + 1), yes, no)
+        labelHere(no)
+        rejectValue(0)
+        return labelHere(yes)
+    }
+}

@@ -1,0 +1,235 @@
+import { Terminal } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { signature } from "./contracts.ax"
+import { enterSyntax, exitSyntax } from "./diagnostics.ax"
+import { branchFalse, constantWord, copyTop, fresh, goToLabel, instruction, labelHere } from "./instructions.ax"
+import { patternBranch } from "./pattern-code.ax"
+import { patternLiteral, patternPrepare, patternText, patternType } from "./pattern-types.ax"
+import { projectDomain } from "./project-symbols.ax"
+import { accept, advance, expect, fail, sameBytes, skipSpace, sourceByte, token } from "./scan.ax"
+import { namedSet } from "./sets.ax"
+import { registerText } from "./text.ax"
+import { defineUnion } from "./unions.ax"
+
+// An anonymous pattern has a fresh nominal ID and no spelling slot.
+// Re-reading a signature or binder must see the same identity. Intern a
+// leaf by its exact body and a compound by its operator and children.
+// The list rooted at 95 is separate from anonymous numeric sets.
+patternIntern: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (span, op, left, right) in (Integer, Integer, Integer, Integer) => {
+        var id = load(95)
+        while id != 0 {
+            let p = signature(id)
+            if load(p + 4) == op and load(p + 2) == left and load(p + 3) == right {
+                if op != 0 { return id }
+                let prior = load(p + 1)
+                let start = quotient(span, 2000000)
+                let size = span % 2000000 - start
+                let first = quotient(prior, 2000000)
+                if prior % 2000000 - first == size and sameBytes(start, first, size) == 1 { return id }
+            }
+            id = load(p + 7)
+        }
+        var depth = 1
+        var weight = 1
+        if op != 0 and op != 34 {
+            if patternType(left) == 0 or patternType(right) == 0 { return fail(6) }
+            let a = signature(left)
+            let b = signature(right)
+            depth = 1 + load(a + 5)
+            if load(b + 5) >= depth { depth = 1 + load(b + 5) }
+            weight = load(a + 6) + load(b + 6)
+            if depth > 48 or weight > 255 { return fail(26) }
+        }
+        id = load(5) + 1
+        if id >= 8192 { return fail(2) }
+        store(5, id)
+        let base = signature(id)
+        store(base, 0 - 11)
+        store(base + 1, span)
+        store(base + 2, left)
+        store(base + 3, right)
+        store(base + 4, op)
+        store(base + 5, depth)
+        store(base + 6, weight)
+        store(base + 7, load(95))
+        store(95, id)
+        return id
+    }
+}
+
+quotedSet: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        if token(0) == 123 and sourceByte(skipSpace(load(3))) == 34 { return 1 }
+        return 0
+    }
+}
+
+// One leaf per literal. Its decoded text number is a stable identity
+// across constants. Fold siblings in pairs with at most eight levels
+// of recursion. patternIntern checks the total expression weight.
+textChoices: Integer -> Integer ! {Terminal, Storage} = {
+    levels in Integer => {
+        if levels == 0 {
+            if token(0) != 264 { return fail(6) }
+            let literal = patternIntern(0, 34, registerText(0), 0)
+            if token(0) != 125 {
+                expect(44)
+            }
+            return literal
+        }
+        let left = textChoices(levels - 1)
+        if token(0) == 125 { return left }
+        return patternIntern(0, 124, left, textChoices(levels - 1))
+    }
+}
+
+patternStart: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        if quotedSet(0) == 1 { return 1 }
+        if token(0) == 359 and sourceByte(load(3)) == 34 { return 1 }
+        if token(0) < 301 { return 0 }
+        let id = projectDomain(0)
+        if patternType(id) == 1 { return 1 }
+        if load(signature(id)) == -5 { return patternType(load(signature(id) + 1)) }
+        return 0
+    }
+}
+
+// An opening parenthesis may also start a numeric set. Probe the first
+// atom and restore the cursor including the spelling of a qualified name.
+patternGroup: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        let raw = token(0)
+        let start = load(2)
+        let end = load(3)
+        let number = load(4)
+        let original = load(91)
+        let previousEnd = load(99)
+        while accept(40) == 1 {
+            if token(0) == 0 { return fail(6) }
+        }
+        let found = patternStart(0)
+        store(1, raw)
+        store(2, start)
+        store(3, end)
+        store(4, number)
+        store(91, original)
+        store(99, previousEnd)
+        return found
+    }
+}
+
+patternPrimary: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        if accept(40) == 1 {
+            enterSyntax(0)
+            let ty = patternAlternatives(patternShared(patternPrimary(0)))
+            expect(41)
+            return exitSyntax(ty)
+        }
+        if token(0) == 359 and sourceByte(load(3)) == 34 {
+            return patternIntern(patternLiteral(0), 0, 0, 0)
+        }
+        if quotedSet(0) == 1 {
+            advance(0)
+            let ty = textChoices(8)
+            expect(125)
+            return ty
+        }
+        if patternStart(0) == 0 { return fail(6) }
+        return namedSet(0)
+    }
+}
+
+patternShared: Integer -> Integer ! {Terminal, Storage} = {
+    first in Integer => {
+        var ty = first
+        while token(0) == 38 or token(0) == 92 {
+            let op = token(0)
+            advance(0)
+            ty = patternIntern(0, op, ty, patternPrimary(0))
+        }
+        return ty
+    }
+}
+
+patternAlternatives: Integer -> Integer ! {Terminal, Storage} = {
+    first in Integer => {
+        var ty = first
+        while accept(124) == 1 {
+            let right = patternShared(patternPrimary(0))
+            ty = patternIntern(0, 124, ty, right)
+        }
+        return ty
+    }
+}
+
+patternDeclaration: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (id, first) in (Integer, Integer) => {
+        var left = patternShared(first)
+        if accept(124) == 1 {
+            // A union with a separate payload type still carries a tag.
+            // Two regular sets instead constrain the same text value.
+            if token(0) != 40 and patternStart(0) == 0 {
+                return defineUnion(id, left)
+            }
+            let right = patternShared(patternPrimary(0))
+            left = patternIntern(0, 124, left, right)
+        }
+        let result = patternAlternatives(left)
+        store(signature(id), 0 - 5)
+        store(signature(id) + 1, result)
+        store(89, 1)
+        return id
+    }
+}
+
+// Both outgoing edges keep the original text. A difference exchanges
+// the second operand's success and failure destinations.
+patternTest: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (ty, yes, no) in (Integer, Integer, Integer) => {
+        let base = signature(ty)
+        let op = load(base + 4)
+        if op == 0 {
+            patternPrepare(ty)
+            return patternBranch(yes, no)
+        }
+        if op == 34 {
+            // A joined value may have a different handle. Compare
+            // the bytes with ordinary Text equality and keep the input.
+            copyTop(0)
+            constantWord(load(base + 2))
+            instruction(37, 256, 0, -1)
+            branchFalse(no)
+            return goToLabel(yes)
+        }
+        let middle = fresh(0)
+        if op == 124 {
+            patternTest(load(base + 2), yes, middle)
+        } else {
+            patternTest(load(base + 2), middle, no)
+        }
+        labelHere(middle)
+        if op == 92 { return patternTest(load(base + 3), no, yes) }
+        return patternTest(load(base + 3), yes, no)
+    }
+}
+
+patternAccepts: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (ty, base) in (Integer, Integer) => {
+        let p = signature(ty)
+        let op = load(p + 4)
+        if op == 0 { return patternText(ty, base) }
+        if op == 34 {
+            if load(p + 2) == load(base + 3) { return 1 }
+            return 0
+        }
+        let left = patternAccepts(load(p + 2), base)
+        if op == 124 and left == 1 { return 1 }
+        if op != 124 and left == 0 { return 0 }
+        let right = patternAccepts(load(p + 3), base)
+        if op == 92 { return 1 - right }
+        return right
+    }
+}

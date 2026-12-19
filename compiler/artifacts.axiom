@@ -1,0 +1,96 @@
+// Each child renders one output path and one argument list for axiomc.
+// Inputs and outputs are relative to the repository root.
+Products
+Rust {
+    source: Text
+}
+Reader {
+    adapter: Text
+    units: Text
+}
+Flow {
+    source: Text
+}
+TypeScript
+Shared {
+    source: Text
+}
+Page {
+    source: Text
+}
+
+Products editor {
+    Rust "import_policy" {
+        source = "compiler/import-policy.ax"
+    }
+    Rust "diagnostic_policy" {
+        source = "compiler/diagnostic-policy.ax"
+    }
+    Rust "implementation_policy" {
+        source = "src/implementation-policy.axiom"
+    }
+    Rust "number_grid" {
+        source = "compiler/number-grid.ax"
+    }
+    Reader "layout" {
+        adapter = "format-input.ax"
+        units = "compiler/format-input.ax compiler/layout.ax"
+    }
+    Reader "doc_scanner" {
+        adapter = "doc-input.ax"
+        units = "compiler/doc-input.ax compiler/doc-scanner.ax compiler/source-scanner.ax"
+    }
+    Reader "resolution" {
+        adapter = "resolution-input.ax"
+        units = "compiler/resolution-types.ax compiler/resolution-input.ax compiler/resolution.ax"
+    }
+    Reader "domain_reader" {
+        adapter = "domain-input.ax"
+        units = "compiler/domain-input.ax compiler/domain-reader.ax"
+    }
+    Reader "body_reader" {
+        adapter = "body-input.ax"
+        units = "compiler/expression-order.ax compiler/body-types.ax compiler/body-input.ax compiler/body-reader.ax"
+    }
+    Reader "import_reader" {
+        adapter = "import-input.ax"
+        units = "compiler/import-types.ax compiler/import-input.ax compiler/import-reader.ax"
+    }
+    Reader "declaration_shapes" {
+        adapter = "declaration-input.ax"
+        units = "compiler/declaration-types.ax compiler/declaration-input.ax compiler/declaration-shapes.ax compiler/document-walk.ax"
+    }
+    Flow "setup_flow" {
+        source = "crates/axiom-cli/src/setup.spec.axiom"
+    }
+    TypeScript "web/src/tree"
+    TypeScript "web/src/panels"
+    TypeScript "web/src/tabset"
+    TypeScript "web/src/flow-layout"
+    TypeScript "web/src/flow-view"
+    TypeScript "web/src/simulation"
+    TypeScript "src/notation-map"
+    Shared "web/src/notation-map" { source = "src/notation-map.axiom" }
+    TypeScript "src/editor-policy"
+    TypeScript "src/implementation-policy"
+    Page "style.css" {
+        source = "style"
+    }
+    Page "index.html" {
+        source = "shell"
+    }
+    Page "features.html" {
+        source = "features"
+    }
+}
+
+Destination
+Destination Compiler {
+    Products = "$children"
+    Rust = "crates/axiom-core/src/$name.rs gen $source --to rust"
+    Reader = "crates/axiom-core/src/$name.rs gen --to rust --interface $adapter --units compiler/host.ax $units"
+    Flow = "crates/axiom-cli/src/$name.rs gen --to rust --project . $source"
+    TypeScript = "$name.ts gen $name.axiom --to typescript"
+    Shared = "$name.ts gen $source --to typescript"
+    Page = "web/$name render --project . web/$source.axiom"
+}

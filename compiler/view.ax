@@ -1,0 +1,293 @@
+import { Terminal, Process, Files } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { commandWord, helpText, targetMode } from "./command.ax"
+import { compactConvert } from "./compact-write.ax"
+import { compactDigest } from "./source-digest.ax"
+import { formatPass } from "./format.ax"
+import { indentConvert } from "./indent.ax"
+import { streamClear, streamConvert } from "./lines-write.ax"
+import { noteConvert, noteCopy } from "./notation.ax"
+import { treeByte, treeDraft, treeEncoding, treeInput, treeScan } from "./structure-lex.ax"
+import { reportFailure, workJson } from "./workspace-report.ax"
+import { workLocation } from "./workspace.ax"
+
+// Conversion always runs before indexing the current source. Its input,
+// the scratch immediately following the three sentinels, and any earlier
+// workspace documents are disjoint. The scratch is discarded on failure.
+viewReplace: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (start, end, after) in (Integer, Integer, Integer) => {
+        if after < end + 3 or after > 1939997 {
+            if workJson(0) == 1 {
+                return reportFailure(load(1985102), start, "conversion", "Invalid surface or conversion exceeds available source space", 1)
+            }
+            if load(2048507) == -1 {
+                workLocation(load(1985102), start)
+            }
+            line("Invalid surface or conversion exceeds available source space")
+            return stop(1)
+        }
+        let last = noteCopy(end + 3, after, start, 1939997)
+        store(last, 0)
+        store(last + 1, 0)
+        store(last + 2, 0)
+        return last
+    }
+}
+
+viewSurface: (Integer, Integer, Integer, Integer, Bool) -> Integer ! {Terminal, Storage} = {
+    (start, end, source, targetForm, layout) in (Integer, Integer, Integer, Integer, Bool) => {
+        if source == targetForm {
+            return end
+        }
+        if source == 4 or targetForm == 4 {
+            return viewReplace(start, end, compactConvert(start, end, source, layout))
+        }
+        if source == 3 or targetForm == 3 {
+            return viewReplace(start, end, streamConvert(start, end, source))
+        }
+        return viewReplace(start, end, indentConvert(start, end, source, targetForm, end + 3, 1939997))
+    }
+}
+
+// Move the completed scratch first. Its low byte is the new sign.
+// A long alias needs one extra cell for its two source widths. Each
+// such cell replaces at least 2048 input bytes, so it fits within
+// the already checked scratch extent even if other signs grow.
+viewMapped: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (start, end, after) in (Integer, Integer, Integer) => {
+        let last = start + after - (end + 3)
+        var p = start
+        while p < last {
+            store(p, load(end + 3 + (p - start)))
+            p = p + 1
+        }
+        store(last, 0)
+        store(last + 1, 0)
+        store(last + 2, 0)
+        var extra = last + 3
+        p = start
+        while p < last {
+            let raw = quotient(load(p), 256)
+            if raw > 0 {
+                let bytes = quotient(raw - 1, 2000000)
+                var tag = 1 + bytes * 2048 + (raw - 1) % 2000000
+                if bytes >= 2048 {
+                    tag = 4194305 + extra
+                    store(extra, raw - 1)
+                    extra = extra + 1
+                }
+                store(p, treeByte(p) + 512000000000 * tag)
+            }
+            p = p + 1
+        }
+        store(1985156, extra - (last + 3))
+        return last
+    }
+}
+
+viewWords: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (start, end, source, targetWords) in (Integer, Integer, Integer, Integer) => {
+        if source == 2 {
+            store(1985123, 2)
+        }
+        let result = noteConvert(start, end, source, targetWords, end + 3, 1939997)
+        if source == 3 and load(1985121) <= 1 and result >= end + 3 and result <= 1939997 {
+            return viewMapped(start, end, result)
+        }
+        return viewReplace(start, end, result)
+    }
+}
+
+viewFormat: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (start, end) in (Integer, Integer) => {
+        treeScan(start, end)
+        let length = formatPass(start, end, 0)
+        if end + 3 + length > 1939997 {
+            return viewReplace(start, end, 0)
+        }
+        store(2048508, end + 3)
+        formatPass(start, end, 2)
+        streamClear(start, end)
+        return viewReplace(start, end, load(2048508))
+    }
+}
+
+// Pack five bytes at a time into the already consumed prefix. Relocate
+// to the high archive in reverse order. Clear all
+// scratch before the normal executable parser uses its symbol tables.
+viewProgram: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (start, end, platform) in (Integer, Integer, Integer) => {
+        return packProgram(start, end, platform, 2048575)
+    }
+}
+
+// A project retains its file rows and bindings above cell 1939999.
+packProgram: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (start, end, platform, boundary) in (Integer, Integer, Integer, Integer) => {
+        // Even an input that fits the structural reader must fit the
+        // executable region [1552000, 1940000), with two zero bytes left.
+        if start < 1 or end < start or end > 1939997 {
+            line("Executable source limit exceeded (1939996 bytes)")
+            return stop(1)
+        }
+        var p = start
+        var packed = 0
+        while p < end {
+            var word = 0
+            var shift = 1
+            var i = 0
+            while i < 5 and p < end {
+                word = word + shift * treeByte(p)
+                shift = shift * 256
+                p = p + 1
+                i = i + 1
+            }
+            packed = packed + 1
+            store(packed, word)
+        }
+        var cell = boundary
+        while cell >= 1552000 + packed {
+            store(cell, 0)
+            cell = cell - 1
+        }
+        while cell >= 1552000 {
+            store(cell, load(cell - 1551999))
+            cell = cell - 1
+        }
+        while cell > 0 {
+            store(cell, 0)
+            cell = cell - 1
+        }
+        store(19, 1)
+        store(2, 1024)
+        store(3, 1024)
+        store(25, 1024 + end - start)
+        return 20 + platform
+    }
+}
+
+viewInput: (Integer, Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (fromForm, toForm, fromWords, toWords, platform) in (Integer, Integer, Integer, Integer, Integer) => {
+        let end = treeInput(0)
+        let start = treeEncoding(end)
+        if treeDraft(start, end) == 1 {
+            line("Cannot convert a draft")
+            return stop(1)
+        }
+        var p = start
+        while p < end {
+            if treeByte(p) == 13 {
+                line("Carriage returns are not supported by view")
+                return stop(1)
+            }
+            p = p + 1
+        }
+        // Resolve cursor names in the spelling used by the author.
+        // Translating "gives" first can invalidate a path like at f.gives.
+        if platform == 16 {
+            compactDigest(end)
+        }
+        var last = end
+        let compact = fromForm == 4 or toForm == 4
+        if fromWords != 0 {
+            store(1985155, platform)
+        }
+        if fromForm != 4 { last = viewSurface(start, last, fromForm, 1, platform == 0) }
+        if compact {
+            if fromWords == 2 { last = viewWords(start, last, 2, 1) }
+            if fromForm == 4 { last = viewSurface(start, last, 4, 1, platform == 0) }
+            if toForm == 4 { last = viewSurface(start, last, 1, 4, true) }
+            if toWords == 2 { last = viewWords(start, last, 1, 2) }
+        } else {
+            if fromWords != 0 { last = viewWords(start, last, fromWords, toWords) }
+        }
+        if platform != 0 {
+            return viewProgram(start, last, platform)
+        }
+        last = viewFormat(start, last)
+        if toForm != 4 { last = viewSurface(start, last, 1, toForm, true) }
+        p = 1
+        while p < last {
+            put(treeByte(p))
+            p = p + 1
+        }
+        return 0
+    }
+}
+
+conversionCommand: Integer -> Integer ! {Terminal, Storage, Process, Files} = {
+    action in Integer => {
+        var platform = 0
+        if action == 1 {
+            platform = machine(0)
+        }
+        if action == 2 {
+            platform = 6
+        }
+        var fromForm = 1
+        var toForm = 1
+        var fromWords = 0
+        var toWords = 0
+        var file = 0
+        var arg = 2
+        while argumentByte(arg, 0) != -2 {
+            let flag = commandWord(arg)
+            if (flag >= 15 and flag <= 18) or flag == 5 {
+                arg = arg + 1
+                let value = commandWord(arg)
+                if flag == 5 {
+                    if action != 1 or targetMode(value) == 0 {
+                        return helpText(2)
+                    }
+                    platform = targetMode(value)
+                } else {
+                    if action != 14 and (flag == 16 or flag == 18) {
+                        return helpText(2)
+                    }
+                    if flag <= 16 {
+                        var form = value - 20
+                        if value == 47 { form = 4 } else {
+                            if form < 1 or form > 3 { return helpText(2) }
+                        }
+                        if flag == 15 {
+                            fromForm = form
+                        } else {
+                            toForm = form
+                        }
+                    } else {
+                        if value < 19 or value > 20 {
+                            return helpText(2)
+                        }
+                        if flag == 17 {
+                            fromWords = value - 18
+                        } else {
+                            toWords = value - 18
+                        }
+                    }
+                }
+            } else {
+                if file != 0 or (argumentByte(arg, 0) == 45 and flag != 24) {
+                    return helpText(2)
+                }
+                file = arg
+            }
+            arg = arg + 1
+        }
+        if file == 0 and action == 14 {
+            return helpText(2)
+        }
+        if file != 0 and commandWord(file) != 24 {
+            fileInput(file)
+        }
+        if fromWords == 0 and toWords != 0 {
+            fromWords = 1
+        }
+        if toWords == 0 {
+            toWords = fromWords
+        }
+        if action != 14 {
+            toWords = 1
+        }
+        return viewInput(fromForm, toForm, fromWords, toWords, platform)
+    }
+}

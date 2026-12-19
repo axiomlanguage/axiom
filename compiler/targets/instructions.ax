@@ -1,0 +1,59 @@
+// Little-endian fields, including the 64-bit fields of Mach-O.
+import { Terminal } from "axiom:effects"
+import { IndexDomain } from "./domains.ax"
+import { Darwin } from "./profile.ax"
+
+little: (Integer, Integer) -> Integer ! {Terminal} = {
+    (value, width) in (Integer, Integer) => {
+        var rest = value
+        for i in 1..width {
+            put(rest % 256)
+            rest = quotient(rest, 256)
+        }
+        if rest != 0 { return stop(70) }
+        return 0
+    }
+}
+
+u32: Integer -> Integer ! {Terminal} = {
+    n in Integer => { return little(n, 4) }
+}
+
+u64: Integer -> Integer ! {Terminal} = {
+    n in Integer => { return little(n, 8) }
+}
+
+// The operand is an unsigned compare immediate. Signed negative
+// arguments have the high bit set and fail the same comparison.
+// These encodings need no address fixups or literal pools.
+encodable: IndexDomain -> Bool ! {} = {
+    d in IndexDomain => {
+        return d.words > 0 and d.words % 4096 == 0 and d.words < 4096 * 4096
+    }
+}
+
+body: (Darwin, IndexDomain) -> Integer ! {Terminal} = {
+    (profile, domain) in (Darwin, IndexDomain) => {
+        if profile.arm {
+            // cmp x0, #imm12, lsl #12. cset w0, lo. ret.
+            u32(4047503391 + quotient(domain.words, 4096) * 1024)
+            u32(446638048)
+            return u32(3596551104)
+        }
+        // Frame save and setup, cmpq imm32 against rdi, setb al,
+        // restore rbp and return. The Boolean result occupies al.
+        put(85)
+        put(72)
+        put(137)
+        put(229)
+        put(72)
+        put(129)
+        put(255)
+        u32(domain.words)
+        put(15)
+        put(146)
+        put(192)
+        put(93)
+        return put(195)
+    }
+}

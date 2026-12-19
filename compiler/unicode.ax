@@ -1,0 +1,111 @@
+import { Terminal } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { sourceSpace, sourceName } from "./source-scanner.ax"
+import { treeByte } from "./structure-lex.ax"
+import { unicodeLetters, unicodeNumbers, unicodeUppercase } from "./unicode-ranges.ax"
+
+// The bounds are stored in ascending inclusive pairs of four digits.
+// Fixed-width encoding lets both backends search the literal in place.
+rangeBound: (Text, Integer) -> Integer ! {} = {
+    (data, pos) in (Text, Integer) => {
+        var i = 0
+        var value = 0
+        while i < 4 {
+            value = value * 42 + byteAt(data, pos + i) - 48
+            i = i + 1
+        }
+        return value
+    }
+}
+
+unicodeRange: (Text, Integer) -> Bool ! {} = {
+    (data, scalar) in (Text, Integer) => {
+        var lo = 0
+        var hi = quotient(count(data), 8)
+        while lo < hi {
+            let mid = quotient(lo + hi, 2)
+            if scalar < rangeBound(data, mid * 8) {
+                hi = mid
+            } else {
+                if scalar <= rangeBound(data, mid * 8 + 4) { return true }
+                lo = mid + 1
+            }
+        }
+        return false
+    }
+}
+
+// treeEncodingAt has already checked the sequence at each token boundary.
+scalarWidth: Integer -> Integer ! {} = {
+    lead in Integer => {
+        if lead < 128 { return 1 }
+        if lead < 224 { return 2 }
+        if lead < 240 { return 3 }
+        return 4
+    }
+}
+
+scalarAt: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (p, width) in (Integer, Integer) => {
+        let lead = treeByte(p)
+        if width == 1 { return lead }
+        var scalar = lead % 32
+        if width == 3 { scalar = lead % 16 }
+        if width == 4 { scalar = lead % 8 }
+        var i = 1
+        while i < width {
+            scalar = scalar * 64 + treeByte(p + i) % 64
+            i = i + 1
+        }
+        return scalar
+    }
+}
+
+// The editor uses ECMAScript whitespace, including U+FEFF but excluding
+// U+0085. Only LF is a statement boundary in the structural scanner.
+spaceWidth: Integer -> Integer ! {Terminal, Storage} = {
+    p in Integer => {
+        let width = scalarWidth(treeByte(p))
+        if sourceSpace(scalarAt(p, width)) == 1 { return width }
+        return 0
+    }
+}
+
+initialCapital: Integer -> Bool ! {Terminal, Storage} = {
+    p in Integer => {
+        let c = treeByte(p)
+        if c < 128 { return c >= 65 and c <= 90 }
+        return unicodeRange(unicodeUppercase(0), scalarAt(p, scalarWidth(c)))
+    }
+}
+
+// Return the signed width, positive for a name character and negative
+// for a complete symbol. Never split a multibyte nonmember.
+identifierWidth: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (p, continued) in (Integer, Integer) => {
+        let width = scalarWidth(treeByte(p))
+        let c = scalarAt(p, width)
+        var category = 0
+        if c >= 128 {
+            if unicodeRange(unicodeLetters(0), c) {
+                category = 1
+            } else {
+                if continued == 1 and unicodeRange(unicodeNumbers(0), c) { category = 2 }
+            }
+        }
+        if sourceName(c, category, continued) == 1 { return width }
+        return 0 - width
+    }
+}
+
+identifierEnd: Integer -> Integer ! {Terminal, Storage} = {
+    afterFirst in Integer => {
+        var p = afterFirst
+        var width = identifierWidth(p, 1)
+        while width > 0 {
+            p = p + width
+            width = identifierWidth(p, 1)
+        }
+        return p
+    }
+}

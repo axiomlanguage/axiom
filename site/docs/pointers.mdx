@@ -1,0 +1,45 @@
+export const meta = { title: 'Pointers', group: 'Language', order: 5, about: 'A value may point at another value instead of repeating it.' }
+
+# Say it once.
+
+A value that is the same as another does not repeat it. It points at it.
+
+```axiom page.axiom
+Space = {0, 4, 8, 16}
+
+project Page {
+    config shape {
+        gap: Space = 8
+    }
+
+    config button {
+        pad: Space = -> shape.gap
+    }
+}
+```
+
+`pad` is whatever `shape.gap` is. Change the gap and the button follows; there is no second number to forget.
+
+## The arrow is held to the set
+
+The value a pointer finds has to belong to the set of the place it lands in, like a value written there.
+
+```axiom page.axiom wrong
+Space = {0, 4, 8, 16}
+
+project Page {
+    config shape {
+        gap: Space = 8
+    }
+
+    config button {
+        pad: {0, 4} = -> shape.gap
+    }
+}
+```
+
+`axiom verify` follows a pointer through further pointers. One that names nothing, a set, a block or itself is reported, never passed over.
+
+## Why sets and pointers together
+
+Give everything that has to stay the same one set, and let each use point at one value of it. The editor of Axiom is described this way: its spaces, sizes and colours are sets, and no part of the page can hold a value that is not in them.

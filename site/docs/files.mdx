@@ -1,0 +1,44 @@
+export const meta = { title: 'Files and imports', group: 'Language', order: 6, about: 'Each file has its own names; an import brings a name from another file.' }
+
+# Files and imports
+
+Each file has its own names. Two files in one folder do not see each other's declarations; a name comes from another file through an import.
+
+`api.axiom`:
+
+```text
+Draft
+effect Storage
+SaveResult = {saved, invalid, unavailable}
+
+component Api {
+    save: Draft -> SaveResult ! {Storage}
+}
+```
+
+`web.axiom`:
+
+```text
+import { Api } from "./api.axiom"
+
+component Web {
+    uses Api
+}
+```
+
+Everything declared at the top of a file can be imported. There is no word for exporting.
+
+## Other names
+
+An import can give a name another name, or bring a whole file under one name.
+
+```text
+import { Api as Backend, SaveResult } from "./api.axiom"
+import * as Backend from "./api.axiom"
+```
+
+## How files are read
+
+`axiom check file.axiom` reads that file and what it imports, and nothing beside it. `axiom check .` reads every file of the folder. An import cannot leave the folder that is checked.
+
+The texts on these pages are checked one at a time, so the two files above are shown without an answer.

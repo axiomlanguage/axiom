@@ -1,0 +1,306 @@
+import { Terminal } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { deltaAt, deltaUnits } from "./delta-index.ax"
+import { deltaEnd, deltaNext } from "./delta-terms.ax"
+import { treeByte, treeKind, treeTo } from "./structure-lex.ax"
+import { treeNext } from "./structure.ax"
+
+// The text and JSON forms use the same resolved names and token
+// boundaries. Only the JSON representation escapes the source bytes.
+deltaJson: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        return load(2048520)
+    }
+}
+
+deltaByte: Integer -> Integer ! {Terminal, Storage} = {
+    c in Integer => {
+        if deltaJson(0) == 1 {
+            if c == 34 or c == 92 {
+                put(92)
+            }
+            if c < 32 {
+                if c == 10 {
+                    return out("\\n")
+                }
+                if c == 9 {
+                    return out("\\t")
+                }
+                if c == 13 {
+                    return out("\\r")
+                }
+                out("\\u00")
+                put(48 + quotient(c, 16))
+                return put(byteAt("0123456789abcdef", c % 16))
+            }
+        }
+        return put(c)
+    }
+}
+
+deltaWrite: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (start, end) in (Integer, Integer) => {
+        var p = start
+        while p < end {
+            deltaByte(treeByte(p))
+            p = p + 1
+        }
+        return 0
+    }
+}
+
+deltaName: Integer -> Integer ! {Terminal, Storage} = {
+    p in Integer => {
+        if treeKind(p) == 257 {
+            return deltaWrite(p + 1, treeTo(p) - 1)
+        }
+        return deltaWrite(p, treeTo(p))
+    }
+}
+
+deltaText: Integer -> Integer ! {Terminal, Storage} = {
+    step in Integer => {
+        let end = load(step + 4)
+        var p = load(deltaAt(step) + 1)
+        var first = 1
+        while p < end {
+            if first == 0 {
+                put(32)
+            }
+            let next = deltaEnd(p, end)
+            deltaWrite(p, next)
+            first = 0
+            p = deltaNext(next, end)
+        }
+        return 0
+    }
+}
+
+deltaJoined: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (start, end) in (Integer, Integer) => {
+        var p = start
+        while p < end {
+            let next = treeTo(p)
+            deltaWrite(p, next)
+            p = treeNext(next, end)
+        }
+        return 0
+    }
+}
+
+deltaSpaces: Integer -> Integer ! {Terminal, Storage} = {
+    n in Integer => {
+        var i = 0
+        while i < n {
+            put(32)
+            i = i + 1
+        }
+        return 0
+    }
+}
+
+deltaLocation: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (record, offset) in (Integer, Integer) => {
+        out(",\"start\":")
+        decimal(offset)
+        out(",\"end\":")
+        let p = load(record)
+        decimal(offset + deltaUnits(p, treeTo(p)))
+        return 0
+    }
+}
+
+deltaPath: Integer -> Integer ! {Terminal, Storage} = {
+    node in Integer => {
+        var p = node
+        var depth = 0
+        while p != 2000010 {
+            // Two source positions per cell leave room for all 6060
+            // non-root rows even when every declaration is a scope.
+            if depth >= 6060 {
+                return stop(1)
+            }
+            let slot = 1994560 + quotient(depth, 2)
+            if depth % 2 == 0 {
+                store(slot, load(p))
+            } else {
+                store(slot, load(slot) + 2000000 * load(p))
+            }
+            depth = depth + 1
+            p = load(p + 1)
+        }
+        while depth > 0 {
+            depth = depth - 1
+            let pair = load(1994560 + quotient(depth, 2))
+            if depth % 2 == 0 {
+                deltaName(pair % 2000000)
+            } else {
+                deltaName(quotient(pair, 2000000))
+            }
+            if depth > 0 {
+                put(46)
+            }
+        }
+        return 0
+    }
+}
+
+deltaStatus: Integer -> Integer ! {Terminal, Storage} = {
+    state in Integer => {
+        if state == 1 {
+            return out("done")
+        }
+        if state == 2 {
+            return out("next")
+        }
+        return out("later")
+    }
+}
+
+deltaHeading: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (node, depth) in (Integer, Integer) => {
+        let meta = deltaAt(node)
+        let state = load(meta + 5)
+        if deltaJson(0) == 1 {
+            out("{\"name\":\"")
+            deltaName(load(node))
+            out("\",\"path\":\"")
+            deltaPath(node)
+            out("\",\"of\":\"")
+            deltaJoined(load(node + 7), load(node))
+            put(34)
+            deltaLocation(node, load(meta + 2))
+            out(",\"state\":\"")
+            deltaStatus(state)
+            return out("\",\"steps\":[")
+        }
+        deltaSpaces(2 * depth)
+        deltaStatus(state)
+        if state != 3 {
+            put(32)
+        }
+        out("  ")
+        deltaName(load(node))
+        if depth == 0 {
+            out(" (")
+            deltaJoined(load(node + 7), load(node))
+            put(41)
+        }
+        return 0
+    }
+}
+
+deltaAfter: Integer -> Integer ! {Terminal, Storage} = {
+    node in Integer => {
+        var child = load(node + 5)
+        var seen = 0
+        while child != 0 {
+            if load(child + 7) == -2 {
+                if deltaJson(0) == 1 {
+                    if seen != 0 {
+                        put(44)
+                    }
+                    put(34)
+                } else {
+                    if seen == 0 {
+                        out(", after ")
+                    } else {
+                        out(", ")
+                    }
+                }
+                deltaJoined(load(child + 2), load(child + 4))
+                if deltaJson(0) == 1 {
+                    put(34)
+                }
+                seen = 1
+            }
+            child = load(child + 6)
+        }
+        if deltaJson(0) == 0 {
+            put(10)
+        }
+        return 0
+    }
+}
+
+// Mode 0 is a target step, 1 an uncovered step, 2 an extra
+// assignment and 3 the first display of a repeated assignment.
+deltaStep: (Integer, Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (step, depth, mode, part, comma) in (Integer, Integer, Integer, Integer, Integer) => {
+        let meta = deltaAt(step)
+        let prior = load(meta + 6)
+        let reached = load(meta + 5)
+        if deltaJson(0) == 1 {
+            if comma != 0 {
+                put(44)
+            }
+            if mode == 3 {
+                put(34)
+                deltaName(load(step))
+                out(" = ")
+                deltaText(step)
+                return put(34)
+            }
+            put(123)
+            if mode == 2 {
+                out("\"part\":\"")
+                deltaName(load(part))
+                out("\",")
+            }
+            out("\"field\":\"")
+            deltaName(load(step))
+            put(34)
+            if mode != 2 {
+                out(",\"from\":")
+                if prior == 0 {
+                    out("null")
+                } else {
+                    put(34)
+                    deltaText(prior)
+                    put(34)
+                }
+            }
+            out(",\"to\":\"")
+            deltaText(step)
+            put(34)
+            if mode != 2 {
+                if reached == 1 {
+                    out(",\"reached\":true")
+                } else {
+                    out(",\"reached\":false")
+                }
+            }
+            deltaLocation(step, load(meta + 3))
+            return put(125)
+        }
+        deltaSpaces(2 * depth + 9)
+        if mode == 1 {
+            out("gap: no part gives ")
+        }
+        if mode == 2 {
+            out("surplus: ")
+            deltaName(load(part))
+            out(" sets ")
+        }
+        if mode == 3 {
+            out("twice: ")
+        }
+        deltaName(load(step))
+        if mode == 0 and reached == 0 {
+            out(": ")
+            if prior == 0 {
+                put(63)
+            } else {
+                deltaText(prior)
+            }
+            out(" -> ")
+        } else {
+            out(" = ")
+        }
+        deltaText(step)
+        if mode == 0 and reached == 1 {
+            out(" (reached)")
+        }
+        return put(10)
+    }
+}

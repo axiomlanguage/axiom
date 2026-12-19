@@ -1,0 +1,55 @@
+// Native operations behind the shared line formatter. The scanner
+// returns a record only inside this scalar call. Reclaim that record
+// on return so one long file cannot exhaust the list region.
+import { Terminal } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { sourceProtected } from "./source-scanner.ax"
+import { treeByte } from "./structure-lex.ax"
+import { workLimit } from "./workspace-paths.ax"
+
+layoutByte: Integer -> Integer ! {Terminal, Storage} = {
+    p in Integer => {
+        return treeByte(p)
+    }
+}
+
+layoutProtected: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (first, end) in (Integer, Integer) => {
+        return sourceProtected(first, end)
+    }
+}
+
+formatByte: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (c, writing) in (Integer, Integer) => {
+        if writing == 1 { return put(c) }
+        let p = load(2048508)
+        // A zero byte follows the input. Formatted text never contains
+        // zero, so a longer output stops the cursor at that sentinel.
+        if writing == 3 {
+            if p < 0 { return 0 }
+            if treeByte(p) != c { return store(2048508, -1) }
+            return store(2048508, p + 1)
+        }
+        if writing != 2 or p < 1 or p > 1939996 { return workLimit(0) }
+        store(p, c)
+        return store(2048508, p + 1)
+    }
+}
+
+layoutWrite: (Integer, Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (start, end, spaces, blank, writing) in (Integer, Integer, Integer, Integer, Integer) => {
+        if blank != 0 { formatByte(10, writing) }
+        var remaining = spaces
+        while remaining > 0 {
+            formatByte(32, writing)
+            remaining = remaining - 1
+        }
+        var p = start
+        while p < end {
+            formatByte(treeByte(p), writing)
+            p = p + 1
+        }
+        formatByte(10, writing)
+        return 0
+    }
+}

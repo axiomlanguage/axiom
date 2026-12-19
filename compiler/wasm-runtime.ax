@@ -1,0 +1,275 @@
+import { Terminal } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { wByte, wCall, wCells, wCode, wConst, wGet, wGuard, wPair, wRead, wSet } from "./wasm-bytes.ax"
+
+import { wAppend, wGridAllocate, wGridCell, wGridDescriptor, wTextAddress, wTextEqual } from "./wasm-pools.ax"
+
+// Functions 0..7 are the only host boundary. Helpers starting at 8 are private
+// to each module. Every helper accepts and returns signed 64-bit words.
+wArity: Integer -> Integer ! {} = {
+    id in Integer => {
+        if id == 26 { return 3 }
+        if id == 20 or id == 24 { return 4 }
+        if id >= 21 and id <= 23 { return 2 }
+        if id == 4 or id == 7 or (id >= 8 and id <= 12) or id == 16 or id == 19 { return 2 }
+        return 1
+    }
+}
+
+// Add and subtract trap on a sign change in the overflowing direction.
+// Multiplication must divide back exactly for a nonzero divisor.
+// Signed division itself traps on zero and on min / -1.
+wArithmetic: Integer -> Integer ! {Terminal, Storage} = {
+    id in Integer => {
+        if id == 13 {
+            wConst(0)
+            wGet(0)
+            return wCall(9)
+        }
+        if id == 11 {
+            wPair(0, 1)
+            return wByte(127)
+        }
+        if id == 12 {
+            wPair(0, 1)
+            wCall(11)
+            wByte(26)
+            wPair(0, 1)
+            wByte(129)
+            wSet(2)
+            wGet(2)
+            wConst(0)
+            wByte(83)
+            wCode(4, 64)
+            wGet(1)
+            wConst(0)
+            wByte(83)
+            wCode(4, 64)
+            wPair(2, 1)
+            wByte(125)
+            wSet(2)
+            wByte(5)
+            wPair(2, 1)
+            wByte(124)
+            wSet(2)
+            wByte(11)
+            wByte(11)
+            return wGet(2)
+        }
+        wPair(0, 1)
+        wByte(124 + id - 8)
+        wSet(2)
+        if id == 10 {
+            wGet(1)
+            wByte(80)
+            wByte(69)
+            wCode(4, 64)
+            wPair(2, 1)
+            wByte(127)
+            wGet(0)
+            wByte(82)
+            wGuard(0)
+            wByte(11)
+        } else {
+            wPair(2, 0)
+            wByte(133)
+            if id == 8 {
+                wPair(2, 1)
+            } else {
+                wPair(0, 1)
+            }
+            wByte(133)
+            wByte(131)
+            wConst(0)
+            wByte(83)
+            wGuard(0)
+        }
+        return wGet(2)
+    }
+}
+
+// Cell address, literal descriptor or published block address. All
+// comparisons are unsigned, so a negative handle also fails the test.
+// Empty regions have a zero handle bound even if their bases coincide.
+wAddress: Integer -> Integer ! {Terminal, Storage} = {
+    id in Integer => {
+        if id == 15 and load(66) == 1 { wTextAddress(0) }
+        wGet(0)
+        if id == 14 {
+            wConst(wCells(0))
+        } else {
+            if id == 15 {
+                wConst(load(26))
+            } else {
+                wCode(35, 1)
+            }
+        }
+        wByte(90)
+        wGuard(0)
+        wGet(0)
+        if id == 14 {
+            wConst(3)
+            return wByte(134)
+        }
+        if id == 15 {
+            wConst(2)
+            wByte(134)
+            return wRead(53, 2, load(190008))
+        }
+        wConst(8)
+        wByte(134)
+        wConst(load(190007))
+        return wByte(124)
+    }
+}
+
+// A literal has a four-byte length. A list has an eight-byte length.
+// Both addresses come from wAddress, never from a raw program word.
+wElement: Integer -> Integer ! {Terminal, Storage} = {
+    id in Integer => {
+        wGet(0)
+        wCall(id - 1)
+        wSet(2)
+        wPair(1, 2)
+        if id == 16 {
+            wRead(53, 0, 0)
+        } else {
+            wRead(41, 3, 0)
+        }
+        wByte(90)
+        wGuard(0)
+        wPair(2, 1)
+        if id == 16 {
+            wByte(124)
+            return wRead(49, 0, 4)
+        }
+        wConst(3)
+        wByte(134)
+        wByte(124)
+        return wRead(41, 3, 8)
+    }
+}
+
+wPrint: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        wGet(0)
+        wCall(15)
+        wSet(1)
+        wGet(1)
+        wRead(53, 0, 0)
+        wSet(2)
+        // Local 3 starts at zero on every call.
+        wCode(2, 64)
+        wCode(3, 64)
+        wPair(3, 2)
+        wByte(90)
+        wCode(13, 1)
+        wPair(1, 3)
+        wByte(124)
+        wRead(49, 0, 4)
+        wCall(1)
+        wByte(26)
+        wGet(3)
+        wConst(1)
+        wByte(124)
+        wSet(3)
+        wCode(12, 0)
+        wByte(11)
+        wByte(11)
+        return wConst(0)
+    }
+}
+
+wMiss: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        wCode(4, 64)
+        wConst(0)
+        wByte(15)
+        return wByte(11)
+    }
+}
+
+// Pass the host a copy of the path bytes. It can only select an
+// explicitly supplied buffer. No memory or pointer crosses this API.
+wWorkspace: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        wGet(1)
+        wConst(wCells(0))
+        wByte(90)
+        wMiss(0)
+        wGet(2)
+        wConst(1)
+        wByte(125)
+        wConst(4095)
+        wByte(90)
+        wMiss(0)
+        wPair(1, 2)
+        wByte(124)
+        wConst(wCells(0))
+        wByte(86)
+        wMiss(0)
+        wConst(0)
+        wCall(6)
+        wByte(26)
+        wCode(3, 64)
+        wGet(1)
+        wCall(14)
+        wRead(41, 3, 0)
+        wSet(4)
+        wGet(4)
+        wConst(1)
+        wByte(125)
+        wConst(255)
+        wByte(90)
+        wMiss(0)
+        wGet(4)
+        wCall(6)
+        wByte(26)
+        wGet(1)
+        wConst(1)
+        wByte(124)
+        wSet(1)
+        wGet(2)
+        wConst(1)
+        wByte(125)
+        wCode(34, 2)
+        wByte(80)
+        wByte(69)
+        wCode(13, 0)
+        wByte(11)
+        wPair(0, 3)
+        return wCall(7)
+    }
+}
+
+wHelper: Integer -> Integer ! {Terminal, Storage} = {
+    id in Integer => {
+        wByte(1)
+        var slots = 5
+        if id >= 21 { slots = 8 }
+        wByte(slots - wArity(id))
+        wByte(126)
+        if id <= 13 { return wArithmetic(id) }
+        if id == 14 or id == 15 or id == 18 { return wAddress(id) }
+        if id == 16 or id == 19 { return wElement(id) }
+        if id == 17 { return wPrint(0) }
+        if id == 20 { return wWorkspace(0) }
+        if id == 21 or id == 22 { return wAppend(id == 22) }
+        if id == 23 { return wTextEqual(0) }
+        if id == 24 { return wGridAllocate(0) }
+        if id == 25 { return wGridDescriptor(0) }
+        if id == 26 { return wGridCell(0) }
+        if id == 27 {
+            wGet(0)
+            wConst(52)
+            wByte(136)
+            wConst(2047)
+            wByte(131)
+            wConst(2047)
+            wByte(81)
+            wGuard(0)
+            return wGet(0)
+        }
+        return stop(70)
+    }
+}

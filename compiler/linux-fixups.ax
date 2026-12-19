@@ -1,0 +1,191 @@
+import { Terminal } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { linuxFragments } from "./linux-code.ax"
+import { wFixed } from "./wasm-bytes.ax"
+
+// After instruction verification, reuse the label and pattern tables.
+// 2048..64372 labels, 65000..73191 functions, 74000..109999 raw table,
+// 110000..111279 directory, 112001..112050 symbols, 113000..121191
+// literal lengths, 124000..133191 layout and local symbols. 190000/1 are the byte writer.
+// No source bytes can enter the instruction-fragment table.
+linuxError: Integer -> Integer ! {Terminal, Storage} = {
+    reason in Integer => {
+        if load(190001) == 0 {
+            out("Cannot encode Linux executable at check ")
+            decimal(reason)
+            put(10)
+        }
+        return stop(1)
+    }
+}
+
+linuxHex: Integer -> Integer ! {Terminal, Storage} = {
+    c in Integer => {
+        if c >= 48 and c <= 57 { return c - 48 }
+        if c >= 97 and c <= 102 { return c - 87 }
+        return linuxError(1)
+    }
+}
+
+linux16: Integer -> Integer ! {Terminal, Storage} = {
+    p in Integer => {
+        if p < 74000 or p + 2 > load(124001) { return linuxError(2) }
+        return load(p) + load(p + 1) * 256
+    }
+}
+
+linuxDirectory: Integer -> Integer ! {Terminal, Storage} = {
+    cpu in Integer => {
+        let table = linuxFragments(cpu)
+        let n = count(table)
+        if n > 72000 or n % 2 != 0 { return linuxError(3) }
+        var p = 74000
+        var i = 0
+        while i < n {
+            store(p, 16 * linuxHex(byteAt(table, i)) + linuxHex(byteAt(table, i + 1)))
+            i = i + 2
+            p = p + 1
+        }
+        let end = p
+        store(124001, end)
+        for id in 0..255 { store(110000 + id * 5, 0) }
+        for ref in 1..50 { store(112000 + ref, 0) }
+        p = 74000
+        while p < end {
+            let row = 110000 + load(p) * 5
+            let size = linux16(p + 1)
+            if size == 0 or load(row) != 0 or (cpu == 2 and size % 4 != 0) { return linuxError(4) }
+            store(row, size)
+            p = p + 3
+            store(row + 1, p)
+            while p < end and load(p) != 0 {
+                if load(p) < 22 or load(p) > 30 or linux16(p + 1) >= size { return linuxError(5) }
+                p = p + 3
+            }
+            p = p + 1
+            store(row + 2, p)
+            var prior = 0
+            while linux16(p) != 0 {
+                let offset = linux16(p) - 1
+                if p + 6 > end or offset < prior or offset + 4 > size { return linuxError(6) }
+                if cpu == 2 and offset % 4 != 0 { return linuxError(7) }
+                if load(p + 4) < 1 or load(p + 4) > 50 { return linuxError(8) }
+                prior = offset + 4
+                p = p + 6
+            }
+            p = p + 2
+            store(row + 3, p)
+            p = p + size
+        }
+        if p != end { return linuxError(9) }
+        return 0
+    }
+}
+
+// The unsigned representation of a checked signed displacement.
+// AArch64 branches count instructions, ADRP counts 4 KiB pages.
+linuxSigned: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (delta, range) in (Integer, Integer) => {
+        if delta < 0 - range or delta >= range { return linuxError(10) }
+        return (delta + 2 * range) % (2 * range)
+    }
+}
+
+linuxPage: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (at, dest) in (Integer, Integer) => {
+        let pages = linuxSigned(quotient(dest, 4096) - quotient(at, 4096), 1048576)
+        return (pages % 4) * 536870912 + quotient(pages, 4) * 32
+    }
+}
+
+linuxArm: (Integer, Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (kind, at, dest, word) in (Integer, Integer, Integer, Integer) => {
+        if kind == 264 {
+            if dest < 0 or dest >= 65536 { return linuxError(11) }
+            return word + dest * 32
+        }
+        if kind == 275 or kind == 311 { return word + linuxPage(at, dest) }
+        if kind == 277 { return word + dest % 4096 * 1024 }
+        if kind == 286 or kind == 312 {
+            if dest % 8 != 0 { return linuxError(12) }
+            return word + quotient(dest % 4096, 8) * 1024
+        }
+        let delta = dest - at
+        if delta % 4 != 0 { return linuxError(13) }
+        if kind == 280 { return word + quotient(linuxSigned(delta, 1048576), 4) * 32 }
+        if kind == 282 or kind == 283 { return word + quotient(linuxSigned(delta, 134217728), 4) }
+        return linuxError(14)
+    }
+}
+
+// The small addend includes x86's four bytes from patch to next PC.
+// Symbols 48..50 are the call, branch or decimal operand of this use.
+linuxFix: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (row, operand, site) in (Integer, Integer, Integer) => {
+        let kind = linux16(row + 2)
+        let ref = load(row + 4)
+        let at = load(190000)
+        var dest = load(112000 + ref)
+        if ref >= 48 { dest = operand }
+        if dest == 0 and ref != 46 { return linuxError(100 + ref) }
+        dest = dest + load(row + 5) - 128
+        if load(0) == 1 {
+            if kind == 11 { return linuxSigned(dest, 2147483648) }
+            if kind == 2 or kind == 4 or kind == 9 or kind == 42 {
+                return linuxSigned(dest - at, 2147483648)
+            }
+            return linuxError(15)
+        }
+        let word = linux16(site) + linux16(site + 2) * 65536
+        return linuxArm(kind, at, dest, word)
+    }
+}
+
+linuxDefine: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (cell, value) in (Integer, Integer) => {
+        if load(124000) == 0 { return store(cell, value) }
+        if load(cell) != value { return linuxError(16) }
+        return 0
+    }
+}
+
+// Pass zero measures. Pass one resolves every fixup without writing.
+// Pass two repeats the checked sequence with the byte sink enabled.
+linuxPart: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (id, operand) in (Integer, Integer) => {
+        if id < 0 or id > 255 { return linuxError(17) }
+        let row = 110000 + id * 5
+        let size = load(row)
+        if size == 0 { return linuxError(300 + id) }
+        let start = load(190000)
+        var p = load(row + 1)
+        while load(p) != 0 {
+            linuxDefine(112000 + load(p), start + linux16(p + 1))
+            p = p + 3
+        }
+        if load(124000) == 0 { return store(190000, start + size) }
+        var fix = load(row + 2)
+        let base = load(row + 3)
+        var cursor = 0
+        while linux16(fix) != 0 {
+            let at = linux16(fix) - 1
+            if load(190001) == 1 {
+                while cursor < at {
+                    put(load(base + cursor))
+                    cursor = cursor + 1
+                }
+            }
+            store(190000, start + at)
+            wFixed(linuxFix(fix, operand, base + at))
+            cursor = at + 4
+            fix = fix + 6
+        }
+        if load(190001) == 1 {
+            while cursor < size {
+                put(load(base + cursor))
+                cursor = cursor + 1
+            }
+        }
+        return store(190000, start + size)
+    }
+}

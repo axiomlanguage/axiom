@@ -1,0 +1,140 @@
+import { Terminal } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { deltaWrite } from "./delta-display.ax"
+import { documentItem, documentPrintName, documentSpan } from "./document-items.ax"
+import { ClauseLeaf } from "./import-types.ax"
+import { moduleNames, moduleNext } from "./modules.ax"
+import { editorPrefix } from "./editor-path.ax"
+import { treeWord } from "./structure.ax"
+import { treeByte, treeKind, treeTo } from "./structure-lex.ax"
+import { workFrom, workQuoted, workReadImport } from "./workspace-imports.ax"
+import { pathKind, workLimit } from "./workspace-paths.ax"
+
+// A named binding keeps the source and local spans, even for a name
+// imported unchanged. A namespace uses the star as its source span.
+documentBinding: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (original, local, role) in (Integer, Integer, Integer) => {
+        if load(2048526) != 0 {
+            put(44)
+        }
+        store(2048526, 1)
+        out("{\"kind\":")
+        if role == 3 {
+            out("\"namespace\"")
+        } else {
+            if role == 4 {
+                out("\"document\"")
+            } else {
+                out("\"named\",\"imported\":")
+                documentPrintName(original, 0)
+            }
+        }
+        out(",\"local\":")
+        documentPrintName(local, 0)
+        out(",\"importedSpan\":")
+        documentSpan(original, treeTo(original))
+        out(",\"localSpan\":")
+        documentSpan(local, treeTo(local))
+        return put(125)
+    }
+}
+
+// Called only in the second, reporting pass of workReadImport. A
+// grouped import has its own start and end at each leaf. Preserve the
+// full path for lookup and the written suffix for editing.
+documentImport: (ClauseLeaf, Integer) -> Integer ! {Terminal, Storage} = {
+    (leaf, size) in (ClauseLeaf, Integer) => {
+        let path = leaf.path
+        let after = treeTo(path)
+        let scope = load(2048501)
+        var start = load(2048512)
+        var end = load(2048514)
+        if leaf.start >= 0 {
+            start = leaf.start
+            end = treeTo(leaf.last)
+        }
+        documentItem("imports", scope, start, end)
+        if load(scope + 1) == 0 {
+            out(",\"complete\":true")
+        } else {
+            out(",\"complete\":false")
+        }
+        out(",\"specifierSpan\":")
+        documentSpan(path + 1, after - 1)
+        out(",\"specifier\":\"")
+        deltaWrite(1940000, 1940000 + size)
+        put(34)
+        if leaf.start >= 0 {
+            let prefix = size - (after - path - 2)
+            if prefix <= 0 or prefix >= size { return workLimit(0) }
+            out(",\"pathPrefix\":\"")
+            deltaWrite(1940000, 1940000 + prefix)
+            put(34)
+        }
+        if leaf.listFirst >= 0 {
+            var left = leaf.listFirst
+            if leaf.inside {
+                // treeTo on an opener skips its entire group.
+                if treeKind(left) == 123 { left = left + 1 } else { left = treeTo(left) }
+            }
+            var right = leaf.listStop
+            if right < 0 { right = end }
+            out(",\"listSpan\":")
+            documentSpan(left, right)
+        }
+        store(2048526, 0)
+        return out(",\"bindings\":[")
+    }
+}
+
+// An editor can be inside a closed directory spelling after a flat
+// list, or about to supply the first binding after a source path.
+// Neither spelling supplies a binding. A real group with a broken
+// child must still decline atomically, so require a flat name list.
+documentPending: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (start, end) in (Integer, Integer) => {
+        let first = moduleNext(treeTo(start), end)
+        if first >= end { return 0 }
+        var path = first
+        var list = 0
+        if workFrom(start) == 1 {
+            if workQuoted(-3, path, end) == 0 { return 0 }
+            let keyword = moduleNext(treeTo(path), end)
+            if keyword >= end or treeWord(keyword) != 11 { return 0 }
+            list = treeTo(keyword)
+            if moduleNext(list, end) != end { return 0 }
+        } else {
+            if treeKind(first) != 123 { return 0 }
+            let fromWord = moduleNext(treeTo(first), end)
+            if fromWord >= end or workFrom(fromWord) != 1 { return 0 }
+            path = moduleNext(treeTo(fromWord), end)
+            if workQuoted(-3, path, end) == 0 or moduleNext(treeTo(path), end) != end { return 0 }
+            if treeByte(treeTo(path) - 2) != 47 { return 0 }
+            if moduleNames(0, first, treeTo(first) - 1, 0) == 0 { return 0 }
+        }
+        let after = treeTo(path) - 1
+        let size = editorPrefix(path + 1, after)
+        documentItem("imports", load(2048501), start, end)
+        out(",\"complete\":false,\"bindings\":[],\"specifierSpan\":")
+        documentSpan(path + 1, after)
+        out(",\"specifier\":\"")
+        deltaWrite(1940000, 1940000 + size)
+        put(34)
+        if list > 0 and treeByte(after - 1) != 47 and pathKind(size) != 2 {
+            out(",\"listSpan\":")
+            documentSpan(list, end)
+        }
+        out("}]")
+        return end
+    }
+}
+
+documentImports: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (start, end) in (Integer, Integer) => {
+        store(2048512, start)
+        store(2048514, end)
+        if workReadImport(-3, start, end) == 0 { return documentPending(start, end) }
+        if workReadImport(-4, start, end) == 0 { return workLimit(0) }
+        return end
+    }
+}

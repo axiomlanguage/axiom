@@ -1,0 +1,525 @@
+// Only argument data enters this model. Hosts supply command handlers,
+// open files and write results after the request has been classified.
+Command = {
+    versionInfo, helpPage, fileCheck, strictCheck, formatFile, showView,
+    legacyView, reportDeltas, renderFile, exportSvg, writeCode, readGuide, announce,
+    serveFiles, runMcp, invitation, shareFiles, install, upgrade, removeInstall,
+    nativeCommand, nativePrefix, nativeHelp
+}
+
+route: (Text, Bool, Bool, Bool) -> Command ! {} = {
+    (head, alone, unix, linked) in (Text, Bool, Bool, Bool) => {
+        if alone and head == "--version" { return versionInfo }
+        if alone and (head == "--help" or head == "-h") { return helpPage }
+        if linked {
+            if head == "compile" or head == "flow" or head == "signatures" { return nativeCommand }
+            if head == "compiler" {
+                if alone { return nativeHelp }
+                return nativePrefix
+            }
+        }
+        if head == "verify" { return strictCheck }
+        if head == "fmt" { return formatFile }
+        if head == "view" { return showView }
+        if head == "show" { return legacyView }
+        if head == "deltas" { return reportDeltas }
+        if head == "render" { return renderFile }
+        if head == "svg" { return exportSvg }
+        if head == "gen" { return writeCode }
+        if head == "guide" { return readGuide }
+        if head == "say" { return announce }
+        if unix {
+            if head == "serve" { return serveFiles }
+            if head == "mcp" { return runMcp }
+            if head == "invite" { return invitation }
+            if head == "give" { return shareFiles }
+            if head == "setup" { return install }
+            if head == "update" { return upgrade }
+            if head == "uninstall" { return removeInstall }
+        }
+        // The checker accepts --json on either side of check and
+        // reports usage errors in the requested output format.
+        return fileCheck
+    }
+}
+
+usageLines: (Bool, Bool) -> List(Text) ! {} = {
+    (unix, linked) in (Bool, Bool) => {
+        var lines: List(Text) = [
+            "verify [directory|file.axiom|file.ax] [--json]",
+            "check <directory|file.axiom|file.ax> [--json]"
+        ]
+        if linked {
+            lines = lines + [
+                "compile [--target TARGET] [file.ax]",
+                "compile [--target TARGET] --project ROOT ENTRY",
+                "flow [--target TARGET] [file.ax]",
+                "signatures [--target TARGET] [file.ax]",
+                "compiler [COMMAND ...]"
+            ]
+        }
+        lines = lines + [
+            "fmt <directory|file.axiom|file.ax> [--check]",
+            "view <file|-> [--as braces|indent|lines] [--from braces|indent|lines]",
+            "deltas <file|-> [--json]",
+            "render <file> [structure] [--to <file>|axiom:<name> [destination]]",
+            "render <file.md>",
+            "gen <file> --to typescript|rust|cpp [--json]",
+            "gen <file> [instance] --to nix [--json]",
+            "gen --list",
+            "guide [part|--list]",
+            "svg <file> [icon]",
+            "say <what you do> --as <id> [--name NAME] [--for PERSON] [--on FILE[:LINE]] [--to ADDRESS]",
+            "say --hook [--name NAME] [--for PERSON] [--root FOLDER] [--to ADDRESS]"
+        ]
+        if unix {
+            lines = lines + [
+                "serve [folder] [--port N] [--bind ADDRESS] [--allow-host NAME]...",
+                "mcp [--folder FOLDER] [--port N] [--bind ADDRESS] [--allow-host NAME]... [--allow-origin ORIGIN]...",
+                "invite new|list|end [name] [--codes FILE]",
+                "give <folder> --codes FILE [--port N] [--bind ADDRESS]",
+                "setup [--yes] [--no-skill] [--no-extension] [--code CLI] [--extension FILE.vsix]",
+                "update [--skill]",
+                "uninstall [--yes]"
+            ]
+        }
+        return lines
+    }
+}
+
+isOption: Text -> Bool ! {} = {
+    word in Text => count(word) > 0 and byteAt(word, 0) == 45
+}
+
+CheckPlan { valid: Bool, path: Text }
+
+checkPlan: (List(Text), Bool) -> CheckPlan ! {} = {
+    (args, strict) in (List(Text), Bool) => {
+        let bad = CheckPlan(valid: false, path: "")
+        var seen = false
+        var json = false
+        var given = false
+        var path = "."
+        for word in args {
+            if word == "--json" {
+                if json { return bad }
+                json = true
+            } else if not seen {
+                if strict and word != "verify" { return bad }
+                if not strict and word != "check" { return bad }
+                seen = true
+            } else {
+                if given or isOption(word) { return bad }
+                path = word
+                given = true
+            }
+        }
+        return CheckPlan(valid: seen and (given or strict), path: path)
+    }
+}
+
+Generation = {listTargets, generateFile, invalidRequest}
+GenPlan { task: Generation, file: Text, named: Bool, instance: Text, language: Text, json: Bool }
+
+genPlan: List(Text) -> GenPlan ! {} = {
+    args in List(Text) => {
+        if count(args) == 1 and args(0) == "--list" {
+            return GenPlan(task: listTargets, file: "", named: false, instance: "", language: "", json: false)
+        }
+        let bad = GenPlan(task: invalidRequest, file: "", named: false, instance: "", language: "", json: false)
+        var file = ""
+        var instance = ""
+        var language = ""
+        var json = false
+        var given = 0
+        var i = 0
+        while i < count(args) {
+            let word = args(i)
+            i = i + 1
+            if word == "--json" {
+                if json { return bad }
+                json = true
+            } else if word == "--to" {
+                if language != "" or i == count(args) { return bad }
+                language = args(i)
+                if language != "typescript" and language != "rust" and language != "cpp" and language != "nix" { return bad }
+                i = i + 1
+            } else {
+                if isOption(word) or given == 2 { return bad }
+                if given == 0 { file = word } else { instance = word }
+                given = given + 1
+            }
+        }
+        if given == 0 or language == "" or (given == 2 and language != "nix") { return bad }
+        return GenPlan(task: generateFile, file: file, named: given == 2, instance: instance, language: language, json: json)
+    }
+}
+
+// Indices refer to the unchanged host arguments. A missing argument
+// has index -1. An explicitly empty argument still has an index.
+FileMode = {formatMode, viewMode, deltaMode}
+FilePlan {
+    file: Integer
+    fromForm: Integer
+    toForm: Integer
+    shown: Integer
+    written: Integer
+    check: Bool
+    json: Bool
+}
+
+filePlan: (List(Text), FileMode) -> FilePlan ! {} = {
+    (args, mode) in (List(Text), FileMode) => {
+        let bad = FilePlan(file: -1, fromForm: -1, toForm: -1, shown: -1, written: -1, check: false, json: false)
+        var file = -1
+        var fromForm = -1
+        var toForm = -1
+        var shown = -1
+        var written = -1
+        var check = false
+        var json = false
+        var i = 0
+        while i < count(args) {
+            let word = args(i)
+            if mode == deltaMode and word == "--json" {
+                json = true
+            } else if mode == formatMode and word == "--check" {
+                if check { return bad }
+                check = true
+            } else if mode != deltaMode and (word == "--as" or word == "--from") {
+                i = i + 1
+                if i == count(args) { return bad }
+                let form = args(i)
+                if form != "braces" and form != "lines" and form != "indent" { return bad }
+                if word == "--from" {
+                    if mode == formatMode and fromForm >= 0 { return bad }
+                    fromForm = i
+                } else {
+                    if mode == formatMode and toForm >= 0 { return bad }
+                    toForm = i
+                }
+            } else if mode == viewMode and (word == "--notation" or word == "--from-notation") {
+                i = i + 1
+                if i == count(args) { return bad }
+                if word == "--notation" { shown = i } else { written = i }
+            } else {
+                if file >= 0 or (isOption(word) and (mode == formatMode or word != "-")) { return bad }
+                file = i
+            }
+            i = i + 1
+        }
+        if file < 0 { return bad }
+        return FilePlan(file: file, fromForm: fromForm, toForm: toForm, shown: shown, written: written, check: check, json: json)
+    }
+}
+
+// The first --to separates up to two names per side. Without it,
+// a lone Markdown file is rendered directly.
+Drawing = {badDrawing, shownDrawing, markdownPage, fileDrawing, libraryDrawing}
+
+startsWith: (Text, Text) -> Bool ! {} = {
+    (word, prefix) in (Text, Text) => {
+        if count(word) < count(prefix) { return false }
+        var i = 0
+        while i < count(prefix) {
+            if byteAt(word, i) != byteAt(prefix, i) { return false }
+            i = i + 1
+        }
+        return true
+    }
+}
+
+markdownName: Text -> Bool ! {} = {
+    name in Text => {
+        let n = count(name)
+        if n < 3 or byteAt(name, n - 3) != 46 { return false }
+        let m = byteAt(name, n - 2)
+        let d = byteAt(name, n - 1)
+        return (m == 109 or m == 77) and (d == 100 or d == 68)
+    }
+}
+
+DrawingPlan { drawing: Drawing, split: Integer }
+
+drawingPlan: (List(Text), Bool) -> DrawingPlan ! {} = {
+    (args, svg) in (List(Text), Bool) => {
+        let bad = DrawingPlan(drawing: badDrawing, split: 0)
+        let n = count(args)
+        var split = n
+        var i = 0
+        while i < n {
+            let word = args(i)
+            if not svg and word == "--to" {
+                if split == n { split = i }
+            } else if isOption(word) { return bad }
+            i = i + 1
+        }
+        if split < 1 or split > 2 { return bad }
+        if split == n {
+            if not svg and n == 1 and markdownName(args(0)) {
+                return DrawingPlan(drawing: markdownPage, split: split)
+            }
+            return DrawingPlan(drawing: shownDrawing, split: split)
+        }
+        if n < split + 2 or n > split + 3 { return bad }
+        if startsWith(args(split + 1), "axiom:") { return DrawingPlan(drawing: libraryDrawing, split: split) }
+        return DrawingPlan(drawing: fileDrawing, split: split)
+    }
+}
+
+GuideAction = {badGuide, listParts, showPart}
+GuidePlan { action: GuideAction, part: Text }
+
+guideName: Text -> Text ! {} = {
+    part in Text => {
+        if part == "axiom" { return "overview" }
+        return part
+    }
+}
+
+guidePlan: List(Text) -> GuidePlan ! {} = {
+    args in List(Text) => {
+        if count(args) > 1 { return GuidePlan(action: badGuide, part: "") }
+        if count(args) == 0 { return GuidePlan(action: showPart, part: "overview") }
+        if args(0) == "--list" { return GuidePlan(action: listParts, part: "") }
+        return GuidePlan(action: showPart, part: args(0))
+    }
+}
+
+// Read each option once. The host decodes every address and port
+// immediately, including a value replaced by a later occurrence.
+ServicePart = {
+    badServicePart, folderName, workspacePath, portNumber, bindAddress,
+    hostName, frameOrigin, allowedOrigin, codesPath
+}
+
+servicePart: (Command, Text, Bool, Bool) -> ServicePart ! {} = {
+    (command, word, folder, nonempty) in (Command, Text, Bool, Bool) => {
+        if command != serveFiles and command != runMcp and command != shareFiles { return badServicePart }
+        if word == "--port" { return portNumber }
+        if word == "--bind" { return bindAddress }
+        if command == runMcp {
+            if word == "--folder" and not folder { return workspacePath }
+            if word == "--allow-host" { return hostName }
+            if word == "--allow-origin" { return allowedOrigin }
+            return badServicePart
+        }
+        if command == serveFiles {
+            if word == "--allow-host" and nonempty { return hostName }
+            if word == "--allow-frame" { return frameOrigin }
+        }
+        if command == shareFiles and word == "--codes" and nonempty { return codesPath }
+        if not folder and not isOption(word) { return folderName }
+        return badServicePart
+    }
+}
+
+ServiceMode = {badService, standardInput, listenHttp}
+
+networkPart: ServicePart -> Bool ! {} = {
+    part in ServicePart => {
+        return part == portNumber or part == bindAddress or part == hostName or part == frameOrigin or part == allowedOrigin
+    }
+}
+
+serviceMode: (Command, Bool, Bool, Bool) -> ServiceMode ! {} = {
+    (command, folder, codes, network) in (Command, Bool, Bool, Bool) => {
+        if command == runMcp and not network { return standardInput }
+        if command == runMcp or command == serveFiles { return listenHttp }
+        if command == shareFiles and folder and codes { return listenHttp }
+        return badService
+    }
+}
+
+defaultPort: Command -> Integer ! {} = {
+    command in Command => {
+        if command == serveFiles { return 4870 }
+        return 4871
+    }
+}
+
+InvitationAction = {badInvitation, createCode, endCode, listCodes}
+InvitationPlan { action: InvitationAction, name: Text, codes: Integer }
+
+invitationPlan: List(Text) -> InvitationPlan ! {} = {
+    args in List(Text) => {
+        let bad = InvitationPlan(action: badInvitation, name: "", codes: -1)
+        var action: InvitationAction = badInvitation
+        var named = false
+        var name = ""
+        var codes = -1
+        var i = 0
+        while i < count(args) {
+            let word = args(i)
+            if word == "--codes" {
+                i = i + 1
+                if i == count(args) or args(i) == "" { return bad }
+                codes = i
+            } else if action == badInvitation {
+                if word == "new" { action = createCode }
+                else if word == "end" { action = endCode }
+                else if word == "list" { action = listCodes }
+                else { return bad }
+            } else {
+                if named or action == listCodes or isOption(word) { return bad }
+                name = word
+                named = true
+            }
+            i = i + 1
+        }
+        if not named and action != listCodes { return bad }
+        return InvitationPlan(action: action, name: name, codes: codes)
+    }
+}
+
+// Help wins over option errors, even after an option that takes a
+// value. The two local editor actions must match the entire request.
+InstallAction = {badInstall, showHelp, startEditor, stopEditor, setUp, updateAll, updateSkill, askRemoval, removeQuietly}
+
+installAction: (Command, List(Text)) -> InstallAction ! {} = {
+    (command, args) in (Command, List(Text)) => {
+        let n = count(args)
+        if command == upgrade {
+            if n == 0 { return updateAll }
+            if n == 1 and args(0) == "--skill" { return updateSkill }
+            return badInstall
+        }
+        if command == removeInstall {
+            if n == 0 { return askRemoval }
+            if n == 1 and (args(0) == "--yes" or args(0) == "-y") { return removeQuietly }
+            return badInstall
+        }
+        if command != install { return badInstall }
+        if n > 0 and args(0) == "--local-editor" {
+            if n == 1 { return startEditor }
+            if n == 2 and args(1) == "off" { return stopEditor }
+        }
+        for word in args {
+            if word == "--help" or word == "-h" { return showHelp }
+        }
+        return setUp
+    }
+}
+
+SetupPlan {
+    valid: Bool
+    quiet: Bool
+    skill: Bool
+    extension: Bool
+    code: Text
+    place: Text
+    packageFile: Integer
+}
+
+setupPlan: List(Text) -> SetupPlan ! {} = {
+    args in List(Text) => {
+        let bad = SetupPlan(valid: false, quiet: false, skill: false, extension: false, code: "", place: "", packageFile: -1)
+        var quiet = false
+        var skill = true
+        var extension = true
+        var code = ""
+        var place = ""
+        var packageFile = -1
+        var i = 0
+        while i < count(args) {
+            let word = args(i)
+            if word == "--yes" or word == "-y" { quiet = true }
+            else if word == "--no-skill" { skill = false }
+            else if word == "--no-extension" { extension = false }
+            else {
+                i = i + 1
+                if i == count(args) { return bad }
+                let field = args(i)
+                if word == "--code" { code = field }
+                else if word == "--command" and field != "" { place = field }
+                else if word == "--skill" and (field == "on" or field == "off") { skill = field == "on" }
+                else if word == "--extension" {
+                    if field == "on" or field == "off" { extension = field == "on" }
+                    else { packageFile = i }
+                } else { return bad }
+            }
+            i = i + 1
+        }
+        return SetupPlan(valid: true, quiet: quiet, skill: skill, extension: extension, code: code, place: place, packageFile: packageFile)
+    }
+}
+
+// A hook takes its activity from the input. Free words only belong to
+// direct statements. The host joins them once and decodes file:line.
+SpeechPart = {badSpeech, hookFlag, speakerId, editorAddress, speakerName, ownerName, rootPath, fileLine, leaveFlag, spokenWord}
+
+hookRequest: List(Text) -> Bool ! {} = {
+    args in List(Text) => {
+        for word in args {
+            if word == "--hook" { return true }
+        }
+        return false
+    }
+}
+
+speechPart: (Text, Bool) -> SpeechPart ! {} = {
+    (word, hook) in (Text, Bool) => {
+        if word == "--as" { return speakerId }
+        if word == "--to" { return editorAddress }
+        if word == "--name" { return speakerName }
+        if word == "--for" { return ownerName }
+        if hook {
+            if word == "--hook" { return hookFlag }
+            if word == "--root" { return rootPath }
+            return badSpeech
+        }
+        if word == "--on" { return fileLine }
+        if word == "--leave" { return leaveFlag }
+        if startsWith(word, "--") { return badSpeech }
+        return spokenWord
+    }
+}
+
+idCharacter: Integer -> Bool ! {} = {
+    c in Integer => {
+        if c >= 65 and c <= 90 { return true }
+        if c >= 97 and c <= 122 { return true }
+        if c >= 48 and c <= 57 { return true }
+        return c == 46 or c == 95 or c == 45
+    }
+}
+
+agentId: Text -> Bool ! {} = {
+    id in Text => {
+        if count(id) < 1 or count(id) > 64 {
+            return false
+        }
+        var i = 0
+        while i < count(id) {
+            if not idCharacter(byteAt(id, i)) {
+                return false
+            }
+            i = i + 1
+        }
+        return true
+    }
+}
+
+speechError: (Bool, Bool) -> Text ! {} = {
+    (leave, empty) in (Bool, Bool) => {
+        if leave and not empty { return "--leave says nothing else" }
+        if not leave and empty { return "say what you do, or --leave" }
+        return ""
+    }
+}
+
+hookActivity: (Text, Text) -> Text ! {} = {
+    (event, tool) in (Text, Text) => {
+        if event == "SessionStart" { return "Started" }
+        if event == "UserPromptSubmit" { return "Works" }
+        if event == "Stop" { return "Finished its turn" }
+        if event == "Notification" { return "Waits" }
+        if tool == "Edit" or tool == "Write" or tool == "MultiEdit" or tool == "NotebookEdit" { return "Edits" }
+        if tool == "Read" { return "Reads" }
+        if tool == "Bash" { return "Runs a command" }
+        if tool == "Grep" or tool == "Glob" { return "Searches" }
+        if tool == "Task" or tool == "Agent" { return "Hands work to a helper" }
+        if tool == "WebFetch" or tool == "WebSearch" { return "Looks something up" }
+        return ""
+    }
+}

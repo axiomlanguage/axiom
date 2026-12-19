@@ -1,0 +1,182 @@
+import { Terminal } from "axiom:effects"
+import { Storage } from "./host.ax"
+import { contextualMember, memberIndex } from "./cases.ax"
+import { builtinOperation, signature, slotOf } from "./contracts.ax"
+import { constantValue } from "./numbers.ax"
+import { patternStart } from "./pattern-sets.ax"
+import { patternType } from "./pattern-types.ax"
+import { projectDomain, projectValue } from "./project-symbols.ax"
+import { accept, advance, expect, fail, skipSpace, sourceByte, token } from "./scan.ax"
+import { setNumericStart, setNumericType } from "./set-parse.ax"
+import { addVariant, unionHead, unionIndex, unionLabels, unionType, variantDomain } from "./unions.ax"
+
+// A vertical bar after a domain can combine sets with one representation
+// or introduce a tagged alternative. Inspect successive bare domains,
+// stopping at an expression or the first different representation.
+// A group made solely of numeric or regular sets keeps its set semantics.
+variantTail: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (numericFamily, textFamily) in (Integer, Integer) => {
+        if numericFamily == 0 and textFamily == 0 { return 1 }
+        while accept(124) == 1 {
+            if token(0) == 40 { return 0 }
+            if numericFamily == 1 {
+                if setNumericStart(0) == 1 { return 0 }
+                if setNumericType(projectDomain(0)) == 0 { return 1 }
+            } else {
+                if patternStart(0) == 0 { return 1 }
+                // Skip a complete quoted set before probing another
+                // bar. Probing never allocates a literal or a type.
+                if token(0) == 123 {
+                    advance(0)
+                    while token(0) == 264 {
+                        advance(0)
+                        if token(0) == 44 {
+                            advance(0)
+                        }
+                    }
+                    if token(0) != 125 { return 0 }
+                }
+                if token(0) == 359 and sourceByte(load(3)) == 34 {
+                    advance(0)
+                }
+            }
+            advance(0)
+        }
+        return 0
+    }
+}
+
+variantAhead: Integer -> Integer ! {Terminal, Storage} = {
+    first in Integer => {
+        if token(0) != 124 { return 0 }
+        let start = load(2)
+        let after = load(3)
+        let number = load(4)
+        let spelling = load(91)
+        let gap = load(99)
+        let separate = variantTail(setNumericType(first), patternType(first))
+        store(1, 124)
+        store(2, start)
+        store(3, after)
+        store(4, number)
+        store(91, spelling)
+        store(99, gap)
+        return separate
+    }
+}
+
+// A name introduces a nominal union. An inline union has no declaring
+// file, so its last word stores a marker and the original label group.
+// Reuse is exact on ordered payload types and on the whole group.
+inlineFamily: Integer -> Integer ! {Terminal, Storage} = {
+    ty in Integer => {
+        if unionType(ty) == 0 { return 0 }
+        let key = load(signature(ty) + 11)
+        if key < 10000000 { return 0 }
+        return key - 10000000
+    }
+}
+
+labelIndex: (Integer, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (ty, owner, n) in (Integer, Integer, Integer) => {
+        if owner == ty { return n }
+        if owner == 0 or owner != inlineFamily(ty) or unionType(owner) == 0 {
+            return fail(6)
+        }
+        let offset = n - load(signature(owner) + 2)
+        let index = load(signature(ty) + 2) + offset
+        if offset < 0 or index >= load(signature(ty) + 1) { return fail(6) }
+        return index
+    }
+}
+
+reuseLabels: (Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (ty, owner) in (Integer, Integer) => {
+        let first = load(signature(owner) + 2)
+        let countLabels = load(signature(owner) + 1) - first
+        let base = signature(ty)
+        if countLabels < 1 or load(base + 2) + countLabels > 62 { return fail(6) }
+        if unionIndex(ty, owner) >= 0 { return fail(6) }
+        var i = 0
+        while i < countLabels {
+            if i > 0 {
+                expect(44)
+            }
+            if memberIndex(owner) != first + i { return fail(17) }
+            i = i + 1
+        }
+        expect(125)
+        store(base + 1, load(base + 2) + countLabels)
+        return owner
+    }
+}
+
+inlineUnion: Integer -> Integer ! {Terminal, Storage} = {
+    first in Integer => {
+        expect(124)
+        let id = load(5) + 1
+        if id >= 8192 { return fail(2) }
+        store(5, id)
+        let base = signature(id)
+        addVariant(id, first)
+        var family = 0
+        var more = 1
+        while more == 1 {
+            if accept(123) == 1 {
+                let known = signature(unionHead(token(0)))
+                if load(known) == -4 and unionType(load(known + 1)) == 1 {
+                    family = reuseLabels(id, load(known + 1))
+                } else {
+                    if load(known) != 0 { return fail(8) }
+                    unionLabels(id)
+                    family = id
+                }
+                more = 0
+            } else {
+                addVariant(id, variantDomain(0))
+                more = accept(124)
+            }
+        }
+        store(base, -8)
+        store(base + 11, 10000000 + family)
+        var candidate = 364
+        while candidate < id {
+            let prior = signature(candidate)
+            if load(prior) == -8 and load(prior + 11) == 10000000 + family and load(prior + 2) == load(base + 2) {
+                var i = 0
+                while i < load(base + 2) and load(prior + 3 + i) == load(base + 3 + i) {
+                    i = i + 1
+                }
+                if i == load(base + 2) { return candidate }
+            }
+            candidate = candidate + 1
+        }
+        return id
+    }
+}
+
+// Only a literal member can move to another union sharing its names.
+// An already constructed pair keeps its original type and case order.
+inlineChoice: Integer -> Integer ! {Terminal, Storage} = {
+    required in Integer => {
+        let owner = inlineFamily(required)
+        if token(0) < 301 or slotOf(token(0)) >= 0 { return 0 }
+        if builtinOperation(token(0)) == 1 and sourceByte(skipSpace(load(3))) != 40 {
+            let label = contextualMember(required, token(0))
+            if label != 0 and unionType(required) == 1 {
+                let cell = signature(label)
+                let tag = labelIndex(required, load(cell + 1), load(cell + 2))
+                advance(0)
+                constantValue(required, tag)
+                return 1
+            }
+        }
+        if owner == 0 or owner == required { return 0 }
+        let entry = signature(projectValue(0))
+        if load(entry) != -4 or load(entry + 1) != owner { return 0 }
+        let index = labelIndex(required, owner, load(entry + 2))
+        advance(0)
+        constantValue(required, index)
+        return 1
+    }
+}
