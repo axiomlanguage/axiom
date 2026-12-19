@@ -1,10 +1,10 @@
 /* Written by `axiom render web/style.axiom`; change web/style.axiom, not this file. */
 @font-face {
-  font-family: "FiraCode Nerd Font";
+  font-family: "Fira Code";
   font-weight: 600;
   font-style: normal;
   font-display: swap;
-  src: url("FiraCodeNerdFont-SemiBold.woff2") format("woff2");
+  src: url("FiraCode-SemiBold.woff2") format("woff2");
 }
 @font-face {
   font-family: "JetBrains Mono";
@@ -15,7 +15,7 @@
 }
 :root {
   --font-ui: -apple-system, BlinkMacSystemFont, system-ui, 'Segoe UI', Roboto, sans-serif;
-  --font-code: "FiraCode Nerd Font", ui-monospace, Menlo, Consolas, monospace;
+  --font-code: "Fira Code", ui-monospace, Menlo, Consolas, monospace;
   --code-weight: 600;
   --size: 13px;
   --size-code: 13.5px;
@@ -4666,7 +4666,7 @@ body[data-picture="docs"] .docs {
   margin-right: 0.46em;
 }
 .formula-item.editing, .formula-hex, .formula-source {
-  font-family: "FiraCode Nerd Font", monospace;
+  font-family: "Fira Code", monospace;
   font-weight: 600;
   letter-spacing: 0;
   line-height: 1.5;

@@ -87,7 +87,7 @@ project EditorPage {
 
         config families {
             ui: FontStack = "-apple-system, BlinkMacSystemFont, system-ui, 'Segoe UI', Roboto, sans-serif"
-            code: FontStack = "'FiraCode Nerd Font', ui-monospace, Menlo, Consolas, monospace"
+            code: FontStack = "'Fira Code', ui-monospace, Menlo, Consolas, monospace"
         }
 
         config colours {

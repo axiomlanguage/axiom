@@ -11,14 +11,14 @@ Sheet editor {
     // every surface it can sit on. A rule below names only these properties and
     // never a colour of its own; test/page.test.mjs keeps it that way and keeps
     // the defaults here equal to what ink.ts computes from the built-in page.
-    // The fonts, shipped with the page (web/fonts, OFL-1.1): FiraCode Nerd Font Mono SemiBold for code, JetBrains Mono (variable, 100 to 800) for a page that chooses it. The page itself is set in the font of the system (web/editor.axiom).
+    // The fonts, shipped with the page (web/fonts, OFL-1.1): Fira Code SemiBold for code, JetBrains Mono (variable, 100 to 800) for a page that chooses it. The page itself is set in the font of the system (web/editor.axiom).
     Part "fonts" {
-        Face "FiraCode Nerd Font" {
-            "font-family" = '"FiraCode Nerd Font"'
+        Face "Fira Code" {
+            "font-family" = '"Fira Code"'
             "font-weight" = "600"
             "font-style" = "normal"
             "font-display" = "swap"
-            src = 'url("FiraCodeNerdFont-SemiBold.woff2") format("woff2")'
+            src = 'url("FiraCode-SemiBold.woff2") format("woff2")'
         }
         Face "JetBrains Mono" {
             "font-family" = '"JetBrains Mono"'
@@ -29,7 +29,7 @@ Sheet editor {
         }
         Vars ":root" {
             "--font-ui" = "-apple-system, BlinkMacSystemFont, system-ui, 'Segoe UI', Roboto, sans-serif"
-            "--font-code" = '"FiraCode Nerd Font", ui-monospace, Menlo, Consolas, monospace'
+            "--font-code" = '"Fira Code", ui-monospace, Menlo, Consolas, monospace'
             "--code-weight" = "600"
             "--size" = "13px"
             "--size-code" = "13.5px"
@@ -5153,7 +5153,7 @@ Sheet editor {
             "margin-right" = "0.46em"
         }
         Rule ".formula-item.editing, .formula-hex, .formula-source" {
-            "font-family" = '"FiraCode Nerd Font", monospace'
+            "font-family" = '"Fira Code", monospace'
             "font-weight" = "600"
             "letter-spacing" = "0"
             "line-height" = "1.5"

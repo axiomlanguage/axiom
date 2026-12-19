@@ -1,0 +1,281 @@
+// A test on a workflow. The editor reads the spelling of a value or a case
+// (flow-test.ts). Here we choose the case, carry names, ask for sample replies
+// and compare the result. The only data used are the test and the graph.
+// axiom gen web/src/simulation.axiom --to typescript > web/src/simulation.ts
+
+Atom {
+    text: Text = ""
+    kind: Text = ""
+}
+
+Domain {
+    name: Text
+    members: List(Text)
+}
+
+Sample {
+    value: Atom
+    domain: Domain
+}
+
+// A route can be drawn even if the core did not enumerate its set. A
+// route alone cannot establish that a sample, reply or result belongs to it.
+known: Domain -> Bool ! {} = {
+    domain in Domain => {
+        let name = domain.name
+        if name == "Number" or name == "Integer" or name == "Natural" {
+            return true
+        }
+        if name == "Text" or name == "String" or name == "Bool" {
+            return true
+        }
+        for member in domain.members {
+            if member != "" {
+                return true
+            }
+        }
+        return false
+    }
+}
+
+// A finite list, when known, has precedence over the spelling of its name.
+accepts: Sample -> Bool ! {} = {
+    sample in Sample => {
+        let v = sample.value
+        if v.text == "" or v.kind == "" {
+            return false
+        }
+        var listed = false
+        for member in sample.domain.members {
+            if v.text == member {
+                return true
+            }
+            listed = true
+        }
+        if listed or sample.domain.name == "{}" {
+            return false
+        }
+        let name = sample.domain.name
+        if name == "Text" or name == "String" {
+            return v.kind == "text"
+        }
+        if name == "Bool" {
+            return v.kind == "bool"
+        }
+        if name == "Natural" {
+            return v.kind == "natural"
+        }
+        if name == "Integer" {
+            return v.kind == "natural" or v.kind == "integer"
+        }
+        if name == "Number" {
+            return v.kind == "natural" or v.kind == "integer" or v.kind == "number"
+        }
+        return true
+    }
+}
+
+Branch {
+    name: Text = ""
+    literal: Text = ""
+    binds: Text = ""
+    next: Text = ""
+    open: Bool = false
+}
+
+Step {
+    id: Text
+    kind: Text
+    subject: Atom
+    domain: Domain
+    branches: List(Branch)
+    reply: Atom
+    binds: Text
+    forwarded: Bool
+}
+
+Trial {
+    first: Text
+    steps: List(Step)
+    given: Atom
+    expected: Text
+    output: Domain
+}
+
+Binding {
+    name: Text
+    value: Atom
+}
+
+Edge {
+    id: Text
+    name: Text
+}
+
+Trace {
+    nodes: List(Text)
+    ports: List(Edge)
+}
+
+Verdict = {input, invalid, waiting, open, unknown, pass, fail, done}
+
+Report {
+    trace: Trace
+    status: Verdict
+    result: Text = ""
+    waits: Text = ""
+}
+
+// The nearest binding wins. A bare name without a binding is a value only
+// when the set actually lists it. Never treat an expression as its result.
+Lookup {
+    subject: Atom
+    names: List(Binding)
+    domain: Domain
+}
+
+resolve: Lookup -> Atom ! {} = {
+    read in Lookup => {
+        let atom = read.subject
+        if atom.kind != "name" {
+            return atom
+        }
+        var found = Atom()
+        for member in read.domain.members {
+            if member == atom.text {
+                found = atom
+            }
+        }
+        for binding in read.names {
+            if binding.name == atom.text {
+                found = binding.value
+            }
+        }
+        return found
+    }
+}
+
+Comparison {
+    trace: Trace
+    expected: Text
+    actual: Atom
+    output: Domain
+}
+
+compare: Comparison -> Report ! {} = {
+    check in Comparison => {
+        if not accepts(Sample(value: check.actual, domain: check.output)) {
+            return Report(trace: check.trace, status: unknown)
+        }
+        let value = check.actual.text
+        if check.expected == "" {
+            return Report(trace: check.trace, status: done, result: value)
+        }
+        if check.expected == value {
+            return Report(trace: check.trace, status: pass, result: value)
+        }
+        return Report(trace: check.trace, status: fail, result: value)
+    }
+}
+
+// Recompute after each input or mock change. No choice from an unreachable
+// branch contributes a value. Stop on a repeated step or ambiguous case.
+simulate: Trial -> Report ! {} = {
+    trial in Trial => {
+        var trace = Trace(nodes: [], ports: [])
+        if trial.given.text == "" {
+            return Report(trace: trace, status: input)
+        }
+        var names: List(Binding) = []
+        var current = trial.first
+        var forwarded = Atom()
+        var canCompare = known(trial.output)
+        while current != "" {
+            for visited in trace.nodes {
+                if visited == current {
+                    return Report(trace: trace, status: unknown)
+                }
+            }
+            var found = false
+            let here = current
+            for step in trial.steps {
+                if step.id == here {
+                    found = true
+                    trace = Trace(nodes: trace.nodes + [here], ports: trace.ports)
+                    if step.kind == "source" or (step.kind == "action" and step.domain.name == "") {
+                        return Report(trace: trace, status: unknown)
+                    }
+                    if step.kind == "end" {
+                        if not canCompare {
+                            return Report(trace: trace, status: unknown)
+                        }
+                        var actual = resolve(Lookup(subject: step.subject, names: names, domain: trial.output))
+                        if step.forwarded {
+                            actual = forwarded
+                        }
+                        return compare(Comparison(trace: trace, expected: trial.expected, actual: actual, output: trial.output))
+                    }
+                    // Keep showing open cases when all we have is the raw
+                    // graph. Only a fully typed path may report a result.
+                    canCompare = canCompare and known(step.domain)
+                    var value = trial.given
+                    if step.kind == "decision" {
+                        value = resolve(Lookup(subject: step.subject, names: names, domain: step.domain))
+                        if value.text == "" or value.kind == "" {
+                            return Report(trace: trace, status: unknown)
+                        }
+                    }
+                    if step.kind == "action" {
+                        if step.reply.text == "" {
+                            return Report(trace: trace, status: waiting, waits: here)
+                        }
+                        value = step.reply
+                    }
+                    if not accepts(Sample(value: value, domain: step.domain)) {
+                        return Report(trace: trace, status: invalid)
+                    }
+                    var selected = Branch()
+                    var chosen = false
+                    for branch in step.branches {
+                        // A case that we cannot interpret could also take this
+                        // value. Do not guess that the first match is enough.
+                        if branch.name != "" and branch.literal == "" and branch.binds == "" {
+                            return Report(trace: trace, status: unknown)
+                        }
+                        if branch.literal == value.text or branch.binds != "" or branch.name == "" {
+                            if chosen {
+                                return Report(trace: trace, status: unknown)
+                            }
+                            selected = branch
+                            chosen = true
+                        }
+                    }
+                    if not chosen {
+                        return Report(trace: trace, status: open)
+                    }
+                    trace = Trace(nodes: trace.nodes, ports: trace.ports + [Edge(id: here, name: selected.name)])
+                    if selected.open or selected.next == "" {
+                        return Report(trace: trace, status: open)
+                    }
+                    if selected.binds != "" {
+                        names = names + [Binding(name: selected.binds, value: value)]
+                    }
+                    if step.binds != "" {
+                        names = names + [Binding(name: step.binds, value: value)]
+                    }
+                    // Only the implicit end following a return call can
+                    // receive a reply without binding it to a name first.
+                    forwarded = Atom()
+                    if step.kind == "action" and selected.name == "" and step.binds == "" {
+                        forwarded = value
+                    }
+                    current = selected.next
+                }
+            }
+            if not found {
+                return Report(trace: trace, status: unknown)
+            }
+        }
+        return Report(trace: trace, status: unknown)
+    }
+}
