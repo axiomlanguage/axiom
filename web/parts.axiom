@@ -1,0 +1,250 @@
+// The parts the editor's page is built of, and what each is written as in
+// HTML. web/shell.axiom says which parts the
+// page has and how they nest; `axiom render web/shell.axiom` writes it
+// through the destination below as web/index.html (test/tree.test.mjs keeps
+// the two equal). The look is web/editor.axiom and web/style.css; what a
+// part does is web/src/app.ts, which finds the parts by the names given here.
+
+// Whether a part is there when the page starts, or waits hidden until the
+// page shows it.
+Shown = {yes, no}
+// Whether a button is pressed; `none` for one that is not pressed or let go.
+Pressed = {yes, no, none}
+// Whether a part tells a screen reader when it changes.
+Role = {none, status}
+Orientation = {horizontal, vertical}
+// How the text and the picture stand; it
+// is chosen in the settings.
+Arrangement = {beside, below, tabs}
+// One of the two in front, when they stand one at a time.
+Side = {text, picture}
+
+// The page; its name is the title.
+Page
+// The bar at the top, its parts beside each other.
+Bar
+// The same group can sit in a host toolbar. The native dialog uses
+// showModal so focus and Escape work even when the editor is embedded.
+Actions
+LiveDialog {
+    label: Text
+    hint: Text
+    confirm: Text
+}
+// The mark of Axiom at the start of the bar.
+Mark
+// The narrow bar at the bottom: what is wrong, where the caret is, the
+// language, the branch and the state of the file.
+StatusBar {
+    label: Text
+}
+// A round button of the bar; its name is its id.
+Toggle {
+    label: Text
+    pressed: Pressed = none
+    shown: Shown = yes
+}
+// A plain button of the bar; its name is its id.
+Action {
+    label: Text
+    shown: Shown = yes
+}
+// A place in the bar the page writes into; its name is its id.
+Spot {
+    role: Role = none
+    shown: Shown = yes
+}
+// Everything under the bar, side by side.
+Main
+// The files on the left, with the parts under them.
+Files
+// What agents do and what changed, under the files.
+Activity
+// A line between two parts that changes their size when dragged; its name
+// is the part it sizes.
+Sash {
+    label: Text
+    orientation: Orientation = vertical
+}
+// The tabs and the views of the text.
+Workbench
+// One view of the text with its findings; its name is the view.
+Pane {
+    label: Text
+}
+// The settings, in place of the views when shown.
+Settings {
+    label: Text
+}
+// What the editor can do and how far each part is built, in place of the
+// views when shown: web/features.html, written from web/features.axiom.
+Guide {
+    label: Text
+}
+// The line between the text and the picture.
+Divider {
+    label: Text
+}
+// The picture on the right: what it shows, and one place for each.
+Picture {
+    label: Text
+}
+// The ways that draw the part at the caret; the editor fills them in.
+Kinds
+// The place of one thing the picture shows.
+Surface
+// The tabs of the bar that choose the text or the picture, when they stand
+// one at a time in tabs.
+Sides {
+    label: Text
+}
+// One of the two; its name is the side.
+Tab {
+    label: Text
+    pressed: Pressed = no
+}
+
+Destination
+Words
+
+Destination Html {
+    Page = """
+    <!doctype html>
+    <html lang="en">
+    <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>$name</title>
+    <link rel="stylesheet" href="style.css">
+    <script type="module" src="app.js"></script>
+    </head>
+    <body data-mode="braces" data-beside="lines">
+    $children
+    </body>
+    </html>
+    """
+    Bar = """
+    <header>
+      $children
+    </header>
+    """
+    Actions = """
+    <span id="$name">
+      $children
+    </span>
+    """
+    LiveDialog = """
+    <dialog id="$name" aria-labelledby="live-title">
+      <form>
+        <h2 id="live-title">$label</h2>
+        <label>Private document or site link
+          <input name="link" type="url" required autocomplete="off" placeholder="https://…/?live=…">
+        </label>
+        <p>$hint</p>
+        <p role="alert" hidden></p>
+        <footer><button type="button">Cancel</button><button type="submit">$confirm</button></footer>
+      </form>
+    </dialog>
+    """
+    StatusBar = """
+    <footer class="statusbar" aria-label="$label">
+      $children
+    </footer>
+    """
+    Mark = '<span class="mark" aria-hidden="true"><svg viewBox="0 0 64 64"><path d="M22.67 55.80L6.68 55.80L6.68 52.90L34.11 8.20L50.10 8.20L50.10 11.10L32.52 39.75L42.67 39.75L42.67 47.25L27.92 47.25Z"/><path d="M13.90 11.10L13.90 8.20L29.89 8.20L57.32 52.90L57.32 55.80L41.33 55.80Z"/></svg></span>'
+    Toggle = '<button type="button" id="$name" class="round"$shown$pressed aria-label="$label">$label</button>'
+    Action = '<button type="button" id="$name"$shown>$label</button>'
+    Spot = '<span id="$name"$shown$role></span>'
+    Main = """
+    <main>
+      $children
+    </main>
+    """
+    Files = """
+    <nav aria-label="Files">
+      <div class="files-head"><div id="root-name"></div><button type="button" id="new-file" aria-label="New file" title="New file"></button></div>
+      <form class="new-file" hidden>
+        <input class="new-file-name" type="text" spellcheck="false" autocomplete="off" aria-label="Name of the new file" placeholder="name.axiom">
+        <select class="new-file-kind" aria-label="What the new file starts with"><option value="empty">Empty</option><option value="ui">UI</option></select>
+      </form>
+      <div class="filter-field"><label class="filter" for="filter"></label><input id="filter" type="search" spellcheck="false" autocomplete="off" aria-label="Search file names and text"></div>
+      <div id="files"></div>
+      $children
+    </nav>
+    """
+    Activity = """
+    <div id="activity-part" hidden>
+      <div class="sash" data-sash="activity" role="separator" aria-orientation="horizontal" aria-label="Height of the activity" tabindex="0"></div>
+      <button type="button" class="part-head" id="activity-head" aria-expanded="true" aria-controls="activity"><span class="label">Activity</span></button>
+      <section id="activity" aria-label="$name" hidden></section>
+    </div>
+    """
+    Sash = '<div class="sash" data-sash="$name" role="separator" aria-orientation="$orientation" aria-label="$label" tabindex="0"></div>'
+    Workbench = """
+    <div class="workbench">
+      <div class="tabs" hidden></div>
+      <div class="crumbs" role="navigation" aria-label="Where the file is" hidden></div>
+      <div class="find-bar" role="search" data-mode="find" hidden>
+        <input class="find-query" type="text" spellcheck="false" autocomplete="off" aria-label="Find" placeholder="Find">
+        <span class="find-count" aria-live="polite"></span>
+        <button type="button" class="find-prev" aria-label="Previous match" title="Previous match (Shift+Enter)">↑</button>
+        <button type="button" class="find-next" aria-label="Next match" title="Next match (Enter)">↓</button>
+        <input class="find-replace" type="text" spellcheck="false" autocomplete="off" aria-label="Replace with" placeholder="Replace">
+        <button type="button" class="replace-one" title="Replace this match and go to the next">Replace</button>
+        <button type="button" class="replace-all" title="Replace every match">All</button>
+        <button type="button" class="find-close" aria-label="Close" title="Close (Escape)">×</button>
+      </div>
+      <div class="palette" role="dialog" aria-label="Commands" hidden>
+        <input class="palette-query" type="text" spellcheck="false" autocomplete="off" aria-label="Command" placeholder="Type a command" role="combobox" aria-expanded="true" aria-controls="palette-list">
+        <ul class="palette-list" id="palette-list" role="listbox" aria-label="Commands"></ul>
+      </div>
+      <div class="panes">
+        $children
+      </div>
+    </div>
+    """
+    Pane = """
+    <section class="pane" data-surface="$name">
+      <div class="title"><span class="name">$label</span> <span class="badge"></span></div>
+      <div class="editor"><div class="view" aria-hidden="true"><div class="rows"></div><div class="frames"></div></div><textarea spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="$label text"></textarea></div>
+      <div class="sash" data-sash="findings" role="separator" aria-orientation="horizontal" aria-label="Height of the findings" tabindex="0"></div>
+      <button type="button" class="part-head findings-head" aria-expanded="true"><span class="label">Findings</span><span class="count"></span></button>
+      <ul class="findings"></ul>
+    </section>
+    """
+    Settings = '<section class="settings" aria-label="$label"></section>'
+    Guide = '<section class="features-page" aria-label="$label"></section>'
+    Divider = '<div class="divider" role="separator" aria-orientation="vertical" aria-label="$label" tabindex="0"></div>'
+    Picture = """
+    <section class="picture" aria-label="$label">
+      $children
+    </section>
+    """
+    Kinds = """
+    <div class="kinds" role="group" aria-label="$name">
+      $children
+    </div>
+    """
+    Surface = '<div class="$name"></div>'
+    Sides = """
+    <div class="sides" role="group" aria-label="$label">
+      $children
+    </div>
+    """
+    Tab = '<button type="button" class="round" data-side="$name"$pressed>$label</button>'
+
+    Words Shown {
+        yes = "", no = " hidden"
+    }
+    Words Pressed {
+        yes = " aria-pressed=\"true\"", no = " aria-pressed=\"false\"", none = ""
+    }
+    Words Role {
+        none = "", status = " role=\"status\""
+    }
+
+    // What a text is replaced with before it is put into the page.
+    Words escape {
+        "&" = "&amp;", "<" = "&lt;", ">" = "&gt;", "\"" = "&quot;"
+    }
+}

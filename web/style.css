@@ -33,73 +33,73 @@
   --row: 4px;
   --sidebar: 248px;
   --indent: 12px;
-  color-scheme: dark;
-  --ground: #000000;
-  --accent: #f2f2f2;
-  --line: #272727;
-  --selection: color-mix(in srgb, #f2f2f2 22%, transparent);
-  --card: #000000;
-  --control: #000000;
-  --hover: #131313;
-  --control-hover: #131313;
-  --chosen: #272727;
-  --tint-error: #291418;
-  --tint-warning: #262116;
-  --tint-info: #151e27;
-  --tint-ok: #17231c;
-  --mark-error: #381b21;
-  --mark-warning: #342e1e;
-  --mark-info: #1d2935;
-  --fg: #f2f2f2;
-  --muted: #a8a8a8;
-  --faint: #959595;
-  --accent-ink: #f2f2f2;
-  --on-accent: #000000;
-  --c-comment: #8f95a4;
-  --c-string: #8fdcae;
-  --c-number: #f3a877;
-  --c-constant: #f3a877;
-  --c-keyword: #b9a4ff;
-  --c-set: #86d9ea;
-  --c-function: #ecd08a;
-  --c-operator: #9aa3b5;
-  --error: #ff7a98;
-  --warning: #ecd08a;
-  --info: #86b9f2;
-  --ok: #8fdcae;
+  color-scheme: light dark;
+  --ground: #fbfaf7;
+  --accent: #202020;
+  --line: #d3d2cf;
+  --selection: color-mix(in srgb, #f3a877 22%, transparent);
+  --card: #fbfaf7;
+  --control: #fbfaf7;
+  --hover: #e7e6e3;
+  --control-hover: #e7e6e3;
+  --chosen: #faede3;
+  --tint-error: #fce6e8;
+  --tint-warning: #f9f3e6;
+  --tint-info: #e8f0f6;
+  --tint-ok: #eaf5eb;
+  --mark-error: #fcdee2;
+  --mark-warning: #f8f1df;
+  --mark-info: #e1ecf6;
+  --fg: #000000;
+  --muted: #4f4f4f;
+  --faint: #4f4f4f;
+  --accent-ink: #6a4730;
+  --on-accent: #aaaaaa;
+  --c-comment: #4a4f5b;
+  --c-string: #355642;
+  --c-number: #6a4730;
+  --c-constant: #6a4730;
+  --c-keyword: #534875;
+  --c-set: #31545c;
+  --c-function: #594e31;
+  --c-operator: #4b4f59;
+  --error: #7e3948;
+  --warning: #594e31;
+  --info: #38516c;
+  --ok: #355642;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --ground: #000000;
-    --accent: #f2f2f2;
-    --line: #272727;
+    --ground: #151515;
+    --accent: #ff702e;
+    --line: #383838;
     --selection: color-mix(in srgb, #f2f2f2 22%, transparent);
-    --card: #000000;
-    --control: #000000;
-    --hover: #131313;
-    --control-hover: #131313;
-    --chosen: #272727;
-    --tint-error: #291418;
-    --tint-warning: #262116;
-    --tint-info: #151e27;
-    --tint-ok: #17231c;
-    --mark-error: #381b21;
-    --mark-warning: #342e1e;
-    --mark-info: #1d2935;
+    --card: #151515;
+    --control: #151515;
+    --hover: #272727;
+    --control-hover: #272727;
+    --chosen: #383838;
+    --tint-error: #3a252a;
+    --tint-warning: #373328;
+    --tint-info: #272f38;
+    --tint-ok: #29352d;
+    --mark-error: #482b32;
+    --mark-warning: #443e2f;
+    --mark-info: #2e3946;
     --fg: #f2f2f2;
-    --muted: #a8a8a8;
-    --faint: #959595;
+    --muted: #a9a9a9;
+    --faint: #a9a9a9;
     --accent-ink: #f2f2f2;
     --on-accent: #000000;
-    --c-comment: #8f95a4;
+    --c-comment: #a4a9b4;
     --c-string: #8fdcae;
     --c-number: #f3a877;
     --c-constant: #f3a877;
     --c-keyword: #b9a4ff;
     --c-set: #86d9ea;
     --c-function: #ecd08a;
-    --c-operator: #9aa3b5;
-    --error: #ff7a98;
+    --c-operator: #a1a9ba;
+    --error: #ff829d;
     --warning: #ecd08a;
     --info: #86b9f2;
     --ok: #8fdcae;
@@ -224,6 +224,10 @@ header button {
 }
 header button:hover, header button[aria-pressed="true"] {
   color: var(--fg);
+}
+#grid-toggle[aria-pressed="true"], #formula-toggle[aria-pressed="true"] {
+  color: var(--c-set);
+  background: var(--chosen);
 }
 nav {
   border-right: 1px solid var(--line);
@@ -655,6 +659,14 @@ body[data-sides="on"] .sides {
 }
 .case.here > .case-label {
   background: var(--chosen);
+}
+.appearance, .kinds select {
+  color: var(--fg);
+  background: var(--control);
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  padding: 4px 7px;
+  font: inherit;
 }
 .kinds {
   flex: none;
@@ -4598,4 +4610,119 @@ body[data-picture="docs"] .docs {
   stroke: var(--faint);
   stroke-width: 1;
   stroke-dasharray: 3 3;
+}
+.formulas .row[data-line] {
+  align-items: center;
+  min-height: 2.24em;
+}
+.formulas .row[data-line] .no {
+  width: calc(var(--digits, 2) * 1ch + 2em);
+  font-size: 1.14em;
+  text-align: center;
+  padding-right: 0;
+  margin-right: 0.75em;
+  background: var(--card);
+}
+.formulas .row.information {
+  background: var(--card);
+}
+.formulas .row.at, .formulas .row.at .no {
+  background: var(--hover);
+}
+.formulas .row[data-line] .text {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.24em;
+}
+.formula-item, .formula-preview {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 1.72em;
+  position: relative;
+  white-space: pre;
+  font-weight: 400;
+}
+.formula-item math, .formula-preview math {
+  font-size: 1.24em;
+  line-height: normal;
+  padding-block: 0.14em;
+}
+.formula-type {
+  color: var(--c-set);
+}
+.formula-name {
+  color: var(--c-function);
+}
+.formula-comment {
+  color: var(--muted);
+  font-style: italic;
+}
+.formula-chip {
+  width: 1.03em;
+  height: 1.03em;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px var(--line);
+  margin-right: 0.46em;
+}
+.formula-item.editing, .formula-hex, .formula-source {
+  font-family: "FiraCode Nerd Font", monospace;
+  font-weight: 600;
+  letter-spacing: 0;
+  line-height: 1.5;
+}
+.formula-item.editing {
+  padding: 0 0.55em;
+  color: var(--card);
+}
+.formula-source {
+  z-index: 3;
+  position: relative;
+}
+.formula-preview {
+  position: absolute;
+  bottom: calc(100% - 1px);
+  max-width: 85cqw;
+  overflow: hidden;
+  padding: 0.18em 0.68em;
+  pointer-events: none;
+  background: var(--hover);
+  border-radius: 1em 1em 0 0;
+  transform-origin: center bottom;
+  z-index: 4;
+}
+.formula-preview.bubble {
+  bottom: calc(100% + 0.28em);
+  border-radius: 1em;
+  background: var(--card);
+  box-shadow: 0 0 0 1px var(--line), 0 0.25em 0.6em var(--line);
+}
+.formula-preview.plain {
+  background: var(--card);
+}
+.formula-gel {
+  position: absolute;
+  pointer-events: none;
+  z-index: 2;
+  background: var(--fg);
+  border-radius: 0;
+}
+.formulas .caret {
+  pointer-events: none;
+  border-radius: 1em;
+  background: var(--fg);
+  z-index: 4;
+  margin-left: 0;
+  bottom: auto;
+  height: 1.25em;
+  top: 50%;
+  transform: translate(-50%, -50%);
+}
+.formulas .caret.inside {
+  background: var(--card);
+  height: 1.14em;
+}
+.formulas .sel {
+  z-index: 3;
+  pointer-events: none;
 }

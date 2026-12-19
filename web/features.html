@@ -1,0 +1,127 @@
+<div class="features">
+  <h2>What the editor can do</h2>
+  <p class="about">Built, partly built and still open, as web/features.axiom says.</p>
+  <section class="feature-group">
+    <h3>The bar</h3>
+    <dl>
+      <div class="feature built"><dt>Files <span class="stand">built</span> <kbd>Cmd/Ctrl+B</kbd></dt><dd>Shows or hides the files on the left. <span class="see"></span></dd></div>
+      <div class="feature built"><dt>Playground <span class="stand">built</span> <kbd></kbd></dt><dd>A text of your own, checked as you type and saved to no file. In the palette: Open the playground; its own button left the bar in the clean-up, as rarely needed. <span class="see"></span></dd></div>
+      <div class="feature built"><dt>Copy link <span class="stand">built</span> <kbd></kbd></dt><dd>In the playground: a link that carries its text. <span class="see"></span></dd></div>
+      <div class="feature built"><dt>File name <span class="stand">built</span> <kbd></kbd></dt><dd>The bar names only the playground; a file is named by its tab and the line of steps under the tabs. <span class="see"></span></dd></div>
+      <div class="feature built"><dt>Vim mode <span class="stand">built</span> <kbd></kbd></dt><dd>Normal, insert or visual, while the setting Vim is on. <span class="see"></span></dd></div>
+      <div class="feature partial"><dt>Reload <span class="stand">partial</span> <kbd></kbd></dt><dd>Only when the file changed on disk while you typed: takes the text on disk. <span class="see">work.axiom: Reload a file that changed on disk without losing the text typed since</span></dd></div>
+      <div class="feature built"><dt>Focus <span class="stand">built</span> <kbd>Cmd/Ctrl+E</kbd></dt><dd>While the focus is on, its level; a press turns it off. The key steps through off, 1 and 2. <span class="see"></span></dd></div>
+      <div class="feature built"><dt>Live editing <span class="stand">built</span> <kbd></kbd></dt><dd>Join a private document with its link. Enter just the site address to create a live copy of the open file. In chat, choose Start live. <span class="see"></span></dd></div>
+      <div class="feature built"><dt>Connection status <span class="stand">built</span> <kbd></kbd></dt><dd>Live means your changes are synced. Keep the window open while saving. If the connection breaks, press the status to retry. <span class="see"></span></dd></div>
+      <div class="feature built"><dt>Collaborator cursor <span class="stand">built</span> <kbd></kbd></dt><dd>Select a name and line number to jump to that person's cursor or an agent's edit. <span class="see"></span></dd></div>
+      <div class="feature built"><dt>Copy live link <span class="stand">built</span> <kbd></kbd></dt><dd>Copy a link to this document. Opening it requires access to the private site. <span class="see"></span></dd></div>
+      <div class="feature built"><dt>Return to live <span class="stand">built</span> <kbd></kbd></dt><dd>Resume the shared document after editing a local file. Changes continue to sync while you work in the other tab. <span class="see"></span></dd></div>
+      <div class="feature built"><dt>Leave <span class="stand">built</span> <kbd></kbd></dt><dd>Disconnect once your edits have synced. The private document stays available at its link. <span class="see"></span></dd></div>
+      <div class="feature built"><dt>Formulas <span class="stand">built</span> <kbd></kbd></dt><dd>Read expressions as math, including fractions, LaTeX between dollar signs and inline colour swatches. Click an item or press Enter to edit its source. Escape closes it. Ctrl+Left and Ctrl+Right cross an item. Available outside Vim mode. <span class="see"></span></dd></div>
+      <div class="feature built"><dt>Grid <span class="stand">built</span> <kbd></kbd></dt><dd>Align assignment signs and values in each block. Copying and saving keep the original spacing. <span class="see"></span></dd></div>
+      <div class="feature built"><dt>Flow <span class="stand">built</span> <kbd></kbd></dt><dd>See the flow beside the source. Enter a test input and optionally the expected result. Supply sample replies at actions. <span class="see"></span></dd></div>
+      <div class="feature built"><dt>Picture <span class="stand">built</span> <kbd>Cmd/Ctrl+I</kbd></dt><dd>Shows or hides the picture of the part at the caret. <span class="see"></span></dd></div>
+      <div class="feature built"><dt>Text | Picture <span class="stand">built</span> <kbd></kbd></dt><dd>Only while the picture is a tab beside files in the same group: which of the two is in front there. <span class="see"></span></dd></div>
+      <div class="feature built"><dt>What the editor can do <span class="stand">built</span> <kbd></kbd></dt><dd>This page, from the palette. <span class="see"></span></dd></div>
+      <div class="feature built"><dt>Settings <span class="stand">built</span> <kbd>Cmd/Ctrl+,</kbd></dt><dd>What you set for yourself, kept in this browser. <span class="see"></span></dd></div>
+    </dl>
+  </section>
+  <section class="feature-group">
+    <h3>The status bar</h3>
+    <dl>
+      <div class="feature built"><dt>Problems <span class="stand">built</span> <kbd></kbd></dt><dd>The errors and warnings of the open file, counted; a press opens the findings. <span class="see"></span></dd></div>
+      <div class="feature built"><dt>Line and column <span class="stand">built</span> <kbd></kbd></dt><dd>The line and column of the caret, and how much is selected. <span class="see"></span></dd></div>
+      <div class="feature built"><dt>Language <span class="stand">built</span> <kbd></kbd></dt><dd>The language of the open file: Axiom, or the language its ending names. <span class="see"></span></dd></div>
+      <div class="feature built"><dt>Branch <span class="stand">built</span> <kbd></kbd></dt><dd>The branch the folder is checked out on, read from .git/HEAD by `axiom serve`. <span class="see"></span></dd></div>
+      <div class="feature built"><dt>State <span class="stand">built</span> <kbd></kbd></dt><dd>A word or two about the open file: Saved, Read only, Not saved, Code. The whole sentence is its tooltip. <span class="see"></span></dd></div>
+      <div class="feature built"><dt>Version <span class="stand">built</span> <kbd></kbd></dt><dd>Which Axiom the page runs, from its own core: Axiom 0.6.0 · 1a2b3c4. The full commit is its tooltip. <span class="see"></span></dd></div>
+    </dl>
+  </section>
+  <section class="feature-group">
+    <h3>The text</h3>
+    <dl>
+      <div class="feature partial"><dt>Tabs <span class="stand">partial</span> <kbd></kbd></dt><dd>Each opened file has a tab; a click shows it, the cross or a middle click closes it. The cross shows on pointing and on the tab in front; a dot stands in its place while the file has changes not yet saved; the folder is named only beside a tab of the same name; » at the end of a full row lists all its tabs. <span class="see">work.axiom: Panels and tabs (drag a tab, a second group of tabs)</span></dd></div>
+      <div class="feature built"><dt>Nested, Indented, Stream <span class="stand">built</span> <kbd>Cmd/Ctrl+.</kbd></dt><dd>Three forms of the same text, the setting Blocks; the file is saved nested. Every form can be edited. <span class="see">docs/surfaces.md</span></dd></div>
+      <div class="feature built"><dt>Findings <span class="stand">built</span> <kbd></kbd></dt><dd>What the checker says, under the text; a click puts the caret there. Side by side they stand under the view typed in. <span class="see"></span></dd></div>
+      <div class="feature built"><dt>Values on hover <span class="stand">built</span> <kbd></kbd></dt><dd>Resting on a name shows its value; arithmetic and functions that say `! {}` are worked out. <span class="see"></span></dd></div>
+      <div class="feature partial"><dt>Drawn at the set <span class="stand">partial</span> <kbd></kbd></dt><dd>A value that a function on its type or a destination draws has a ring at the start of its line; a click opens the drawing under the line with the hover's controls, which write the text, and a second click closes it. <span class="see">Not built: the menu of the sign, a value drawn by a view of the editor (a solid), and `@show`</span></dd></div>
+      <div class="feature partial"><dt>Ghost lines <span class="stand">partial</span> <kbd></kbd></dt><dd>A missing case or value shows as a line that is not there yet; Tab writes it. <span class="see">work.axiom: Ghost lines for the other open things</span></dd></div>
+      <div class="feature partial"><dt>Wiring <span class="stand">partial</span> <kbd></kbd></dt><dd>One colour per member of a set, wherever it is written. <span class="see">work.axiom: The wiring colours by the word, not by the routes</span></dd></div>
+      <div class="feature built"><dt>Files around <span class="stand">built</span> <kbd></kbd></dt><dd>The other files of an instance above and below the open one, dimmed. <span class="see"></span></dd></div>
+      <div class="feature partial"><dt>Follow a name <span class="stand">partial</span> <kbd></kbd></dt><dd>Cmd-click and the cables of a name stay inside the open text. <span class="see">work.axiom: Follow a name into another file</span></dd></div>
+    </dl>
+  </section>
+  <section class="feature-group">
+    <h3>Editing</h3>
+    <dl>
+      <div class="feature built"><dt>Undo and redo <span class="stand">built</span> <kbd>Cmd/Ctrl+Z, Shift+Cmd/Ctrl+Z</kbd></dt><dd>Every change, also one made by Tab, a ghost line or the picture, is the browser's own edit and is undone like one. <span class="see"></span></dd></div>
+      <div class="feature built"><dt>Copy, cut, paste, select all <span class="stand">built</span> <kbd>Cmd/Ctrl+C, X, V, A</kbd></dt><dd>As in any text field; Option or Alt with the arrows moves by word. <span class="see"></span></dd></div>
+      <div class="feature built"><dt>Tab <span class="stand">built</span> <kbd>Tab</kbd></dt><dd>Writes the line a ghost offers, else four spaces. <span class="see"></span></dd></div>
+      <div class="feature built"><dt>Shift+Tab <span class="stand">built</span> <kbd>Shift+Tab</kbd></dt><dd>Moves the line or the selected lines one level out; Tab with lines selected moves them in. <span class="see"></span></dd></div>
+      <div class="feature built"><dt>Indent on Enter <span class="stand">built</span> <kbd></kbd></dt><dd>A new line starts at the indentation of the one before, one level deeper after an opening brace. <span class="see"></span></dd></div>
+      <div class="feature open"><dt>Close brackets <span class="stand">open</span> <kbd></kbd></dt><dd>Typing an opening brace, bracket or quote writes its closing one. <span class="see">work.axiom: Basic editing commands</span></dd></div>
+      <div class="feature built"><dt>Toggle comment <span class="stand">built</span> <kbd>Cmd/Ctrl+/</kbd></dt><dd>Puts `//` in front of the line or the selected lines, or takes it away. <span class="see"></span></dd></div>
+      <div class="feature built"><dt>Move a line <span class="stand">built</span> <kbd>Option/Alt+Up, Option/Alt+Down</kbd></dt><dd>Moves the line or the selected lines up or down. <span class="see"></span></dd></div>
+      <div class="feature built"><dt>Duplicate a line <span class="stand">built</span> <kbd>Shift+Option/Alt+Down</kbd></dt><dd>Writes the line or the selected lines again below. <span class="see"></span></dd></div>
+      <div class="feature built"><dt>Delete a line <span class="stand">built</span> <kbd>Shift+Cmd/Ctrl+K</kbd></dt><dd>Deletes the line or the selected lines. <span class="see"></span></dd></div>
+      <div class="feature built"><dt>Find and replace <span class="stand">built</span> <kbd>Cmd/Ctrl+F, Option/Alt+Cmd/Ctrl+F</kbd></dt><dd>A bar over the text finds in the open file as you type, Enter goes to the next, Shift+Enter to the one before; Option/Alt+Cmd/Ctrl+F also replaces one match or all of them, which one undo takes back. <span class="see"></span></dd></div>
+      <div class="feature built"><dt>Go to line <span class="stand">built</span> <kbd>Ctrl+G</kbd></dt><dd>Puts the caret on the line typed, or on `line:column`. <span class="see"></span></dd></div>
+      <div class="feature built"><dt>Close the tab <span class="stand">built</span> <kbd>Cmd/Ctrl+W</kbd></dt><dd>Closes the open file's tab, as its cross or a middle click does. In a browser tab the browser keeps Cmd/Ctrl+W for itself: there the palette closes it. <span class="see"></span></dd></div>
+      <div class="feature partial"><dt>Panels <span class="stand">partial</span> <kbd>Cmd/Ctrl+\</kbd></dt><dd>Groups of tabs side by side and one under the other. Drag a tab onto the edge of a group to split it to that side, onto its middle or its row of tabs to move it there; drag the line between two groups, a double click shares evenly. Split right, Split down and Move to other group are in the palette and the menu of a tab. The text is written in one group at a time: another group shows its file still until a click brings the text there. The picture is a tab of its own. The room is kept for each folder. <span class="see">Not built: Close group, a view other than the picture in a tab, pinning, keys between groups</span></dd></div>
+      <div class="feature built"><dt>Next and previous tab <span class="stand">built</span> <kbd>Ctrl+Tab, Shift+Ctrl+Tab</kbd></dt><dd>Shows the tab after or before the open one, round at the ends. In a browser tab the browser keeps Ctrl+Tab for itself: there the palette, a click or the arrow keys in the tab bar do it. <span class="see"></span></dd></div>
+      <div class="feature built"><dt>Command palette <span class="stand">built</span> <kbd>Shift+Cmd/Ctrl+P</kbd></dt><dd>Every command of the editor with its shortcut, found by typing; Up and Down mark one, Enter runs it. <span class="see"></span></dd></div>
+      <div class="feature built"><dt>Context menus <span class="stand">built</span> <kbd></kbd></dt><dd>A right click on the text, a file or folder, a tab or a part of the picture (Boxes, Docs, Html) opens the commands of the palette that act on it, each with its shortcut; a part of the picture jumps to its text or copies it. In the desktop app the menu of the web view is gone. <span class="see"></span></dd></div>
+      <div class="feature built"><dt>Cut, copy, paste <span class="stand">built</span> <kbd>Cmd/Ctrl+X, Cmd/Ctrl+C, Cmd/Ctrl+V</kbd></dt><dd>Through the browser's editing, so undo takes them back; also in the menu of the text. <span class="see"></span></dd></div>
+      <div class="feature built"><dt>Go to definition <span class="stand">built</span> <kbd>Cmd/Ctrl+click, Ctrl+-</kbd></dt><dd>Follows where a value comes from, one step a click: a name goes to its declaration; a name of another file goes first to the import that brings it in, and from the name in the import into that file at its line; the path of an import opens its file. While the key is held, what a click follows is underlined, and the card of a name shows the key (⌘ on a Mac) and where it leads. Go back (Ctrl+-) returns to where the last step left. In the menu of the text and the palette it takes the name at the caret. <span class="see"></span></dd></div>
+      <div class="feature open"><dt>Menu bar of the desktop app <span class="stand">open</span> <kbd></kbd></dt><dd>File, Edit and View in the menu bar of the Mac with the same commands and shortcuts. <span class="see">work.axiom: Basic editing commands (desktop/src-tauri)</span></dd></div>
+    </dl>
+  </section>
+  <section class="feature-group">
+    <h3>The picture</h3>
+    <dl>
+      <div class="feature built"><dt>Ways <span class="stand">built</span> <kbd></kbd></dt><dd>Preview shows the object’s result. Choose an object by name when the file contains several results. Define a pure render or build map to change the result for a type. <span class="see"></span></dd></div>
+      <div class="feature built"><dt>Boxes <span class="stand">built</span> <kbd></kbd></dt><dd>The part as boxes nested like the text. <span class="see"></span></dd></div>
+      <div class="feature partial"><dt>Workflow <span class="stand">partial</span> <kbd></kbd></dt><dd>Follow the branches of a function. Test it with sample data or choose Edit to wire its steps and change its text. <span class="see">work.axiom: The keyboard on the canvas</span></dd></div>
+      <div class="feature built"><dt>Model <span class="stand">built</span> <kbd></kbd></dt><dd>A solid, turned and measured by its parameters. <span class="see"></span></dd></div>
+      <div class="feature built"><dt>Architecture <span class="stand">built</span> <kbd></kbd></dt><dd>The instances as boxes and the arrows of their fields. <span class="see"></span></dd></div>
+      <div class="feature partial"><dt>UI <span class="stand">partial</span> <kbd></kbd></dt><dd>A part of a type from axiom:ui drawn in the tab Html while the caret is in it; a press on a button changes its state. Beside the views a picker says which component is drawn and moves the caret to another. New UI file is in the plus and the menus; the palette opens the example examples/ui/counter.axiom. <span class="see">Not built: events of other controls (typing, a Select, a Slider, a key)</span></dd></div>
+      <div class="feature partial"><dt>Canvas <span class="stand">partial</span> <kbd>Shift+1, Shift+2, Shift+0</kbd></dt><dd>Drag a frame name to arrange it or click to visit its source. H pans and V interacts. Pinch or use Cmd/Ctrl and the wheel to zoom. Fit shows all frames. Theme and Font change the preview across documents. Choose Document to follow the file. <span class="see">work.axiom: a click on the preview selects the part under it</span></dd></div>
+      <div class="feature partial"><dt>Svg <span class="stand">partial</span> <kbd></kbd></dt><dd>A file in SVG drawn whole, as the picture it is, anew as it is typed; shown only as a picture, so nothing in it runs. A Markdown file is drawn whole by Docs. <span class="see">Not built: an SVG file imported as a value of its language</span></dd></div>
+      <div class="feature partial"><dt>Docs <span class="stand">partial</span> <kbd></kbd></dt><dd>The doc texts of the file as a page. <span class="see">work.axiom: Markdown values and .md files in the side Docs</span></dd></div>
+      <div class="feature built"><dt>Arrangement <span class="stand">built</span> <kbd></kbd></dt><dd>Where the picture's tab goes when it is shown: in a group beside the text, below it, or as a tab of the text's group; the setting Arrangement. Then it can be dragged anywhere, as every tab. <span class="see"></span></dd></div>
+    </dl>
+  </section>
+  <section class="feature-group">
+    <h3>The files</h3>
+    <dl>
+      <div class="feature built"><dt>Filter <span class="stand">built</span> <kbd>Cmd/Ctrl+P</kbd></dt><dd>Searches file names, paths and text, including abbreviations and small typos. Click a text result or press Enter on the first result to jump to it. Escape clears the search. <span class="see"></span></dd></div>
+      <div class="feature built"><dt>File list <span class="stand">built</span> <kbd></kbd></dt><dd>The files of the served folder, the standard library under axiom:. What the folder's axiom.axiom names in `system`, and axiom:, stand under System at the end, quiet, with the number of its files, closed until it is opened, filtered for or a file of it is shown in the files. Over them the project by its name in README.axiom and the branch. <span class="see"></span></dd></div>
+      <div class="feature built"><dt>Activity <span class="stand">built</span> <kbd></kbd></dt><dd>What agents say they do and which files changed, under the files. <span class="see"></span></dd></div>
+      <div class="feature built"><dt>New file <span class="stand">built</span> <kbd>Cmd/Ctrl+N</kbd></dt><dd>The plus over the files: a name, and empty or a UI to start with; a new UI file opens with the picture in its tab Html. In a browser tab the browser keeps Cmd/Ctrl+N: the plus or the palette makes one there. <span class="see"></span></dd></div>
+      <div class="feature built"><dt>Rename, delete <span class="stand">built</span> <kbd></kbd></dt><dd>In the menu of a file: a new name below the folder with the same ending, or deleting it after a question; nothing that is there is replaced, nothing outside the folder is touched, the standard library is refused. <span class="see"></span></dd></div>
+      <div class="feature built"><dt>Copy path <span class="stand">built</span> <kbd></kbd></dt><dd>In the menu of a file, a folder or a tab: its path below the folder. <span class="see"></span></dd></div>
+      <div class="feature built"><dt>Show in the files <span class="stand">built</span> <kbd></kbd></dt><dd>In the menu of a tab and in the palette: the file list shows the file, opening System when the file is of it. <span class="see"></span></dd></div>
+      <div class="feature built"><dt>Open a folder <span class="stand">built</span> <kbd>Cmd/Ctrl+O</kbd></dt><dd>In the desktop app, while it runs: the name of the folder over the files opens Open folder… (the dialog makes a new folder too), the folders opened before and Show folder in Finder; the palette has them too. What is typed is saved first, the page starts over on the new folder with its tabs. <span class="see"></span></dd></div>
+      <div class="feature built"><dt>Open a file from the Finder <span class="stand">built</span> <kbd></kbd></dt><dd>In the desktop app: it is the editor of .axiom and .ax files on the Mac, so a file opened in the Finder or with `open` shows in it, in the open folder when the file is in it, else in the project the file belongs to (the nearest folder above it with axiom.axiom or .git, never the home folder or one above it), else in the folder it lies in. What is typed is saved first. <span class="see"></span></dd></div>
+      <div class="feature built"><dt>Show in Finder <span class="stand">built</span> <kbd></kbd></dt><dd>In the desktop app, in the menu of a file: the Finder shows it. <span class="see"></span></dd></div>
+    </dl>
+  </section>
+  <section class="feature-group">
+    <h3>The settings</h3>
+    <dl>
+      <div class="feature built"><dt>Formula preview <span class="stand">built</span> <kbd></kbd></dt><dd>Join the preview to the current line with Roof, float it in a Bubble or show it on its own with Plain. <span class="see"></span></dd></div>
+      <div class="feature built"><dt>Caret <span class="stand">built</span> <kbd></kbd></dt><dd>Its shape while you type. <span class="see"></span></dd></div>
+      <div class="feature built"><dt>Blink <span class="stand">built</span> <kbd></kbd></dt><dd>The caret blinks. <span class="see"></span></dd></div>
+      <div class="feature built"><dt>Vim <span class="stand">built</span> <kbd></kbd></dt><dd>Normal, insert and visual mode. <span class="see"></span></dd></div>
+      <div class="feature built"><dt>Wiring on <span class="stand">built</span> <kbd></kbd></dt><dd>Turns the wiring on or off. <span class="see"></span></dd></div>
+      <div class="feature built"><dt>Ghost lines on <span class="stand">built</span> <kbd></kbd></dt><dd>Turns the ghost lines on or off. <span class="see"></span></dd></div>
+      <div class="feature built"><dt>Values on hover on <span class="stand">built</span> <kbd></kbd></dt><dd>Turns the values on hover on or off. <span class="see"></span></dd></div>
+      <div class="feature built"><dt>Whole lines <span class="stand">built</span> <kbd></kbd></dt><dd>A finding or an open state tints its whole line. <span class="see"></span></dd></div>
+      <div class="feature built"><dt>Focus level <span class="stand">built</span> <kbd></kbd></dt><dd>Off, 1 or 2, as Cmd/Ctrl+E steps. <span class="see"></span></dd></div>
+      <div class="feature built"><dt>Blocks <span class="stand">built</span> <kbd></kbd></dt><dd>Nested, Indented, Stream, or Nested with the other side by side. <span class="see"></span></dd></div>
+      <div class="feature built"><dt>Arrangement of the picture <span class="stand">built</span> <kbd></kbd></dt><dd>Beside, Below or Tabs. <span class="see"></span></dd></div>
+      <div class="feature built"><dt>Notation <span class="stand">built</span> <kbd></kbd></dt><dd>Choose how to read and type operators. Files use the same signs in every view. <span class="see"></span></dd></div>
+      <div class="feature built"><dt>Own words <span class="stand">built</span> <kbd></kbd></dt><dd>Words of your own for signs. <span class="see"></span></dd></div>
+    </dl>
+  </section>
+</div>
