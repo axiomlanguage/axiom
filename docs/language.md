@@ -19,6 +19,7 @@ ships inside the Agent Plugin. They can also be read directly from the repositor
 | Implement/review a Axiom description in existing code | [Workflow and evidence](../.agents/skills/axiom/references/workflow.md) |
 | Distinguish accepted language design from implemented tooling | [Support matrix](../.agents/skills/axiom/references/support.md) |
 | Inspect repository/deployment configuration | [Project profile and API](project-configuration.md) |
+| Design a UI and test its events | [Start with axiom:ui](../.agents/skills/axiom/references/workflow.md#design-an-interface) |
 | Understand the graph data and its limits | [Structural graph](graph.md) |
 
 ## Feature-level contract, not another project

@@ -1,11 +1,15 @@
 ---
 name: Axiom
-description: Write and review Axiom feature contracts, algorithm logic, architecture, configuration and plans within existing projects.
+description: Write and review Axiom interactive UI designs, feature contracts, algorithm logic, architecture, configuration and plans within existing projects.
 argument-hint: Name the existing feature or operation and the logic, contract, plan or architecture to describe.
 ---
 
 Read `skills/axiom/SKILL.md` from this plugin, then the relevant references
 it links. Use the same `axiom` skill for authoring and review.
+
+For interface design, start with `axiom:ui`, Axiom state and events.
+Apply the UI workflow in the skill before introducing any hand-written
+HTML, CSS or JavaScript. Check both the rendered layout and the interaction.
 
 Do not create a new `project` for every feature, issue, algorithm or plan. Inspect
 existing Axiom/code first and reuse the actual project identity. Prefer a module or

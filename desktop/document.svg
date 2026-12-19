@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+<!-- The icon of a file of the language (.axiom, .ax) in the Finder: a sheet with a folded corner and
+     the mark of assets/logo/axiom-mark.svg in #111111, as in icon.svg. Copy the mark's paths again
+     when the mark changes, then run: npx tauri icon document.svg -o <a new folder>, and keep its
+     icon.icns as src-tauri/icons/document.icns -->
+<path d="M248 64H632L832 264V904a56 56 0 0 1-56 56H248a56 56 0 0 1-56-56V120a56 56 0 0 1 56-56Z" fill="#f4f4f4" stroke="#c4c4c4" stroke-width="8" stroke-linejoin="round"/>
+<path d="M632 64V208a56 56 0 0 0 56 56H832Z" fill="#d6d6d6" stroke="#c4c4c4" stroke-width="8" stroke-linejoin="round"/>
+<g transform="translate(320 452) scale(6)">
+<clipPath id="mark"><path d="M-62.95 -109.89L117.52 184.11L-138.16 341.05L-318.63 47.05ZM-46.30 -120.11L134.17 173.89L389.85 16.95L209.38 -277.05Z"/></clipPath><g clip-path="url(#mark)"><path d="M35.68 11.00L46.88 11.00L21.10 53.00L9.90 53.00Z" fill="#111111" stroke="#111111" stroke-width="5.6" stroke-linejoin="round" /><path d="M21.33 39.75L42.67 39.75L42.67 47.25L21.33 47.25Z" fill="#111111"/></g><path d="M17.12 11.00L28.32 11.00L54.10 53.00L42.90 53.00Z" fill="#111111" stroke="#111111" stroke-width="5.6" stroke-linejoin="round" />
+</g>
+</svg>

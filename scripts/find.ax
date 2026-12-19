@@ -1,0 +1,325 @@
+// Find a point in everything that is written in Axiom, read as one graph.
+// Input: one tar stream or several, one after another, such as `git archive
+// --prefix=<name>/ HEAD` of each repository that is read together. The
+// program opens no file and knows no remote. Only `.axiom` and `.ax` files
+// are read.
+// The first argument selects what is written:
+//   `search <word>...` lists the points every word is found at, best first;
+//   `around <name>` lists the points of that name, the points directly
+//                   inside them and every line of code that names them;
+//   `points` lists every point;
+//   `export` writes every point as one line of JSON, the whole graph as
+//            one file: its number, the number of the point it stands in,
+//            its kind, name, path, line and text, and the names its code
+//            mentions;
+//   `selftest` checks the rules below.
+// A point is a file, a block, a set, a member of a set, a map, a field, a
+// value, an instance, an import or a `doc`, `todo`, `rule` or `open` text.
+// Points are read from the shape of a line, not by the checker: a name is
+// compared by its spelling and no import is followed. The program ends with
+// 1 when nothing is found.
+// The rules are in find-rules.ax; this file reads the stream and the
+// arguments and checks the rules.
+import { Terminal, Process } from "axiom:effects"
+import { Storage } from "../compiler/host.ax"
+import {
+    lowerByte, at, bump, point, inside, scanFile, count1, summary, setPath, ask, fresh
+} from "../compiler/find-rules.ax"
+
+// ---------------------------------------------------------------- the stream
+
+axiomPath: Integer -> Bool ! {Storage} = {
+    unused in Integer => {
+        let n = load(1100)
+        if n > 3 and load(512 + n - 3) == 46 and load(512 + n - 2) == 97 and load(512 + n - 1) == 120 { return true }
+        if n < 7 { return false }
+        if load(512 + n - 6) != 46 or load(512 + n - 5) != 97 or load(512 + n - 4) != 120 { return false }
+        return load(512 + n - 3) == 105 and load(512 + n - 2) == 111 and load(512 + n - 1) == 109
+    }
+}
+
+cutShort: Integer -> Integer ! {Terminal} = {
+    unused in Integer => {
+        out("The stream ended inside a file.")
+        put(10)
+        return stop(65)
+    }
+}
+
+// 1 with a full block, 0 at the end of the input.
+readBlock: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        var k = 0
+        while k < 512 {
+            let c = get(0)
+            if c < 0 {
+                if k == 0 { return 0 }
+                return cutShort(0)
+            }
+            store(k, c)
+            k = k + 1
+        }
+        return 1
+    }
+}
+
+emptyBlock: Integer -> Bool ! {Storage} = {
+    unused in Integer => {
+        var k = 0
+        while k < 512 {
+            if load(k) != 0 { return false }
+            k = k + 1
+        }
+        return true
+    }
+}
+
+entrySize: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        var value = 0
+        var k = 124
+        while k < 136 {
+            let c = load(k)
+            if c >= 48 and c <= 55 {
+                value = value * 8 + c - 48
+            } else {
+                if c != 0 and c != 32 { return stop(65) }
+            }
+            k = k + 1
+        }
+        return value
+    }
+}
+
+buildPath: Integer -> Integer ! {Storage} = {
+    unused in Integer => {
+        var n = 0
+        var k = 345
+        while k < 500 and load(k) != 0 {
+            store(512 + n, load(k))
+            n = n + 1
+            k = k + 1
+        }
+        if n > 0 {
+            store(512 + n, 47)
+            n = n + 1
+        }
+        k = 0
+        while k < 100 and load(k) != 0 {
+            store(512 + n, load(k))
+            n = n + 1
+            k = k + 1
+        }
+        store(1100, n)
+        return n
+    }
+}
+
+padding: Integer -> Integer ! {} = {
+    size in Integer => (512 - size % 512) % 512
+}
+
+discard: Integer -> Integer ! {Terminal, Storage} = {
+    size in Integer => {
+        var left = size + padding(size)
+        while left > 0 {
+            if get(0) < 0 { return cutShort(0) }
+            left = left - 1
+        }
+        return 0
+    }
+}
+
+readContent: Integer -> Integer ! {Terminal, Storage} = {
+    size in Integer => {
+        var k = 0
+        while k < size {
+            let c = get(0)
+            if c < 0 { return cutShort(0) }
+            store(400000 + k, c)
+            k = k + 1
+        }
+        k = padding(size)
+        while k > 0 {
+            if get(0) < 0 { return cutShort(0) }
+            k = k - 1
+        }
+        return 0
+    }
+}
+
+// One entry of the stream, 0 at its end. The two empty blocks that close
+// an archive are passed over, so that a second archive can follow.
+nextEntry: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        if readBlock(0) == 0 { return 0 }
+        if emptyBlock(0) { return 1 }
+        let size = entrySize(0)
+        let kind = load(156)
+        buildPath(0)
+        if (kind != 48 and kind != 0) or not axiomPath(0) {
+            discard(size)
+            return 1
+        }
+        if size > 600000 {
+            bump(1107)
+            discard(size)
+            return 1
+        }
+        readContent(size)
+        scanFile(size)
+        return 1
+    }
+}
+
+// ---------------------------------------------------------------- self test
+
+// the cell: 1103 the points, 1104 what was found, 1119 the uses.
+expect: (Text, Integer, Text, Integer, Integer) -> Integer ! {Terminal, Storage} = {
+    (text, mode, words, cell, expected) in (Text, Integer, Text, Integer, Integer) => {
+        bump(1113)
+        fresh(mode)
+        ask(words)
+        setPath("kept/Shop.axiom")
+        var k = 0
+        while k < count(text) {
+            store(400000 + k, byteAt(text, k))
+            k = k + 1
+        }
+        store(1115, 2)
+        store(1127, 1)
+        scanFile(k)
+        store(1115, 0)
+        store(1127, 0)
+        if load(cell) == expected { return 0 }
+        bump(1112)
+        out("text ")
+        out(text)
+        out(" asked ")
+        out(words)
+        out(" gave ")
+        decimal(load(cell))
+        out(", expected ")
+        decimal(expected)
+        return put(10)
+    }
+}
+
+// The rank of the first answer a search keeps for a text.
+expectRank: (Text, Text, Integer) -> Integer ! {Terminal, Storage} = {
+    (text, words, expected) in (Text, Text, Integer) => {
+        expect(text, 0, words, 1105, 1)
+        bump(1113)
+        if load(2000) == expected { return 0 }
+        bump(1112)
+        out("rank of ")
+        out(words)
+        out(" in ")
+        out(text)
+        out(" was ")
+        decimal(load(2000))
+        out(", expected ")
+        decimal(expected)
+        return put(10)
+    }
+}
+
+selftest: Integer -> Integer ! {Terminal, Storage} = {
+    unused in Integer => {
+        // The file itself is a point.
+        expect("", 2, "", 1103, 1)
+        expect("// only a comment\n", 2, "", 1103, 1)
+        expect("Shop {\n    price: Natural\n}\n", 2, "", 1103, 3)
+        expect("Colour = {red, green, blue}\n", 2, "", 1103, 5)
+        expect("Colour = {\n    red, green,\n    blue\n}\nShop\n", 2, "", 1103, 6)
+        expect("Size = 1..256\n", 2, "", 1103, 2)
+        expect("Along = {\"in\", \"to\", \"on\"}\n", 2, "", 1103, 5)
+        expect("price: Shop -> Natural ! {} = {\n    s => {\n        total = 1\n    }\n}\nShop\n", 2, "", 1103, 3)
+        expect("Project shop {\n    title = \"Shop\"\n    repo = \"example/shop\"\n}\n", 2, "", 1103, 4)
+        expect("Rust \"name_policy\" { source = \"a.ax\" }\n", 2, "", 1103, 2)
+        expect("target Shop Open {\n    Shop Sign {\n        uses Open\n    }\n}\n", 2, "", 1103, 3)
+        expect("import { Shop } begin \"./shop.axiom\"\ndoc \"A { brace in a text\"\nShop\n", 2, "", 1103, 4)
+        expect("if a == b { return 1 }\nx => y\n(a, b) => c\n", 2, "", 1103, 1)
+        // The export counts the same points.
+        expect("Shop {\n    price: Natural\n    doc \"A \\\"quoted\\\" text\"\n}\nColour = {red, green}\n", 3, "", 1103, 7)
+        // A search: every word has to be found, and one of them at the point.
+        expect("Shop {\n    price: Natural\n}\n", 0, "price", 1104, 1)
+        expect("Shop {\n    price: Natural\n}\n", 0, "natural", 1104, 1)
+        expect("Shop {\n    price: Natural\n}\n", 0, "shop", 1104, 2)
+        expect("Shop {\n    price: Natural\n}\n", 0, "kept", 1104, 0)
+        expect("Shop {\n    price: Natural\n}\n", 0, "kept price", 1104, 1)
+        expect("Shop {\n    price: Natural\n}\n", 0, "price garden", 1104, 0)
+        expect("// price in a comment\nShop\n", 0, "price", 1104, 0)
+        expect("Shop {\n    doc \"The price of a thing\"\n}\n", 0, "thing", 1104, 1)
+        expectRank("openStall: Natural\n", "openstall", 0)
+        expectRank("openStall: Natural\n", "open", 1)
+        expectRank("openStall: Natural\n", "stall", 2)
+        expectRank("openStall: Natural\n", "enst", 3)
+        expectRank("openStall: Natural\n", "natural", 4)
+        expectRank("open_stall: Natural\n", "stall", 2)
+        expectRank("Garden {\n    price: Natural\n}\n", "garden price", 5)
+        // Around a name: what it is, its parts and the lines that name it.
+        expect("Shop {\n    price: Natural\n    Till {\n        cash: Natural\n    }\n}\nsells: Shop -> Natural\n", 1, "Shop", 1104, 2)
+        expect("Shop {\n    price: Natural\n}\nsells: Shop -> Natural\n// Shop\nshopping: Natural\nshop: Natural\n", 1, "Shop", 1119, 1)
+        expect("Colour = {red, green}\npaint: Colour -> Colour\n", 1, "Colour", 1119, 1)
+        expect("Colour\ndoc \"A Colour and $Colour\"\nfile = \"./Colour-list.axiom\"\n", 1, "Colour", 1119, 1)
+        expect("Shop {\n    doc \"A text that goes on\n    Till {\n    and ends\"\n    Till {\n        cash: Natural\n    }\n}\n", 2, "", 1103, 7)
+        expect("Shop {\n    doc \"A text that goes on\n    over the garden\"\n}\n", 0, "garden", 1104, 1)
+        expect("Garden\n", 1, "Shop", 1119, 0)
+        count1("cases", load(1113))
+        count1("failed", load(1112))
+        if load(1112) > 0 { return 1 }
+        return 0
+    }
+}
+
+usage: Integer -> Integer ! {Terminal} = {
+    unused in Integer => {
+        out("usage: find search <word>... | around <name> | points | export | selftest < tar stream")
+        put(10)
+        return 2
+    }
+}
+
+// The asked words from the arguments after the first; a search takes them
+// in small letters.
+askArguments: Integer -> Integer ! {Process, Storage} = {
+    unused in Integer => {
+        var word = 0
+        while word < 8 and argumentByte(2 + word, 0) >= 0 {
+            var size = 0
+            while size < 63 and argumentByte(2 + word, size) >= 0 {
+                var c = argumentByte(2 + word, size)
+                if load(1117) == 0 { c = lowerByte(c) }
+                store(1400 + 64 * word + size, c)
+                size = size + 1
+            }
+            store(1390 + word, size)
+            word = word + 1
+        }
+        store(1116, word)
+        return word
+    }
+}
+
+main: Integer -> Integer ! {Terminal, Process, Storage} = {
+    unused in Integer => {
+        let first = argumentByte(1, 0)
+        let second = argumentByte(1, 1)
+        var mode = -1
+        if first == 115 and second == 101 and argumentByte(1, 2) == 97 { mode = 0 }
+        if first == 97 { mode = 1 }
+        if first == 112 { mode = 2 }
+        if first == 101 { mode = 3 }
+        if first == 115 and second == 101 and argumentByte(1, 2) == 108 { return selftest(0) }
+        if mode < 0 { return usage(0) }
+        fresh(mode)
+        let words = askArguments(0)
+        if mode == 0 and words == 0 { return usage(0) }
+        if mode == 1 and words != 1 { return usage(0) }
+        while nextEntry(0) == 1 {
+            pass
+        }
+        return summary(0)
+    }
+}
