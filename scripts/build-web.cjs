@@ -7,8 +7,8 @@ mkdirSync(out, { recursive: true });
 // editor.axiom: the description of the page, read by the page itself (web/src/page.ts).
 // embed.html: the host of one embed, served with a policy of its own (crates/axiom-cli/src/serve.rs).
 for (const file of ['index.html', 'embed.html', 'style.css', 'editor.axiom', 'features.html']) copyFileSync(resolve(root, 'web', file), resolve(out, file));
-// The fonts (OFL-1.1), from web/fonts with their licences: FiraCode Nerd Font SemiBold for code, JetBrains Mono for the rest.
-for (const file of ['FiraCodeNerdFont-SemiBold.woff2', 'FiraCodeNerdFont.LICENSE.txt', 'JetBrainsMono-Variable.woff2', 'JetBrainsMono.LICENSE.txt']) copyFileSync(resolve(root, 'web/fonts', file), resolve(out, file));
+// The fonts (OFL-1.1), from web/fonts with their licences: Fira Code SemiBold for code, JetBrains Mono for the rest.
+for (const file of ['FiraCode-SemiBold.woff2', 'FiraCode.LICENSE.txt', 'JetBrainsMono-Variable.woff2', 'JetBrainsMono.LICENSE.txt']) copyFileSync(resolve(root, 'web/fonts', file), resolve(out, file));
 copyFileSync(resolve(root, 'out/src/axiom_core.wasm'), resolve(out, 'axiom_core.wasm'));
 
 // One document binding, bundled with Yjs for every editor host, including offline builds.

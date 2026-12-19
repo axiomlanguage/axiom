@@ -1,0 +1,69 @@
+import { Manuscript, Article, Blank, Heading, Example, Paragraph, Section, Markdown } from "./markdown.axiom"
+
+Manuscript page {
+    Article "metadata" { title = "The editor", group = "Tools", position = "2", about = "axiom serve opens an editor for one folder in the browser: text, workflows and what agents do." }
+    Blank
+    Heading "The editor"
+    Blank
+    Example "axiom serve" { language = "sh" }
+    Blank
+    Paragraph "serves one folder as a page at `http://127.0.0.1:4870/`. The core runs in the page, as it does on this site: on every change the text is read and checked."
+    Blank
+    Section "Two views of one file"
+    Blank
+    Paragraph "A file is shown nested, as a stream, or both side by side. Both views can be changed. While the text reads and has no error, the other view follows and the file is saved. While it does not, nothing is saved and the finding is marked at its place."
+    Blank
+    Section "Routes"
+    Blank
+    Paragraph "The editor shows where the members of a set go. A member a case takes is marked as wired. One that no case takes is marked open, with a note such as `open: usbA`. Every project, namespace and component carries its state: nothing open and nothing touched, state kept at its ends, or open."
+    Blank
+    Section "The picture"
+    Blank
+    Paragraph "Next to the text, the same file as boxes: every project, config, component and function is a box, nested like the text and as large as its share of it. A click on a box puts the caret at its place."
+    Blank
+    Section "A function as a workflow"
+    Blank
+    Paragraph "The picture has a second side. There every function with a body is a graph: its input is the trigger, a call is an action with one dot for each outcome, a `match` over a value is a decision, and what a branch gives is an end. A member no case takes is an open dot."
+    Blank
+    Example "Order = {small, large}\nPayment = {paid, declined}\nResult = {shipped, refused, waiting}\neffect Bank\neffect Post\n\ncharge: Order -> Payment ! {Bank}\nship: Order -> {shipped, waiting} ! {Post}\n\nhandle: Order -> Result ! {Bank, Post} = {\n    order in Order => match charge(order): Payment {\n        declined => refused\n        paid => return ship(order)\n    }\n}" { language = "axiom shop.axiom flow" }
+    Blank
+    Paragraph "A node names the set it takes and, in the row under its head, the set it pushes on; where that set is split, the row counts the cases and each case leaves by its own dot. The same set has the same colour on every node and wire, and a set written as `List(…)` or `Set(…)` is drawn as many: its name is underlined twice and its wire is wider. The checker does not read those two names yet; the drawing only goes by how the type is written."
+    Blank
+    Paragraph "The canvas under this text is the editor's own, and it writes: a dot is wired to a result, an action or a step that is already there, and its case appears in the text. A strip under the canvas changes the function an action calls, what it is given and what an end gives. Each change is one place of the text; every other byte stays, and undo takes it back."
+    Blank
+    Paragraph "The graph is read from the text every time. The editor keeps only where a node was dragged to, in the browser; this page keeps nothing. What it cannot read as a step is shown as written and never rewritten. `Run` walks through the outcomes a person picks; nothing is called."
+    Blank
+    Section "A solid as a model"
+    Blank
+    Paragraph "The picture has a third side, **Model**. It draws one solid of the open text: the last one, which is what the text builds up to, or the one chosen in the row above the picture. Drag turns it, Shift and drag moves it, the wheel comes nearer, and a double click or **Fit** shows the whole again. A click on a face selects the instance of the shape it belongs to, and the caret in a part lights the faces of that part."
+    Blank
+    Paragraph "Under the picture stand the name of the solid, the size of the box it stands in, in millimetres, and what could not be read, such as a size left open. [Solids](/docs/solids/) lists the shapes and has the same view on a text."
+    Blank
+    Section "Values on hover"
+    Blank
+    Paragraph "Rest the pointer on a name and the editor shows its value beside it, drawn as its type says: a colour as a swatch, a member of a set as a row of its members, a number of a range as a slider, a solid as a model with its sizes. Picking one writes it where the value stands. Nothing in the text asks for it; below, every value is drawn as the editor would draw it."
+    Blank
+    Example "Colour\nTone = {plain, loud, quiet}\n\naccent: Colour = \"#86d9ea\"\n\ntone: Tone = loud" { language = "axiom look.axiom shown" }
+    Blank
+    Paragraph "A type is drawn by a function on it, found by what it says: one input of the type, no effects (`! {}`) and a result something draws. With `import Dial from \"./dial.jsx\"`, the function `dial: Angle -> Dial ! {}` draws every `Angle` with the component that file exports. The component is given the value, the set it has to be in and `change`; it runs alone in a frame without a network, and what it changes is written only if the set holds it. Without a function, a destination with a text for the type draws it, and without either the value is drawn by its shape. The editor runs renderers; the examples on these pages do not."
+    Blank
+    Paragraph "The language has no word for this: `check`, `verify` and `fmt` treat the file as before. The older lines `show(name)`, `show Type = Name` and `@show` are retired: they show nothing, and `check` says so."
+    Blank
+    Section "What agents do"
+    Blank
+    Paragraph "An agent tells the editor what it is doing, for whom and where:"
+    Blank
+    Example "axiom say \"Writes the docs\" --as wren --for Ada --on work.axiom:155\naxiom say --leave --as wren" { language = "sh" }
+    Blank
+    Paragraph "The editor lists it under the person it works for and marks the lines a change touched. What an agent says is shown as said: nothing checks it. For a change found on disk the editor names the agents that said they were on that file, as a guess with a question mark."
+    Blank
+    Paragraph "A harness can say it for its agent. `axiom say --hook` reads what the harness hands its hook and reports the tool and the file, never a command or a prompt. It reaches an editor on the same machine and no other."
+    Blank
+    Section "A text without a file"
+    Blank
+    Paragraph "The playground of the editor holds a text that belongs to no file. Its address carries the text, so a link shows someone exactly what you see. The [playground of this site](/play/) reads the same kind of link."
+    Blank
+    Section "The editor is described in Axiom"
+    Blank
+    Paragraph "The look of the editor is a file in Axiom: its spaces, sizes and colours are sets, and every value of the page is held to them. Open that file in the editor and the page follows each valid change."
+}

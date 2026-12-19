@@ -1,0 +1,45 @@
+import { Manuscript, Article, Blank, Heading, Markup, Paragraph, Example, Section, DataTable, TableRow, Bullet, Markdown } from "./markdown.axiom"
+
+Manuscript page {
+    Article "metadata" { title = "Stamps and signing", group = "In design", position = "1", about = "A first line that says who approved a file, and to what. In design." }
+    Blank
+    Heading "Who said yes, and to what."
+    Blank
+    Markup "<Design>"
+    Blank
+    Paragraph "Nothing on this page is built yet. It is the design as it stands, and it may change."
+    Blank
+    Markup "</Design>"
+    Blank
+    Paragraph "The first line of a file may carry a stamp: who approved it, when, at which commit, the hash of the text below, and one signature over these claims."
+    Blank
+    Example "@approved by \"ada\" at 2026-12-06T08:14Z commit \"4f1c2ab\" hash \"sha256:2bc59217\" sig \"c2lnbmVk\"\n\nproject Shop {\n    component Channel {\n        config {\n            name: Text = \"web\"\n        }\n    }\n}" { language = "axiom shop.axiom sketch" }
+    Blank
+    Section "What a stamp reads"
+    Blank
+    DataTable {
+        TableRow "| State | When |"
+        TableRow "| --- | --- |"
+        TableRow "| approved | the signature holds and the hash is the one of the text below |"
+        TableRow "| changed | the signature holds, the text below is another one now |"
+        TableRow "| forged | the signature does not hold |"
+        TableRow "| none | there is no stamp |"
+    }
+    Blank
+    Paragraph "An edit leaves the stamp where it is; it then reads changed, and shows since when. A stamp blocks nothing. It answers one question: what happened since someone said yes."
+    Blank
+    Paragraph "The homepage shows this with a text you can change: it compares the hash and nothing else."
+    Blank
+    Section "Signing a part"
+    Blank
+    Paragraph "A file is a tree, and a part of it is a set of nodes. Signing takes a set, so it works for one node, for everything under a node, and for a set made from others."
+    Blank
+    Example "axiom sign --below /shop\naxiom sign --below /shop --exclude --below /shop/web\naxiom revoke --below /shop --reason \"changed the channel\"" { language = "sh" }
+    Blank
+    Paragraph "Nothing is taken back by deleting: the record of signatures only grows, and a revocation is one more line in it."
+    Blank
+    Section "Open questions"
+    Blank
+    Bullet "Whether every file has to carry a stamp line to be valid, and what that line holds before anyone has approved the file."
+    Bullet "Who may sign, and where the key lives."
+}

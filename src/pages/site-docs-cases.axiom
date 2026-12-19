@@ -1,0 +1,33 @@
+import { Manuscript, Article, Blank, Heading, Paragraph, Example, Section, Markup, Markdown } from "./markdown.axiom"
+
+Manuscript page {
+    Article "metadata" { title = "Cases", group = "Language", position = "3", about = "A body is one case for each member of the input set; a member no case takes stays open." }
+    Blank
+    Heading "Every member gets an answer."
+    Blank
+    Paragraph "A body says, for each member of the input set, what comes out. It is written after the contract."
+    Blank
+    Example "Port = {hdmi, usbC, aux, usbA}\n\nproject Desk {\n    namespace Signal {\n        kind: Port -> {picture, sound, data} ! {} = {\n            hdmi => picture\n            usbC => picture\n            aux => sound\n            usbA => data\n        }\n    }\n}" { language = "axiom signal.axiom" }
+    Blank
+    Paragraph "Every port has its case, and the function touches nothing."
+    Blank
+    Section "A member no case takes"
+    Blank
+    Paragraph "Take the line `usbA => data` away. Nothing catches the missing member behind a default. It is open, and the note says which one."
+    Blank
+    Example "Port = {hdmi, usbC, aux, usbA}\n\nproject Desk {\n    namespace Signal {\n        kind: Port -> {picture, sound, data} ! {} = {\n            hdmi => picture\n            usbC => picture\n            aux => sound\n        }\n    }\n}" { language = "axiom signal.axiom" }
+    Blank
+    Section "A case that decides further"
+    Blank
+    Paragraph "A case can ask another function and decide on what comes back. `match` names what it asks and the whole set that may come back, so a member that is not handled shows there too."
+    Blank
+    Example "Port = {hdmi, usbC, aux, usbA}\n\nproject Desk {\n    namespace Signal {\n        kind: Port -> {picture, sound, data} ! {} = {\n            hdmi => picture\n            usbC => picture\n            aux => sound\n            usbA => data\n        }\n    }\n\n    namespace Hub {\n        route: Port -> {shown, ignored} ! {} = {\n            hdmi => shown\n            usbC => {\n                match kind(usbC): {picture, sound, data} {\n                    picture => return shown\n                    data => return ignored\n                }\n            }\n            aux => ignored\n        }\n    }\n}" { language = "axiom hub.axiom" }
+    Blank
+    Paragraph "Two things are open here: `route` has no case for `usbA`, and the `match` has none for `sound`."
+    Blank
+    Markup "<Design>"
+    Blank
+    Paragraph "Cases are read and their routes are shown: which member a case takes and which is open. That is a view, not a proof. `axiom check` does not report an open case as a finding, and `axiom verify` says that a body is outside what it decides. Proving that every member is handled and that each result belongs to the result set is in design."
+    Blank
+    Markup "</Design>"
+}

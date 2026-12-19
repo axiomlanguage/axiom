@@ -1,0 +1,35 @@
+import { Manuscript, SandboxPage, Blank, Heading, Paragraph, Markup, Example, Markdown } from "./markdown.axiom"
+
+Manuscript page {
+    SandboxPage "metadata" { title = "Playground", about = "Write Axiom and see what the checker says, in the browser." }
+    Blank
+    Heading "Playground"
+    Blank
+    Paragraph "Write Axiom here. The checker runs in this page and answers on every change; **Nested** and **Stream** show the same text in its two surfaces. Under the text is the node editor: a function with a body is drawn as its workflow, and wiring a dot or picking in the strip writes the text. The icon example exports SVG, and `bracket.axiom` builds a solid: its picture follows the text, and a click on a face selects the text of its shape. Nothing leaves your browser."
+    Blank
+    Markup "<div class=\"examples\" data-examples>"
+    Blank
+    Example "Order = {small, large}\nPayment = {paid, declined}\nResult = {shipped, refused, waiting}\neffect Bank\neffect Post\n\ncharge: Order -> Payment ! {Bank}\nship: Order -> {shipped, waiting} ! {Post}\n\nhandle: Order -> Result ! {Bank, Post} = {\n    order in Order => match charge(order): Payment {\n        declined => refused\n        paid => return ship(order)\n    }\n}" { language = "axiom shop.axiom flow" }
+    Blank
+    Example "Port = {hdmi, usbC, aux, usbA}\n\nproject Desk {\n    config setup {\n        plugged: Port = hdmi\n        spare: Port\n    }\n}" { language = "axiom desk.axiom flow" }
+    Blank
+    Example "Draft\neffect Storage\nSaveResult = {saved, invalid, unavailable}\n\nsave: Draft | {null} -> SaveResult ! {Storage}" { language = "axiom save.axiom flow" }
+    Blank
+    Example "Port = {hdmi, usbC, aux, usbA}\n\nproject Desk {\n    namespace Signal {\n        kind: Port -> {picture, sound, data} ! {} = {\n            hdmi => picture\n            usbC => picture\n            aux => sound\n            usbA => data\n        }\n    }\n\n    namespace Hub {\n        route: Port -> {shown, ignored} ! {} = {\n            hdmi => shown\n            usbC => {\n                match kind(usbC): {picture, sound, data} {\n                    picture => return shown\n                    data => return ignored\n                }\n            }\n            aux => ignored\n        }\n    }\n}" { language = "axiom routes.axiom flow" }
+    Blank
+    Example "Draft\neffect Storage\nSaveResult = {saved, invalid, unavailable}\n\nproject Notes {\n    component Web {\n        uses Api\n    }\n\n    component Api {\n        config {\n            maxLength: Natural = 2000\n            retries: {0, 1, 2, 3} = 3\n        }\n\n        save: Draft -> SaveResult ! {Storage}\n    }\n}" { language = "axiom notes.axiom flow" }
+    Blank
+    Example "Space = {0, 4, 8, 16}\n\nproject Page {\n    config shape {\n        gap: Space = 8\n    }\n\n    config button {\n        pad: Space = -> shape.gap\n    }\n}" { language = "axiom page.axiom flow" }
+    Blank
+    Example "Icon compass {\n    fill = \"#2685d7\"\n    shape = (frame & disk) \\ hole | needle\n\n    Rect2 frame {\n        x = 2\n        y = 2\n        width = 20\n        height = 20\n        radius = 3\n    }\n\n    Circle2 disk {\n        x = 12\n        y = 12\n        radius = 11\n    }\n\n    Circle2 hole {\n        x = 12\n        y = 12\n        radius = 8\n    }\n\n    Path2 needle {\n        d = \"M 16 7 L 14 14 L 8 17 L 10 10 Z\"\n    }\n}" { language = "axiom icon.axiom shown" }
+    Blank
+    Example "// A bracket that holds a pipe to a wall: a plate with\n// four holes and a clamp on it. Lengths are millimetres,\n// angles degrees, z points up.\n\nBox plate {\n    wide = 80\n    deep = 50\n    high = 6\n    round = 2\n}\n\n// One hole, and the same hole three more times:\n// mirrored across x, and the pair across y.\nCylinder hole {\n    radius = 2.6\n    high = 20\n    x = 30\n    y = 16\n}\n\nMirror holes {\n    part = hole\n    across = x\n}\n\nMirror drilled {\n    part = holes\n    across = y\n}\n\n// The clamp lies along y and stands on the plate.\nCylinder sleeve {\n    radius = 14\n    high = 34\n    along = y\n    z = 17\n}\n\nCylinder bore {\n    radius = 10\n    high = 40\n    along = y\n    z = 17\n}\n\nFootHeight = {10, 14, 18}\n\nBox foot {\n    wide = 28\n    deep = 34\n    high: FootHeight = 14\n    z = 10\n}\n\n// The slot the pipe is pushed in through.\nBox slot {\n    wide = 9\n    deep = 40\n    high = 20\n    z = 30\n}\n\nbracket: Solid = (plate | foot | sleeve) \\ drilled \\ bore \\ slot" { language = "axiom bracket.axiom model" }
+    Blank
+    Markup "<div class=\"bottom\"><button type=\"button\" class=\"pb\" data-link><span class=\"label\"><svg class=\"i\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1\"/></svg><span data-word>Copy a link to this text</span></span></button></div>"
+    Blank
+    Markup "</div>"
+    Blank
+    Paragraph "Put the caret on a dimension to see it in the model. Click a face to select its part in the text. In the editor, resting the pointer on `foot` gives the foot its own preview with its sizes; the height slider has the three stops written in `FootHeight`."
+    Blank
+    Paragraph "The answers are the ones `axiom check` gives for a file on its own, with the editor's notes on what is open. For what each part of the language means, see the [docs](/docs/); for the shapes of a solid, [Solids](/docs/solids/)."
+}

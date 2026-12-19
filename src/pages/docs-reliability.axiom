@@ -1,0 +1,56 @@
+import { Manuscript, Heading, Blank, Paragraph, Section, Example, Numbered, Markdown } from "./markdown.axiom"
+
+Manuscript page {
+    Heading "Probabilities and checked effects"
+    Blank
+    Paragraph "Probability measures how often an outcome is selected in a model. An effect\nchanges or observes something outside the computation. They are separate: a\npure operation can describe uncertain outcomes, and writing a fixed value can\nbe deterministic and still be an effect."
+    Blank
+    Section "Describe a probability in Axiom"
+    Blank
+    Paragraph "The scalar checker can already express the interval for a number:"
+    Blank
+    Example "Probability = Number & 0..1\nchance: Probability = 0.25" { language = "axiom" }
+    Blank
+    Paragraph "A finite distribution lists its outcome probabilities explicitly:"
+    Blank
+    Example "Probability = Number & 0..1\n\nDist dieRoll {\n    Outcomes = {hit, miss}\n    hit: Probability = 0.25\n    miss: Probability = 0.75\n}" { language = "axiom" }
+    Blank
+    Paragraph "The checker verifies an exact total of one and rejects duplicates and probabilities\noutside the interval. The optional Outcomes set demands exact coverage. Entries\nuse plain decimal literals with up to 18 fractional digits after removing trailing\nzeros; the checker does not execute a draw."
+    Blank
+    Paragraph "The Rust host API's\n`Distribution::new(&[1, 3])` models two outcomes with exact probabilities\n`1/4` and `3/4`. A uniformly chosen ticket in `0..total_weight()` (exclusive\nupper bound) selects an outcome. The caller supplies the ticket; the model\ndoes not read a random source. Empty and zero-total distributions and sums\nthat overflow a 64-bit unsigned integer are rejected."
+    Blank
+    Section "Native Axiom examples"
+    Blank
+    Paragraph "With a built `axiomc` on the command path, run these commands at the\nrepository root. The [library](../compiler/reliability.ax) is pure Axiom.\nThe [reader](../compiler/checked-reading.ax) consumes one complete frame\nfrom standard input and accepts readings from 0 to 63."
+    Blank
+    Example "axiomc values compiler/probability.axiom\naxiomc compile --project . compiler/checked-reading.ax > reading.s\ncc reading.s -o reading\nprintf '\\021\\000\\000\\000\\000\\000\\000\\000\\012' | ./reading\nprintf '\\020\\000\\000\\000\\000\\000\\000\\000\\012' | ./reading" { language = "sh" }
+    Blank
+    Paragraph "Both frames print 17. The second has one changed payload bit.\nReplacing the first byte with octal 022 changes two bits and the\nreader exits with status 1 without printing a reading. A short or\nextra-long frame, or a value outside the permitted range, also fails.\nThe first eight bytes carry a signed two's-complement word in\nlittle-endian order. The last byte carries seven Hamming checks and\noverall parity. The representation covers every 64-bit pattern."
+    Blank
+    Paragraph "The encoder groups the 72 positions into nine octets. Each contributes\neight counts, one per check or parity bit. Each count uses six bits.\nAt most four contributions per octet reach any count, so the sum of\nnine octets stays below 64 in each position. The low bit of each count\ngives its parity. This packed sum fits in 48 bits."
+    Blank
+    Paragraph "`protect` encodes a trusted value. `decodeWord` and `validateWord`\nreturn the payload and an integrity status. The latter applies an\ninclusive range after correction. Rejection clears the payload. A caller\nmust check the status even when zero is a valid reading. The sample\ncalls its output function only when `admitted` succeeds. This does not\nmake arbitrary I/O fault tolerant. Three or more flips can go unnoticed\nor be miscorrected. The decoder and the original computation must work."
+    Blank
+    Paragraph "`chance` reduces the weight at a zero-based index to a fraction.\n`outcome` chooses the index for a supplied ticket in the half-open range\nfrom zero to the total. A zero weight receives no tickets. The native\nlist is limited to 31 entries and the sum must fit a positive signed\n64-bit integer. An invalid request gives the pair `0/0` or index −1.\nThe separate structural `Dist` check uses units of one quintillionth\nand does not sample the table."
+    Blank
+    Paragraph "[The bit impact example](../compiler/bit-impact.ax) replays the\n[axlang.dev experiment](https://axlang.dev/#ideas) on 16, 18, 25 and 59."
+    Blank
+    Example "axiomc compile --project . compiler/bit-impact.ax > impact.s\ncc impact.s -o impact\n./impact" { language = "sh" }
+    Blank
+    Paragraph "Each row gives the zero-based bit number followed by the largest\nabsolute change across those inputs. The columns correspond to a\nsingle flip before capping, before rounding and after rounding.\nFor bit 7 the changes are 48, 128 and 128. This measures the stated\ncalculation only. It says nothing about how often faults occur."
+    Blank
+    Section "Guard one effect"
+    Blank
+    Paragraph "The Rust core calls `protect` and `decodeWord` generated from\n[the Axiom library](../compiler/reliability.ax). The nine-byte codec\nuses no allocation or OS APIs. The host retains its unsigned ticket API. A host can protect a 64-bit word with eight check bits:"
+    Blank
+    Numbered "Encode trusted data with `ProtectedWord::encode` before storage/transfer." { ordinal = "1" }
+    Numbered "Decode and correct at most one flipped bit with `dispatch_checked`." { ordinal = "2" }
+    Numbered "Apply the caller's input constraints to the corrected word." { ordinal = "3" }
+    Numbered "Call the backend once, only if both checks pass." { ordinal = "4" }
+    Blank
+    Paragraph "For example, if a stored temperature setting of 17 has a single bit flipped,\nthe backend receives 17 after correction and validation. If two bits flip\nin that codeword, the backend is not called. The returned integrity status\ndistinguishes a clean input from a corrected one."
+    Blank
+    Paragraph "This is a software SECDED primitive, not system-wide ECC or authentication.\nIt can miss or miscorrect some patterns of three or more faults. It cannot\ncatch corruption before encoding, after decoding or within the decoder. The\nnine bytes must be read as one coherent snapshot: storage, memory mapping,\nownership, atomic commits and device permissions are the embedding host's\nresponsibility. Protect and validate any state outside the payload, including\nthe target and expected generation, separately."
+    Blank
+    Paragraph "A backend error does not imply that nothing happened. The checked dispatch\ndoes not retry, roll back an effect, or guarantee exactly-once execution across\ncalls. A device or service integration must define receipts, idempotency and\ncompensation where it needs them. These host primitives and checked distributions do not add executable\neffect or probability syntax to Axiom and do not add a bare-metal compiler\ntarget."
+}
