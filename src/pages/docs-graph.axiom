@@ -1,0 +1,19 @@
+import { Manuscript, Heading, Blank, Paragraph, Markdown } from "./markdown.axiom"
+
+Manuscript page {
+    Heading "Source-backed Axiom graph"
+    Blank
+    Paragraph "`src/graph.ts` exports `graphFromAnalysis(analysis, options?)` and\n`createAxiomGraph(sources, options?)`. The core imports no editor, filesystem,\nnetwork, renderer or runtime execution APIs. Consumers supply already-authorized\nsource snapshots, including unsaved text when appropriate."
+    Blank
+    Paragraph "The graph describes the supported structural subset: files, declarations,\ncontainment, imports, exact references and documentation references. Config\nfields and host references keep their source identity; an imported declaration\nis not copied for each consumer. Node locations use UTF-16 offsets. IDs stay\nstable across preceding text edits for an unambiguous URI/path, but are not\npersistent IDs across renames or moves."
+    Blank
+    Paragraph "Missing names become explicit unresolved nodes pointing to their reference site.\nAmbiguous names are not arbitrarily resolved. Draft files remain visible as\nunvalidated files and export no invented definitions. Markdown/MDX files remain\nopaque document nodes. Literal finite states do not become missing entities."
+    Blank
+    Paragraph "Default projection limits are 300 nodes and 900 edges. Omitted node/edge counts\nand `truncated` distinguish a bounded projection from a complete view. Every\nemitted edge has both endpoints in the projection. Consumers must also bound\nsource loading before invoking the parser."
+    Blank
+    Paragraph "This is not a control-flow graph, execution trace, dependency scheduler,\ndeployment observation or proof of algorithm behavior. The existing parser does\nnot fully understand the accepted future case-body language. `reference` means\nan authored reference, not an inferred network connection or function call."
+    Blank
+    Paragraph "The IDE owns layout, selection and navigation, not a second semantic model.\nChanging zoom or selection must never rewrite Axiom. Opening a node should recheck\nthe source snapshot before applying its location to avoid stale navigation."
+    Blank
+    Paragraph "Regression coverage in `test/graph.test.ts` checks containment/identity, missing\nand ambiguous references, draft imports, opaque docs, finite states, module\nreferences, cycles, limits, stable IDs, workspace isolation and non-mutation."
+}

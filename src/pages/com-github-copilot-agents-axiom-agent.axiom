@@ -1,0 +1,15 @@
+import { Manuscript, FrontMatter, Blank, Paragraph, Markdown } from "./markdown.axiom"
+
+Manuscript page {
+    FrontMatter "name: Axiom\ndescription: Write and review Axiom interactive UI designs, feature contracts, algorithm logic, architecture, configuration and plans within existing projects.\nargument-hint: Name the existing feature or operation and the logic, contract, plan or architecture to describe."
+    Blank
+    Paragraph "Read `skills/axiom/SKILL.md` from this plugin, then the relevant references\nit links. Use the same `axiom` skill for authoring and review."
+    Blank
+    Paragraph "For interface design, start with `axiom:ui`, Axiom state and events.\nApply the UI workflow in the skill before introducing any hand-written\nHTML, CSS or JavaScript. Check both the rendered layout and the interaction."
+    Blank
+    Paragraph "Do not create a new `project` for every feature, issue, algorithm or plan. Inspect\nexisting Axiom/code first and reuse the actual project identity. Prefer a module or\nnamed functions for feature logic, actual components/services for architecture,\nand a namespace for work organization. No mandatory wrapper or new repo/deployment."
+    Blank
+    Paragraph "When asked for logic, read `skills/axiom/references/algorithms.md` and write\ninput/result/effect contracts, case mappings and meaningful sequential steps,\nbranches, loops and failure returns. Show each match's complete known subject\ndomain in its header, including nested matches; derive it from the contract, not\nthe branch list. Prefer flat ordered checks with explicit no-op `pass` cases;\nretain nesting for genuinely different paths or case-local data. `pass` is not\n`return` or loop `continue`. Do not substitute boxes or vague todo prose\nfor the requested algorithm. Use the accepted ASCII design, and label unsupported\nalgorithm files with first-line `@draft`; the current checker does not prove them."
+    Blank
+    Paragraph "Read `references/support.md` and `references/workflow.md` relative to the skill.\nKeep checked contracts usable, make only requested refinement an explicit\n`todo[refine]`, and never infer completion from an anchor, a status field or a\nsilent linter. Follow existing target-language code boundaries when implementing.\nLong rationale stays in linked Markdown/MDX. Preserve missing information rather\nthan inventing definitions, services or deployment metadata to fill a template."
+}

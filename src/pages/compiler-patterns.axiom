@@ -1,0 +1,73 @@
+import { Manuscript, Heading, Blank, Paragraph, Example, Section, Sample, Markdown } from "./markdown.axiom"
+
+Manuscript page {
+    Heading "Text constraints in native Axiom"
+    Blank
+    Paragraph "Use `axiomc values` on one file or `axiomc workspace` on a project with\nimports. Both count checked, open and invalid assignments separately.\nFor compiled programs see [Executable checks](#executable-checks) below."
+    Blank
+    Example "target/native/axiomc values examples/foreign.axiom\ntarget/native/axiomc workspace . lib/icons.axiom\ntarget/native/axiomc workspace . web/editor.axiom" { language = "sh" }
+    Blank
+    Paragraph "The first source checks a color, two Boolean queries, a JSON object and\na shader. The second loads the icon library and its language declaration.\nThe third follows three standard library imports from the editor. All\nthree sources have zero open assignments with this reader. These checks exclude\nexecutable bodies and browser behavior."
+    Blank
+    Section "Text sets in Axiom"
+    Blank
+    Example "Hex = Text(\"#\", {\"0\"..\"9\", \"a\"..\"f\", \"A\"..\"F\"} * {3, 6, 8})\naccent: Hex = \"#86d9ea\"\nLength = Text({\"0\"..\"9\"} * 1.., [\".\", {\"0\"..\"9\"} * 1..] * 0..1, \"px\" | \"pt\" | \"em\" | \"rem\" | \"%\")" { language = "axiom" }
+    Blank
+    Paragraph "A Text set matches the whole input. Commas put parts in order.\nBraces select a single character from inclusive scalar ranges. A bar\nselects a whole alternative. Brackets group a sequence. Multiply any\npart by a count, a finite set of counts or a range of counts. In Hex,\nonly the digits repeat. Length allows an optional fractional part.\nThe library uses these operations directly. The compiler builds the\ntransition graph without constructing or parsing a regular expression."
+    Blank
+    Paragraph "Inside Text, quotes enclose nonempty literal runs without escapes.\nUse scalar numbers in braces for control characters. For example,\n`0..1114111 \\ {10}` accepts one scalar other than a line feed. Groups\nmay nest 32 levels. Explicit counts stop at 1,000. The execution and\nstructural limits below also apply to these graphs."
+    Blank
+    Section "Inline regex compatibility"
+    Blank
+    Paragraph "The CLI and editor translate the supported inline syntax to\nAxiom patterns. They use the same Unicode tables as the native compiler.\nAn unsupported expression produces a diagnostic. A search that exceeds\nits budget stays undecided. Every build checks type membership with\nAxiom patterns, including types imported from inline regex."
+    Blank
+    Example "Key = regex\"[A-Z]-[0-9]{2}\"\ncode: Key = \"M-15\"\nwhole: {false} = matches(\"M-15\", regex\"[0-9]+\")\npart: {true} = find(\"M-15\", regex\"[0-9]+\")" { language = "axiom" }
+    Blank
+    Paragraph "A regular expression denotes a set of complete strings. A search may\nbegin at any character, including the end of an empty string. The pattern\nbody is raw. Double-quoted candidates decode JSON escapes, including\nsurrogate pairs. Single-quoted candidates keep unknown escapes. A literal\ndot matches a period when escaped. An unescaped dot matches any one\nUnicode scalar except a line feed. The reader understands grouping,\nalternatives, classes, anchors, repetition, literal characters, whitespace\nand its complement. For text, `\\d` includes all 760 decimal digits in\nUnicode 16. The 144,667 characters in `\\w` include alphabetic characters,\nmarks, decimal digits, connector punctuation and join controls.\nTheir complements are `\\D` and `\\W`. A superscript such as `²` is a number\nbut fails `\\d`. Filename patterns retain ASCII shorthand classes. They\nalso have separate rules for escapes, whitespace, the dot and empty\nrepetitions."
+    Blank
+    Paragraph "The reader accepts patterns of at most 4,096 body bytes and 2,048 scalars,\nwith up to 700 nodes, 32 group levels and explicit counts up to 1,000.\nThe input to a query is at most 512 scalars. All starting positions share\na budget of 200,000 matcher steps and class comparisons. There are at most\n1,158 pending frames. Unsupported forms, including flags, named groups and\nUnicode properties, and exhausted searches can stay open."
+    Blank
+    Paragraph "The direct editor reader also estimates repeated syntax before\npublishing a document. Its budget is 512 units. A word escape costs\n192, a decimal escape 128 and a whitespace escape 24. A plus shares\nthe last required copy with the loop. The reader can accept the ticket\npattern directly and still defer a larger expression such as `\\w{3}`\nto the existing core. These weights bound the editor's accepted\nprofile. They do not measure the other engine's exact memory use."
+    Blank
+    Section "Tagged values"
+    Blank
+    Example "Note = language\"markdown\"\ntitle: Note = markdown\"# The sample\"\ndata: Json = json'{\"name\":\"Axiom\",\"count\":3}'\nmark: language\"svg\" = svg\"<circle cx='6' cy='6' r='3'/>\"" { language = "axiom" }
+    Blank
+    Paragraph "Single-line plain text belongs to any language. A tagged literal carries\nits language. Ordinary ASCII identifiers may introduce a tag. The reader\nleaves other spellings open. For a typed assignment, `Snippet` accepts\ntagged bodies and `Json` requires a JSON tag and a syntactically complete\nvalue. JSON checks leave object keys in order and read numbers without\nconverting them to a machine type. Duplicate keys and syntactically\ncomplete surrogate escapes are permitted. Neither consumes extra storage\nfor decoded values."
+    Blank
+    Paragraph "The checker reads tagged SVG bodies as drawing fragments. It checks tag\nbalance, drawing element names, quoted attributes and restrictions on\nlinks and resource references. Only 65,536 body bytes are allowed.\nBoth JSON and SVG checks stop with an open result beyond 64 nested\ncontainers. Other tags have no content parser. No snippet is executed.\nThis check covers supported literal assignments. It cannot certify an\narbitrary string for insertion into a page. The [SVG exporter](../docs/icons.md)\nseparately builds markup from shape declarations."
+    Blank
+    Paragraph "For the focused tests, create the scratch directory and run\n`compiler/test-pattern-values.sh target/native/axiomc target/native-tests`."
+    Blank
+    Section "Executable checks"
+    Blank
+    Paragraph "The [badge example](text-sample.ax) combines a label constraint with the\nstandard `Version` and `Hex` types. It builds the label and version with\n`join`. A call to `find` decides whether the version is a preview."
+    Blank
+    Sample "target/native/axiomc compile --project . compiler/text-sample.ax > target/badge.s\ncc target/badge.s -o target/badge\ntarget/badge" { language = "sh" }
+    Blank
+    Paragraph "The first line is `axiom2 1.2.3-rc.1 #2685d7`. The second is `Preview`."
+    Blank
+    Sample "Letters = regex\"[A-Za-z]+\"\nLower = regex\"[a-z]+\"\nPrivate = regex\"(new|draft)\"\nLabel = (Letters & Lower) \\ Private\nCode = Label | regex\"[0-9]{2}\"\nword: Code = \"sample\"\nwhole: {false} = matches(\"x42\", regex\"[0-9]+\")\npart: {true} = find(\"x42\", regex\"[0-9]+\")" { language = "axiom" }
+    Blank
+    Paragraph "An alias shares the type. An intersection and difference bind before a\nunion. These operations on regular sets preserve the original text.\nA union with a different payload type, such as `Hex | ColorName`, keeps\nits tagged alternatives. For that union pass an explicitly typed `Hex` or\na member of `ColorName`."
+    Blank
+    Paragraph "A nonempty set of double-quoted single-line literals also constrains\n`Text`. For example, `Status = {\"ok\", \"a.b\", \"\"}` admits just those\nthree strings. The period is literal. Escapes have the same meaning as\nin ordinary Axiom text. Repeated values and spelling order do not change\nmembership. Use the same order when repeating an inline type in a\nbinder, or name the type once. Single-quoted sets are outside this grammar."
+    Blank
+    Paragraph "The compiler checks constants by their interned literal numbers. It\nchecks computed values by comparing complete byte sequences. A joined\nstring need not have the same storage as the matching literal. A union,\nintersection or difference can combine such a set and a regular pattern.\nEach listed string counts toward the 255 leaves of the combined expression,\nincluding repetitions. A list has at most eight levels of union nodes.\nBoth branches of a comparison retain the original input."
+    Blank
+    Paragraph "The executable grammar uses double-quoted patterns. The body is raw.\nA match checks the whole candidate. A search may begin at any boundary.\nThe operations accept a text expression and a literal pattern. Top-level\nqueries require a text literal. If a declaration or import owns the query\nname, the compiler refuses to fold that call, regardless of declaration\norder. A failing constant stops the compiler.\nAt runtime, a failed type constraint exits with status 70 before passing\nthe invalid value to the next operation. A search or match by itself\nreturns a Boolean. The dot, literals and ranges use Unicode scalars.\nThe [ticket example](browser/ticket.ax) checks `Zürich-٤٢` against\n`regex\"\\w+-\\d{2}\"`. A failed match yields false. Assigning the same\ninvalid candidate to a constrained type still fails before use.\nShort-circuited expressions leave their inputs untouched."
+    Blank
+    Paragraph "For ASCII, [the compiler](pattern-fragments.ax) splits transitions at\nthe required property boundaries. Other scalars use a [binary search](pattern-unicode.ax)\nover sorted endpoints. The compiler emits each requested table once\nin the immutable text pool. The search runs before state dispatch.\nEach explicit interval needs at most three representatives, for decimal\ndigits, remaining word characters and other scalars. Only reachable\nclasses contribute transitions. A separate end marker sorts after every\ncharacter. This keeps Unicode tables out of individual states."
+    Blank
+    Paragraph "The compiler builds a graph, follows its silent edges and generates one\ncase per reachable set of states. Matching runs with ordinary verified\nbranches, local slots and checked byte reads. The program never borrows\nthe caller's mutable store. Pattern input is limited to 512 scalars\nand 2,048 bytes, 300 syntax nodes, 32 group levels, 4,096 atom visits\nwhile expanding repetitions, 256 graph states and 512 reachable sets.\nThe set expression may have 48 levels and 255 pattern leaves. A check\nuses five temporary local slots and must also fit the program's\ninstruction and label budgets. The dynamic candidate can exceed the\nstructural reader's 512-scalar limit."
+    Blank
+    Paragraph "The compiler also reads the unchanged [foreign example](../examples/foreign.axiom).\nTagged values such as `json'{\"count\":3}'` and `glsl\"void main() {}\"`\nare opaque. Compiled code may compare them or pass them through fields,\nlists, calls and returns. Distinct raw spellings of equivalent JSON objects\nremain distinct. The tag and exact body bytes determine equality within a\nprogram. The quote style and delimiter width do not. The compiler checks\nJSON and SVG before accepting these tagged literals. Other admitted tags\ncarry source as data. A tag never enables an extra host effect."
+    Blank
+    Section "Language sets in executable code"
+    Blank
+    Example "Note = language\"markdown\"\nDoc = Note\ntitle: Doc = markdown\"# Notes\"\nuntagged: Note = \"Notes\"\nidentity: Note -> Snippet ! {} = { body => body }" { language = "axiom" }
+    Blank
+    Paragraph "A language name starts with an ASCII lowercase letter. The remaining\ncharacters may also be digits or underscores. Aliases and repeated\ndeclarations of the same language share one descriptor across files.\nThe literal includes its raw tag and body. An ordinary double-quoted\nliteral in a language position gets an empty tag and can belong to any\nlanguage. Its identity remains distinct from explicitly tagged text.\nAn arbitrary runtime Text cannot be converted to a snippet."
+    Blank
+    Paragraph "A known constant may be narrowed after checking its actual tag. A\nruntime Snippet cannot be narrowed this way. A checked Json may be\nused in `language\"json\"`. That language can also hold an untagged\nliteral, so a value of that type carries no automatic JSON guarantee.\nA typed union prefers the exact language payload and can otherwise\nwrap it as Snippet. The compiler neither renders nor executes such a\npayload. See [editor-settings.ax](editor-settings.ax) for an example\nusing the unchanged SVG library and editor settings."
+}
